@@ -49,7 +49,10 @@ const MOBILE: QualityTier = {
   minPixelRatio: 0.85,
   msaaSamples: 2,
   shadowMapType: THREE.PCFShadowMap, // with the 4-tap filter installed below
-  nearShadowMapSize: 1024,
+  // Same texel size as desktop (4.5 cm): with the 4-tap filter a 1024 px map left the
+  // shadow of the player's own car with a stair-stepped edge. A larger map costs depth-only
+  // fill in the shadow pass, not texture reads per lit pixel, which is what a phone is short of.
+  nearShadowMapSize: 2048,
   farShadowMapSize: 1024,
   farShadowInterval: 4,
   bloomScale: 0.25,

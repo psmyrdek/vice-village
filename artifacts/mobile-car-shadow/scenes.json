@@ -1,0 +1,5 @@
+[
+  { "name": "car-shadow-chase", "pos": [-418, 700], "snap": true, "time": 15.3, "weather": "clear", "ui": false },
+  { "name": "car-shadow-close", "cam": [-421.5, 13.5, 680.5], "look": [-416.4, 9.2, 684.3], "ui": false },
+  { "name": "car-shadow-morning", "time": 9, "ui": false }
+]
