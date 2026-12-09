@@ -20,8 +20,6 @@ export interface QualityTier {
   readonly farShadowInterval: number;
   /** Bloom chain resolution as a fraction of the frame. */
   readonly bloomScale: number;
-  /** Traffic cars farther than this from the camera are drawn with their simplified mesh (m). */
-  readonly trafficLodDistance: number;
   /** Traffic cars farther than this cast no shadow (m). */
   readonly trafficShadowDistance: number;
   /** Rear-view mirror render target size (interior camera). */
@@ -38,7 +36,6 @@ const DESKTOP: QualityTier = {
   farShadowMapSize: 2048,
   farShadowInterval: 1,
   bloomScale: 0.5,
-  trafficLodDistance: 95,
   trafficShadowDistance: 260,
   mirrorSize: [1024, 256],
 };
@@ -56,7 +53,6 @@ const MOBILE: QualityTier = {
   farShadowMapSize: 1024,
   farShadowInterval: 4,
   bloomScale: 0.25,
-  trafficLodDistance: 38,
   trafficShadowDistance: 120,
   mirrorSize: [512, 128],
 };
