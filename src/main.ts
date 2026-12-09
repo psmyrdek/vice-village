@@ -38,6 +38,7 @@ import { MudSpray } from './vehicle/MudSpray';
 import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
+import { ChaseCameraCollision } from './camera/CameraCollision';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -225,6 +226,7 @@ class ViceVillageGame {
   private camFov = 60;
   private camRoll = 0;
   private camKick = 0; // 0..1, set on impact, decays
+  private readonly camCollision = new ChaseCameraCollision();
   private teleportAnim: TeleportAnim | null = null;
   private teleportRing: THREE.Mesh;
   private teleportRingMat: THREE.MeshBasicMaterial;
@@ -526,6 +528,7 @@ class ViceVillageGame {
       const order = CAMERA_MODES[this.activeVehicle];
       const current = order.indexOf(this.effectiveCameraMode());
       this.cameraMode = order[(current + 1) % order.length];
+      this.camCollision.reset();
     } else if (code === 'KeyT') {
       // Jump time of day by +4 hours (Day -> Sunset -> Night -> Morning)
       this.timeOfDayHours = (this.timeOfDayHours + 4) % 24;
@@ -589,6 +592,7 @@ class ViceVillageGame {
     this.keys.clear();
     this.mobile.setMode(mode);
     this.activeVehicle = mode;
+    this.camCollision.reset();
     this.hud.setVehicleMode(mode);
     this.audio.setVehicleMode(mode);
     this.pedestrian.root.visible = mode === 'foot' || mode === 'boat';
@@ -978,6 +982,7 @@ class ViceVillageGame {
       this.teleportRing.visible = false;
       this.camHeading = anim.destHeading;
       this.teleportAnim = null;
+      this.camCollision.reset();
       this.hud.showToast(`Przeskoczono: ${getLocationName(anim.destX, anim.destZ)}`, 2200);
     }
   }
@@ -986,6 +991,7 @@ class ViceVillageGame {
   private resetActive(): void {
     this.keys.clear();
     this.mobile.reset();
+    this.camCollision.reset();
     const t = this.clock.elapsedTime;
     if (this.activeVehicle === 'car') {
       this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
@@ -1190,12 +1196,13 @@ class ViceVillageGame {
     }
   }
 
-  private updateCamera(dt: number, elapsed: number): void {
+  private updateCamera(dt: number, elapsed: number, colliders: ColliderBox[]): void {
     const s = this.getActiveState();
     const isBike = this.isOnBike();
     const camMode = this.effectiveCameraMode();
 
     if (!this.started) {
+      this.camCollision.reset();
       this.carModel.setInteriorView(false);
       // Gentle showcase orbit around the Nissan Skyline GT-R R34 on ul. Beskidzka
       const angle = elapsed * 0.35;
@@ -1308,6 +1315,7 @@ class ViceVillageGame {
       this.carModel.getInteriorCameraPose(this.interiorCamPos, this.interiorCamLook);
       this.camera.position.copy(this.interiorCamPos);
       this.camera.lookAt(this.interiorCamLook);
+      this.camCollision.reset();
       return;
     }
 
@@ -1328,7 +1336,37 @@ class ViceVillageGame {
       camY = Math.max(camY, getTerrainHeight(camX, camZ) + 1.2, getWaterFloorY(camX, camZ, 0.35) + 0.6);
     }
 
-    this.camera.position.set(camX, camY, camZ);
+    let finalX = camX;
+    let finalZ = camZ;
+    let finalY = camY;
+    if (camMode === 'chase' || camMode === 'close') {
+      // Float around buildings instead of peeking through their walls
+      const cleared = this.camCollision.apply(
+        dt,
+        s.position.x,
+        s.position.y + 0.9,
+        s.position.z,
+        camX,
+        camY,
+        camZ,
+        colliders
+      );
+      if (cleared) {
+        finalX = cleared.x;
+        finalZ = cleared.z;
+        // The pulled-in spot must clear the ground and the lake just like the free one
+        finalY = Math.max(
+          cleared.y,
+          getTerrainHeight(finalX, finalZ) + 1.2,
+          getWaterFloorY(finalX, finalZ, 0.35) + 0.6
+        );
+      }
+    } else {
+      // hood & interior sit inside the vehicle; buildings never block them from here
+      this.camCollision.reset();
+    }
+
+    this.camera.position.set(finalX, finalY, finalZ);
     this.camera.lookAt(
       s.position.x + fwdX * this.camLookAhead + rightX * this.camLookRight,
       s.position.y + this.camLookY + fwdSlope * this.camLookAhead,
@@ -1710,7 +1748,7 @@ class ViceVillageGame {
     if (this.teleportAnim) {
       this.updateTeleportAnim(dt, elapsed);
     } else {
-      this.updateCamera(dt, elapsed);
+      this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
     }
     this.vegetation.update(dt, elapsed, this.camera.position, this.weather.wind);
