@@ -1,14 +1,11 @@
 import type { BikeInput } from '../vehicle/BikePhysics';
 import type { HudVehicleMode } from './HudManager';
 
-const clamp = (n: number): number => Math.max(-1, Math.min(1, n));
-
 /** Pointer-owned controls: releasing one thumb never releases the other thumb. */
 export class MobileControls {
   public onAction?: (code: string) => void;
   private readonly root = document.getElementById('mobile-controls')!;
   private readonly menu = document.getElementById('mobile-menu')!;
-  private readonly pad = document.getElementById('mobile-steer')!;
   private readonly primary = document.getElementById('mobile-throttle')!;
   private readonly secondary = document.getElementById('mobile-brake')!;
   private readonly auxiliary = document.getElementById('mobile-aux')!;
@@ -16,9 +13,6 @@ export class MobileControls {
   private readonly more = document.getElementById('mobile-more')!;
   private readonly media = matchMedia('(pointer: coarse), (max-width: 700px)');
   private readonly held = new Map<number, string>();
-  private steeringPointer: number | null = null;
-  private steer = 0;
-  private walk = 0;
   private throttle = 0;
   private mode: HudVehicleMode = 'car';
   private enabled = false;
@@ -55,35 +49,6 @@ export class MobileControls {
       button.addEventListener('pointercancel', release);
       button.addEventListener('lostpointercapture', release);
     });
-    const move = (e: PointerEvent): void => {
-      const rect = this.pad.getBoundingClientRect();
-      const x = clamp((e.clientX - rect.left - rect.width / 2) / (rect.width * .37));
-      const y = this.mode === 'foot' ? clamp((e.clientY - rect.top - rect.height / 2) / (rect.height * .37)) : 0;
-      this.steer = Math.abs(x) < .1 ? 0 : -x;
-      this.walk = Math.abs(y) < .15 ? 0 : -y;
-      this.pad.style.setProperty('--thumb-x', `${x * 34}px`);
-      this.pad.style.setProperty('--thumb-y', `${y * 30}px`);
-    };
-    this.pad.addEventListener('pointerdown', e => {
-      if (!this.enabled || this.blocked || this.steeringPointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      e.preventDefault();
-      this.steeringPointer = e.pointerId;
-      this.pad.setPointerCapture(e.pointerId);
-      this.pad.classList.add('pressed');
-      move(e);
-    });
-    this.pad.addEventListener('pointermove', e => { if (e.pointerId === this.steeringPointer) move(e); });
-    const releasePad = (e: PointerEvent): void => {
-      if (e.pointerId !== this.steeringPointer) return;
-      this.steeringPointer = null;
-      this.steer = this.walk = 0;
-      this.pad.classList.remove('pressed');
-      this.pad.style.setProperty('--thumb-x', '0px');
-      this.pad.style.setProperty('--thumb-y', '0px');
-    };
-    this.pad.addEventListener('pointerup', releasePad);
-    this.pad.addEventListener('pointercancel', releasePad);
-    this.pad.addEventListener('lostpointercapture', releasePad);
     document.querySelectorAll<HTMLElement>('[data-mobile-action]').forEach(button => {
       button.addEventListener('click', () => {
         this.reset();
@@ -123,11 +88,8 @@ export class MobileControls {
 
   public reset(): void {
     this.held.clear();
-    this.steeringPointer = null;
-    this.steer = this.walk = this.throttle = 0;
+    this.throttle = 0;
     this.root.querySelectorAll('.pressed').forEach(button => button.classList.remove('pressed'));
-    this.pad.style.setProperty('--thumb-x', '0px');
-    this.pad.style.setProperty('--thumb-y', '0px');
     if (this.pedalFill !== 0) this.primary.style.setProperty('--pedal-fill', '0%');
     this.pedalFill = 0;
   }
@@ -142,7 +104,6 @@ export class MobileControls {
     this.secondary.setAttribute('aria-label', mode === 'foot' ? 'Cofnij' : 'Hamulec i wsteczny');
     this.auxiliary.querySelector('span')!.textContent = mode === 'car' ? 'RĘCZNY' : mode === 'foot' ? 'BIEG' : 'SPRINT';
     this.auxiliary.hidden = mode === 'boat';
-    this.pad.setAttribute('aria-label', mode === 'foot' ? 'Ruch i obrót: przesuń kciuk' : 'Skręt: przesuń kciuk w lewo lub prawo');
     this.updateContext(false, null);
   }
 
@@ -169,16 +130,18 @@ export class MobileControls {
     }
     const holds = new Set(this.held.values());
     const sprintMove = this.mode !== 'car' && this.mode !== 'boat' && holds.has('aux');
-    const target = Math.max(holds.has('throttle') || sprintMove ? 1 : 0, this.walk);
+    const target = holds.has('throttle') || sprintMove ? 1 : 0;
     // Mobile pedals build load over a fraction of a second; braking wins over gas.
-    const brake = holds.has('brake') ? 1 : Math.max(0, -this.walk);
+    const brake = holds.has('brake') ? 1 : 0;
     this.throttle = brake > 0 ? 0 : this.throttle + (target - this.throttle) * (1 - Math.exp(-dt / .18));
     if (target <= 0) this.throttle = 0;
     const fill = Math.round(this.throttle * 100);
     if (fill !== this.pedalFill) this.primary.style.setProperty('--pedal-fill', `${fill}%`);
     this.pedalFill = fill;
     return {
-      throttle: this.throttle, brake, steer: this.steer,
+      throttle: this.throttle, brake,
+      // Keyboard convention: +1 left, -1 right; holding both keys cancels out.
+      steer: (holds.has('steer-left') ? 1 : 0) - (holds.has('steer-right') ? 1 : 0),
       handbrake: this.mode === 'car' && holds.has('aux'),
       sprint: this.mode !== 'car' && this.mode !== 'boat' && holds.has('aux'),
       pitch: (holds.has('lean-back') ? 1 : 0) - (holds.has('lean-forward') ? 1 : 0),
