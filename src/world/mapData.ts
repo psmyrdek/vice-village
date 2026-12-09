@@ -89,6 +89,11 @@ export interface ColliderBox {
   minZ: number;
   maxZ: number;
   label?: string;
+  /**
+   * World Y of the top of this solid (buildings only). Used by the chase camera to keep
+   * itself out of walls; movers ignore it, and boxes without it are invisible to the camera.
+   */
+  topY?: number;
 }
 
 export interface Landmark {

@@ -212,7 +212,8 @@ function addRotatedCollider(
   w: number,
   d: number,
   rot: number,
-  label?: string
+  label?: string,
+  topY?: number
 ): void {
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
@@ -224,6 +225,7 @@ function addRotatedCollider(
     minZ: cz - halfZ,
     maxZ: cz + halfZ,
     label,
+    topY,
   });
 }
 
@@ -629,7 +631,10 @@ function buildChurchHero(
   gableCrossH.position.set(0, 1.0 + naveH + 7.25, naveD / 2 - 0.1);
   g.add(gableCrossH);
 
-  addRotatedCollider(colliders, x, z, 15.2, 21.5, faceAngle, 'Kościół pw. Wszystkich Świętych');
+  // Nave roof at baseY+15.6, tower & spire up to baseY+23.7
+  addRotatedCollider(
+    colliders, x, z, 15.2, 21.5, faceAngle, 'Kościół pw. Wszystkich Świętych', baseY + 23.7
+  );
   return g;
 }
 
@@ -761,7 +766,10 @@ function buildOspHero(
   tWin.position.set(w / 2 - 1.2, 10.2, -d / 2 + 3.45);
   g.add(tWin);
 
-  addRotatedCollider(colliders, x, z, w + 0.8, d + 0.8, faceAngle, 'OSP Zarzecze');
+  // Pitched roof ridge at baseY+9.6, siren tower up to baseY+12.6
+  addRotatedCollider(
+    colliders, x, z, w + 0.8, d + 0.8, faceAngle, 'OSP Zarzecze', baseY + 12.6
+  );
   return g;
 }
 
@@ -855,7 +863,8 @@ function buildDinoHero(
     g.add(win);
   }
 
-  addRotatedCollider(colliders, x, z, w + 0.8, d + 1.0, faceAngle, 'T-REX');
+  // Flat roof slab top at baseY+5.25
+  addRotatedCollider(colliders, x, z, w + 0.8, d + 1.0, faceAngle, 'T-REX', baseY + 5.3);
   return g;
 }
 
@@ -950,7 +959,8 @@ function buildMiniMarketHero(
   door.position.set(0, 1.15, d / 2 + 0.05);
   g.add(door);
 
-  addRotatedCollider(colliders, x, z, w + 0.6, d + 0.8, faceAngle, 'Mini Market');
+  // Pitched roof ridge at baseY+6.1
+  addRotatedCollider(colliders, x, z, w + 0.6, d + 0.8, faceAngle, 'Mini Market', baseY + 6.1);
   return g;
 }
 
@@ -1052,7 +1062,10 @@ function buildHalnyClubHero(
   sign.position.set(0, 4.45, d / 2 + 2.85);
   g.add(sign);
 
-  addRotatedCollider(colliders, x, z, w + 1.4, d + 3.0, faceAngle, 'Klub Żeglarski Halny');
+  // Clubhouse roof ridge at baseY+7.7
+  addRotatedCollider(
+    colliders, x, z, w + 1.4, d + 3.0, faceAngle, 'Klub Żeglarski Halny', baseY + 7.7
+  );
   return g;
 }
 
@@ -1273,7 +1286,7 @@ function placeHouses(
       chimneyOffsetZ: (r4 - 0.5) * d * 0.25,
     });
 
-    addRotatedCollider(colliders, b.x, b.z, w, d, rot);
+    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + wallH + roofH);
   }
 
   // 4. Build InstancedMeshes per archetype/variant for locked 60 FPS rendering
