@@ -207,8 +207,15 @@ export class MoodFilter {
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
     // Selective HDR bloom: high threshold keeps daylight walls/sky clean while emissive
-    // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.55, 1.12);
+    // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow.
+    // It runs at half internal resolution: bloom is a wide multi-mip blur whose very
+    // first mip is already half size, and the composite samples it bilinearly anyway,
+    // so the extra detail would be lost in the glow — at half res that whole chain
+    // costs a quarter of the fill rate.
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(4, Math.round(size.x / 2)), Math.max(4, Math.round(size.y / 2))),
+      0.16, 0.55, 1.12
+    );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
@@ -218,6 +225,12 @@ export class MoodFilter {
   public setSize(width: number, height: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
+    // composer.setSize just pushed the full effective size into every pass; keep the
+    // bloom chain at half of it (see constructor comment).
+    this.bloomPass.setSize(
+      Math.max(4, Math.round(width * pixelRatio / 2)),
+      Math.max(4, Math.round(height * pixelRatio / 2))
+    );
   }
 
   private mixInto(look: Look, t: number): void {
@@ -243,10 +256,17 @@ export class MoodFilter {
 
     // Time of day first, then weather on top (weather mutes the golden hour)
     const t = this.target;
-    Object.assign(t, LOOKS.day, {
-      shadowTint: [...LOOKS.day.shadowTint],
-      highlightTint: [...LOOKS.day.highlightTint],
-    });
+    const d = LOOKS.day;
+    t.exposure = d.exposure;
+    t.saturation = d.saturation;
+    t.contrast = d.contrast;
+    t.fade = d.fade;
+    t.vignette = d.vignette;
+    t.bloom = d.bloom;
+    for (let i = 0; i < 3; i++) {
+      t.shadowTint[i] = d.shadowTint[i];
+      t.highlightTint[i] = d.highlightTint[i];
+    }
     this.mixInto(LOOKS.night, 1 - dayFactor);
     const overcast = THREE.MathUtils.smoothstep(weather.cloudCover, 0.3, 0.95);
     this.mixInto(LOOKS.sunset, sunsetFactor * (1 - 0.7 * overcast));

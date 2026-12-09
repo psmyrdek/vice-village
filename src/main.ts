@@ -251,6 +251,11 @@ class ViceVillageGame {
   private skidMarkMat: THREE.MeshBasicMaterial;
   private lastSkidPos = new THREE.Vector2(Infinity, Infinity);
 
+  // Per-frame scratch (the frame loop refills these in place: no young-gen churn per frame)
+  private readonly parkedScratch: THREE.Vector3[] = [];
+  private readonly allCollidersScratch: ColliderBox[] = [];
+  private readonly soundRightVec = new THREE.Vector3();
+
   private clock = new THREE.Clock();
   private waterWarnCooldown = 0;
   /** Set by the debug API (src/debug/DebugApi.ts) only: pinned time of day, fixed camera, frame callback. */
@@ -259,7 +264,10 @@ class ViceVillageGame {
   constructor() {
     const root = document.getElementById('game-root')!;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // MSAA on the canvas framebuffer is pure waste here: the frame renders into the
+    // MoodFilter composer's own 4×-MSAA target and is only blitted to the canvas as a
+    // textured quad, so the canvas' multisampling never influences a single pixel.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.mobile.isEnabled ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
@@ -407,7 +415,7 @@ class ViceVillageGame {
     const dx = x - this.camera.position.x;
     const dz = z - this.camera.position.z;
     const dist = Math.hypot(dx, dz);
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const right = this.soundRightVec.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     return {
       gain: 1 / (1 + (dist / halfDist) ** 2),
       pan: dist > 0.5 ? ((dx * right.x + dz * right.z) / dist) * 0.8 : 0,
@@ -418,6 +426,7 @@ class ViceVillageGame {
   public markReady(): void {
     this.ready = true;
     this.started = true;
+    this.prewarmLightShaderVariants();
     // Keep touch driving available throughout the opening; other HUD elements wait.
     this.crossing.begin(this.spawnPose.heading);
     if (LEVEL_CROSSINGS[0]) {
@@ -520,6 +529,27 @@ class ViceVillageGame {
       : mode === 'roadbike' ? ViceVillageGame.ROAD_BIKE_TARGET : ViceVillageGame.MTB_TARGET)) return false;
     this.interact();
     return this.activeVehicle === mode;
+  }
+
+  /**
+   * The night lighting setup (street-lamp PointLights + headlight SpotLights visible)
+   * compiles a different shader variant than the day one (no punctual lights at all).
+   * Compile both at boot, in the background, so the dusk flip is free on the first night.
+   */
+  private prewarmLightShaderVariants(): void {
+    const lamps = this.world.streetPointLights;
+    const wasDark = this.autoLightsDark;
+    for (const pl of lamps) pl.visible = true;
+    this.carModel.setHeadlights(true);
+    this.roadBikeModel.setHeadlights(true);
+    this.mtbBikeModel.setHeadlights(true);
+    this.renderer.compileAsync(this.scene, this.camera).finally(() => {
+      // Back to whatever the light sensor says; the next world.update() re-syncs lamps.
+      this.autoLightsDark = wasDark;
+      this.carModel.setHeadlights(wasDark);
+      this.roadBikeModel.setHeadlights(wasDark);
+      this.mtbBikeModel.setHeadlights(wasDark);
+    });
   }
 
   /**
@@ -1410,7 +1440,6 @@ class ViceVillageGame {
       this.camCollision.reset();
       return;
     }
-
     const fwdX = -Math.sin(this.camHeading);
     const fwdZ = -Math.cos(this.camHeading);
     const rightX = Math.cos(this.camHeading);
@@ -1581,7 +1610,9 @@ class ViceVillageGame {
 
     // Update AI village traffic & overhead sky layer
     // Vehicles the player is not in still block the lane for traffic
-    const parked: THREE.Vector3[] = [];
+    // (TrafficSystem only reads the list during the call, so one reused array is enough)
+    const parked = this.parkedScratch;
+    parked.length = 0;
     if (this.activeVehicle !== 'car') parked.push(this.carPhysics.state.position);
     if (this.activeVehicle !== 'roadbike') parked.push(this.roadBikePhysics.state.position);
     if (this.activeVehicle !== 'mtb') parked.push(this.mtbBikePhysics.state.position);
@@ -1610,11 +1641,12 @@ class ViceVillageGame {
       }
     }
 
-    const allColliders = [
-      ...this.world.getActiveColliders(activePos.x, activePos.z),
-      ...this.traffic.getDynamicColliders(),
-      ...this.crossing.getColliders(),
-    ];
+    // Refilled in place each frame: the movers only read it during their update() calls.
+    const allColliders = this.allCollidersScratch;
+    allColliders.length = 0;
+    this.world.getActiveColliders(activePos.x, activePos.z, allColliders);
+    for (const c of this.traffic.getDynamicColliders()) allColliders.push(c);
+    for (const c of this.crossing.getColliders()) allColliders.push(c);
     if (this.isOnBike()) {
       // The parked car is as solid for a bike as it is for someone on foot: three boxes along
       // its length (the same approximation the traffic cars use)

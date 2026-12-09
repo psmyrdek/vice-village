@@ -28,7 +28,7 @@ import { WorldStreamer } from './WorldStreamer';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
-import { lakeWaveAt, registerLakeWaterPlane } from './lakeWater';
+import { registerLakeWaterPlane } from './lakeWater';
 import realTrees from './zarzeczeTrees.json';
 
 /** [x, z, conifer (1) or deciduous (0)] */
@@ -44,16 +44,24 @@ interface Sailboat {
 }
 
 export class ZarzeczeWorld {
+  // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
+  private static readonly SKY_DAY = new THREE.Color(0x7cc4f5);
+  private static readonly SKY_SUNSET = new THREE.Color(0xe88b5a);
+  private static readonly SKY_NIGHT = new THREE.Color(0x0b1628);
+  private static readonly SUN_DAY = new THREE.Color(0xfff7e6);
+  private static readonly SUN_SUNSET = new THREE.Color(0xff9c59);
+  private readonly skyColorScratch = new THREE.Color(0x7cc4f5);
   public readonly group = new THREE.Group();
   public readonly colliders: ColliderBox[] = [];
   public readonly speedBumps: SpeedBump[] = [];
 
   private waterMesh!: THREE.Mesh;
-  private waterBasePositions!: Float32Array;
+  private lakeWaveUniform: { value: number } | null = null;
   private sailboats: Sailboat[] = [];
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
   private streetLampBulbMats: THREE.MeshStandardMaterial[] = [];
-  private streetPointLights: THREE.PointLight[] = [];
+  /** Street-lamp PointLights (daytime: `.visible = false`, see update()). */
+  readonly streetPointLights: THREE.PointLight[] = [];
 
   // Lighting & Sky (dual-cascade texel-snapped sun shadows: near crisp + far basin)
   private sunLight!: THREE.DirectionalLight;
@@ -103,9 +111,9 @@ export class ZarzeczeWorld {
    * Returns only colliders near (x, z) from Zarzecze core + currently loaded streamed chunks,
    * keeping per-frame collision checks lightweight across the entire lake basin.
    */
-  public getActiveColliders(x: number, z: number): ColliderBox[] {
+  public getActiveColliders(x: number, z: number, out: ColliderBox[] = []): ColliderBox[] {
     const pad = 160;
-    const out: ColliderBox[] = [];
+    out.length = 0;
     for (const c of this.colliders) {
       if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
         out.push(c);
@@ -207,16 +215,18 @@ export class ZarzeczeWorld {
       const northEdge = damLineZ(wx) + 250; // local z of the dam line (plane centred at z = -250)
       if (wp.getZ(i) < northEdge) wp.setZ(i, northEdge);
     }
-    this.waterBasePositions = new Float32Array(waterGeo.attributes.position.array);
 
-    // Ripples and sky reflection are generated in the shader (ProceduralSurfaces.ts)
+    // Ripples and sky reflection are generated in the shader (ProceduralSurfaces.ts).
+    // The long swell (lakeWaveAt) runs in the vertex shader on the game clock, so the
+    // whole plane no longer has to be rewritten and re-uploaded from the CPU each frame.
     const waterMat = createWaterMaterial({
       color: 0x1b7fa3,
       roughness: 0.18,
       metalness: 0.42,
       transparent: true,
       opacity: 0.88,
-    });
+    }, { lakeWaves: true });
+    this.lakeWaveUniform = (waterMat.userData.waveTime ?? null) as { value: number } | null;
 
     this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
     this.waterMesh.position.set(2000, -0.35, -250);
@@ -467,23 +477,26 @@ export class ZarzeczeWorld {
     const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 6.8, 6);
     const bulbGeo = new THREE.BoxGeometry(0.65, 0.22, 0.35);
 
-    for (const lc of lampCoords) {
+    // All lamps as two InstancedMeshes (was one Mesh + one bulb material each):
+    // ~280 draw calls in the main pass and ~140 per shadow cascade become 2 and 1.
+    const poleMesh = new THREE.InstancedMesh(poleGeo, poleMat, lampCoords.length);
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff7d6,
+      emissive: 0xffd27d,
+      emissiveIntensity: 0.1,
+    });
+    this.streetLampBulbMats.push(bulbMat);
+    const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, lampCoords.length);
+    poleMesh.castShadow = true;
+    const lampM = new THREE.Matrix4();
+
+    for (let li = 0; li < lampCoords.length; li++) {
+      const lc = lampCoords[li];
       const baseY = getTerrainHeight(lc.x, lc.z);
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
-      pole.castShadow = true;
-      this.group.add(pole);
-
-      const bulbMat = new THREE.MeshStandardMaterial({
-        color: 0xfff7d6,
-        emissive: 0xffd27d,
-        emissiveIntensity: 0.1,
-      });
-      this.streetLampBulbMats.push(bulbMat);
-
-      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-      bulb.position.set(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
-      this.group.add(bulb);
+      lampM.makeTranslation(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
+      poleMesh.setMatrixAt(li, lampM);
+      lampM.makeTranslation(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
+      bulbMesh.setMatrixAt(li, lampM);
 
       if (lc.light) {
         const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
@@ -492,6 +505,11 @@ export class ZarzeczeWorld {
         this.streetPointLights.push(pl);
       }
     }
+    poleMesh.instanceMatrix.needsUpdate = true;
+    bulbMesh.instanceMatrix.needsUpdate = true;
+    poleMesh.computeBoundingSphere();
+    bulbMesh.computeBoundingSphere();
+    this.group.add(poleMesh, bulbMesh);
   }
 
   /**
@@ -762,14 +780,9 @@ export class ZarzeczeWorld {
     this.streamer.update(carPos.x, carPos.z);
     this.riversAndBridges.update(elapsedTime);
 
-    // 1. Animate Jezioro Żywieckie ripples
-    const pos = this.waterMesh.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const bx = this.waterBasePositions[i * 3];
-      const bz = this.waterBasePositions[i * 3 + 2];
-      pos.setY(i, lakeWaveAt(bx, bz, elapsedTime));
-    }
-    pos.needsUpdate = true;
+    // 1. Animate Jezioro Żywieckie ripples (vertex shader; game clock so it stays in
+    // lockstep with the CPU lakeWaveAt the boats and swimmers stand on)
+    if (this.lakeWaveUniform) this.lakeWaveUniform.value = elapsedTime;
 
     // 2. Bobbing sailboats
     for (const b of this.sailboats) {
@@ -810,18 +823,15 @@ export class ZarzeczeWorld {
     );
     this.sunDisc.visible = sunY > -0.08;
 
-    // 4. Day / Dusk / Night sky & lighting palette
+    // 4. Day / Dusk / Night sky & lighting palette (module-level palette constants + one
+    // scratch color: this runs every frame and must not allocate)
     const dayFactor = THREE.MathUtils.clamp((sunY + 0.12) / 0.55, 0, 1);
     const sunsetFactor = THREE.MathUtils.clamp(1 - Math.abs(sunY - 0.12) / 0.28, 0, 1);
 
-    const skyDay = new THREE.Color(0x7cc4f5);
-    const skySunset = new THREE.Color(0xe88b5a);
-    const skyNight = new THREE.Color(0x0b1628);
-
-    const skyColor = skyNight
-      .clone()
-      .lerp(skyDay, dayFactor)
-      .lerp(skySunset, sunsetFactor * 0.65);
+    const skyColor = this.skyColorScratch
+      .copy(ZarzeczeWorld.SKY_NIGHT)
+      .lerp(ZarzeczeWorld.SKY_DAY, dayFactor)
+      .lerp(ZarzeczeWorld.SKY_SUNSET, sunsetFactor * 0.65);
     this.scene.background = skyColor;
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(skyColor);
@@ -830,10 +840,8 @@ export class ZarzeczeWorld {
     // 5. Update 360° Beskidy horizon skyline (day/night tint, Skrzyczne beacon, Góra Żar lights)
     this.skyline.update(elapsedTime, dayFactor, skyColor, carPos);
 
-    const sunDayCol = new THREE.Color(0xfff7e6);
-    const sunSunsetCol = new THREE.Color(0xff9c59);
     const totalSunIntensity = 0.2 + dayFactor * 1.55;
-    this.sunLight.color.copy(sunDayCol).lerp(sunSunsetCol, sunsetFactor);
+    this.sunLight.color.copy(ZarzeczeWorld.SUN_DAY).lerp(ZarzeczeWorld.SUN_SUNSET, sunsetFactor);
     this.sunLight.intensity = totalSunIntensity * 0.74;
     this.farShadowLight.color.copy(this.sunLight.color);
     this.farShadowLight.intensity = totalSunIntensity * 0.26;
@@ -849,7 +857,13 @@ export class ZarzeczeWorld {
     for (const bm of this.streetLampBulbMats) {
       bm.emissiveIntensity = 0.1 + nightGlow * 3.4;
     }
+    // Daylight: switch the lamp PointLights off entirely instead of running them at
+    // intensity 0 — three skips inactive lights when shading every fragment. Both the
+    // all-lamps-on and all-lamps-off shader variants are compiled at boot (prewarm in
+    // main.ts), so dusk flips `.visible` without a recompile hitch.
+    const lampsOn = nightGlow > 0.001;
     for (const pl of this.streetPointLights) {
+      pl.visible = lampsOn;
       pl.intensity = nightGlow * 32;
     }
   }

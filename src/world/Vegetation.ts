@@ -640,7 +640,7 @@ function buildBushGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function createBushes(masks: VegetationMasks): THREE.InstancedMesh {
+function createBushes(masks: VegetationMasks): THREE.Group {
   const { combined, exclusion } = masks;
   const rnd = mulberry32(90210);
   const MAX = 2400;
@@ -719,8 +719,6 @@ function createBushes(masks: VegetationMasks): THREE.InstancedMesh {
     metalness: 0,
     flatShading: true,
   });
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
-  mesh.count = count;
   const tones = [srgb(0x3e6b2f), srgb(0x4b7a33), srgb(0x5b8a3b), srgb(0x6a8f3e)];
   const woodTones = [srgb(0x2f5a2a), srgb(0x3a6630), srgb(0x456f31)];
   const m = new THREE.Matrix4();
@@ -729,6 +727,14 @@ function createBushes(masks: VegetationMasks): THREE.InstancedMesh {
   const p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const c = new THREE.Color();
+
+  // One InstancedMesh per BUSH_CELL_SIZE metre cell (not one world-spanning mesh):
+  // instanced meshes are frustum- and cascade-culled by their bounding sphere as a
+  // unit, so distant shoreline bushes stop being re-transformed for every shadow
+  // cascade. The rnd() sequence is consumed in exactly the old order, so every bush
+  // gets the same pose and tint as before — only the mesh it lands in changed.
+  const BUSH_CELL_SIZE = 300;
+  const cells = new Map<string, Array<{ m: THREE.Matrix4; c: THREE.Color }>>();
   for (let k = 0; k < count; k++) {
     const size = ss[k];
     const y = getTerrainHeight(xs[k], zs[k]) - 0.12 * size;
@@ -737,19 +743,36 @@ function createBushes(masks: VegetationMasks): THREE.InstancedMesh {
     const sx = size * (0.9 + rnd() * 0.3);
     s.set(sx, size * (0.75 + rnd() * 0.3), size * (0.9 + rnd() * 0.3));
     m.compose(p, q, s);
-    mesh.setMatrixAt(k, m);
     const palette = kinds[k] === 1 ? woodTones : tones;
     c.copy(palette[Math.floor(rnd() * palette.length)]);
     c.offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.05);
-    mesh.setColorAt(k, c);
+    const key = `${Math.floor(xs[k] / BUSH_CELL_SIZE)}_${Math.floor(zs[k] / BUSH_CELL_SIZE)}`;
+    let cell = cells.get(key);
+    if (!cell) {
+      cell = [];
+      cells.set(key, cell);
+    }
+    cell.push({ m: m.clone(), c: c.clone() });
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.name = 'vegetation-bushes';
-  return mesh;
+
+  const group = new THREE.Group();
+  group.name = 'vegetation-bushes';
+  for (const [key, items] of cells) {
+    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    items.forEach((it, i) => {
+      mesh.setMatrixAt(i, it.m);
+      mesh.setColorAt(i, it.c);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = `vegetation-bushes-${key}`;
+    group.add(mesh);
+  }
+  group.userData.count = count;
+  return group;
 }
 
 // ---------------------------------------------------------------------------

@@ -237,11 +237,18 @@ export const RADAR_LOCAL_ROADS: RadarRoad[] = (rawMeta.radarLocalRoads ?? []).ma
 
 // Streamed road segments from currently loaded outer-basin chunks (for HUD & road detection)
 const streamedRoadMap = new Map<string, RoadSegment[]>();
+let streamedRoadsRevision = 0;
 export function registerStreamedRoads(chunkKey: string, segments: RoadSegment[]): void {
   streamedRoadMap.set(chunkKey, segments);
+  streamedRoadsRevision++;
 }
 export function unregisterStreamedRoads(chunkKey: string): void {
   streamedRoadMap.delete(chunkKey);
+  streamedRoadsRevision++;
+}
+/** Changes whenever a chunk's roads load or unload: cached "is this spot on a road" answers expire with it. */
+export function getStreamedRoadsRevision(): number {
+  return streamedRoadsRevision;
 }
 export function getStreamedRoadSegments(): IterableIterator<RoadSegment[]> {
   return streamedRoadMap.values();

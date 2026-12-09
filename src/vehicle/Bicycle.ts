@@ -1898,6 +1898,9 @@ export class Bicycle {
 
   public setHeadlights(on: boolean): void {
     this.headlightsOn = on;
+    // Invisible at intensity 0 would still cost every fragment's light loop; a hidden
+    // SpotLight drops out entirely (both variants are prewarmed at boot, main.ts).
+    this.lights.headlight.visible = on;
     this.lights.headlight.intensity = on ? 46 : 0;
     this.lights.headlightMat.emissiveIntensity = on ? 2.8 : 0.18;
   }

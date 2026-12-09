@@ -231,13 +231,15 @@ export class WorldStreamer {
 
   private lastPlayerCx = Number.NaN;
   private lastPlayerCz = Number.NaN;
+  /** Terrain tiles still missing this frame; drained on a small time budget (see processTerrainQueue). */
+  private tileQueue: Array<{ cx: number; cz: number; lod: 'high' | 'mid' | 'far'; cheb: number }> = [];
 
   constructor(terrainMat: THREE.MeshStandardMaterial) {
     this.terrainMat = terrainMat;
     this.group.add(this.terrainGroup);
     this.group.add(this.contentGroup);
     // Synchronously build initial terrain around origin (0, 0) before first frame
-    this.update(0, 0);
+    this.update(0, 0, true);
   }
 
   /** Returns colliders from currently loaded outer-basin chunks near (x, z). */
@@ -256,24 +258,28 @@ export class WorldStreamer {
     return out;
   }
 
-  /** True while chunk files around the player are still downloading. */
+  /** True while terrain tiles are still queued or chunk files are still downloading. */
   public get busy(): boolean {
-    return this.pendingChunks.size > 0;
+    return this.tileQueue.length > 0 || this.pendingChunks.size > 0;
   }
 
-  public update(playerX: number, playerZ: number): void {
+  public update(playerX: number, playerZ: number, buildAllNow = false): void {
     const pcx = Math.floor(playerX / CHUNK_SIZE);
     const pcz = Math.floor(playerZ / CHUNK_SIZE);
-    if (pcx === this.lastPlayerCx && pcz === this.lastPlayerCz) return;
-    this.lastPlayerCx = pcx;
-    this.lastPlayerCz = pcz;
-
-    this.updateTerrainTiles(pcx, pcz);
-    this.updateContentChunks(pcx, pcz);
+    if (pcx !== this.lastPlayerCx || pcz !== this.lastPlayerCz) {
+      this.lastPlayerCx = pcx;
+      this.lastPlayerCz = pcz;
+      this.refreshTerrainQueue(pcx, pcz);
+      this.updateContentChunks(pcx, pcz);
+    }
+    // Tiles are built from the queue on a small per-frame budget, so crossing a chunk
+    // line no longer stalls one frame to rebuild the whole ring at once. The boot-time
+    // call (buildAllNow) still fills everything synchronously before the first frame.
+    this.processTerrainQueue(buildAllNow);
   }
 
-  private updateTerrainTiles(pcx: number, pcz: number): void {
-    const wanted = new Map<string, { cx: number; cz: number; lod: 'high' | 'mid' | 'far' }>();
+  private refreshTerrainQueue(pcx: number, pcz: number): void {
+    const wanted = new Map<string, { cx: number; cz: number; lod: 'high' | 'mid' | 'far'; cheb: number }>();
 
     // Cover up to 5 chunks (~4 km) so the entire Jezioro Żywieckie & opposite shore stay visible
     const TERRAIN_RADIUS = 5;
@@ -284,24 +290,47 @@ export class WorldStreamer {
         if (cx < MIN_CX || cx > MAX_CX || cz < MIN_CZ || cz > MAX_CZ) continue;
         const cheb = Math.max(Math.abs(dx), Math.abs(dz));
         const lod: 'high' | 'mid' | 'far' = cheb <= 1 ? 'high' : cheb === 2 ? 'mid' : 'far';
-        wanted.set(`${cx}_${cz}`, { cx, cz, lod });
+        wanted.set(`${cx}_${cz}`, { cx, cz, lod, cheb });
       }
     }
 
-    // Remove unneeded or wrong-LOD terrain tiles
+    // Drop tiles no longer wanted at all right away. Wrong-LOD tiles keep standing (a
+    // blurry far tile beats a hole) until the queue gets their replacement built.
     for (const [key, tile] of this.terrainTiles.entries()) {
       const target = wanted.get(key);
-      if (!target || target.lod !== tile.lod) {
+      if (!target) {
         this.terrainGroup.remove(tile.mesh);
         tile.mesh.geometry.dispose();
         this.terrainTiles.delete(key);
       }
     }
 
-    // Build missing terrain tiles
+    const lodRank = { high: 0, mid: 1, far: 2 } as const;
+    const queue: Array<{ cx: number; cz: number; lod: 'high' | 'mid' | 'far'; cheb: number }> = [];
     for (const [key, spec] of wanted.entries()) {
-      if (this.terrainTiles.has(key)) continue;
+      const cur = this.terrainTiles.get(key);
+      if (cur && cur.lod === spec.lod) continue;
+      queue.push(spec);
+    }
+    queue.sort((a, b) => a.cheb - b.cheb || lodRank[a.lod] - lodRank[b.lod]);
+    this.tileQueue = queue;
+  }
+
+  private processTerrainQueue(unlimited: boolean): void {
+    if (this.tileQueue.length === 0) return;
+    const start = performance.now();
+    while (this.tileQueue.length > 0) {
+      if (!unlimited && performance.now() - start > 5) break; // 5 ms frame budget for scenery
+      const spec = this.tileQueue.shift()!;
+      const key = `${spec.cx}_${spec.cz}`;
+      const cur = this.terrainTiles.get(key);
+      if (cur && cur.lod === spec.lod) continue; // already served while it waited
       const mesh = this.buildTerrainTileMesh(spec.cx, spec.cz, spec.lod);
+      if (cur) {
+        // Replace the stale-LOD tile only once the new one is in hand — never a gap
+        this.terrainGroup.remove(cur.mesh);
+        cur.mesh.geometry.dispose();
+      }
       this.terrainGroup.add(mesh);
       this.terrainTiles.set(key, { cx: spec.cx, cz: spec.cz, lod: spec.lod, mesh });
     }

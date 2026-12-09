@@ -174,6 +174,9 @@ export class WaterFx {
   }
 
   public update(dt: number, t: number): void {
+    // The instance buffers are re-uploaded only when some live particle actually wrote
+    // into them this frame; with everything dead (dry road) there is nothing to upload.
+    let sprayDirty = false;
     const s = this.spray;
     for (let i = 0; i < MAX_SPRAY; i++) {
       if (this.sAge[i] >= this.sLife[i]) continue;
@@ -181,8 +184,10 @@ export class WaterFx {
       const k = this.sAge[i] / this.sLife[i];
       if (k >= 1) {
         s.setMatrixAt(i, this.hidden);
+        sprayDirty = true;
         continue;
       }
+      sprayDirty = true;
       const o = i * 3;
       this.sv[o + 1] -= 9.8 * dt;
       this.sv[o] *= 1 - 0.8 * dt;
@@ -198,9 +203,12 @@ export class WaterFx {
       const b = (1 - k) * this.light;
       s.setColorAt(i, this.col.setRGB(b, b, b));
     }
-    s.instanceMatrix.needsUpdate = true;
-    if (s.instanceColor) s.instanceColor.needsUpdate = true;
+    if (sprayDirty) {
+      s.instanceMatrix.needsUpdate = true;
+      if (s.instanceColor) s.instanceColor.needsUpdate = true;
+    }
 
+    let foamDirty = false;
     const f = this.foam;
     for (let i = 0; i < MAX_FOAM; i++) {
       if (this.fAge[i] >= this.fLife[i]) continue;
@@ -208,8 +216,10 @@ export class WaterFx {
       const k = this.fAge[i] / this.fLife[i];
       if (k >= 1) {
         f.setMatrixAt(i, this.hidden);
+        foamDirty = true;
         continue;
       }
+      foamDirty = true;
       const o = i * 2;
       this.fv[o] *= 1 - 0.6 * dt;
       this.fv[o + 1] *= 1 - 0.6 * dt;
@@ -228,7 +238,9 @@ export class WaterFx {
       const b = fade * this.fBright[i] * this.light;
       f.setColorAt(i, this.col.setRGB(b, b, b));
     }
-    f.instanceMatrix.needsUpdate = true;
-    if (f.instanceColor) f.instanceColor.needsUpdate = true;
+    if (foamDirty) {
+      f.instanceMatrix.needsUpdate = true;
+      if (f.instanceColor) f.instanceColor.needsUpdate = true;
+    }
   }
 }

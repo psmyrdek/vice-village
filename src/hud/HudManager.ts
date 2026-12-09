@@ -109,6 +109,13 @@ export class HudManager {
   private mapCx = 0;
   private mapCz = 0;
   private mapDirty = false;
+  // Last HUD text values, so the DOM is only touched when something actually changed
+  // (getLocationName in particular walks every road segment in the basin).
+  private lastLocX = Infinity;
+  private lastLocZ = Infinity;
+  private lastLocName = '';
+  private lastClockText = '';
+  private lastSpeedText = '';
   // Offscreen sheet the full map is painted into and then panned from (see drawFullMap)
   private mapSheet = document.createElement('canvas');
   private mapSheetCtx = this.mapSheet.getContext('2d', { alpha: false })!;
@@ -346,16 +353,33 @@ export class HudManager {
     timeOfDayHours: number,
     headlightsOn: boolean
   ): void {
-    this.streetEl.textContent = getLocationName(car.position.x, car.position.z);
+    // getLocationName scans every road segment in the basin, so only ask it again once the
+    // car has actually moved (street names never change inside a metre of travel).
+    const lx = car.position.x;
+    const lz = car.position.z;
+    if (Math.abs(lx - this.lastLocX) + Math.abs(lz - this.lastLocZ) > 1) {
+      this.lastLocX = lx;
+      this.lastLocZ = lz;
+      this.lastLocName = getLocationName(lx, lz);
+    }
+    if (this.streetEl.textContent !== this.lastLocName) this.streetEl.textContent = this.lastLocName;
 
     // Format HH:MM clock
     const hours = Math.floor(timeOfDayHours) % 24;
     const mins = Math.floor((timeOfDayHours - Math.floor(timeOfDayHours)) * 60);
-    this.timeEl.textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    const clockText = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    if (clockText !== this.lastClockText) {
+      this.lastClockText = clockText;
+      this.timeEl.textContent = clockText;
+    }
 
-    // Speed & Gear
-    this.speedEl.textContent = String(car.speedKmh);
-    this.gearEl.textContent = car.gear;
+    // Speed & Gear (DOM writes only when the value really changed)
+    const speedText = String(car.speedKmh);
+    if (speedText !== this.lastSpeedText) {
+      this.lastSpeedText = speedText;
+      this.speedEl.textContent = speedText;
+    }
+    if (this.gearEl.textContent !== car.gear) this.gearEl.textContent = car.gear;
     if (this.vehicleMode === 'car') {
       this.gauge.update(car.speedKmh, car.gear, headlightsOn);
     }

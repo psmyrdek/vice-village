@@ -75,7 +75,7 @@ export interface DebugScene {
   intro?: boolean;
   /** Show the debug read-out (also F3). */
   overlay?: boolean;
-  /** Extra frames to render after the world has finished streaming. Default 20. */
+  /** Extra frames to render after the world has finished streaming. Default 8. */
   settleFrames?: number;
 }
 
@@ -209,7 +209,7 @@ export function installDebugApi(host: DebugHost) {
   };
 
   /** Waits for the streamed world around the player, then renders `settleFrames` more. */
-  const settle = async (settleFrames = 20, timeoutMs = 30000): Promise<void> => {
+  const settle = async (settleFrames = 8, timeoutMs = 30000): Promise<void> => {
     const deadline = performance.now() + timeoutMs;
     await frames(2); // the streamer notices a new position on the next world update
     while (host.isStreaming() && performance.now() < deadline) await frames(1);
