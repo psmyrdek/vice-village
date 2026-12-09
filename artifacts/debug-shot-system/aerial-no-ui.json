@@ -64,12 +64,12 @@
       1
     ],
     "render": {
-      "fps": 9.9,
-      "frame": 38,
-      "calls": 4401,
-      "triangles": 8293453,
-      "geometries": 2639,
-      "textures": 194
+      "fps": 17.9,
+      "frame": 39,
+      "calls": 1970,
+      "triangles": 3913814,
+      "geometries": 1077,
+      "textures": 180
     }
   }
 }
