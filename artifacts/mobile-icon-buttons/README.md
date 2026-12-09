@@ -8,3 +8,4 @@ Phone captures (`npm run shot -- <dir>/ --scenes artifacts/mobile-icon-buttons/s
   the "Zsiądź" prompt no longer overlaps the weight-shift keys
 - `before/foot.png` / `after/foot.png` — "BIEG" → bolt
 - `after/mtb-landscape.png` — 844×390 landscape on the MTB
+- `after/car-moving.png` — driving at speed: the "Wysiądź" button is hidden; it returns once the car stands still (compare `after/car.png`)
