@@ -23,6 +23,10 @@ import {
 } from '../world/mapData';
 
 // Minimap geometry, in CSS pixels
+/** Touch rev bar: segments (matches --segments in mobile.css) and the bikes' full-bar speed. */
+const REV_STEPS = 32;
+const ROAD_BIKE_BAR_KMH = 40; // a flat-out sprint (~34 km/h) sits in the red, a descent fills it
+const MTB_BAR_KMH = 30; // sprint ~25 km/h
 const RADAR_SIZE = 210;
 const RADAR_SCALE = 0.26; // world metres -> minimap pixels
 const RADAR_VIEW_RADIUS = Math.ceil((RADAR_SIZE / 2) * Math.SQRT2); // the view rotates
@@ -132,6 +136,8 @@ export class HudManager {
   private outerBuildings: Array<[number, number, number, number, number]> = [];
   private gauge = new SkylineGauge(document.getElementById('hud-gauge') as HTMLCanvasElement);
   private speedPanelEl = document.querySelector('.hud-bottom-right')!;
+  private revEl = document.getElementById('hud-rev')!;
+  private lastRevStep = -1;
   private toastTimer: number | null = null;
   private radioStatus: RadioStatus | null = null;
   private radioBulletin: string | null = null;
@@ -222,6 +228,27 @@ export class HudManager {
     this.vehicleNameEl.style.color = color;
     this.plateEl.textContent = plate;
     this.plateEl.hidden = plate === '';
+  }
+
+  /**
+   * Touch HUD rev bar: engine revs for the car and the boat (both report rpm), share of top
+   * speed for the bikes, which have no engine. Nothing on foot (the bar is hidden there).
+   * Written in whole segments and only when the count changes: it steps like a row of LEDs
+   * and costs one style write per step, not one per frame.
+   */
+  private updateRevBar(car: CarState): void {
+    if (!document.documentElement.classList.contains('touch-ui')) return;
+    const mode = this.vehicleMode;
+    const share =
+      mode === 'car' ? (car.rpm ?? 0) / 8000
+      : mode === 'boat' ? (car.rpm ?? 0) / 6700
+      : mode === 'roadbike' ? Math.abs(car.speedKmh) / ROAD_BIKE_BAR_KMH
+      : mode === 'mtb' ? Math.abs(car.speedKmh) / MTB_BAR_KMH
+      : 0;
+    const step = Math.round(Math.min(1, Math.max(0, share)) * REV_STEPS);
+    if (step === this.lastRevStep) return;
+    this.lastRevStep = step;
+    this.revEl.style.setProperty('--rev', `${(step / REV_STEPS) * 100}%`);
   }
 
   /** Hides the speed panel while the in-car camera shows the real dashboard gauges. */
@@ -383,6 +410,7 @@ export class HudManager {
     if (this.vehicleMode === 'car') {
       this.gauge.update(car.speedKmh, car.gear, headlightsOn);
     }
+    this.updateRevBar(car);
 
     // Drift indicator
     this.driftEl.classList.toggle('hidden', !car.isDrifting);
