@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 
 /** Driver seat side: -1 = left-hand drive (European spec), +1 = right-hand drive. */
 const DRIVER_SIDE = -1;
@@ -38,7 +39,7 @@ export class SkylineInterior {
 
   // Working mirrors: one wide rear-facing render shared by the centre and both door mirrors,
   // each glass showing its own horizontally flipped slice of it.
-  private readonly mirrorTarget = new THREE.WebGLRenderTarget(1024, 256, {
+  private readonly mirrorTarget = new THREE.WebGLRenderTarget(QUALITY.mirrorSize[0], QUALITY.mirrorSize[1], {
     type: THREE.HalfFloatType,
   });
   private readonly mirrorCamera = new THREE.PerspectiveCamera(28, 4, 0.4, 900);

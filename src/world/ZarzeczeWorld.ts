@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 import {
   BASIN_RIVERS,
   ColliderBox,
@@ -43,6 +44,9 @@ interface Sailboat {
   phase: number;
 }
 
+/** Street-lamp PointLights kept on the mobile tier (the desktop tier lights all ten lamps). */
+const MOBILE_LAMP_LIGHTS = 4;
+
 export class ZarzeczeWorld {
   // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
   private static readonly SKY_DAY = new THREE.Color(0x7cc4f5);
@@ -73,6 +77,10 @@ export class ZarzeczeWorld {
   private readonly shadowRight = new THREE.Vector3();
   private readonly shadowUp = new THREE.Vector3();
   private readonly shadowTarget = new THREE.Vector3();
+  private farShadowFrame = 0;
+  /** Where the lit street lamps stand. The mobile tier moves a few lights between them. */
+  private readonly lampLightSpots: THREE.Vector3[] = [];
+  private readonly lampSpotOrder: number[] = [];
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: BeskidySkylineResult;
   private streamer!: WorldStreamer;
@@ -154,8 +162,8 @@ export class ZarzeczeWorld {
     this.sunLight = new THREE.DirectionalLight(0xfff6e0, 1.25);
     this.sunLight.position.set(120, 160, 80);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.mapSize.width = QUALITY.nearShadowMapSize;
+    this.sunLight.shadow.mapSize.height = QUALITY.nearShadowMapSize;
     this.sunLight.shadow.camera.near = 40;
     this.sunLight.shadow.camera.far = 420;
     const nearD = 46;
@@ -172,8 +180,11 @@ export class ZarzeczeWorld {
     this.farShadowLight = new THREE.DirectionalLight(0xfff6e0, 0.45);
     this.farShadowLight.position.set(120, 160, 80);
     this.farShadowLight.castShadow = true;
-    this.farShadowLight.shadow.mapSize.width = 2048;
-    this.farShadowLight.shadow.mapSize.height = 2048;
+    this.farShadowLight.shadow.mapSize.width = QUALITY.farShadowMapSize;
+    this.farShadowLight.shadow.mapSize.height = QUALITY.farShadowMapSize;
+    // Redrawn every n-th frame on the mobile tier (see update()); three keeps the map and
+    // its matrix from the last redraw, so the shadows stay where they were drawn.
+    this.farShadowLight.shadow.autoUpdate = QUALITY.farShadowInterval <= 1;
     this.farShadowLight.shadow.camera.near = 20;
     this.farShadowLight.shadow.camera.far = 520;
     const farD = 185;
@@ -467,7 +478,7 @@ export class ZarzeczeWorld {
             z: pz,
             nx,
             nz,
-            light: lampCounter % 3 === 0 && this.streetPointLights.length < 10,
+            light: lampCounter % 3 === 0,
           });
           lampCounter++;
         }
@@ -499,8 +510,13 @@ export class ZarzeczeWorld {
       bulbMesh.setMatrixAt(li, lampM);
 
       if (lc.light) {
+        const spot = new THREE.Vector3(lc.x - lc.nx * 0.6, baseY + 6.2, lc.z - lc.nz * 0.6);
+        this.lampLightSpots.push(spot);
+        // Every light in the scene is evaluated for every lit pixel. The mobile tier keeps
+        // MOBILE_LAMP_LIGHTS of them and moves those to the lamps nearest the player.
+        if (QUALITY.name === 'mobile' && this.streetPointLights.length >= MOBILE_LAMP_LIGHTS) continue;
         const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
-        pl.position.set(lc.x - lc.nx * 0.6, baseY + 6.2, lc.z - lc.nz * 0.6);
+        pl.position.copy(spot);
         this.group.add(pl);
         this.streetPointLights.push(pl);
       }
@@ -813,8 +829,16 @@ export class ZarzeczeWorld {
       light.target.position.copy(this.shadowTarget);
       light.position.copy(this.shadowTarget).addScaledVector(this.shadowDir, sunDist);
     };
-    snapCascade(this.sunLight, 46, 2048);
-    snapCascade(this.farShadowLight, 185, 2048);
+    snapCascade(this.sunLight, 46, QUALITY.nearShadowMapSize);
+    // The far cascade covers 370 m of trees, houses and traffic: on the mobile tier it is
+    // redrawn every few frames only. The light moves with its map (never between redraws),
+    // so the shadow matrix and the map always belong together.
+    if (QUALITY.farShadowInterval <= 1) {
+      snapCascade(this.farShadowLight, 185, QUALITY.farShadowMapSize);
+    } else if (this.farShadowFrame++ % QUALITY.farShadowInterval === 0) {
+      snapCascade(this.farShadowLight, 185, QUALITY.farShadowMapSize);
+      this.farShadowLight.shadow.needsUpdate = true;
+    }
 
     this.sunDisc.position.set(
       carPos.x + sunX * 420,
@@ -862,9 +886,24 @@ export class ZarzeczeWorld {
     // all-lamps-on and all-lamps-off shader variants are compiled at boot (prewarm in
     // main.ts), so dusk flips `.visible` without a recompile hitch.
     const lampsOn = nightGlow > 0.001;
-    for (const pl of this.streetPointLights) {
+    const pooled = this.streetPointLights.length < this.lampLightSpots.length;
+    if (pooled && lampsOn) {
+      // Nearest lit lamps first. A lamp's light reaches 36 m, so one that is handed over
+      // far from the player (dimmed to nothing by then) changes no visible pixel.
+      const spots = this.lampLightSpots;
+      const order = this.lampSpotOrder;
+      if (order.length !== spots.length) for (let i = 0; i < spots.length; i++) order[i] = i;
+      order.sort((a, b) => spots[a].distanceToSquared(carPos) - spots[b].distanceToSquared(carPos));
+    }
+    for (let i = 0; i < this.streetPointLights.length; i++) {
+      const pl = this.streetPointLights[i];
       pl.visible = lampsOn;
       pl.intensity = nightGlow * 32;
+      if (pooled && lampsOn) {
+        const spot = this.lampLightSpots[this.lampSpotOrder[i]];
+        pl.position.copy(spot);
+        pl.intensity *= 1 - THREE.MathUtils.smoothstep(spot.distanceTo(carPos), 85, 125);
+      }
     }
   }
 

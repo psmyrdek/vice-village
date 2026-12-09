@@ -31,6 +31,8 @@ Scene (all optional; what is not given stays as the game has it):
   --overlay             show the debug read-out (position, surface, fps, draw calls)
   --intro               keep the opening at the level crossing (a scene skips it by default)
   --settle <frames>     frames rendered after streaming finished (default 8)
+  --pixel-ratio <n|auto> canvas pixel ratio held for the capture (default: the quality tier's
+                        maximum); auto lets the mobile tier's frame-rate governor move it
 
 Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
@@ -40,6 +42,8 @@ Capture:
   --viewport WxH        default 1440x810
   --dpr <n>             device pixel ratio, default 1
   --mobile              phone: 390x844, DPR 2, touch (combine with --viewport 844x390 for landscape)
+  --tier <t>            force the render quality tier: mobile | desktop (default: what the
+                        emulated device gets, so --mobile renders the mobile tier)
   --eval <js>           expression run in the page after the scene; result goes into the state output
   --wait <ms>           extra wait before the capture (animations, toasts)
   --state               also write the state as <out>.json (always printed)
@@ -47,6 +51,12 @@ Capture:
                         the quick way to a "before" frame, with no checkout and no build
   --url <url>           use a server that already runs instead of starting one
   --swiftshader         software WebGL instead of the GPU
+  --profile <ms>        after the scene, record a JS CPU profile for <ms> and print where the
+                        frame's JavaScript time goes (top functions by self time); with an
+                        output path the profile is saved next to it as .cpuprofile
+  --cpu <n>             slow the CPU down n times (a phone is roughly 3-4x slower than a desktop)
+  --uncapped            no vsync and no frame-rate limit: fps in the state then shows what a
+                        frame really costs on this machine (compare two runs, same viewport)
 `;
 
 function parseArgs(argv) {
@@ -71,6 +81,7 @@ function parseArgs(argv) {
     else if (a === '--overlay') opts.scene.overlay = true;
     else if (a === '--intro') opts.scene.intro = true;
     else if (a === '--settle') opts.scene.settleFrames = Number(next());
+    else if (a === '--pixel-ratio') { const v = next(); opts.scene.pixelRatio = v === 'auto' ? null : Number(v); }
     else if (a === '--scenes') opts.scenes = next();
     else if (a === '--viewport') opts.viewport = next();
     else if (a === '--dpr') opts.dpr = Number(next());
@@ -81,6 +92,10 @@ function parseArgs(argv) {
     else if (a === '--url') opts.url = next();
     else if (a === '--live') opts.url = LIVE_URL;
     else if (a === '--swiftshader') opts.swiftshader = true;
+    else if (a === '--profile') opts.profile = Number(next());
+    else if (a === '--cpu') opts.cpu = Number(next());
+    else if (a === '--uncapped') opts.uncapped = true;
+    else if (a === '--tier') opts.tier = next();
     else if (a.startsWith('--')) throw new Error(`Unknown option ${a} (see --help)`);
     else if (opts.out === undefined) opts.out = a;
     else throw new Error(`Unexpected argument ${a}`);
@@ -117,10 +132,31 @@ function findChrome() {
 function sceneQuery(scene) {
   const q = [];
   for (const [key, value] of Object.entries(scene)) {
+    if (key === 'pixelRatio' && value === null) { q.push('pixelRatio=auto'); continue; }
     if (key === 'name' || key === 'settleFrames' || value === null) continue;
     q.push(`${key}=${Array.isArray(value) ? value.join(',') : value === true ? 1 : value === false ? 0 : value}`);
   }
   return q.length ? `?${q.join('&')}` : '';
+}
+
+/** Top functions of a CDP CPU profile by self time, as "ms  share  function (file:line)". */
+function summariseProfile(profile, top = 30) {
+  const self = new Map();
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  let total = 0;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const node = byId.get(profile.samples[i]);
+    const dt = (profile.timeDeltas[i] ?? 0) / 1000;
+    const f = node.callFrame;
+    if (f.functionName === '(idle)' || f.functionName === '(program)') continue;
+    const key = `${f.functionName || '(anonymous)'} (${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1})`;
+    self.set(key, (self.get(key) ?? 0) + dt);
+    total += dt;
+  }
+  return [...self.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, top)
+    .map(([key, ms]) => `${ms.toFixed(0).padStart(6)} ms ${((ms / total) * 100).toFixed(1).padStart(5)}%  ${key}`);
 }
 
 async function main() {
@@ -173,6 +209,7 @@ async function main() {
         '--ignore-gpu-blocklist',
         '--enable-webgl',
         ...(opts.swiftshader ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=default']),
+        ...(opts.uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
         `--window-size=${width},${height}`,
       ],
     });
@@ -183,6 +220,9 @@ async function main() {
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
       );
     }
+
+    const cdp = opts.cpu || opts.profile ? await page.createCDPSession() : null;
+    if (opts.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.cpu });
 
     const problems = [];
     page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
@@ -196,6 +236,7 @@ async function main() {
 
     const pageUrl = new URL(url);
     pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
+    if (opts.tier) pageUrl.searchParams.set('tier', opts.tier);
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     // Ready, failed, or the game finished loading without a debug API (a build from before it existed)
     const boot = await page.waitForFunction(
@@ -212,7 +253,25 @@ async function main() {
       const state = await page.evaluate((s) => window.__vv.apply(s), sceneArgs);
       const result = { name: name ?? null, state };
       if (opts.eval) result.eval = await page.evaluate(opts.eval);
-      if (opts.wait) await new Promise((r) => setTimeout(r, opts.wait));
+      if (opts.profile) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+        await cdp.send('Profiler.start');
+        await new Promise((r) => setTimeout(r, opts.profile));
+        const { profile } = await cdp.send('Profiler.stop');
+        result.profile = summariseProfile(profile);
+        result.state = await page.evaluate(() => window.__vv.state());
+        if (opts.out) {
+          const file = resolve(outPath(scene)).replace(/\.png$/i, '') + '.cpuprofile';
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, JSON.stringify(profile));
+        }
+      }
+      if (opts.wait) {
+        await new Promise((r) => setTimeout(r, opts.wait));
+        // fps and frame time of the steady state, not of the frames that streamed the scene in
+        result.state = await page.evaluate(() => window.__vv.state());
+      }
       if (opts.out) {
         const file = resolve(outPath(scene));
         mkdirSync(dirname(file), { recursive: true });

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
+import { TRAFFIC_LOD_NAME, buildTrafficLod, trafficLodReady } from './TrafficLod';
 import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -190,6 +192,11 @@ interface TrafficCar {
   sideOffset: number;
   /** Rate of change of `sideOffset` (m/s). */
   sideVel: number;
+  /** The loaded model's full-detail parts and its decimated stand-in (see updateDetail). */
+  fullMeshes: THREE.Object3D[];
+  lodMesh: THREE.Object3D | null;
+  /** 0 full, 1 decimated, 2 decimated without shadow, 3 not drawn; -1 = not decided yet. */
+  lodLevel: number;
 }
 
 /**
@@ -878,6 +885,9 @@ export class TrafficSystem {
       flashLeft: 0,
       sideOffset: 0,
       sideVel: 0,
+      fullMeshes: [],
+      lodMesh: null,
+      lodLevel: -1,
       hornPitch: 0.86 + Math.random() * 0.3,
     };
   }
@@ -893,15 +903,22 @@ export class TrafficSystem {
       loader.load(
         assetUrl(entry.url),
         (gltf) => {
-          const template = this.prepareTemplate(gltf.scene, entry);
-          this.templates.set(entry.id, template);
-
-          // Populate all traffic cars using this model
-          for (const car of this.cars) {
-            if (car.catalogEntry.id === entry.id) {
-              this.attachModelInstance(car, template);
+          // The distant mesh is cut from the loaded one, which needs the simplifier's wasm
+          void trafficLodReady.then((canSimplify) => {
+            const template = this.prepareTemplate(gltf.scene, entry);
+            if (canSimplify) {
+              const lod = buildTrafficLod(template.scene);
+              if (lod) template.scene.add(lod);
             }
-          }
+            this.templates.set(entry.id, template);
+
+            // Populate all traffic cars using this model
+            for (const car of this.cars) {
+              if (car.catalogEntry.id === entry.id) {
+                this.attachModelInstance(car, template);
+              }
+            }
+          });
         },
         undefined,
         (err) => {
@@ -1138,7 +1155,37 @@ export class TrafficSystem {
       obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
     });
 
+    // Full and distant version sit side by side; update() shows one of them
+    car.lodMesh = clone.getObjectByName(TRAFFIC_LOD_NAME) ?? null;
+    car.fullMeshes = clone.children.filter((c) => c !== car.lodMesh);
+    car.lodLevel = -1;
     car.modelHolder.add(clone);
+  }
+
+  /**
+   * Draws each car with as much as can be seen of it from `viewPos`: the full mesh close
+   * up, the decimated one farther out, no cast shadow beyond the shadow cascades' reach,
+   * and nothing at all once the fog has swallowed it (`cullDistance`). Only what is drawn
+   * changes: a car out of sight keeps driving, colliding and honking exactly as before.
+   */
+  private updateDetail(car: TrafficCar, viewPos: THREE.Vector3, cullDistance: number): void {
+    const dist = Math.hypot(car.x - viewPos.x, car.z - viewPos.z);
+    // A little slack around the level the car is in, so it does not flicker on a boundary
+    const slack = (level: number): number => (car.lodLevel >= level ? -3 : 3);
+    const level =
+      dist > cullDistance + slack(3) ? 3
+      : dist > QUALITY.trafficShadowDistance + slack(2) ? 2
+      : dist > QUALITY.trafficLodDistance + slack(1) && car.lodMesh ? 1
+      : 0;
+    if (level === car.lodLevel) return;
+    car.lodLevel = level;
+    car.root.visible = level < 3;
+    const useLod = level >= 1 && !!car.lodMesh;
+    for (const part of car.fullMeshes) part.visible = !useLod;
+    if (car.lodMesh) {
+      car.lodMesh.visible = useLod;
+      for (const mesh of car.lodMesh.children) mesh.castShadow = level < 2;
+    }
   }
 
   /**
@@ -1152,7 +1199,9 @@ export class TrafficSystem {
     playerPos: THREE.Vector3,
     isNight: boolean,
     parked: readonly THREE.Vector3[] = [],
-    gates: ReadonlyArray<{ x: number; z: number; half: number }> = []
+    gates: ReadonlyArray<{ x: number; z: number; half: number }> = [],
+    viewPos: THREE.Vector3 = playerPos,
+    cullDistance = Infinity
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
@@ -1351,7 +1400,8 @@ export class TrafficSystem {
       const glowOn = isNight || flashing;
       glowMat.opacity = flashing ? (isNight ? 1.0 : 0.55) : isNight ? GLOW_OPACITY : 0.0;
       car.nightGlowMesh.visible = glowOn;
-      if (glowOn) this.fitGlowToGround(car);
+      this.updateDetail(car, viewPos, cullDistance);
+      if (glowOn && car.root.visible) this.fitGlowToGround(car);
     }
   }
 

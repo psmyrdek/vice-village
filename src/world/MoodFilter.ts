@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { QUALITY } from '../quality';
 
 /** The weather values the grade reacts to (WeatherSystem satisfies this). */
 export interface MoodInputs {
@@ -202,18 +203,18 @@ export class MoodFilter {
     // Multisampled HDR target keeps the renderer's antialiasing through the composer
     const target = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: QUALITY.msaaSamples,
     });
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
     // Selective HDR bloom: high threshold keeps daylight walls/sky clean while emissive
     // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow.
-    // It runs at half internal resolution: bloom is a wide multi-mip blur whose very
-    // first mip is already half size, and the composite samples it bilinearly anyway,
-    // so the extra detail would be lost in the glow — at half res that whole chain
-    // costs a quarter of the fill rate.
+    // It runs at half internal resolution (a quarter on the mobile tier): bloom is a wide
+    // multi-mip blur whose very first mip is already half size, and the composite samples
+    // it bilinearly anyway, so the extra detail would be lost in the glow — at half res
+    // that whole chain costs a quarter of the fill rate.
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(4, Math.round(size.x / 2)), Math.max(4, Math.round(size.y / 2))),
+      new THREE.Vector2(Math.max(4, Math.round(size.x * QUALITY.bloomScale)), Math.max(4, Math.round(size.y * QUALITY.bloomScale))),
       0.16, 0.55, 1.12
     );
     this.composer.addPass(this.bloomPass);
@@ -226,10 +227,10 @@ export class MoodFilter {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
     // composer.setSize just pushed the full effective size into every pass; keep the
-    // bloom chain at half of it (see constructor comment).
+    // bloom chain at its own fraction of it (see constructor comment).
     this.bloomPass.setSize(
-      Math.max(4, Math.round(width * pixelRatio / 2)),
-      Math.max(4, Math.round(height * pixelRatio / 2))
+      Math.max(4, Math.round(width * pixelRatio * QUALITY.bloomScale)),
+      Math.max(4, Math.round(height * pixelRatio * QUALITY.bloomScale))
     );
   }
 
