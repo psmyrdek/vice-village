@@ -14,6 +14,8 @@ export async function loadWorld(overrides={}) {
     export * from './TreeBuilder';
     export * from './WorldStreamer';
     export * from './CollisionGeometry';
+    export { CollisionDebug } from './CollisionDebug';
+    export { sceneryBlockedAhead } from './TrafficSystem';
     export { buildRoadSurface } from './RoadBuilder';
     export * from './BuildingRoadClearance';
     export * from '../vehicle/CarPhysics';

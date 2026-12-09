@@ -1,5 +1,5 @@
 {
-  "scope": "Procedural house walls/foundations: core and all content chunk files. Landmarks covered by plaza regression; other props are not certified.",
+  "scope": "Procedural house walls/foundations: core and all content chunk files, plus house-collider pairs and relocated positions. Tree trunk colliders are certified by check-tree-colliders.mjs; landmarks by the plaza regression. Imported props, bridge barriers, trains and water obstacles are not certified.",
   "asphaltTriangles": 460571,
   "chunks": 67,
   "buildings": 6234,
@@ -30,8 +30,22 @@
   "moverClearanceChecks": 53776,
   "relocatedHouses": 0,
   "maxRelocationM": 0,
+  "houseHouseOverlaps": 964,
+  "relocationCreatedOverlaps": 0,
   "certain": 30948,
-  "review": 16,
+  "review": 980,
+  "categories": {
+    "collider-outside-solid": 5921,
+    "solid-outside-collider": 24936,
+    "house-house-overlap": 964,
+    "rendered-asphalt-overlap": 41,
+    "solid-on-carriageway": 50,
+    "mover-clearance:car": 7,
+    "mover-clearance:mtb": 3,
+    "mover-clearance:road-bike": 3,
+    "mover-clearance:walker": 2,
+    "road-height-separation": 1
+  },
   "reports": [
     {
       "id": "house:-141.5,-7498.3",
@@ -113,16 +127,5 @@
       "metres": 0.3392,
       "severity": "certain"
     }
-  ],
-  "categories": {
-    "collider-outside-solid": 5921,
-    "solid-outside-collider": 24936,
-    "rendered-asphalt-overlap": 41,
-    "solid-on-carriageway": 50,
-    "mover-clearance:car": 7,
-    "mover-clearance:mtb": 3,
-    "mover-clearance:road-bike": 3,
-    "mover-clearance:walker": 2,
-    "road-height-separation": 1
-  }
+  ]
 }

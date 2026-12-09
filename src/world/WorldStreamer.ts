@@ -446,6 +446,23 @@ export class WorldStreamer {
     const group = new THREE.Group();
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
+    // Construction can fail on malformed chunk data. The half-built group was never
+    // mounted, so release the graphics resources it already owns before rethrowing.
+    try {
+      return this.assembleChunkScene(group, colliders, roadSegs, key, data);
+    } catch (err) {
+      disposeGroup(group);
+      throw err;
+    }
+  }
+
+  private assembleChunkScene(
+    group: THREE.Group,
+    colliders: ColliderBox[],
+    roadSegs: RoadSegment[],
+    key: string,
+    data: ChunkJson
+  ): LoadedChunk {
 
     // 1. Draped roads + center stripes
     for (const r of data.roads) {
@@ -588,6 +605,27 @@ export class WorldStreamer {
       trunkInst.instanceMatrix.needsUpdate = true;
       crownInst.instanceMatrix.needsUpdate = true;
       group.add(trunkInst, crownInst);
+
+      // Trunk colliders fitted to the actual pentagonal prism at mover heights, so nobody
+      // drives through a visible trunk; the crown stays soft because branches give way.
+      const trunkPos = trunkGeo.attributes.position;
+      for (const t of trees) {
+        let reach = 0;
+        for (let h = -0.25; h <= 1.9 + 1e-9; h += 0.05) {
+          const localY = h / t.s - 1.1; // trunk centre sits 1.1*s above ground
+          if (localY < -1.25) continue; // below the trunk; the ground blocks there
+          for (let i = 0; i < trunkPos.count; i++) {
+            if (trunkPos.getY(i) > localY + 1e-9) continue;
+            const rr = Math.hypot(trunkPos.getX(i), trunkPos.getZ(i)) * t.s;
+            if (rr > reach) reach = rr;
+          }
+        }
+        colliders.push({
+          minX: t.x - reach, maxX: t.x + reach, minZ: t.z - reach, maxZ: t.z + reach,
+          minY: t.y - 0.15 * t.s, maxY: t.y + 2.35 * t.s,
+          label: 'Drzewo', sourceId: `tree:${t.x},${t.z}`, circle: reach,
+        });
+      }
     }
 
     return { key, cx: data.cx, cz: data.cz, group, colliders, roads: roadSegs };

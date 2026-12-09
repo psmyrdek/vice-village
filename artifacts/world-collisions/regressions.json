@@ -1,6 +1,22 @@
 {
   "physicsPassages": 24,
   "enclosingBoxMutationsDetected": 16,
+  "trunkPhysics": {
+    "species": "oak",
+    "variant": 0,
+    "reach": 0.678474109482914,
+    "cases": 4
+  },
+  "npcProbeCases": [
+    "wall in lane ahead stops the NPC",
+    "beyond braking reach does not",
+    "beside the lane does not",
+    "thin wall cannot hide between steps",
+    "height-separated wall does not",
+    "curved path ignores straight-ahead ghost",
+    "curved path sees the wall around the bend"
+  ],
+  "overlay": "hits/order/5Hz gate/12-gon/128-cap/visibility/dispose verified",
   "dt": 0.008333333333333333,
   "modes": [
     "car",

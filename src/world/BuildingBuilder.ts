@@ -1,4 +1,4 @@
-import { buildingRoads, clearHouseRoads } from './BuildingRoadClearance';
+import { buildingRoads, clearHouseRoads, roadsClear } from './BuildingRoadClearance';
 import { rotatedBox } from './CollisionGeometry';
 import * as THREE from 'three';
 import {
@@ -1262,8 +1262,25 @@ function placeHouses(
     }
 
     const sourceId = `house:${input.x},${input.z}`;
-    const site = clearHouseRoads(b.x, b.z, w, d, rot, buildingRoads(b.x, b.z, roads));
-    b = { ...b, ...site };
+    const roadList = buildingRoads(b.x, b.z, roads);
+    const site = clearHouseRoads(b.x, b.z, w, d, rot, roadList);
+    let finalSite: { x: number; z: number } | null = site;
+    if (isPointInLake(site.x, site.z)) {
+      // A relocation must never drop a house into the lake. Walk back toward the
+      // input spot to the furthest position that is both dry and road-clear.
+      finalSite = null;
+      for (let t = 0.9; t >= 0; t -= 0.05) {
+        const x = input.x + (site.x - input.x) * t;
+        const z = input.z + (site.z - input.z) * t;
+        if (!isPointInLake(x, z) && roadsClear(x, z, w, d, rot, roadList)) {
+          finalSite = { x, z };
+          break;
+        }
+      }
+      // No dry road-clear position on the line: keep the original rejection policy.
+      if (!finalSite) continue;
+    }
+    b = { ...b, ...finalSite };
 
     const r1 = hashCoords(b.x, b.z, 11);
     const r2 = hashCoords(b.x, b.z, 23);

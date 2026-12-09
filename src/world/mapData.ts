@@ -94,6 +94,8 @@ export interface ColliderBox {
   minY?: number;
   maxY?: number;
   oriented?: { x: number; z: number; halfW: number; halfD: number; cos: number; sin: number };
+  /** Round solid (tree trunk): exact circle-circle contact instead of a box with corners. */
+  circle?: number;
 }
 
 export interface Landmark {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { ColliderBox } from './mapData';
 
 /**
  * Low-poly tree species of the Żywiec Basin. Each species is a couple of pre-merged
@@ -362,6 +363,152 @@ export function buildTreeParts(species: TreeSpecies, variant: number): THREE.Buf
 
 export const TREE_VARIANTS = Object.fromEntries(Object.entries(SPECIES).map(([name, def]) => [name, def.variants])) as Record<TreeSpecies, number>;
 
+// ---------------------------------------------------------------------------
+// Collision match: round trunk colliders sized from the actual stem geometry
+// ---------------------------------------------------------------------------
+
+/** The lowest solid trunk layer every mover probes: contact spheres sweep roughly
+ * this far above the tree's ground point (car centre y+0.7±0.92, bike ±0.65, walker ±0.32). */
+export const MOVER_BAND_M = [-0.25, 1.9] as const;
+
+export interface TreeInstanceParams {
+  variant: number;
+  size: number;
+  stretch: number;
+  tiltX: number;
+  tiltZ: number;
+  yaw: number;
+}
+
+/** Deterministic per-instance transform. One source for the mesh matrix and the collider. */
+export function treeInstanceParams(x: number, z: number, species: TreeSpecies): TreeInstanceParams {
+  const def = SPECIES[species];
+  const variant = Math.floor(hash(x, z, 21) * def.variants) % def.variants;
+  const r1 = hash(x, z, 31);
+  const r2 = hash(x, z, 32);
+  const r3 = hash(x, z, 33);
+  return {
+    variant,
+    size: THREE.MathUtils.lerp(def.size[0], def.size[1], r1),
+    stretch: THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], r2),
+    tiltX: (r2 - 0.5) * 0.09,
+    tiltZ: (r1 - 0.5) * 0.09,
+    yaw: r3 * Math.PI * 2,
+  };
+}
+
+interface StemSpec {
+  height: number;
+  lean: number;
+  /** [x, y, z] triples of the actual trunk triangles (with baked lean). */
+  verts: Float32Array;
+  /** Horizontal silhouette rings (y, centre, circumradius, vertex angles) of the actual trunk. */
+  rings: Array<{ y: number; cx: number; cz: number; r: number; angles: number[] }>;
+}
+
+const stemSpecCache = new Map<string, StemSpec>();
+
+/** The actual stem triangles of a species variant, built once per variant (15 total). */
+export function stemSpec(species: TreeSpecies, variant: number): StemSpec {
+  const key = `${species}:${variant}`;
+  let spec = stemSpecCache.get(key);
+  if (!spec) {
+    const parts = SPECIES[species].build(variant * 17 + 3);
+    const stem = parts[0];
+    const { height, lean } = stem.userData.stem as { height: number; lean: number };
+    const verts = Float32Array.from(stem.attributes.position.array);
+    // Group the real triangles' vertices into height rings (baked lean shifts centres).
+    const byY = new Map<number, Array<{ x: number; z: number }>>();
+    for (let i = 0; i < verts.length; i += 3) {
+      const y = Math.round(verts[i + 1] * 1e4) / 1e4;
+      let pts = byY.get(y);
+      if (!pts) byY.set(y, pts = []);
+      const x = verts[i], z = verts[i + 2];
+      if (!pts.some((p) => Math.abs(p.x - x) < 1e-5 && Math.abs(p.z - z) < 1e-5)) pts.push({ x, z });
+    }
+    const rings = [...byY.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([y, pts]) => {
+        const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+        const cz = pts.reduce((s, p) => s + p.z, 0) / pts.length;
+        const r = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
+        const angles = pts.map((p) => Math.atan2(p.z - cz, p.x - cx));
+        return { y, cx, cz, r, angles };
+      });
+    spec = { height, lean, verts, rings };
+    parts.forEach((part) => part.dispose());
+    stemSpecCache.set(key, spec);
+  }
+  return spec;
+}
+
+/** Horizontal half-extent of the actual trunk cross-section polygon at a local height,
+ * interpolated between the real rings. `out` receives the polygon vertex angles. */
+function stemSectionAt(stem: StemSpec, localY: number, out: { cx: number; cz: number; r: number; angles: number[] }): boolean {
+  const rings = stem.rings;
+  if (!rings.length || localY < rings[0].y) return false;
+  for (let i = rings.length - 1; i >= 0; i--) {
+    if (localY >= rings[i].y) {
+      const a = rings[i];
+      if (i === rings.length - 1) {
+        out.cx = a.cx; out.cz = a.cz; out.r = a.r; out.angles = a.angles;
+        return true;
+      }
+      const b = rings[i + 1];
+      const f = (localY - a.y) / (b.y - a.y);
+      out.cx = a.cx + (b.cx - a.cx) * f;
+      out.cz = a.cz + (b.cz - a.cz) * f;
+      out.r = a.r + (b.r - a.r) * f;
+      out.angles = a.angles;
+      return true;
+    }
+  }
+  return false;
+}
+
+const reachScratch = { cx: 0, cz: 0, r: 0, angles: [] as number[] };
+const reachVec = new THREE.Vector3();
+
+/** Widest horizontal extent of the actual trunk solid within the mover height band:
+ * the cross-section polygon at each band height, scaled and rotated exactly like the
+ * rendered instance (taper, baked lean, instance end-tilt and yaw all included). */
+export function trunkReach(x: number, z: number, species: TreeSpecies, p: TreeInstanceParams): number {
+  const stem = stemSpec(species, p.variant);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.tiltX, p.yaw, p.tiltZ));
+  const sy = p.size * p.stretch;
+  let reach = 0;
+  for (let h = MOVER_BAND_M[0]; h <= MOVER_BAND_M[1] + 1e-9; h += 0.05) {
+    const localY = h / sy;
+    if (localY < -0.3) continue; // below the sunk trunk base; the ground blocks there
+    if (!stemSectionAt(stem, localY, reachScratch)) continue;
+    const { cx, cz, r, angles } = reachScratch;
+    for (const a of angles) {
+      reachVec.set((cx + r * Math.cos(a)) * p.size, localY * sy, (cz + r * Math.sin(a)) * p.size).applyQuaternion(q);
+      reach = Math.max(reach, Math.hypot(reachVec.x, reachVec.z));
+    }
+  }
+  return reach;
+}
+
+/** Collider radius for the hashed per-instance transform of this exact tree. */
+export function trunkReachAtMoverHeights(x: number, z: number, species: TreeSpecies): number {
+  return trunkReach(x, z, species, treeInstanceParams(x, z, species));
+}
+
+/** Round collider fitted to the visible trunk at mover heights: exact circle-circle
+ * contact, with the trunk's own vertical range so movers on decks above are untouched.
+ * `params` overrides the hashed per-instance transform (verification of parameter extremes). */
+export function treeCollider(x: number, z: number, groundY: number, species: TreeSpecies, params?: TreeInstanceParams): ColliderBox {
+  const p = params ?? treeInstanceParams(x, z, species);
+  const r = trunkReach(x, z, species, p);
+  const stem = stemSpec(species, p.variant);
+  return {
+    minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r,
+    minY: groundY - 0.3, maxY: groundY + (stem.height - 0.3) * p.size * p.stretch,
+    label: 'Drzewo', sourceId: `tree:${x},${z}`, circle: r,
+  };
+}
+
 /**
  * Builds the instanced meshes for every tree. One draw call per species variant.
  */
@@ -400,15 +547,13 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
     mesh.castShadow = true;
 
     items.forEach((t, i) => {
+      const p = treeInstanceParams(t.x, t.z, species);
       const r1 = hash(t.x, t.z, 31);
-      const r2 = hash(t.x, t.z, 32);
       const r3 = hash(t.x, t.z, 33);
-      const size = THREE.MathUtils.lerp(def.size[0], def.size[1], r1);
-      const stretch = THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], r2);
       dummy.position.set(t.x, t.y, t.z);
       // A slight random lean; the yaw makes each copy of a variant read differently
-      dummy.rotation.set((r2 - 0.5) * 0.09, r3 * Math.PI * 2, (r1 - 0.5) * 0.09);
-      dummy.scale.set(size, size * stretch, size);
+      dummy.rotation.set(p.tiltX, p.yaw, p.tiltZ);
+      dummy.scale.set(p.size, p.size * p.stretch, p.size);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 

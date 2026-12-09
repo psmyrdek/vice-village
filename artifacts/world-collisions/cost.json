@@ -1,9 +1,9 @@
 {
-  "environment": "Node v22.22.0 darwin/arm64",
+  "environment": "Node v24.22.2 darwin/arm64",
   "callsPerTrial": 200000,
   "measuredTrials": 5,
-  "oldAabbMedianMs": 4.024,
-  "exactObbMedianMs": 5.752,
+  "oldAabbMedianMs": 6.688,
+  "exactObbMedianMs": 9.663,
   "checksum": 118013,
   "roadIndexBytes": 130760,
   "roadIndexGzipBytes": 41384,

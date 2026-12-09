@@ -1,0 +1,11 @@
+{
+  "scope": "Core species kit: every variant against hashed and extreme size/stretch/lean/yaw using actual stem triangles in world space. Outer generator: every instanced trunk of a synthetic chunk plus eight real chunk files. Crowns deliberately stay soft (branches give way); trunk colliders carry the trunk height range so deck-level movers are untouched.",
+  "specChecked": 2895,
+  "coreGhostMaxM": 0.0248,
+  "coreClipMaxM": 0.006,
+  "chunkSampleInstances": 132,
+  "chunkCertifiedInstances": 785,
+  "chunkGhostMaxM": 0.0043,
+  "chunkClipMaxM": 0,
+  "allowances": "clip <= 2 cm; ghost <= prism inset (hex 1-cos(pi/6), pentagon 1-cos(pi/5)) + 5 cm scan slack"
+}

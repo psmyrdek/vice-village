@@ -3,12 +3,28 @@ import type { ColliderBox } from './mapData';
 export interface Contact { nx: number; nz: number; depth: number }
 const scratch: Contact = { nx: 0, nz: 0, depth: 0 };
 
-/** Exact circle versus rectangle, with cached yaw and an allocation-free broad phase.
- * Result is scratch storage: consume before the next call. y is mover's body centre. */
+/** Exact circle versus rectangle (or circle-when-box.circle, e.g. tree trunks), with cached
+ * yaw and an allocation-free broad phase. Result is scratch storage: consume before the next
+ * call. y is mover's body centre. */
 export function circleBoxContact(x: number, z: number, radius: number, box: ColliderBox, y?: number): Contact | null {
   if (x + radius < box.minX || x - radius > box.maxX || z + radius < box.minZ || z - radius > box.maxZ) return null;
   if (y !== undefined && ((box.minY !== undefined && y + radius < box.minY) ||
       (box.maxY !== undefined && y - radius > box.maxY))) return null;
+  if (box.circle !== undefined) {
+    // Round solid: the exact contact is circle-circle, with no corner wedge to block.
+    const cx = (box.minX + box.maxX) / 2, cz = (box.minZ + box.maxZ) / 2;
+    const dx = x - cx, dz = z - cz;
+    const d2 = dx * dx + dz * dz;
+    const rr = radius + box.circle;
+    if (d2 >= rr * rr) return null;
+    const d = Math.sqrt(d2);
+    if (d > 1e-9) {
+      scratch.nx = dx / d; scratch.nz = dz / d; scratch.depth = rr - d;
+    } else {
+      scratch.nx = 0; scratch.nz = 1; scratch.depth = rr;
+    }
+    return scratch;
+  }
   const o = box.oriented;
   const cos = o?.cos ?? 1, sin = o?.sin ?? 0;
   const cx = o?.x ?? (box.minX + box.maxX) / 2;
