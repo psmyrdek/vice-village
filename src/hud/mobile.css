@@ -11,10 +11,15 @@
 .touch-ui #hud-street { overflow: hidden; text-overflow: ellipsis; }
 .touch-ui .loc-dot { flex-shrink: 0; width: 5px; height: 5px; }
 .touch-ui .sub-info { font-size: 10px; }
-.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); width: 96px; height: 96px; border-width: 2px; border-radius: 20px; box-shadow: 0 4px 18px #0005; }
+/* The live minimap repaints the map canvas every frame; on touch screens that render work
+   is wasted, so the tile becomes a plain map button. Its last render stays on the hidden
+   canvas (drawRadar returns early while .touch-ui is on — see HudManager). */
+.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); width: 44px; height: 44px; border: 1px solid #ffffff30; border-radius: 15px; background: #0a1828b8; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; backdrop-filter: blur(8px); }
 .touch-ui .radar-wrap:hover { transform: none; }
-.touch-ui .radar-compass { top: 4px; right: 4px; width: 20px; height: 20px; }
-.touch-ui .radar-needle { width: 6px; height: 13px; }
+.touch-ui .radar-wrap canvas, .touch-ui .radar-compass { display: none; }
+.touch-ui .map-open-btn { display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: inherit; background: none; color: #f4f8ff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.touch-ui .map-open-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.touch-ui .map-open-btn:active { background: #224b62df; }
 .touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; right: var(--touch-right); width: 138px; padding: 10px 12px; background: #091725b8; border: 1px solid #ffffff25; backdrop-filter: blur(8px); border-radius: 18px; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
 .touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { display: flex; margin-bottom: 5px; font-size: 8px; letter-spacing: .07em; }
@@ -77,7 +82,6 @@
 .touch-ui .hud-welcome .vv-logo { font-size: clamp(42px, 12vw, 88px); }
 .touch-ui .hw-place { margin-top: 15px; font-size: 11px; letter-spacing: .4em; }
 @media (orientation: landscape) and (max-height: 550px) {
-  .touch-ui .radar-wrap { width: 78px; height: 78px; }
   .touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { width: 130px; padding: 8px 11px; }
   .touch-ui #hud-speed { font-size: 36px; }
   .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 120px); max-width: 330px; }
