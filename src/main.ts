@@ -38,6 +38,7 @@ import { MudSpray } from './vehicle/MudSpray';
 import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
+import { AdaptiveRenderResolution, resizeRenderSurface } from './renderQuality';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -203,6 +204,7 @@ class ViceVillageGame {
 
   private keys = new Set<string>();
   private readonly mobile = new MobileControls();
+  private readonly renderResolution = new AdaptiveRenderResolution(this.mobile.isEnabled, window.devicePixelRatio);
   private started = false;
   private crossing: LevelCrossingTrain;
   private ready = false;
@@ -254,9 +256,10 @@ class ViceVillageGame {
   constructor() {
     const root = document.getElementById('game-root')!;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.mobile.isEnabled ? 1.5 : 2));
+    // Scene edges are already multisampled in the HDR composer target. The default
+    // framebuffer receives only fullscreen passes and needs no second MSAA buffer.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    resizeRenderSurface(this.renderer, undefined, window.innerWidth, window.innerHeight, this.renderResolution.pixelRatio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -386,13 +389,13 @@ class ViceVillageGame {
     this.weather.onLightning = (intensity, delay) => this.audio.playThunder(intensity, delay);
 
     // Grass, bushes & reeds (built once the landcover map has loaded)
-    this.vegetation = new Vegetation(this.scene);
+    this.vegetation = new Vegetation(this.scene, this.mobile.isEnabled);
 
     // Scene-wide dynamic sky PMREM reflections (water, windows, roofs, wet asphalt, vehicles)
     this.envIbl = new EnvironmentIBL(this.renderer, this.scene);
 
     // Weather-driven cinematic colour grade (post-process)
-    this.mood = new MoodFilter(this.renderer, this.scene, this.camera);
+    this.mood = new MoodFilter(this.renderer, this.scene, this.camera, this.mobile.isEnabled);
 
     this.bindEvents();
     this.animate();
@@ -475,8 +478,8 @@ class ViceVillageGame {
       clearInputs();
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.mood.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+      this.renderResolution.updateDevicePixelRatio(window.devicePixelRatio);
+      resizeRenderSurface(this.renderer, this.mood, window.innerWidth, window.innerHeight, this.renderResolution.pixelRatio);
     });
 
     // Unlock Web Audio on the player's first interaction (browsers block autoplay before a gesture)
@@ -1429,8 +1432,14 @@ class ViceVillageGame {
   private animate = (): void => {
     requestAnimationFrame(this.animate);
 
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const frameSeconds = this.clock.getDelta();
+    const dt = Math.min(0.05, frameSeconds);
     const elapsed = this.clock.elapsedTime;
+    if (this.renderResolution.observeFrame(frameSeconds,
+      this.started && !document.hidden && document.hasFocus() && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.teleportAnim
+    )) {
+      resizeRenderSurface(this.renderer, this.mood, window.innerWidth, window.innerHeight, this.renderResolution.pixelRatio);
+    }
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
     this.timeOfDayHours = (this.timeOfDayHours + dt * 0.04) % 24;

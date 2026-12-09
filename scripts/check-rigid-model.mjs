@@ -151,6 +151,27 @@ for (const entry of REAL_CAR_CATALOG) {
   const template = TrafficSystem.prototype.prepareTemplate.call({ envMap: null, addBonnet: TrafficSystem.prototype.addBonnet }, gltf.scene, entry);
   const source = gltf.scene.parent;
   const original = stats(source), after = stats(template.scene);
+  if (name === 'ford-mustang') {
+    const panes = new Map(), headlights = [], taillights = [], paint = [];
+    source.traverse(object => {
+      if (!object.isMesh) return;
+      if (['Glass_Clear', 'window_right', 'tintedglass'].includes(object.material.name)) panes.set(object.material.name, object.material);
+      if (object.name.startsWith('headlight_')) headlights.push(object);
+      if (object.name.startsWith('tailight_')) taillights.push(object);
+      if (/carpaint/i.test(object.material.name)) paint.push(object.material);
+    });
+    assert.equal(panes.size, 3, 'all Mustang window materials are identified');
+    for (const material of panes.values()) {
+      assert(!material.transparent && material.opacity === 1 && material.depthWrite);
+      assert.equal(material.color.getHex(), 0x0b121c, 'Mustang cabin has the same opaque privacy glass as other traffic');
+    }
+    assert(headlights.length && taillights.length && paint.length);
+    for (const object of headlights) assert(new THREE.Box3().setFromObject(object, true).getCenter(new THREE.Vector3()).z < 0, 'Mustang nose faces -Z');
+    for (const object of taillights) assert(new THREE.Box3().setFromObject(object, true).getCenter(new THREE.Vector3()).z > 0, 'Mustang tail faces +Z');
+    assert(paint.every(material => material.opacity === 1 && material.color.getHex() !== 0x0b121c), 'privacy tint never blacks out Mustang body paint');
+    assert(headlights.filter(object => object.material.name.startsWith('light_lens_')).every(object => object.material.color.getHex() !== 0x0b121c), 'shared lamp/window source glass is separated');
+    assert(after.nodes < original.nodes / 3 && after.meshes < original.meshes, 'Mustang exporter hierarchy is compacted');
+  }
   assert.equal(after.triangles, original.triangles, 'catalog triangles unchanged');
   closeBox(new THREE.Box3().setFromObject(source, true), new THREE.Box3().setFromObject(template.scene, true));
   if (name === 'bmw-m2' || name === 'mercedes-g63') {

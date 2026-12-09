@@ -40,9 +40,22 @@ Worked examples of what this rule exists to prevent:
 - *Getting out of the car* left the parked car out of the traffic's world, so NPC cars drove through it. Correct: every vehicle the player is not in is passed to traffic as an obstacle and stays in the collider lists.
 - *Kostka pavements* were added as raised meshes but the walker's height query did not know about them, so the player's feet sank into the pavers. Correct: the builder registers the raised strip (`registerRaisedStrip()`) and the movers read it (`getRaisedSurfaceLift()`: the walker, the bikes and the car all do, and car and bikes count the pavers as a hard surface).
 
+## Performance Guardrails
+- **Budget every extra camera and light.** A mirror/reflection is another scene render even at low resolution. Share captures, reuse the main pass's transforms and shadow maps, and restore temporary renderer/visibility state in `finally`. Keep mirrors fluid; reduce resolution or decorative detail before skipping frames. Bound real lights and shadow casters; use batched light pools for distant street lamps. Give mobile DPR, multisampling, bloom and vegetation explicit budgets; avoid multiplying physical-pixel sizes by DPR twice.
+- **Inspect imported models before multiplying them.** Count scene nodes, draw calls, triangles and unique buffer bytes before cloning a GLB across traffic. Compact rigid compatible parts once per template; preserve paint isolation, transparent sorting, reflected winding, quantized attributes and animated/skinned parts. Fewer meshes can still mean more geometry memory: measure both.
+- **Keep static and moving subtrees separate.** `StaticSceneryGroup` requires immutable descendant transforms/membership after attachment. Keep actors, bobbing boats, camera-following scenery and repositioned lights outside it. Initialize late streamed chunks correctly and dispose only resources the unloaded chunk owns; shared materials/geometries must survive.
+- **Keep the animation loop quiet.** Reuse scratch objects, buffers, canvases and textures. Replace DOM text or upload a canvas texture only when its displayed value changes. Bound caches, pools and listeners; end effects and release owned resources when their mode/chunk ends.
+- **Optimize rendering without changing the physical world.** Visual LOD/culling must preserve shared collisions, heights, water, parked vehicles and NPC awareness. Fit building colliders to actual solid footprints: a rotated building's broad AABB must not turn its empty corners into invisible walls on a drivable plaza.
+- **Verify the layer you changed.** Run the build and relevant regression commands below. Compare runtime traces/visuals in the same scene, camera and conditions before claiming an FPS gain or a leak fix. A build or simulated renderer check does not establish browser performance or visual correctness. Mount essential models before optional cosmetic setup so a failed mirror/effect cannot hide the vehicle.
+
 ## Commands
 - `npm run dev` — start Vite dev server
 - `npm run build` — typecheck (`tsc`) and build production bundle (`vite build`)
+- `npm run test:perf` — batching, transforms, mirrors/model loading, render resolution and mobile vegetation budgets
+- `npm run test:radio` — cockpit tuner synchronization and radio/light overlay behavior
+- `npm run test:sky` — aircraft scheduling and lifecycle regressions
+- `npm run test:plaza` — T-REX/OSP forecourt clearance and solid building footprints
+- `npm run test:lights` — bounded street lights, ground pools and day/night transitions
 
 ## Pull Requests
 - **Attach screenshots to every PR that has them**: if the task produced screenshots along the way (headless-Chrome or live captures verifying a visual change, before/after, layout or artifact checks), attach them to the PR when opening it — embed them in the description or add a comment; `gh pr create` / `gh pr comment` upload local image paths referenced in the markdown body. Commit verification captures to `artifacts/<task>/` (like `artifacts/mobile-ux/`) with a short README naming each file, and take before/after with identical framing (same viewport, DPR, game state) so they compare directly. A PR with no screenshots for the task needs none.

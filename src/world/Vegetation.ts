@@ -265,6 +265,18 @@ const GRASS_LAYERS: GrassLayer[] = [
   { cell: 1.65, radius: 92, fadeStart: 66, salt: 271.0 },
 ];
 
+// The full tuft (including flowers) executes the terrain/mask/wind vertex shader
+// even when its vertices collapse on a road. Bound submitted work on mobile by
+// reducing the wrapped grids themselves, while keeping desktop scenery unchanged.
+const MOBILE_GRASS_LAYERS: GrassLayer[] = [
+  { cell: 0.65, radius: 18, fadeStart: 12, salt: 17.0 },
+  { cell: 1.2, radius: 38, fadeStart: 26, salt: 113.0 },
+  { cell: 2.2, radius: 65, fadeStart: 46, salt: 271.0 },
+];
+const MOBILE_BUSH_LIMIT = 1200;
+const MOBILE_REED_LIMIT = 320;
+
+
 /**
  * One lush meadow tuft:
  *  - 9 curved 2-segment blades arching outward at varied heights & widths (aKind = 0)
@@ -542,11 +554,11 @@ vGrassColor = vec3(0.0);
 }
 `;
 
-function createGrass(maskTex: THREE.Texture, heightTex: THREE.Texture, uniforms: GrassUniforms): THREE.Mesh {
+function createGrass(maskTex: THREE.Texture, heightTex: THREE.Texture, uniforms: GrassUniforms, layers: readonly GrassLayer[] = GRASS_LAYERS): THREE.Mesh {
   const geo = buildTuftGeometry();
   const grid: number[] = [];
   const layer: number[] = [];
-  for (const L of GRASS_LAYERS) {
+  for (const L of layers) {
     const n = Math.ceil((2 * (L.radius + L.cell)) / L.cell);
     const period = n * L.cell;
     for (let iz = 0; iz < n; iz++) {
@@ -640,10 +652,10 @@ function buildBushGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function createBushes(masks: VegetationMasks): THREE.InstancedMesh {
+function createBushes(masks: VegetationMasks, maxCount = 2400): THREE.InstancedMesh {
   const { combined, exclusion } = masks;
   const rnd = mulberry32(90210);
-  const MAX = 2400;
+  const MAX = maxCount;
   const xs: number[] = [];
   const zs: number[] = [];
   const ss: number[] = [];
@@ -817,7 +829,7 @@ function buildReedGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.InstancedMesh {
+function createReeds(masks: VegetationMasks, uniforms: GrassUniforms, maxCount = 520): THREE.InstancedMesh {
   const rnd = mulberry32(31337);
   // Where ul. Plażowa comes closest to the water there is a bathing beach: keep it open
   let beachZ = Number.NaN;
@@ -833,7 +845,7 @@ function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.Ins
     }
   }
 
-  const MAX = 520;
+  const MAX = maxCount;
   const xs: number[] = [];
   const zs: number[] = [];
   for (let n = 0; n < 6000 && xs.length < MAX; n++) {
@@ -950,7 +962,7 @@ export class Vegetation {
     uFlowerD: { value: srgb(0xe04a38) },
   };
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, private readonly mobile = false) {
     this.group.name = 'vegetation';
     scene.add(this.group);
 
@@ -984,9 +996,9 @@ export class Vegetation {
     maskTex.needsUpdate = true;
     const heightTex = buildHeightTexture();
 
-    this.group.add(createGrass(maskTex, heightTex, this.uniforms));
-    const bushes = createBushes(masks);
-    const reeds = createReeds(masks, this.uniforms);
+    this.group.add(createGrass(maskTex, heightTex, this.uniforms, this.mobile ? MOBILE_GRASS_LAYERS : GRASS_LAYERS));
+    const bushes = createBushes(masks, this.mobile ? MOBILE_BUSH_LIMIT : 2400);
+    const reeds = createReeds(masks, this.uniforms, this.mobile ? MOBILE_REED_LIMIT : 520);
     this.group.add(bushes, reeds);
     console.info(`VEGDEBUG bushes=${bushes.count} reeds=${reeds.count}`);
     this.ready = true;

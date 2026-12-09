@@ -184,6 +184,17 @@ const GRADE_SHADER = {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+/** Bloom is low-frequency glow: mobile keeps it while rendering fewer blur pixels. */
+class ScaledBloomPass extends UnrealBloomPass {
+  constructor(resolution: THREE.Vector2, private readonly resolutionScale: number) {
+    super(resolution.clone().multiplyScalar(resolutionScale), 0.16, 0.55, 1.12);
+  }
+
+  public override setSize(width: number, height: number): void {
+    super.setSize(Math.max(2, width * this.resolutionScale), Math.max(2, height * this.resolutionScale));
+  }
+}
+
 /**
  * Cinematic film look as a post-process: scene -> highlight bloom -> tone mapping/sRGB -> grade.
  * Each weather has its own grade (colour is held back, not boosted).
@@ -197,18 +208,21 @@ export class MoodFilter {
   private readonly target: Look = structuredClone(LOOKS.day);
   private initialised = false;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, mobile = false) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     // Multisampled HDR target keeps the renderer's antialiasing through the composer
     const target = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: mobile ? 2 : 4,
     });
     this.composer = new EffectComposer(renderer, target);
+    // A supplied target is already in physical pixels. EffectComposer otherwise applies
+    // renderer DPR a second time when sizing its passes (especially costly on Retina).
+    this.composer.setPixelRatio(1);
     this.composer.addPass(new RenderPass(scene, camera));
     // Selective HDR bloom: high threshold keeps daylight walls/sky clean while emissive
     // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.16, 0.55, 1.12);
+    this.bloomPass = new ScaledBloomPass(size, mobile ? 0.5 : 1);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
@@ -216,8 +230,7 @@ export class MoodFilter {
   }
 
   public setSize(width: number, height: number, pixelRatio: number): void {
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(width, height);
+    this.composer.setSize(Math.floor(width * pixelRatio), Math.floor(height * pixelRatio));
   }
 
   private mixInto(look: Look, t: number): void {

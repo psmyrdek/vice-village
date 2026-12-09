@@ -136,14 +136,13 @@ const REAL_CAR_CATALOG: RealCarCatalogEntry[] = [
     paintColors: [0x991b1b, 0xe2e8f0, 0x1f2937, 0x1e3a5f, 0x64748b],
   },
   {
-    id: 'nissan-silvia-s15',
-    label: 'Nissan Silvia S15',
-    url: '/models/traffic/nissan-silvia-s15.glb',
-    targetLength: 4.45,
-    yawOffset: 0,
+    // Ricy's 2005 Mustang GT, CC-BY-4.0; traffic derivative/provenance beside the asset.
+    id: 'ford-mustang',
+    label: 'Ford Mustang GT',
+    url: '/models/traffic/ford-mustang.glb',
+    targetLength: 4.77,
+    yawOffset: Math.PI,
     paintColors: [0xe2e8f0, 0x1e3a5f, 0x991b1b, 0x374151],
-    // The source file is a drift build with the bonnet taken off (engine bay exposed)
-    bonnet: { halfWidth: 0.725, zFront: -1.98, zBack: -0.84, yFront: 0.545, yBack: 0.712, crown: 0.034, color: 0xe2e8f0 },
   },
 ];
 

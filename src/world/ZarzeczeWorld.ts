@@ -12,6 +12,10 @@ import {
   WORLD_BOUNDS,
   damLineZ,
   getPierDeckHeight,
+  getBridgeDeckHeight,
+  getRaisedSurfaceLift,
+  getRoadSurfaceHeight,
+  isPointInLake,
   getShoreXAtZ,
   getTerrainHeight,
   isPointInFootballPitch,
@@ -26,6 +30,7 @@ import { isNearEmbankment } from './zarzeczeEmbankment';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
 import { StaticSceneryGroup } from './StaticSceneryGroup';
+import { RoadsideLamp, StreetLampLighting } from './StreetLampLighting';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
@@ -55,7 +60,7 @@ export class ZarzeczeWorld {
   private sailboats: Sailboat[] = [];
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
   private streetLampBulbMats: THREE.MeshStandardMaterial[] = [];
-  private streetPointLights: THREE.PointLight[] = [];
+  private streetLighting!: StreetLampLighting;
 
   // Lighting & Sky (dual-cascade texel-snapped sun shadows: near crisp + far basin)
   private sunLight!: THREE.DirectionalLight;
@@ -428,12 +433,11 @@ export class ZarzeczeWorld {
       roughness: 0.4,
     });
 
-    const lampCoords: Array<{ x: number; z: number; nx: number; nz: number; light: boolean }> = [];
+    const lampCoords: RoadsideLamp[] = [];
     const targetPolys = OSM_POLYLINES.filter(
       (p) => p.name.includes('Beskidzka') || p.name.includes('Wyszyńskiego')
     );
 
-    let lampCounter = 0;
     for (const poly of targetPolys) {
       const off = poly.width / 2 + 1.2;
       for (let i = 0; i < poly.points.length - 1; i++) {
@@ -456,14 +460,15 @@ export class ZarzeczeWorld {
           // Never place inside another road segment
           if (this.isNearOtherRoad(px, pz, poly.id, 1.2)) continue;
 
+          if (isPointInLake(px, pz)) continue;
           lampCoords.push({
             x: px,
             z: pz,
             nx,
             nz,
-            light: lampCounter % 3 === 0 && this.streetPointLights.length < 10,
+            roadWidth: poly.width,
+            baseY: getBridgeDeckHeight(px, pz) ?? (getTerrainHeight(px, pz) + getRaisedSurfaceLift(px, pz)),
           });
-          lampCounter++;
         }
       }
     }
@@ -471,31 +476,35 @@ export class ZarzeczeWorld {
     const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 6.8, 6);
     const bulbGeo = new THREE.BoxGeometry(0.65, 0.22, 0.35);
 
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff7d6,
+      emissive: 0xffd27d,
+      emissiveIntensity: 0.1,
+    });
+    this.streetLampBulbMats.push(bulbMat);
+
     for (const lc of lampCoords) {
-      const baseY = getTerrainHeight(lc.x, lc.z);
+      const baseY = lc.baseY;
       const pole = new THREE.Mesh(poleGeo, poleMat);
       pole.position.set(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
       pole.castShadow = true;
       this.staticScenery.add(pole);
 
-      const bulbMat = new THREE.MeshStandardMaterial({
-        color: 0xfff7d6,
-        emissive: 0xffd27d,
-        emissiveIntensity: 0.1,
-      });
-      this.streetLampBulbMats.push(bulbMat);
-
       const bulb = new THREE.Mesh(bulbGeo, bulbMat);
       bulb.position.set(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
       this.staticScenery.add(bulb);
-
-      if (lc.light) {
-        const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
-        pl.position.set(lc.x - lc.nx * 0.6, baseY + 6.2, lc.z - lc.nz * 0.6);
-        this.staticScenery.add(pl);
-        this.streetPointLights.push(pl);
-      }
     }
+    this.streetLighting = new StreetLampLighting(lampCoords, (x, z, cross, lamp) => {
+      if (isPointInLake(x, z)) return null;
+      const raised = getRaisedSurfaceLift(x, z);
+      if (Math.abs(cross) > lamp.roadWidth / 2 && raised <= 0) return null;
+      return raised > 0
+        ? Math.max(getRoadSurfaceHeight(x, z), getTerrainHeight(x, z) + raised)
+        : getRoadSurfaceHeight(x, z);
+    });
+    this.staticScenery.add(this.streetLighting.pools);
+    // Reassigned lights must remain outside the frozen static transform subtree.
+    this.group.add(...this.streetLighting.actorLights);
   }
 
   /**
@@ -848,9 +857,7 @@ export class ZarzeczeWorld {
     for (const bm of this.streetLampBulbMats) {
       bm.emissiveIntensity = 0.1 + nightGlow * 3.4;
     }
-    for (const pl of this.streetPointLights) {
-      pl.intensity = nightGlow * 32;
-    }
+    this.streetLighting.update(dayFactor, carPos.x, carPos.z);
   }
 
   public applyWeatherFog(fogCover: number, fogColor: THREE.Color): void {
