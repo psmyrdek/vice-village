@@ -43,6 +43,9 @@ Worked examples of what this rule exists to prevent:
 - `npm run dev` — start Vite dev server
 - `npm run build` — typecheck (`tsc`) and build production bundle (`vite build`)
 
+## Pull Requests
+- **Attach screenshots to every PR that has them**: if the task produced screenshots along the way (headless-Chrome or live captures verifying a visual change, before/after, layout or artifact checks), attach them to the PR when opening it — embed them in the description or add a comment; `gh pr create` / `gh pr comment` upload local image paths referenced in the markdown body. Commit verification captures to `artifacts/<task>/` (like `artifacts/mobile-ux/`) with a short README naming each file, and take before/after with identical framing (same viewport, DPR, game state) so they compare directly. A PR with no screenshots for the task needs none.
+
 ## Coordinate System
 - Origin `(0, 0)` is fixed at `lat: 49.719238, lon: 19.175363` (stored in `src/world/osmZarzecze.json` → `origin`). **Never change the origin** when expanding the map, or hand-placed landmarks/piers/assets will shift.
 - `+X` = east (toward Jezioro Żywieckie), `+Z` = south (toward Żywiec / Pietrzykowice), `+Y` = metres above lake water level (`lakeElevM ≈ 336.63 m` ASL).
