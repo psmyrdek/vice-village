@@ -119,7 +119,9 @@ function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, 
       pos.setX(i, pos.getX(i) + lean * t * t * height);
     }
   }
-  return finish(geo, colorFn);
+  const result = finish(geo, colorFn);
+  result.userData.stem = { height, lean };
+  return result;
 }
 
 /** A lumpy leaf mass: an icosphere with every vertex pushed in or out. */
@@ -143,7 +145,9 @@ function blob(
     const flatten = y < 0 ? 0.7 : 1; // crowns are flatter underneath
     pos.setXYZ(i, x * k * scale[0] + at[0], y * k * flatten * scale[1] + at[1], z * k * scale[2] + at[2]);
   }
-  return finish(geo, colorFn);
+  const result = finish(geo, colorFn);
+  if (radius > 0.3) result.userData.crownCentre = at;
+  return result;
 }
 
 /** One whorl of conifer boughs: a cone with a ragged, drooping skirt. */
@@ -160,7 +164,9 @@ function bough(radius: number, height: number, y: number, seed: number, colorFn:
     pos.setXYZ(i, x * k, pos.getY(i) - hash(a, seed + 5) * radius * 0.22, z * k);
   }
   geo.translate(0, y, 0);
-  return finish(geo, colorFn);
+  const result = finish(geo, colorFn);
+  result.userData.crownCentre = [0, y, 0];
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -330,6 +336,32 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
   },
 };
 
+/** Exposed before merge for geometric regression checks. Each leaf mass receives a
+ * six-sided woody support that starts inside the bent stem and ends inside the
+ * crown. All parts are merged into the existing one draw call per variant. */
+export function buildTreeParts(species: TreeSpecies, variant: number): THREE.BufferGeometry[] {
+  const parts = SPECIES[species].build(variant * 17 + 3);
+  const stem = parts[0].userData.stem as { height: number; lean: number };
+  const supports: THREE.BufferGeometry[] = [];
+  for (const crown of parts) {
+    const centre = crown.userData.crownCentre as [number, number, number] | undefined;
+    if (!centre) continue;
+    const y = Math.min(stem.height * 0.65, centre[1] * 0.65);
+    const start = new THREE.Vector3(stem.lean * y * y / stem.height, y, 0);
+    const end = new THREE.Vector3(...centre);
+    const delta = end.clone().sub(start);
+    const branch = new THREE.CylinderGeometry(0.055, species === 'birch' ? 0.085 : 0.14, delta.length(), 5, 1);
+    branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize()));
+    branch.translate(...start.clone().add(end).multiplyScalar(0.5).toArray());
+    const finished = finish(branch, bark(species === 'birch' ? '#d5d2c7' : '#58412d'));
+    finished.userData.support = { start: start.toArray(), end: end.toArray(), crown: parts.indexOf(crown) };
+    supports.push(finished);
+  }
+  return [...parts, ...supports];
+}
+
+export const TREE_VARIANTS = Object.fromEntries(Object.entries(SPECIES).map(([name, def]) => [name, def.variants])) as Record<TreeSpecies, number>;
+
 /**
  * Builds the instanced meshes for every tree. One draw call per species variant.
  */
@@ -359,7 +391,7 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
 
   for (const { species, variant, items } of buckets.values()) {
     const def = SPECIES[species];
-    const parts = def.build(variant * 17 + 3);
+    const parts = buildTreeParts(species, variant);
     const geometry = mergeGeometries(parts);
     parts.forEach((p) => p.dispose());
 

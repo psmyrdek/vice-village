@@ -34,6 +34,8 @@ async function load(contents) {
 const beforeModule = await load(previous), afterModule = await load(source);
 const make = m => m.buildZarzeczeBuildings(m.OSM_BUILDINGS, m.ROADS, m.LANDMARKS);
 const before = make(beforeModule), after = make(afterModule);
+// Restore the old broad envelope specifically for the injected landmark mutation.
+for (const c of before.colliders) if (c.label === 'OSP Zarzecze' || c.label === 'T-REX') delete c.oriented;
 after.group.updateMatrixWorld(true);
 const labels = new Set(['OSP Zarzecze', 'T-REX']);
 const beforeHero = before.colliders.filter(c => labels.has(c.label));

@@ -1,3 +1,4 @@
+import { circleBoxContact } from './CollisionGeometry';
 import * as THREE from 'three';
 import {
   BASIN_RIVERS,
@@ -758,7 +759,7 @@ export class ZarzeczeWorld {
 
   private isInsideCollider(x: number, z: number, pad: number): boolean {
     for (const c of this.colliders) {
-      if (x >= c.minX - pad && x <= c.maxX + pad && z >= c.minZ - pad && z <= c.maxZ + pad) {
+      if (circleBoxContact(x, z, pad, c)) {
         return true;
       }
     }

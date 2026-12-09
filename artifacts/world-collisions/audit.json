@@ -1,0 +1,36 @@
+{
+  "scope": "Procedural house walls/foundations: core and all content chunk files. Landmarks covered by plaza regression; other props are not certified.",
+  "asphaltTriangles": 460571,
+  "chunks": 67,
+  "buildings": 6234,
+  "instances": 6234,
+  "colliders": 6361,
+  "movers": [
+    {
+      "id": "car",
+      "radius": 0.92,
+      "halfSpan": 1.25
+    },
+    {
+      "id": "road-bike",
+      "radius": 0.65,
+      "halfSpan": 0
+    },
+    {
+      "id": "mtb",
+      "radius": 0.65,
+      "halfSpan": 0
+    },
+    {
+      "id": "walker",
+      "radius": 0.32,
+      "halfSpan": 0
+    }
+  ],
+  "moverClearanceChecks": 54992,
+  "relocatedHouses": 141,
+  "maxRelocationM": 7.368,
+  "certain": 0,
+  "review": 0,
+  "reports": []
+}

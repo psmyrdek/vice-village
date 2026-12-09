@@ -11,7 +11,8 @@
     "test:radio": "node scripts/check-radio-displays.mjs",
     "test:plaza": "node scripts/check-plaza-colliders.mjs",
     "test:lights": "node scripts/check-street-lamp-lighting.mjs",
-    "test:perf": "node scripts/check-static-scenery.mjs && node scripts/check-bridge-batching.mjs && node scripts/check-rigid-model.mjs && node scripts/check-cockpit-mirrors.mjs && node scripts/check-skyline-mirror-geometry.mjs && node scripts/check-render-quality.mjs && node scripts/check-mobile-vegetation.mjs"
+    "test:perf": "node scripts/check-static-scenery.mjs && node scripts/check-bridge-batching.mjs && node scripts/check-rigid-model.mjs && node scripts/check-cockpit-mirrors.mjs && node scripts/check-skyline-mirror-geometry.mjs && node scripts/check-render-quality.mjs && node scripts/check-mobile-vegetation.mjs",
+    "test:collisions": "node scripts/generate-collision-roads.mjs --check && node scripts/check-world-collisions.mjs && node scripts/check-collision-regressions.mjs && node scripts/check-chunk-collisions.mjs && node scripts/check-tree-support.mjs"
   },
   "dependencies": {
     "hls.js": "^1.7.5",

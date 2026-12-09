@@ -89,6 +89,11 @@ export interface ColliderBox {
   minZ: number;
   maxZ: number;
   label?: string;
+  /** Stable source identity; bounds remain the broad phase for every consumer. */
+  sourceId?: string;
+  minY?: number;
+  maxY?: number;
+  oriented?: { x: number; z: number; halfW: number; halfD: number; cos: number; sin: number };
 }
 
 export interface Landmark {

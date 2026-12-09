@@ -1,3 +1,5 @@
+import { CollisionDebug } from './world/CollisionDebug';
+import { circleBoxContact } from './world/CollisionGeometry';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
@@ -157,6 +159,7 @@ class ViceVillageGame {
   private camera: THREE.PerspectiveCamera;
 
   private world: ZarzeczeWorld;
+  public collisionDebug: CollisionDebug | null = null;
   private traffic: TrafficSystem;
   private skyTraffic: SkyTrafficSystem;
   private carModel: NissanSkyline;
@@ -279,6 +282,9 @@ class ViceVillageGame {
 
     // Build Zarzecze world, AI traffic & Nissan Skyline GT-R R34
     this.world = new ZarzeczeWorld(this.scene);
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV && new URLSearchParams(location.search).get('collisions') === '1') {
+      this.collisionDebug = new CollisionDebug(this.scene);
+    }
     this.scene.add(this.world.group);
 
     this.traffic = new TrafficSystem(this.renderer);
@@ -634,7 +640,7 @@ class ViceVillageGame {
     const blocked = (px: number, pz: number): boolean => {
       for (const list of [colliders, dyn]) {
         for (const c of list) {
-          if (px > c.minX - pad && px < c.maxX + pad && pz > c.minZ - pad && pz < c.maxZ + pad) return true;
+          if (circleBoxContact(px, pz, pad, c)) return true;
         }
       }
       return false;
@@ -1471,7 +1477,7 @@ class ViceVillageGame {
     } else {
       this.audio.setTrainRumble(0, 0);
     }
-    this.traffic.update(dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates());
+    this.traffic.update(dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates(), (x,z) => this.world.getActiveColliders(x,z));
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
     this.skyTraffic.update(dt, elapsed, sunDown);
@@ -1736,6 +1742,14 @@ class ViceVillageGame {
       }
     } else if (currentView?.enabled) this.camera.clearViewOffset();
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
+    this.collisionDebug?.setVisible(this.activeVehicle !== 'boat');
+    if (this.collisionDebug && this.activeVehicle !== 'boat') {
+      const p = this.getActiveState().position;
+      const radius = this.activeVehicle === 'car' ? this.carPhysics.capsuleRadius : this.activeVehicle === 'foot' ? this.walker.radius : this.bikePhysics.bikeRadius;
+      this.collisionDebug.update(elapsed, p.x, p.y, p.z, this.getActiveState().heading, radius,
+        this.activeVehicle === 'car' ? this.carPhysics.capsuleHalfSpan : 0,
+        () => [...this.world.getActiveColliders(p.x,p.z), ...this.traffic.getDynamicColliders()]);
+    }
     this.mood.render();
     this.carModel.renderMirrors(this.renderer, this.scene, this.vegetation.group);
   };

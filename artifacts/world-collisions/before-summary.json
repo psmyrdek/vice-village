@@ -1,0 +1,128 @@
+{
+  "scope": "Procedural house walls/foundations: core and all content chunk files. Landmarks covered by plaza regression; other props are not certified.",
+  "asphaltTriangles": 460571,
+  "chunks": 67,
+  "buildings": 6234,
+  "instances": 6234,
+  "colliders": 6361,
+  "movers": [
+    {
+      "id": "car",
+      "radius": 0.92,
+      "halfSpan": 1.25
+    },
+    {
+      "id": "road-bike",
+      "radius": 0.65,
+      "halfSpan": 0
+    },
+    {
+      "id": "mtb",
+      "radius": 0.65,
+      "halfSpan": 0
+    },
+    {
+      "id": "walker",
+      "radius": 0.32,
+      "halfSpan": 0
+    }
+  ],
+  "moverClearanceChecks": 53776,
+  "relocatedHouses": 0,
+  "maxRelocationM": 0,
+  "certain": 30948,
+  "review": 16,
+  "reports": [
+    {
+      "id": "house:-141.5,-7498.3",
+      "chunk": "-1_-10",
+      "x": -141.5,
+      "z": -7498.3,
+      "road": null,
+      "category": "collider-outside-solid",
+      "metres": 1.5255,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-141.5,-7498.3",
+      "chunk": "-1_-10",
+      "x": -141.5,
+      "z": -7498.3,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.2005,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-141.5,-7498.3",
+      "chunk": "-1_-10",
+      "x": -141.5,
+      "z": -7498.3,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.2081,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-141.5,-7498.3",
+      "chunk": "-1_-10",
+      "x": -141.5,
+      "z": -7498.3,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.2005,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-141.5,-7498.3",
+      "chunk": "-1_-10",
+      "x": -141.5,
+      "z": -7498.3,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.2085,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-207.5,-7482.2",
+      "chunk": "-1_-10",
+      "x": -207.5,
+      "z": -7482.2,
+      "road": null,
+      "category": "collider-outside-solid",
+      "metres": 3.2724,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-207.5,-7482.2",
+      "chunk": "-1_-10",
+      "x": -207.5,
+      "z": -7482.2,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.2505,
+      "severity": "certain"
+    },
+    {
+      "id": "house:-207.5,-7482.2",
+      "chunk": "-1_-10",
+      "x": -207.5,
+      "z": -7482.2,
+      "road": null,
+      "category": "solid-outside-collider",
+      "metres": 0.3392,
+      "severity": "certain"
+    }
+  ],
+  "categories": {
+    "collider-outside-solid": 5921,
+    "solid-outside-collider": 24936,
+    "rendered-asphalt-overlap": 41,
+    "solid-on-carriageway": 50,
+    "mover-clearance:car": 7,
+    "mover-clearance:mtb": 3,
+    "mover-clearance:road-bike": 3,
+    "mover-clearance:walker": 2,
+    "road-height-separation": 1
+  }
+}

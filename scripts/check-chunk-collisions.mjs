@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {loadWorld,chunks} from './world-test-support.mjs';
+const requests=[];
+globalThis.fetch=(url,options)=>new Promise(resolve=>requests.push({url,signal:options.signal,resolve}));
+const m=await loadWorld(),all=await chunks();
+const sample=all.find(c=>c.data.buildings.length&&c.data.roads.length).data;
+const key=`${sample.cx}_${sample.cz}`;
+// Use real fetch/mount/unload methods. Terrain mesh work is independent of content lifecycle.
+const ws=Object.create(m.WorldStreamer.prototype);
+Object.assign(ws,{group:new THREE.Group(),contentGroup:new THREE.Group(),terrainGroup:new THREE.Group(),terrainTiles:new Map(),loadedChunks:new Map(),pendingChunks:new Map(),disposed:false,lastPlayerCx:sample.cx,lastPlayerCz:sample.cz});
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const deliver=async req=>{req.resolve({ok:true,json:async()=>sample});await settle();};
+const permanentRoads=[...m.getStreamedRoadSegments()].reduce((n,r)=>n+r.length,0);
+ws.fetchAndMountChunk(key,sample.cx,sample.cz);
+await deliver(requests.at(-1));
+assert.equal(ws.loadedChunks.size,1);
+const first=ws.loadedChunks.get(key),ids=first.colliders.map(c=>c.sourceId);
+assert.equal(new Set(ids).size,ids.length);
+const roadCount=()=>[...m.getStreamedRoadSegments()].reduce((n,r)=>n+r.length,0);
+const initialRoads=roadCount();assert(initialRoads>permanentRoads);
+ws.lastPlayerCx=100;ws.lastPlayerCz=100;ws.updateContentChunks(100,100);
+assert.equal(ws.loadedChunks.size,0);assert.equal(ws.contentGroup.children.length,0);assert.equal(roadCount(),permanentRoads);
+assert.equal(ws.getStreamedColliders(sample.cx*800,sample.cz*800).length,0);
+ws.lastPlayerCx=sample.cx;ws.lastPlayerCz=sample.cz;ws.fetchAndMountChunk(key,sample.cx,sample.cz);
+await deliver(requests.at(-1));
+assert.deepEqual(ws.loadedChunks.get(key).colliders.map(c=>c.sourceId),ids);
+assert.equal(ws.contentGroup.children.length,1);assert.equal(roadCount(),initialRoads);
+ws.lastPlayerCx=100;ws.lastPlayerCz=100;ws.updateContentChunks(100,100);
+// An old response arrives after leaving and returning. It must not consume the new request.
+ws.lastPlayerCx=sample.cx;ws.lastPlayerCz=sample.cz;ws.fetchAndMountChunk(key,sample.cx,sample.cz);
+const stale=requests.at(-1);
+ws.lastPlayerCx=100;ws.lastPlayerCz=100;ws.updateContentChunks(100,100);
+assert(stale.signal.aborted);
+ws.lastPlayerCx=sample.cx;ws.lastPlayerCz=sample.cz;ws.fetchAndMountChunk(key,sample.cx,sample.cz);
+const fresh=requests.at(-1);
+await deliver(stale);assert.equal(ws.loadedChunks.size,0);assert(ws.pendingChunks.has(key));assert.equal(roadCount(),permanentRoads);
+await deliver(fresh);assert.equal(ws.loadedChunks.size,1);assert.equal(ws.contentGroup.children.length,1);assert.equal(roadCount(),initialRoads);
+ws.dispose();assert.equal(roadCount(),permanentRoads);assert.equal(ws.loadedChunks.size,0);
+// Dispose while a fetch is outstanding must also be terminal.
+const terminal=Object.create(m.WorldStreamer.prototype);
+Object.assign(terminal,{group:new THREE.Group(),contentGroup:new THREE.Group(),terrainGroup:new THREE.Group(),terrainTiles:new Map(),loadedChunks:new Map(),pendingChunks:new Map(),disposed:false,lastPlayerCx:sample.cx,lastPlayerCz:sample.cz});
+terminal.fetchAndMountChunk(key,sample.cx,sample.cz);const late=requests.at(-1);terminal.dispose();await deliver(late);
+assert.equal(terminal.contentGroup.children.length,0);assert.equal(roadCount(),permanentRoads);
+console.log(`Chunk ${key}: real load → unload → reload, stale response after return, cancellation and dispose verified; ${ids.length} colliders, no duplicates/orphans.`);

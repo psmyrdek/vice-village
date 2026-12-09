@@ -1,3 +1,4 @@
+import { circleBoxContact } from '../world/CollisionGeometry';
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
@@ -159,7 +160,7 @@ export class BikePhysics {
   private bumpCooldown = 0;
   private rumblePhase = 0;
 
-  private readonly bikeRadius = 0.65;
+  public readonly bikeRadius = 0.65;
 
   public setBikeType(type: BikeType): void {
     this.bikeType = type;
@@ -415,17 +416,9 @@ export class BikePhysics {
     // Small-radius collisions (0.65m) so the bike weaves cleanly through alleys & onto the pier
     let impactStrength = 0;
     for (const box of colliders) {
-      const closestX = THREE.MathUtils.clamp(s.position.x, box.minX, box.maxX);
-      const closestZ = THREE.MathUtils.clamp(s.position.z, box.minZ, box.maxZ);
-      const dx = s.position.x - closestX;
-      const dz = s.position.z - closestZ;
-      const distSq = dx * dx + dz * dz;
-
-      if (distSq < this.bikeRadius * this.bikeRadius) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        const nx = dx / dist;
-        const nz = dz / dist;
-        const overlap = this.bikeRadius - dist;
+      const contact = circleBoxContact(s.position.x, s.position.z, this.bikeRadius, box, s.position.y + 0.7);
+      if (contact) {
+        const { nx, nz, depth: overlap } = contact;
 
         s.position.x += nx * overlap;
         s.position.z += nz * overlap;

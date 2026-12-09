@@ -1,3 +1,4 @@
+import { circleBoxContact } from './CollisionGeometry';
 import * as THREE from 'three';
 import { assetUrl } from '../assetUrl';
 import { compactRigidModel } from './compactRigidModel';
@@ -190,6 +191,8 @@ interface TrafficCar {
   sideOffset: number;
   /** Rate of change of `sideOffset` (m/s). */
   sideVel: number;
+  sceneryCheckIn?: number;
+  sceneryBlocked?: boolean;
 }
 
 /**
@@ -1147,12 +1150,15 @@ export class TrafficSystem {
    * does not honk at a car nobody sits in. `gates` are closed level crossings: a car that has
    * not yet entered one waits at its barrier, one already inside drives on out.
    */
+  private readonly sceneryProbe: RouteSample = { x: 0, z: 0, heading: 0 };
+
   public update(
     dt: number,
     playerPos: THREE.Vector3,
     isNight: boolean,
     parked: readonly THREE.Vector3[] = [],
-    gates: ReadonlyArray<{ x: number; z: number; half: number }> = []
+    gates: ReadonlyArray<{ x: number; z: number; half: number }> = [],
+    scenery?: (x: number, z: number) => readonly ColliderBox[]
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
@@ -1166,6 +1172,25 @@ export class TrafficSystem {
       // 1. Slow down for bends and U-turns
       let targetSpeed = Math.min(car.cruiseSpeed, routeSpeedLimit(car.route, car.distance));
       let obstacleAhead = false;
+      if (scenery) {
+        car.sceneryCheckIn = (car.sceneryCheckIn ?? 0) - safeDt;
+        if (car.sceneryCheckIn <= 0) {
+          car.sceneryCheckIn = 0.2;
+          car.sceneryBlocked = false;
+          const boxes = scenery(car.x, car.z);
+          const reach = car.halfLength + car.currentSpeed * car.currentSpeed / 27 + 3;
+          for (let ahead = 0; ahead <= reach; ahead += Math.max(0.5, car.halfWidth)) {
+            const p = sampleRoute(car.route, car.distance + ahead, this.sceneryProbe);
+            const px = p.x + Math.cos(p.heading) * car.sideOffset;
+            const pz = p.z - Math.sin(p.heading) * car.sideOffset;
+            const y = getRoadSurfaceHeight(px, pz) + 0.7;
+            if (boxes.some(box => circleBoxContact(px, pz, car.halfWidth + 0.15, box, y))) {
+              car.sceneryBlocked = true; break;
+            }
+          }
+        }
+        if (car.sceneryBlocked) { targetSpeed = 0; obstacleAhead = true; }
+      }
       let playerAhead = false;
 
       // 2. Yield to player car if directly ahead in the same lane within ~14.5m
