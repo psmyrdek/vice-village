@@ -2,7 +2,7 @@
 
 Source: https://freesound.org/people/martian/sounds/194701/
 Download: https://cdn.freesound.org/previews/194/194701_84709-hq.mp3
-Decode first: ffmpeg -i recording.mp3 -ac 1 -ar 22050 recording.wav
+Decode first: ffmpeg -i recording.mp3 -ac 1 -ar 48000 recording.wav
 Run: python3 scripts/prepare-car-audio.py recording.wav
 Requires numpy. Only the resulting WAV files are needed by the game.
 """
@@ -48,7 +48,7 @@ for name, start, end, firing in regions:
     # Remove cabin sub-bass/wind and MP3 hiss without replacing the engine texture.
     spectrum = np.fft.rfft(signal)
     hz = np.fft.rfftfreq(len(signal), 1 / rate)
-    spectrum *= (1 - np.exp(-(hz / 38) ** 4)) * np.exp(-(hz / 6500) ** 6)
+    spectrum *= (1 - np.exp(-(hz / 38) ** 4)) * np.exp(-(hz / 11000) ** 5)
     # Keep exhaust harmonics and low engine body; suppress the non-harmonic
     # tyre/air hiss captured by the cabin microphone. That hiss otherwise ramps
     # and cuts on every sample wrap, independently of the game's gear changes.

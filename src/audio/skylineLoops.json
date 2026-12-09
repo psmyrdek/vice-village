@@ -1,22 +1,22 @@
 [
   {
     "file": "idle.wav",
-    "rpm": 969,
-    "seconds": 2.429
+    "rpm": 996,
+    "seconds": 2.378
   },
   {
     "file": "low.wav",
-    "rpm": 2476,
-    "seconds": 0.738
+    "rpm": 2461,
+    "seconds": 0.743
   },
   {
     "file": "mid.wav",
-    "rpm": 3580,
-    "seconds": 0.58
+    "rpm": 3574,
+    "seconds": 0.581
   },
   {
     "file": "high.wav",
-    "rpm": 5329,
-    "seconds": 0.418
+    "rpm": 5303,
+    "seconds": 0.42
   }
 ]
