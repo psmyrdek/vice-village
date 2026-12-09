@@ -12,6 +12,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
+// The deployed game (GitHub Pages, built from main on every push)
+const LIVE_URL = 'https://psmyrdek.github.io/vice-village/';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const HELP = `Usage: node scripts/shot.mjs [out.png | out-dir/] [options]
@@ -28,7 +30,7 @@ Scene (all optional; what is not given stays as the game has it):
   --no-ui               hide the HUD and every other DOM layer: the 3D world only
   --overlay             show the debug read-out (position, surface, fps, draw calls)
   --intro               keep the opening at the level crossing (a scene skips it by default)
-  --settle <frames>     frames rendered after streaming finished (default 20)
+  --settle <frames>     frames rendered after streaming finished (default 8)
 
 Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
@@ -41,6 +43,8 @@ Capture:
   --eval <js>           expression run in the page after the scene; result goes into the state output
   --wait <ms>           extra wait before the capture (animations, toasts)
   --state               also write the state as <out>.json (always printed)
+  --live                shoot the deployed game (main on GitHub Pages) instead of the local code:
+                        the quick way to a "before" frame, with no checkout and no build
   --url <url>           use a server that already runs instead of starting one
   --swiftshader         software WebGL instead of the GPU
 `;
@@ -75,6 +79,7 @@ function parseArgs(argv) {
     else if (a === '--wait') opts.wait = Number(next());
     else if (a === '--state') opts.state = true;
     else if (a === '--url') opts.url = next();
+    else if (a === '--live') opts.url = LIVE_URL;
     else if (a === '--swiftshader') opts.swiftshader = true;
     else if (a.startsWith('--')) throw new Error(`Unknown option ${a} (see --help)`);
     else if (opts.out === undefined) opts.out = a;
@@ -144,6 +149,7 @@ async function main() {
   }
   const dpr = opts.dpr ?? (opts.mobile ? 2 : 1);
 
+  const t0 = Date.now();
   let server = null;
   let browser = null;
   let failed = false;
@@ -191,7 +197,14 @@ async function main() {
     const pageUrl = new URL(url);
     pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForFunction(() => window.__vv?.ready || window.__vv?.error, { timeout: 180000, polling: 250 });
+    // Ready, failed, or the game finished loading without a debug API (a build from before it existed)
+    const boot = await page.waitForFunction(
+      () => (window.__vv?.ready ? 'ready' : window.__vv?.error ? `error: ${window.__vv.error}` : !window.__vv && !document.getElementById('loading-screen') ? 'no-api' : false),
+      { timeout: 180000, polling: 100 }
+    );
+    const bootState = await boot.jsonValue();
+    if (bootState === 'no-api') throw new Error(`${url} runs a build without the debug API (window.__vv); it is deployed with the next push to main`);
+    if (bootState !== 'ready') throw new Error(bootState);
 
     const results = [];
     for (const scene of scenes) {
@@ -207,7 +220,7 @@ async function main() {
         result.file = file;
         if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval }, null, 2) + '\n');
       }
-      result.url = `${new URL(url).origin}/${sceneQuery(sceneArgs)}`;
+      result.url = `${url.split('?')[0]}${sceneQuery(sceneArgs)}`;
       results.push(result);
 
       const cam = sceneArgs.cam;
@@ -217,6 +230,7 @@ async function main() {
     }
 
     console.log(JSON.stringify(opts.scenes ? results : results[0], null, 2));
+    console.error(`${results.length} scene(s) in ${((Date.now() - t0) / 1000).toFixed(1)} s from ${url}`);
     if (problems.length) {
       console.error(`\n${problems.length} problem(s) reported by the page:`);
       for (const p of [...new Set(problems)]) console.error(`  - ${p}`);

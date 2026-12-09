@@ -43,9 +43,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        2464.58,
-        9.6,
-        -2991.45
+        2464.6,
+        9.58,
+        -2991.41
       ],
       "fov": 60
     },
@@ -57,11 +57,11 @@
       1
     ],
     "render": {
-      "fps": 10.8,
-      "frame": 129,
+      "fps": 9.8,
+      "frame": 72,
       "calls": 335,
       "triangles": 2427228,
-      "geometries": 2779,
+      "geometries": 2766,
       "textures": 195
     }
   }
