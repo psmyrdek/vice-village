@@ -15,8 +15,10 @@ The four bundled WAVs are derived from engine sections before the tyre skids:
 idle 18–20.5 s, low 7.05–7.85 s, mid 28.85–29.5 s, high 30.35–30.85 s.
 Converted to mono 48000 Hz, mild RPM sweeps flattened, sub-bass/hiss filtered,
 non-harmonic tyre/air hiss reduced while retaining exhaust harmonics (top
-rolloff at ~11 kHz to keep the bite the 22 kHz cut used to remove), loop
-boundaries crossfaded, circular RMS levelling applied to remove repeated swells,
+rolloff at ~11 kHz to keep the bite the 22 kHz cut used to remove, off-harmonic
+hiss fading to near-silence above ~4 kHz), loop boundaries crossfaded, two-pass
+circular RMS levelling removes both the slow swell and the faster crackle waves
+that would make a repeat audibly breathe and cut,
 DC removed and levels matched. Base RPM values are
 estimated from the six-cylinder firing frequency, not measured telemetry.
 The game mixes these loops as a character layer under a synthesised

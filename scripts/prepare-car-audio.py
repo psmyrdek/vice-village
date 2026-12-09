@@ -2,7 +2,7 @@
 
 Source: https://freesound.org/people/martian/sounds/194701/
 Download: https://cdn.freesound.org/previews/194/194701_84709-hq.mp3
-Decode first: ffmpeg -i recording.mp3 -ac 1 -ar 48000 recording.wav
+Decode first: ffmpeg -i recording.mp3 -ac 1 -ar 22050 recording.wav
 Run: python3 scripts/prepare-car-audio.py recording.wav
 Requires numpy. Only the resulting WAV files are needed by the game.
 """
@@ -48,12 +48,15 @@ for name, start, end, firing in regions:
     # Remove cabin sub-bass/wind and MP3 hiss without replacing the engine texture.
     spectrum = np.fft.rfft(signal)
     hz = np.fft.rfftfreq(len(signal), 1 / rate)
-    spectrum *= (1 - np.exp(-(hz / 38) ** 4)) * np.exp(-(hz / 11000) ** 5)
+    spectrum *= (1 - np.exp(-(hz / 38) ** 4)) * np.exp(-(hz / 6500) ** 6)
     # Keep exhaust harmonics and low engine body; suppress the non-harmonic
     # tyre/air hiss captured by the cabin microphone. That hiss otherwise ramps
     # and cuts on every sample wrap, independently of the game's gear changes.
     distance = abs((hz + reference / 2) % reference - reference / 2)
-    harmonic = .10 + .90 * np.exp(-.5 * (distance / min(14, reference * .14)) ** 2)
+    # The between-harmonic floor is cabin hiss: let it fade from the useful 0.1 near
+    # the exhaust body down to near-silence up top, or hiss swells and cuts every loop wrap.
+    floor = 0.015 + 0.10 * np.exp(-(hz / 3500) ** 2)
+    harmonic = floor + .90 * np.exp(-.5 * (distance / min(14, reference * .14)) ** 2)
     body = np.clip((900 - hz) / 500, 0, 1)
     spectrum *= body + (1 - body) * harmonic
     signal = np.fft.irfft(spectrum, n=len(signal))
@@ -64,10 +67,13 @@ for name, start, end, firing in regions:
     signal = np.concatenate([seam, signal[overlap:-overlap]])
     # Circular RMS levelling removes a repeated acceleration swell without
     # flattening individual combustion pulses or adding a new seam at the wrap.
-    window = round(rate * .12) | 1
-    padded = np.pad(signal ** 2, window // 2, mode='wrap')
-    envelope = np.sqrt(np.convolve(padded, np.ones(window) / window, mode='valid'))
-    signal *= np.clip(np.median(envelope) / np.maximum(envelope, 1e-6), .5, 2)
+    # Two passes at ~80 ms flatten the slow swell AND the faster crackle waves
+    # that otherwise make the loop audibly breathe and cut on every repeat.
+    window = round(rate * .08) | 1
+    for _ in range(2):
+        padded = np.pad(signal ** 2, window // 2, mode='wrap')
+        envelope = np.sqrt(np.convolve(padded, np.ones(window) / window, mode='valid'))
+        signal *= np.clip(np.median(envelope) / np.maximum(envelope, 1e-6), .35, 2.8)
     signal -= signal.mean()
     signal *= min(.18 / np.sqrt(np.mean(signal ** 2)), .88 / np.max(abs(signal)))
     path = out / f'{name}.wav'
