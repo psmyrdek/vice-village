@@ -113,13 +113,20 @@ export class MobileControls {
     this.auxiliary.setAttribute('aria-label', name);
   }
 
-  public updateContext(swimming: boolean, prompt: string | null): void {
+  /**
+   * `canLeave`: in a vehicle, whether it stands still enough to get out of. The button to
+   * leave it is offered only then: at speed it would be a button that does nothing.
+   */
+  public updateContext(swimming: boolean, prompt: string | null, canLeave = true): void {
     if (this.mode === 'foot' && swimming !== this.swimming) {
       this.primary.setAttribute('aria-label', swimming ? 'Płyń' : 'Idź');
       this.setAuxiliary('boost', swimming ? 'Płyń szybciej' : 'Bieg');
     }
     this.swimming = swimming;
-    const label = prompt?.replace(/^[^:]+:\s*/, '') ?? (this.mode === 'car' ? 'Wysiądź' : this.mode === 'foot' ? '' : this.mode === 'boat' ? 'Opuść łódź' : 'Zsiądź');
+    const hint = prompt?.replace(/^[^:]+:\s*/, '');
+    const label = this.mode === 'foot' ? hint ?? ''
+      : !canLeave ? ''
+      : hint ?? (this.mode === 'car' ? 'Wysiądź' : this.mode === 'boat' ? 'Opuść łódź' : 'Zsiądź');
     if (this.interactionLabel !== label) {
       this.interact.hidden = !label;
       this.interact.textContent = label;

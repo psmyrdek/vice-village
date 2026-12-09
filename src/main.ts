@@ -262,6 +262,8 @@ class ViceVillageGame {
   private readonly governor = new ResolutionGovernor(QUALITY, window.devicePixelRatio || 1);
   private lastFrameAt = 0;
   private waterWarnCooldown = 0;
+  /** Touch UI: the vehicle stands still, so the button to get out of it is shown. */
+  private exitOffered = false;
   /** Set by the debug API (src/debug/DebugApi.ts) only: pinned time of day, fixed camera, frame callback. */
   private debug: DebugOverrides | null = null;
 
@@ -1828,7 +1830,11 @@ class ViceVillageGame {
     // Interaction hint
     const interactionPrompt = this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
-    this.mobile.updateContext(this.activeVehicle === 'foot' && this.walker.pose === 'swim', interactionPrompt);
+    // Touch: the button to get out appears once the vehicle has come to rest and goes again
+    // when it moves off (two limits, so it does not flicker while creeping)
+    const moverSpeed = Math.abs(this.getActiveState().speedKmh);
+    this.exitOffered = this.activeVehicle !== 'foot' && moverSpeed < (this.exitOffered ? 6 : 2.5);
+    this.mobile.updateContext(this.activeVehicle === 'foot' && this.walker.pose === 'swim', interactionPrompt, this.exitOffered);
     this.hud.setPrompt(interactionPrompt);
 
     this.lakeLife.update(dt, elapsed, this.waterFx, this.camera.position);
