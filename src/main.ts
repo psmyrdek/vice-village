@@ -1685,6 +1685,9 @@ class ViceVillageGame {
           shifting: s.isShifting ?? false,
           inWater: s.inWater,
           interior: this.effectiveCameraMode() === 'interior',
+          speedKmh: s.speedKmh,
+          onRoad: s.isOnRoad,
+          gear: s.gear,
         } : undefined
       );
       this.audio.setRainIntensity(this.weather.rainIntensity);

@@ -13,11 +13,15 @@ to be a verified R34 RB26 recording.
 
 The four bundled WAVs are derived from engine sections before the tyre skids:
 idle 18–20.5 s, low 7.05–7.85 s, mid 28.85–29.5 s, high 30.35–30.85 s.
-Converted to mono 22050 Hz, mild RPM sweeps flattened, sub-bass/hiss filtered,
-non-harmonic tyre/air hiss reduced while retaining exhaust harmonics, loop
+Converted to mono 48000 Hz, mild RPM sweeps flattened, sub-bass/hiss filtered,
+non-harmonic tyre/air hiss reduced while retaining exhaust harmonics (top
+rolloff at ~11 kHz to keep the bite the 22 kHz cut used to remove), loop
 boundaries crossfaded, circular RMS levelling applied to remove repeated swells,
 DC removed and levels matched. Base RPM values are
 estimated from the six-cylinder firing frequency, not measured telemetry.
+The game mixes these loops as a character layer under a synthesised
+oscillator engine core (`src/audio/CarAudio.ts`), which supplies the
+bandwidth and punch the in-cabin source recording never had.
 
 Reproduce with `scripts/prepare-car-audio.py` (instructions in its docstring).
 The game serves these files locally; Freesound is not contacted during play.
