@@ -1111,6 +1111,11 @@ kbd {
   backdrop-filter: blur(6px);
 }
 
+/* The rev bar belongs to the touch HUD (mobile.css) */
+.rev-bar {
+  display: none;
+}
+
 /* In-car camera: the dashboard has its own gauges */
 .hud-bottom-right {
   transition: opacity 0.2s ease;

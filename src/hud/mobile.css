@@ -23,13 +23,22 @@
 .touch-ui .map-open-btn { display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: inherit; background: none; color: #f4f8ff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .touch-ui .map-open-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .touch-ui .map-open-btn:active { background: #224b62df; }
-.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; right: var(--touch-right); width: 138px; padding: 10px 12px; background: #091725cc; border: 1px solid #ffffff25; backdrop-filter: none; border-radius: 18px; }
+/* Speed read-out as in an arcade racer: a segmented rev bar across the whole screen, the
+   speed in big slanted digits under it. No panel: the world stays visible behind it.
+   The bar is two layers cut into segments by one mask: dark slots, and over them the lit
+   colours clipped to --rev (set by HudManager in whole segments, so it steps like LEDs). */
+.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'bar bar bar bar' 'speed unit name gear'; column-gap: 7px; row-gap: 7px; align-items: end; pointer-events: none; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
-.touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { display: flex; margin-bottom: 5px; font-size: 8px; letter-spacing: .07em; }
-.touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; }
-.touch-ui #hud-speed { grid-column: 1; grid-row: 1; min-width: 0; font-size: 43px; letter-spacing: -.05em; }
-.touch-ui .speed-unit { grid-column: 1; grid-row: 2; font-size: 8px; margin-top: 2px; letter-spacing: .1em; }
-.touch-ui .gear-pill { grid-column: 2; grid-row: 1 / 3; padding: 6px 7px; font-size: 10px; border-radius: 7px; margin: 0; min-width: 25px; text-align: center; white-space: nowrap; }
+.touch-ui .rev-bar { --rev: 0%; --segments: 32; --slot: calc(100% / var(--segments)); grid-area: bar; display: block; position: relative; height: 16px; transform: skewX(-18deg); margin: 0 3px; background: #06101cb8; -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); filter: drop-shadow(0 2px 3px #0007); }
+.touch-ui .rev-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #5dfc8a 0 56.25%, #ffe45c 56.25% 81.25%, #ff4d5e 81.25%); clip-path: inset(0 calc(100% - var(--rev)) 0 0); }
+.touch-ui[data-vehicle='foot'] .rev-bar { display: none; }
+.touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { grid-area: name; display: flex; justify-content: flex-end; margin: 0 0 4px; font-size: 8px; letter-spacing: .09em; text-shadow: 0 1px 3px #000c; min-width: 0; white-space: nowrap; overflow: hidden; }
+.touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: contents; }
+.touch-ui #hud-speed { grid-area: speed; font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
+.touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
+.touch-ui .gear-pill { grid-area: gear; padding: 5px 8px; font-size: 12px; font-style: italic; border-radius: 6px; margin: 0; min-width: 28px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
+/* The map opens from the toolbar; the second map tile stood where the rev bar now runs */
+.touch-ui .radar-wrap { display: none; }
 .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 148px); right: var(--touch-right); }
 .touch-ui .drift-badge { font-size: 10px; padding: 5px 10px; }
 .touch-ui .hud-prompt { display: none; }
@@ -90,8 +99,9 @@
 .touch-ui .hud-welcome .vv-logo { font-size: clamp(42px, 12vw, 88px); }
 .touch-ui .hw-place { margin-top: 15px; font-size: 11px; letter-spacing: .4em; }
 @media (orientation: landscape) and (max-height: 550px) {
-  .touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { width: 130px; padding: 8px 11px; }
-  .touch-ui #hud-speed { font-size: 36px; }
+  .touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { row-gap: 5px; }
+  .touch-ui .rev-bar { height: 13px; }
+  .touch-ui #hud-speed { font-size: 34px; }
   .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 120px); max-width: 330px; }
   .touch-ui .mobile-interact { bottom: calc(var(--touch-bottom) + 20px); left: calc(var(--touch-edge) + 174px); transform: none; max-width: 160px; }
   .touch-ui .mobile-steer-keys button { width: 62px; height: 72px; }
