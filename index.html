@@ -77,10 +77,11 @@
         <div id="hud-drift" class="drift-badge hidden">DRIFT!</div>
       </div>
 
-      <!-- Bottom Left: street-map minimap -->
+      <!-- Bottom Left: street-map minimap; on touch screens it becomes a map-open button -->
       <div class="radar-wrap">
         <canvas id="radar-canvas" width="210" height="210"></canvas>
         <div class="radar-compass"><div id="radar-compass" class="radar-needle"></div></div>
+        <button id="map-open-btn" class="map-open-btn" type="button" aria-label="Otwórz mapę"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16 M15 5v16"/><circle cx="12" cy="13" r="2.4"/></svg></button>
       </div>
 
       <!-- Bottom Right: Speedometer -->
@@ -132,7 +133,7 @@
             <p><strong>Lewy kciuk — skręt.</strong> Przesuń drążek w lewo lub w prawo. Na piechotę możesz nim też iść do przodu i do tyłu.</p>
             <p><strong>Prawy kciuk — gaz i hamulec.</strong> Przytrzymaj pedał, żeby przyspieszać. Puść, żeby odjąć gaz. Hamulec zatrzymuje pojazd, a potem włącza wsteczny.</p>
             <p><strong>Przycisk środkowy</strong> to ręczny w aucie, sprint na rowerze lub bieg i szybsze pływanie. Na rowerze przyciski Przód / Tył przenoszą ciężar ciała.</p>
-            <p>Dotknij minimapy, żeby otworzyć mapę. W menu ••• znajdziesz radio, światła, pogodę i powrót na drogę.</p>
+            <p>Dotknij ikony mapy, żeby zobaczyć całą okolicę. W menu ••• znajdziesz radio, światła, pogodę i powrót na drogę.</p>
           </div>
           <button id="help-close" type="button">ZAMKNIJ</button>
         </div>
