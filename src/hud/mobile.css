@@ -1,7 +1,7 @@
 /* Touch HUD: world in the middle, information above, thumbs below. */
 #mobile-controls, .mobile-help { display: none; }
 .touch-ui { --touch-edge: max(14px, env(safe-area-inset-left)); --touch-right: max(14px, env(safe-area-inset-right)); --touch-bottom: max(20px, env(safe-area-inset-bottom)); }
-.touch-ui body { overscroll-behavior: none; touch-action: none; }
+.touch-ui body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch-ui #mobile-controls { display: block; position: absolute; inset: 0; pointer-events: none; }
 .touch-ui .cinema-bars { z-index: 19; }
 .intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
@@ -40,11 +40,10 @@
 .mobile-drive { position: absolute; inset: 0; pointer-events: none; }
 .mobile-drive::before { content: ''; position: absolute; inset: auto 0 0; height: 165px; background: linear-gradient(transparent, #07111c80); pointer-events: none; }
 .mobile-steering { position: absolute; left: var(--touch-edge); bottom: calc(var(--touch-bottom) + 15px); }
-#mobile-steer { width: 144px; height: 100px; border-radius: 36px; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; }
-#mobile-steer::before { content: ''; position: absolute; height: 1px; background: #ffffff20; left: 28px; right: 28px; top: 50%; }
-#mobile-steer svg { width: 17px; opacity: .8; }
-.mobile-thumb { position: absolute; left: calc(50% - 23px); top: calc(50% - 23px); width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #d5f1ff60; background: radial-gradient(circle at 35% 20%, #7a9cad80, #1d3448e6); box-shadow: 0 3px 12px #0004, inset 0 1px 0 #ffffff30; transform: translate(var(--thumb-x, 0px), var(--thumb-y, 0px)); pointer-events: none; }
-.mobile-thumb::after { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #ffffff60; }
+/* Two full-deflection steering keys held like the pedals, no analog stick. */
+.mobile-steer-keys { display: flex; gap: 10px; }
+.mobile-steer-keys button { width: 70px; height: 92px; border-radius: 22px; display: grid; place-items: center; }
+.mobile-steer-keys svg { width: 25px; height: 25px; opacity: .85; }
 .mobile-pedals { position: absolute; right: var(--touch-right); bottom: calc(var(--touch-bottom) + 15px); display: flex; align-items: flex-end; gap: 10px; }
 .mobile-pedal { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border-radius: 21px; }
 #mobile-brake { width: 64px; height: 78px; color: #ffc3b5; border-color: #ffb59e50; }
@@ -58,8 +57,6 @@
 .mobile-lean { display: none; gap: 8px; margin-bottom: 9px; }
 .mobile-lean button { height: 44px; flex: 1; border-radius: 14px; font-size: 9px; }
 .touch-ui[data-vehicle='roadbike'] .mobile-lean, .touch-ui[data-vehicle='mtb'] .mobile-lean { display: flex; }
-.touch-ui[data-vehicle='foot'] #mobile-steer { border-radius: 50%; width: 124px; height: 124px; }
-.touch-ui[data-vehicle='foot'] #mobile-steer::after { content: '↑'; position: absolute; top: 8px; left: calc(50% - 4px); font-size: 13px; opacity: .5; }
 .touch-ui:not([data-vehicle='roadbike']):not([data-vehicle='mtb']) [data-mobile-action='KeyH'], .touch-ui[data-vehicle='foot'] [data-mobile-action='KeyL'] { display: none; }
 .mobile-menu[hidden], .touch-ui [hidden] { display: none !important; }
 .mobile-menu { position: absolute; inset: 0; z-index: 8; pointer-events: auto; display: flex; align-items: flex-end; justify-content: center; background: #040c16b0; padding: max(14px, env(safe-area-inset-top)) var(--touch-right) var(--touch-bottom) var(--touch-edge); }
@@ -86,8 +83,8 @@
   .touch-ui #hud-speed { font-size: 36px; }
   .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 120px); max-width: 330px; }
   .touch-ui .mobile-interact { bottom: calc(var(--touch-bottom) + 20px); left: calc(var(--touch-edge) + 174px); transform: none; max-width: 160px; }
-  .touch-ui #mobile-steer { height: 80px; }
-  .touch-ui[data-vehicle='foot'] #mobile-steer { width: 100px; height: 100px; }
+  .touch-ui .mobile-steer-keys button { width: 62px; height: 72px; }
+  .touch-ui .mobile-steer-keys svg { width: 21px; height: 21px; }
   .touch-ui .mobile-menu { align-items: center; }
   .touch-ui .mobile-menu-card { width: min(570px, 100%); padding: 14px 18px; }
   .touch-ui .mobile-menu-header { margin-bottom: 8px; }
@@ -96,13 +93,14 @@
 @media (max-width: 360px) {
   .touch-ui .mobile-presets { grid-template-columns: repeat(3, 1fr); }
   .touch-ui .sub-info { display: none; }
-  .touch-ui #mobile-steer { width: 122px; }
+  .touch-ui .mobile-steer-keys { gap: 8px; }
+  .touch-ui .mobile-steer-keys button { width: 58px; }
   .touch-ui #mobile-throttle { width: 64px; }
   .touch-ui #mobile-brake { width: 56px; }
   .touch-ui #mobile-aux { width: 48px; height: 48px; left: calc(50% - 24px); font-size: 7px; }
 }
 @media (max-width: 340px) {
-  .touch-ui #mobile-steer { width: 108px; }
+  .touch-ui .mobile-steer-keys button { width: 50px; height: 84px; }
   .touch-ui #mobile-throttle { width: 60px; }
   .touch-ui #mobile-brake { width: 50px; }
   .touch-ui .mobile-pedals { gap: 8px; }
