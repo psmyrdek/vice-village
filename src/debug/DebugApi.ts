@@ -23,6 +23,8 @@ export interface DebugOverrides {
   time: number | null;
   camera: { pos: [number, number, number]; look: [number, number, number]; fov: number | null } | null;
   onFrame: (() => void) | null;
+  /** Called first thing in the frame loop, so the API can time the frame's JavaScript. */
+  onFrameStart: (() => void) | null;
 }
 
 /** What the game lets the debug API touch (built by ViceVillageGame.createDebugHost()). */
@@ -37,6 +39,8 @@ export interface DebugHost {
   isIntro(): boolean;
   skipIntro(): void;
   isStreaming(): boolean;
+  getQuality(): { tier: string; pixelRatio: number };
+  pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   getState(): CarState;
   getWalkerPose(): string;
@@ -50,7 +54,7 @@ export interface DebugHost {
 
 /**
  * A scene: every field is optional, and only the fields given are changed.
- * Applied in this order: intro, vehicle, pos, time, weather, camera, ui.
+ * Applied in this order: intro, vehicle, pos, time, weather, camera, pixelRatio, ui.
  */
 export interface DebugScene {
   /** Mover to be in. Switched the way the F key does it. */
@@ -76,6 +80,12 @@ export interface DebugScene {
   /** Show the debug read-out (also F3). */
   overlay?: boolean;
   /** Extra frames to render after the world has finished streaming. Default 8. */
+  /**
+   * Canvas pixel ratio. A scene holds it at the quality tier's maximum, so two captures
+   * never differ because the frame-rate governor (mobile tier) stepped the resolution in
+   * between. A number holds that ratio instead; `null` lets the governor run.
+   */
+  pixelRatio?: number | null;
   settleFrames?: number;
 }
 
@@ -107,7 +117,21 @@ export function installDebugApi(host: DebugHost) {
   const status = { ready: false, error: null as string | null };
   let frameWaiters: Array<{ left: number; resolve: () => void }> = [];
 
+  // JavaScript time of one frame (simulation + draw-call submission; GPU time is not in it)
+  let frameStart = 0;
+  let jsMsSum = 0;
+  let jsMsMax = 0;
+  let jsMsFrames = 0;
+  const jsMs = { avg: 0, max: 0 };
+  host.overrides.onFrameStart = () => {
+    frameStart = performance.now();
+  };
+
   host.overrides.onFrame = () => {
+    const spent = performance.now() - frameStart;
+    jsMsSum += spent;
+    jsMsMax = Math.max(jsMsMax, spent);
+    jsMsFrames++;
     const info = host.renderer.info;
     lastRender.calls = info.render.calls;
     lastRender.triangles = info.render.triangles;
@@ -117,6 +141,9 @@ export function installDebugApi(host: DebugHost) {
     const now = performance.now();
     if (now - fpsSince >= 500) {
       fps = (fpsFrames * 1000) / (now - fpsSince);
+      jsMs.avg = jsMsSum / jsMsFrames;
+      jsMs.max = jsMsMax;
+      jsMsSum = jsMsMax = jsMsFrames = 0;
       fpsFrames = 0;
       fpsSince = now;
     }
@@ -173,8 +200,11 @@ export function installDebugApi(host: DebugHost) {
       streaming: host.isStreaming(),
       ui: !document.body.classList.contains('vv-no-ui'),
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
+      quality: host.getQuality(),
       render: {
         fps: round(fps, 1),
+        jsMs: round(jsMs.avg, 1),
+        jsMsMax: round(jsMs.max, 1),
         frame: frameCount,
         calls: lastRender.calls,
         triangles: lastRender.triangles,
@@ -192,7 +222,7 @@ export function installDebugApi(host: DebugHost) {
       `road ${s.onRoad}  water ${s.inWater}  drift ${s.drifting}  dark ${s.dark}`,
       `time ${s.time}${s.timePinned ? ' (pinned)' : ''}  ${s.weather.state}  rain ${s.weather.rain}  fog ${s.weather.fog}  grip ${s.weather.grip}`,
       `cam ${s.camera.mode}  ${s.camera.pos.join(', ')}  fov ${s.camera.fov}`,
-      `${s.render.fps} fps  ${s.render.calls} calls  ${(s.render.triangles / 1000).toFixed(0)}k tris  geo ${s.render.geometries}  tex ${s.render.textures}${s.streaming ? '  streaming…' : ''}`,
+      `${s.quality.tier} @${s.quality.pixelRatio}x  ${s.render.fps} fps  js ${s.render.jsMs} ms (max ${s.render.jsMsMax})  ${s.render.calls} calls  ${(s.render.triangles / 1000).toFixed(0)}k tris  geo ${s.render.geometries}  tex ${s.render.textures}${s.streaming ? '  streaming…' : ''}`,
     ].join('\n');
   };
 
@@ -264,6 +294,7 @@ export function installDebugApi(host: DebugHost) {
       };
     }
 
+    host.pinPixelRatio(scene.pixelRatio === undefined ? true : scene.pixelRatio === null ? null : num(scene.pixelRatio, 'pixelRatio'));
     if (scene.ui !== undefined) document.body.classList.toggle('vv-no-ui', !scene.ui);
     if (scene.overlay !== undefined) overlay(scene.overlay);
 
@@ -287,6 +318,7 @@ export function installDebugApi(host: DebugHost) {
     if (q.has('weather')) scene.weather = q.get('weather') as WeatherState;
     if (q.has('time')) scene.time = Number(q.get('time'));
     if (q.has('fov')) scene.fov = Number(q.get('fov'));
+    if (q.has('pixelRatio')) scene.pixelRatio = q.get('pixelRatio') === 'auto' ? null : Number(q.get('pixelRatio'));
     for (const key of ['snap', 'ui', 'intro', 'overlay'] as const) {
       const v = flag(key);
       if (v !== undefined) scene[key] = v;

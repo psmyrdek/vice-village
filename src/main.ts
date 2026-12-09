@@ -40,6 +40,7 @@ import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
 import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
+import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -257,6 +258,9 @@ class ViceVillageGame {
   private readonly soundRightVec = new THREE.Vector3();
 
   private clock = new THREE.Clock();
+  /** Frame-rate governor of the canvas resolution (does nothing on the desktop tier). */
+  private readonly governor = new ResolutionGovernor(QUALITY, window.devicePixelRatio || 1);
+  private lastFrameAt = 0;
   private waterWarnCooldown = 0;
   /** Set by the debug API (src/debug/DebugApi.ts) only: pinned time of day, fixed camera, frame callback. */
   private debug: DebugOverrides | null = null;
@@ -268,10 +272,11 @@ class ViceVillageGame {
     // MoodFilter composer's own 4×-MSAA target and is only blitted to the canvas as a
     // textured quad, so the canvas' multisampling never influences a single pixel.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    installMobileShadowFilter(); // before the first shader is compiled
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.mobile.isEnabled ? 1.5 : 2));
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = QUALITY.shadowMapType;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     root.appendChild(this.renderer.domElement);
@@ -460,7 +465,7 @@ class ViceVillageGame {
    * the HUD end up exactly as they do for a player.
    */
   public createDebugHost(): DebugHost {
-    const overrides: DebugOverrides = { time: null, camera: null, onFrame: null };
+    const overrides: DebugOverrides = { time: null, camera: null, onFrame: null, onFrameStart: null };
     this.debug = overrides;
     return {
       THREE,
@@ -473,6 +478,14 @@ class ViceVillageGame {
       isIntro: () => this.introCinema,
       skipIntro: () => this.endIntro(false),
       isStreaming: () => this.world.isStreaming,
+      getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
+      pinPixelRatio: (ratio: number | true | null) => {
+        const next = this.governor.pin(ratio);
+        if (next !== this.renderer.getPixelRatio()) {
+          this.renderer.setPixelRatio(next);
+          this.mood.setSize(window.innerWidth, window.innerHeight, next);
+        }
+      },
       getVehicle: () => this.activeVehicle,
       getState: () => this.getActiveState(),
       getWalkerPose: () => this.walker.pose,
@@ -1587,6 +1600,19 @@ class ViceVillageGame {
 
   private animate = (): void => {
     requestAnimationFrame(this.animate);
+    this.debug?.onFrameStart?.();
+
+    // Hold the frame rate on phones: fewer pixels when frames run long, more when there is room
+    const frameAt = performance.now();
+    const nextRatio = this.governor.sample(
+      frameAt - this.lastFrameAt,
+      this.started && !this.world.isStreaming && document.visibilityState === 'visible'
+    );
+    this.lastFrameAt = frameAt;
+    if (nextRatio !== null) {
+      this.renderer.setPixelRatio(nextRatio);
+      this.mood.setSize(window.innerWidth, window.innerHeight, nextRatio);
+    }
 
     const dt = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
@@ -1624,7 +1650,11 @@ class ViceVillageGame {
     } else {
       this.audio.setTrainRumble(0, 0);
     }
-    this.traffic.update(dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates());
+    this.traffic.update(
+      dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates(),
+      // Detail by distance from the eye (last frame's camera); nothing is drawn past the fog
+      this.camera.position, (this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620) + 25
+    );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
     this.skyTraffic.update(dt, elapsed, sunDown);
@@ -1877,7 +1907,8 @@ class ViceVillageGame {
         this.camera.updateProjectionMatrix();
       }
     }
-    this.vegetation.update(dt, elapsed, this.camera.position, this.weather.wind);
+    this.camera.updateMatrixWorld();
+    this.vegetation.update(dt, elapsed, this.camera, this.weather.wind);
     // Portrait thumbs occupy the lower part of the screen. Lift the chase view
     // above them, while hood/interior and cinematic cameras keep their framing.
     const viewWidth = window.innerWidth, viewHeight = window.innerHeight;

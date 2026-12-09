@@ -1,3 +1,6 @@
+/* No backdrop-filter on anything shown while playing: over a canvas that changes every
+   frame, WebKit re-blurs the backdrop of each such element every frame, which costs an
+   iPhone a large share of its frame budget. The panels are a little more opaque instead. */
 /* Touch HUD: world in the middle, information above, thumbs below. */
 #mobile-controls, .mobile-help { display: none; }
 .touch-ui { --touch-edge: max(14px, env(safe-area-inset-left)); --touch-right: max(14px, env(safe-area-inset-right)); --touch-bottom: max(20px, env(safe-area-inset-bottom)); }
@@ -14,13 +17,13 @@
 /* The live minimap repaints the map canvas every frame; on touch screens that render work
    is wasted, so the tile becomes a plain map button. Its last render stays on the hidden
    canvas (drawRadar returns early while .touch-ui is on — see HudManager). */
-.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); width: 44px; height: 44px; border: 1px solid #ffffff30; border-radius: 15px; background: #0a1828b8; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; backdrop-filter: blur(8px); }
+.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); width: 44px; height: 44px; border: 1px solid #ffffff30; border-radius: 15px; background: #0a1828cc; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; backdrop-filter: none; }
 .touch-ui .radar-wrap:hover { transform: none; }
 .touch-ui .radar-wrap canvas, .touch-ui .radar-compass { display: none; }
 .touch-ui .map-open-btn { display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: inherit; background: none; color: #f4f8ff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .touch-ui .map-open-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .touch-ui .map-open-btn:active { background: #224b62df; }
-.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; right: var(--touch-right); width: 138px; padding: 10px 12px; background: #091725b8; border: 1px solid #ffffff25; backdrop-filter: blur(8px); border-radius: 18px; }
+.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; right: var(--touch-right); width: 138px; padding: 10px 12px; background: #091725cc; border: 1px solid #ffffff25; backdrop-filter: none; border-radius: 18px; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
 .touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { display: flex; margin-bottom: 5px; font-size: 8px; letter-spacing: .07em; }
 .touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; }
@@ -32,7 +35,7 @@
 .touch-ui .hud-prompt { display: none; }
 .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 188px); max-width: min(320px, 85vw); width: max-content; text-align: center; font-size: 11px; line-height: 1.5; padding: 10px 14px; }
 .mobile-toolbar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: var(--touch-right); display: flex; gap: 8px; }
-.touch-button { pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; appearance: none; border: 1px solid #ffffff30; background: #0a1828b8; color: #f4f8ff; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; backdrop-filter: blur(8px); font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.touch-button { pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; appearance: none; border: 1px solid #ffffff30; background: #0a1828cc; color: #f4f8ff; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .touch-button:focus-visible { outline: 3px solid #bdfb72; outline-offset: 3px; }
 .touch-button.pressed, .touch-button:active { background: #224b62df; border-color: #b4e7ff; }
 .mobile-toolbar button { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; }

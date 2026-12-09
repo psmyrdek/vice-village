@@ -1,0 +1,210 @@
+import * as THREE from 'three';
+
+/**
+ * Render quality tier, picked once at boot (render targets, shadow maps and shader variants
+ * are built from it). Phones and tablets get the `mobile` tier: the same world and the same
+ * look, drawn with less work per frame. Game rules never read this: what exists, what is
+ * solid and how things move is identical on every tier.
+ */
+export interface QualityTier {
+  readonly name: 'desktop' | 'mobile';
+  /** Upper and lower limit of the canvas pixel ratio; the frame-rate governor moves between them. */
+  readonly maxPixelRatio: number;
+  readonly minPixelRatio: number;
+  /** MSAA samples of the scene render target. */
+  readonly msaaSamples: number;
+  readonly shadowMapType: THREE.ShadowMapType;
+  readonly nearShadowMapSize: number;
+  readonly farShadowMapSize: number;
+  /** The far shadow cascade is redrawn every n-th frame (1 = every frame). */
+  readonly farShadowInterval: number;
+  /** Bloom chain resolution as a fraction of the frame. */
+  readonly bloomScale: number;
+  /** Traffic cars farther than this from the camera are drawn with their simplified mesh (m). */
+  readonly trafficLodDistance: number;
+  /** Traffic cars farther than this cast no shadow (m). */
+  readonly trafficShadowDistance: number;
+  /** Rear-view mirror render target size (interior camera). */
+  readonly mirrorSize: readonly [number, number];
+}
+
+const DESKTOP: QualityTier = {
+  name: 'desktop',
+  maxPixelRatio: 2,
+  minPixelRatio: 2, // fixed: no governor on desktop
+  msaaSamples: 4,
+  shadowMapType: THREE.PCFSoftShadowMap,
+  nearShadowMapSize: 2048,
+  farShadowMapSize: 2048,
+  farShadowInterval: 1,
+  bloomScale: 0.5,
+  trafficLodDistance: 95,
+  trafficShadowDistance: 260,
+  mirrorSize: [1024, 256],
+};
+
+const MOBILE: QualityTier = {
+  name: 'mobile',
+  maxPixelRatio: 1.5,
+  minPixelRatio: 0.85,
+  msaaSamples: 2,
+  shadowMapType: THREE.PCFShadowMap, // with the 4-tap filter installed below
+  nearShadowMapSize: 1024,
+  farShadowMapSize: 1024,
+  farShadowInterval: 4,
+  bloomScale: 0.25,
+  trafficLodDistance: 38,
+  trafficShadowDistance: 120,
+  mirrorSize: [512, 128],
+};
+
+function isHandheld(): boolean {
+  if (typeof navigator === 'undefined' || typeof matchMedia === 'undefined') return false;
+  const ua = navigator.userAgent;
+  // iPadOS reports itself as a Mac; the touch points give it away
+  const iPad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  const phoneUa = /iPhone|iPad|iPod|Android/i.test(ua);
+  const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  return iPad || phoneUa || touchOnly;
+}
+
+/** Debug only (dev server, or a build opened with ?debug): `?tier=mobile|desktop` forces a tier. */
+function forcedTier(): QualityTier | null {
+  if (typeof location === 'undefined') return null;
+  const q = new URLSearchParams(location.search);
+  const debug = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || q.has('debug');
+  const tier = debug ? q.get('tier') : null;
+  return tier === 'mobile' ? MOBILE : tier === 'desktop' ? DESKTOP : null;
+}
+
+export const QUALITY: QualityTier = forcedTier() ?? (isHandheld() ? MOBILE : DESKTOP);
+
+/**
+ * three's PCFShadowMap reads the shadow map 17 times per light for every lit pixel
+ * (PCFSoftShadowMap: 36 times). With two shadow cascades that is the single most expensive
+ * thing in the frame on a phone GPU. The mobile tier swaps it for a 4-tap bilinear filter:
+ * edges one shadow texel soft, a quarter of the texture reads.
+ */
+export function installMobileShadowFilter(): void {
+  if (QUALITY.name !== 'mobile') return;
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+  const start = chunk.indexOf('#if defined( SHADOWMAP_TYPE_PCF )');
+  const end = chunk.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+  if (start < 0 || end < start) {
+    console.warn('quality: three.js shadow chunk changed, keeping the stock PCF filter');
+    return;
+  }
+  const cheap = /* glsl */ `#if defined( SHADOWMAP_TYPE_PCF )
+
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+			vec2 st = shadowCoord.xy * shadowMapSize - 0.5;
+			vec2 f = fract( st );
+			vec2 uv = ( floor( st ) + 0.5 ) * texelSize;
+			shadow = mix(
+				mix( texture2DCompare( shadowMap, uv, shadowCoord.z ),
+					 texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ),
+					 texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ),
+				f.y );
+
+		`;
+  THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, start) + cheap + chunk.slice(end);
+}
+
+/**
+ * Holds the frame rate by moving the canvas pixel ratio between the tier's limits: the
+ * number of shaded pixels is the one cost that scales smoothly on a fill-rate-bound phone.
+ * Feed it every frame's real duration; it answers with a new pixel ratio when one is due.
+ */
+export class ResolutionGovernor {
+  private ratio: number;
+  private readonly max: number;
+  private readonly min: number;
+  private sum = 0;
+  private frames = 0;
+  private window = 0;
+  private goodWindows = 0;
+  /** Frame budget in ms. 60 Hz until the display proves to be capped at 30 (iOS Low Power Mode). */
+  private budget = 1000 / 60;
+  private lastDropAvg = 0;
+  private cooldown = 0;
+  private pinned = false;
+
+  constructor(tier: QualityTier, devicePixelRatio: number) {
+    this.max = Math.min(devicePixelRatio, tier.maxPixelRatio);
+    this.min = Math.min(this.max, tier.minPixelRatio);
+    this.ratio = this.max;
+  }
+
+  public get pixelRatio(): number {
+    return this.ratio;
+  }
+
+  /**
+   * Debug API: hold the pixel ratio at `ratio` (clamped to the tier's maximum; `true` = the
+   * maximum), or hand it back to the governor with `null`. Returns the ratio to apply now.
+   */
+  public pin(ratio: number | true | null): number {
+    this.pinned = ratio !== null;
+    this.sum = this.frames = this.window = this.goodWindows = this.cooldown = 0;
+    if (ratio !== null) this.ratio = ratio === true ? this.max : Math.min(this.max, Math.max(0.25, ratio));
+    return this.ratio;
+  }
+
+  /** `frameMs`: time since the previous frame. `steady`: false while loading or streaming. */
+  public sample(frameMs: number, steady: boolean): number | null {
+    if (this.pinned || this.min >= this.max) return null;
+    // A hitch (tab switch, chunk build, shader compile) says nothing about the steady cost
+    if (!steady || frameMs > 120) {
+      this.sum = this.frames = this.window = 0;
+      return null;
+    }
+    this.sum += frameMs;
+    this.frames++;
+    this.window += frameMs;
+    if (this.window < 1000) return null;
+    const avg = this.sum / this.frames;
+    this.sum = this.frames = this.window = 0;
+    if (this.cooldown > 0) {
+      this.cooldown--;
+      // The window right after a drop tells whether the drop helped at all
+      if (this.lastDropAvg > 0) {
+        if (avg > this.lastDropAvg * 0.93 && Math.abs(avg - 1000 / 30) < 2.5) {
+          // Fewer pixels, same 33 ms: the display itself runs at 30 Hz. Give the pixels back.
+          this.budget = 1000 / 30;
+          this.lastDropAvg = 0;
+          return this.set(this.max);
+        }
+        this.lastDropAvg = 0;
+      }
+      return null;
+    }
+
+    if (avg > this.budget * 1.18) {
+      this.goodWindows = 0;
+      if (this.ratio <= this.min) return null;
+      this.lastDropAvg = avg;
+      this.cooldown = 1;
+      // Further over budget: a bigger step (pixel count goes with the square of the ratio)
+      return this.set(this.ratio * (avg > this.budget * 1.6 ? 0.8 : 0.9));
+    }
+    if (avg < this.budget * 1.06) {
+      // Raise slowly and only after a long clean stretch, so it does not hunt up and down
+      if (++this.goodWindows >= 6 && this.ratio < this.max) {
+        this.goodWindows = 0;
+        this.cooldown = 1;
+        return this.set(this.ratio * 1.08);
+      }
+    } else {
+      this.goodWindows = 0;
+    }
+    return null;
+  }
+
+  private set(ratio: number): number | null {
+    const next = Math.round(Math.min(this.max, Math.max(this.min, ratio)) * 100) / 100;
+    if (next === this.ratio) return null;
+    this.ratio = next;
+    return next;
+  }
+}

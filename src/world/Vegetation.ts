@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BASIN_RIVERS,
@@ -259,11 +260,27 @@ interface GrassLayer {
   salt: number;
 }
 
-const GRASS_LAYERS: GrassLayer[] = [
-  { cell: 0.48, radius: 22, fadeStart: 14, salt: 17.0 },
-  { cell: 0.9, radius: 52, fadeStart: 36, salt: 113.0 },
-  { cell: 1.65, radius: 92, fadeStart: 66, salt: 271.0 },
-];
+// Every tuft of every layer goes through the vertex shader each frame (two texture reads,
+// noise, wind), whether it ends up on screen or not. Desktop: ~35 700 tufts of 43 triangles
+// in three rings around the camera. The mobile tier does not spend tufts behind the camera:
+// its rings are smaller and centred GRASS_AHEAD of their radius in front of it, so grass
+// reaches as far ahead as on desktop with ~13 800 tufts of 28 triangles (a quarter of the
+// vertex work). Which tuft grows where is hashed from the world cell, so turning the camera
+// moves the ring over the meadow, never the tufts.
+const GRASS_AHEAD = QUALITY.name === 'mobile' ? 0.4 : 0;
+const GRASS_LAYERS: GrassLayer[] = QUALITY.name === 'mobile'
+  ? [
+      { cell: 0.52, radius: 15, fadeStart: 9.5, salt: 17.0 },
+      { cell: 0.98, radius: 34, fadeStart: 23, salt: 113.0 },
+      { cell: 1.8, radius: 62, fadeStart: 44, salt: 271.0 },
+    ]
+  : [
+      { cell: 0.48, radius: 22, fadeStart: 14, salt: 17.0 },
+      { cell: 0.9, radius: 52, fadeStart: 36, salt: 113.0 },
+      { cell: 1.65, radius: 92, fadeStart: 66, salt: 271.0 },
+    ];
+/** Blades, seed stalks and flowers in one tuft. */
+const TUFT_PARTS = QUALITY.name === 'mobile' ? { blades: 6, stalks: 1, flowers: 2 } : { blades: 9, stalks: 2, flowers: 3 };
 
 /**
  * One lush meadow tuft:
@@ -277,7 +294,7 @@ function buildTuftGeometry(): THREE.InstancedBufferGeometry {
   const rnd = mulberry32(4242);
 
   // 9 arching 2-segment grass blades
-  const blades = 9;
+  const blades = TUFT_PARTS.blades;
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * Math.PI * 2 + (rnd() - 0.5) * 0.55;
     const ca = Math.cos(a);
@@ -315,7 +332,7 @@ function buildTuftGeometry(): THREE.InstancedBufferGeometry {
   }
 
   // 2 tall slender meadow seed-head stalks (shown on taller tussocks)
-  for (let s = 0; s < 2; s++) {
+  for (let s = 0; s < TUFT_PARTS.stalks; s++) {
     const a = rnd() * Math.PI * 2;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
@@ -347,7 +364,7 @@ function buildTuftGeometry(): THREE.InstancedBufferGeometry {
     [-0.08, 0.06, 0.72, 0.046],
     [0.05, -0.08, 0.64, 0.042],
   ];
-  for (const [fx, fz, fy, fr] of flowerSpecs) {
+  for (const [fx, fz, fy, fr] of flowerSpecs.slice(0, TUFT_PARTS.flowers)) {
     // Thin stem
     pos.push(fx * 0.4 - 0.01, 0, fz * 0.4);
     pos.push(fx * 0.4 + 0.01, 0, fz * 0.4);
@@ -383,6 +400,7 @@ attribute vec4 aGrid;   // base x, base z, cell size, wrap period
 attribute vec3 aLayer;  // fade start, radius, salt
 attribute float aKind;  // 0 blade, 1 flower blossom, 2 seed stalk
 uniform vec2 uCam;
+uniform vec2 uGrassAhead; // view direction on the ground * share of the ring radius
 uniform vec2 uWind;
 uniform float uTime;
 uniform sampler2D uHeight;
@@ -445,12 +463,13 @@ vGrassColor = vec3(0.0);
 {
   float cell = aGrid.z;
   float period = aGrid.w;
-  vec2 wrapped = aGrid.xy + period * floor((uCam - aGrid.xy) / period + 0.5);
+  vec2 centre = uCam + uGrassAhead * aLayer.y;
+  vec2 wrapped = aGrid.xy + period * floor((centre - aGrid.xy) / period + 0.5);
   vec2 cellId = floor(wrapped / cell + 0.5);
   vec4 h = vvHash42(cellId + aLayer.z);
   vec4 h2 = vvHash42(cellId * 1.37 + aLayer.z + 71.0);
   vec2 wp = (cellId + (h.xy - 0.5) * 0.94) * cell;
-  float dist = distance(wp, uCam);
+  float dist = distance(wp, centre);
   float fade = 1.0 - smoothstep(aLayer.x, aLayer.y, dist);
 
   vec2 uv = (wp + ${HALF.toFixed(1)}) / ${TERRAIN_SIZE.toFixed(1)};
@@ -595,6 +614,7 @@ function createGrass(maskTex: THREE.Texture, heightTex: THREE.Texture, uniforms:
 interface GrassUniforms {
   [name: string]: { value: unknown };
   uCam: { value: THREE.Vector2 };
+  uGrassAhead: { value: THREE.Vector2 };
   uWind: { value: THREE.Vector2 };
   uTime: { value: number };
 }
@@ -791,7 +811,7 @@ function buildReedGeometry(): THREE.BufferGeometry {
     col.push(c.r, c.g, c.b);
   };
   const tmp = new THREE.Color();
-  const blades = 9;
+  const blades = TUFT_PARTS.blades;
   for (let i = 0; i < blades; i++) {
     const a = rnd() * Math.PI * 2;
     const r = rnd() * 0.35;
@@ -957,6 +977,7 @@ export class Vegetation {
 
   private readonly uniforms: GrassUniforms = {
     uCam: { value: new THREE.Vector2() },
+    uGrassAhead: { value: new THREE.Vector2() },
     uWind: { value: new THREE.Vector2() },
     uTime: { value: 0 },
     uMeadowBase: { value: srgb(0x2d5822) },
@@ -1014,8 +1035,14 @@ export class Vegetation {
     this.ready = true;
   }
 
-  update(_dt: number, elapsed: number, cameraPos: THREE.Vector3, wind: THREE.Vector2): void {
+  update(_dt: number, elapsed: number, camera: THREE.Camera, wind: THREE.Vector2): void {
+    const cameraPos = camera.position;
     this.uniforms.uCam.value.set(cameraPos.x, cameraPos.z);
+    if (GRASS_AHEAD > 0) {
+      // Not normalised on purpose: a camera looking straight down gets the rings back around it
+      const e = camera.matrixWorld.elements;
+      this.uniforms.uGrassAhead.value.set(-e[8], -e[10]).multiplyScalar(GRASS_AHEAD);
+    }
     this.uniforms.uWind.value.copy(wind);
     this.uniforms.uTime.value = elapsed;
   }
