@@ -752,6 +752,11 @@ export class ZarzeczeWorld {
     return false;
   }
 
+  /** True while the streamed world around the player is still loading. */
+  public get isStreaming(): boolean {
+    return this.streamer.busy;
+  }
+
   public update(elapsedTime: number, timeOfDayHours: number, carPos: THREE.Vector3): void {
     // 0. Stream chunked terrain & outer lake-basin chunks around player, animate river flow
     this.streamer.update(carPos.x, carPos.z);

@@ -24,7 +24,7 @@ import {
 import { AudioManager } from './audio/AudioManager';
 import { HudManager } from './hud/HudManager';
 import { MobileControls } from './hud/MobileControls';
-import { WeatherSystem } from './world/WeatherSystem';
+import { WeatherState, WeatherSystem } from './world/WeatherSystem';
 import { MoodFilter } from './world/MoodFilter';
 import { EnvironmentIBL } from './world/EnvironmentIBL';
 import { Vegetation } from './world/Vegetation';
@@ -39,6 +39,7 @@ import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
+import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -252,6 +253,8 @@ class ViceVillageGame {
 
   private clock = new THREE.Clock();
   private waterWarnCooldown = 0;
+  /** Set by the debug API (src/debug/DebugApi.ts) only: pinned time of day, fixed camera, frame callback. */
+  private debug: DebugOverrides | null = null;
 
   constructor() {
     const root = document.getElementById('game-root')!;
@@ -428,6 +431,95 @@ class ViceVillageGame {
       this.welcomeShown = true;
       this.hud.showWelcome();
     }
+  }
+
+  /** Ends the opening at the level crossing: letterbox off, full HUD on, title card if wanted. */
+  private endIntro(showWelcome: boolean): void {
+    if (!this.introCinema) return;
+    this.introCinema = false;
+    this.hud.setIntroActive(false);
+    this.hud.setCinemaBars(false);
+    this.hud.show();
+    this.hud.setRadioStatus(this.audio.getRadioStatus());
+    this.welcomeShown = true;
+    if (showWelcome) this.hud.showWelcome();
+  }
+
+  /**
+   * Everything `window.__vv` may do to the game (see src/debug/DebugApi.ts). Vehicle changes
+   * go through interact(), the same path as the F key, so riders, lights, parked bikes and
+   * the HUD end up exactly as they do for a player.
+   */
+  public createDebugHost(): DebugHost {
+    const overrides: DebugOverrides = { time: null, camera: null, onFrame: null };
+    this.debug = overrides;
+    return {
+      THREE,
+      scene: this.scene,
+      camera: this.camera,
+      renderer: this.renderer,
+      overrides,
+      weather: this.weather,
+      isStarted: () => this.started,
+      isIntro: () => this.introCinema,
+      skipIntro: () => this.endIntro(false),
+      isStreaming: () => this.world.isStreaming,
+      getVehicle: () => this.activeVehicle,
+      getState: () => this.getActiveState(),
+      getWalkerPose: () => this.walker.pose,
+      getCameraMode: () => this.effectiveCameraMode(),
+      getTime: () => this.timeOfDayHours,
+      isDark: () => this.isDark(),
+      setWeather: (state: WeatherState) => this.weather.forceState(state),
+      setVehicle: (mode: string) => this.debugSetVehicle(mode as VehicleMode),
+      teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
+        let h = heading ?? this.getActiveState().heading;
+        if (snapToRoad) {
+          const road = findNearestRoadPoint(x, z, h);
+          x = road.x;
+          z = road.z;
+          if (heading === null) h = road.heading;
+        }
+        const t = this.clock.elapsedTime;
+        if (this.activeVehicle === 'car') {
+          this.carPhysics.reset(x, z, h);
+          this.audio.resetDriving();
+        } else if (this.isOnBike()) this.bikePhysics.reset(x, z, h);
+        else if (this.activeVehicle === 'boat') this.boatPhysics.reset(x, z, h, t);
+        else this.walker.reset(x, z, h, t);
+        this.keys.clear();
+        this.mobile.reset();
+        this.camHeading = h;
+        this.camCollision.reset();
+      },
+    };
+  }
+
+  /** Debug: switch mover the way a player would, by getting out and walking over to the next one. */
+  private debugSetVehicle(mode: VehicleMode): boolean {
+    if (!this.started) return false;
+    if (this.activeVehicle === mode) return true;
+    const t = this.clock.elapsedTime;
+    if (this.activeVehicle !== 'foot') {
+      // interact() refuses to let anyone out of a moving vehicle: bring it to rest first
+      if (this.activeVehicle === 'car') this.stopCar();
+      else if (this.activeVehicle === 'boat') {
+        const bs = this.boatPhysics.state;
+        this.boatPhysics.reset(bs.position.x, bs.position.z, bs.heading, t);
+      } else {
+        const bs = this.bikePhysics.state;
+        this.bikePhysics.reset(bs.position.x, bs.position.z, bs.heading);
+      }
+      this.interact();
+    }
+    if (mode === 'foot') return this.activeVehicle === 'foot';
+    const target = mode === 'car' ? this.carPhysics.state : mode === 'boat' ? this.boatPhysics.state : this.bikeParts(mode).physics.state;
+    this.walker.reset(target.position.x, target.position.z, target.heading, t);
+    // Standing on the target itself; a second vehicle parked on the same spot could win the pick
+    if (this.findInteraction()?.target !== (mode === 'car' ? ViceVillageGame.CAR_TARGET : mode === 'boat' ? ViceVillageGame.BOAT_TARGET
+      : mode === 'roadbike' ? ViceVillageGame.ROAD_BIKE_TARGET : ViceVillageGame.MTB_TARGET)) return false;
+    this.interact();
+    return this.activeVehicle === mode;
   }
 
   /**
@@ -1472,6 +1564,7 @@ class ViceVillageGame {
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
     this.timeOfDayHours = (this.timeOfDayHours + dt * 0.04) % 24;
+    if (this.debug && this.debug.time !== null) this.timeOfDayHours = this.debug.time;
 
     // Light sensor: headlights come on by themselves whenever it is actually dark (dusk to
     // dawn, measured by the sun's height like the sky and street lamps are) and go off again
@@ -1513,15 +1606,7 @@ class ViceVillageGame {
         const fwdX = -Math.sin(this.spawnPose.heading);
         const fwdZ = -Math.cos(this.spawnPose.heading);
         const past = (activePos.x - lc.x) * fwdX + (activePos.z - lc.z) * fwdZ;
-        if (past > 6) {
-          this.introCinema = false;
-          this.hud.setIntroActive(false);
-          this.hud.setCinemaBars(false);
-          this.hud.show();
-          this.hud.setRadioStatus(this.audio.getRadioStatus());
-          this.welcomeShown = true;
-          this.hud.showWelcome();
-        }
+        if (past > 6) this.endIntro(true);
       }
     }
 
@@ -1750,6 +1835,16 @@ class ViceVillageGame {
       this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
     }
+    const debugCam = this.debug?.camera;
+    if (debugCam) {
+      this.camera.position.set(debugCam.pos[0], debugCam.pos[1], debugCam.pos[2]);
+      this.camera.up.set(0, 1, 0);
+      this.camera.lookAt(debugCam.look[0], debugCam.look[1], debugCam.look[2]);
+      if (debugCam.fov !== null && this.camera.fov !== debugCam.fov) {
+        this.camera.fov = debugCam.fov;
+        this.camera.updateProjectionMatrix();
+      }
+    }
     this.vegetation.update(dt, elapsed, this.camera.position, this.weather.wind);
     // Portrait thumbs occupy the lower part of the screen. Lift the chase view
     // above them, while hood/interior and cinematic cameras keep their framing.
@@ -1767,6 +1862,7 @@ class ViceVillageGame {
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();
+    this.debug?.onFrame?.();
   };
 }
 
@@ -1810,10 +1906,11 @@ async function boot(): Promise<void> {
   await nextFrame();
 
   const game = new ViceVillageGame();
-  // Dev-only handle for inspecting the scene from the browser console / screenshot scripts
-  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
-    (window as unknown as { __game?: unknown }).__game = Object.assign(game, { __th: getTerrainHeight, __THREE: THREE });
-  }
+  // Debug and screenshot API (window.__vv): always in the dev server, in a production build
+  // only with ?debug in the URL. scripts/shot.mjs drives it; AGENTS.md describes it.
+  const debugApi = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || new URLSearchParams(location.search).has('debug')
+    ? installDebugApi(game.createDebugHost())
+    : null;
   setProgress(0.15, 'Wczytywanie okolicy…');
 
   // A stalled download must not lock the player out forever
@@ -1828,6 +1925,7 @@ async function boot(): Promise<void> {
 
   setProgress(1, 'Ruszamy!');
   game.markReady();
+  debugApi?.onGameReady();
   screenEl.classList.add('done');
   window.setTimeout(() => screenEl.remove(), 600);
 }

@@ -43,6 +43,22 @@ Worked examples of what this rule exists to prevent:
 - `npm run dev` — start Vite dev server
 - `npm run build` — typecheck (`tsc`) and build production bundle (`vite build`)
 
+## Debugging & Screenshots (use this, do not write your own harness)
+
+One system covers "put the game in a known state, look at it, read its state": the debug API `window.__vv` (`src/debug/DebugApi.ts`) and the capture script `scripts/shot.mjs` that drives it in headless Chrome. Do not write a new puppeteer script, add a `?something` debug parameter, or poke private game fields from the console. If a task needs something the API lacks, add it to `DebugApi.ts` (and `createDebugHost()` in `src/main.ts`) so the next agent has it too.
+
+- **Capture**: `npm run shot -- <out.png> [scene] [capture options]`. It starts its own Vite server (no need for `npm run dev`), waits until the game is ready, applies the scene, waits for the world to finish streaming, saves the PNG and prints the game state as JSON, page errors and a URL that reopens the same view in a browser. `npm run shot -- --help` lists everything.
+  ```bash
+  npm run shot -- artifacts/<task>/after-road.png --pos -418,700 --snap --time 15.3 --no-ui
+  npm run shot -- artifacts/<task>/after-aerial.png --pos -418,700 --cam -300,78,900 --look -418,1,750 --no-ui
+  npm run shot -- artifacts/<task>/after-portrait.png --mobile --vehicle mtb --weather storm --time 21
+  npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json   # several shots, one page load
+  npm run shot -- --state --vehicle boat --pos 900,200 --eval "!!__vv.scene.getObjectByName('football-pitch')"
+  ```
+- **Scene fields** (CLI flags, `scenes.json` keys, URL parameters and `__vv.apply({...})` all take the same ones): `pos` (`x,z[,headingDeg]`, 0 = north / -Z, 90 = west), `snap` (to the nearest road), `vehicle` (`car | roadbike | mtb | foot | boat`, switched through the same code as the F key), `time` (hour, pinned), `weather` (`clear | cloudy | overcast | lightRain | storm | fog`, held), `cam` + `look` + `fov` (fixed camera in world metres; without `cam` the game camera is used), `ui` (`--no-ui` hides every DOM layer), `overlay`, `intro` (a scene skips the opening unless this is set).
+- **By hand**: the same scene as URL parameters on the dev server, e.g. `/?pos=455,300,90&vehicle=mtb&time=21&weather=storm`; **F3** toggles a read-out (position, surface flags, weather, camera, fps, draw calls). In the console: `await __vv.apply({...})`, `__vv.state()`, `__vv.ground(x, z)`, `await __vv.frames(n)`, and `__vv.scene` / `__vv.camera` / `__vv.renderer` / `__vv.THREE` for scene-graph checks. A production build has `__vv` only with `?debug`.
+- **Rules for captures**: the world streams around the mover, not the camera, so set `pos` near what a fixed `cam` looks at. Pin `time` and `weather` in every comparison shot, and take before and after with the same scene, `--viewport` and `--dpr` (keep them in a `scenes.json` next to the images). Take the "before" shots first, at the start of the task before changing any code, with the `scenes.json` you will reuse for "after": no second checkout or git juggling later. NPC traffic and aircraft are not frozen, so they differ between runs. Use `state()` and `--eval` for assertions (`--state` writes them next to the PNG) instead of judging by eye alone, and treat anything listed under "problem(s) reported by the page" as a finding.
+
 ## Pull Requests
 - **Attach screenshots to every PR that has them**: if the task produced screenshots along the way (headless-Chrome or live captures verifying a visual change, before/after, layout or artifact checks), attach them to the PR when opening it — embed them in the description or add a comment; `gh pr create` / `gh pr comment` upload local image paths referenced in the markdown body. Commit verification captures to `artifacts/<task>/` (like `artifacts/mobile-ux/`) with a short README naming each file, and take before/after with identical framing (same viewport, DPR, game state) so they compare directly. A PR with no screenshots for the task needs none.
 

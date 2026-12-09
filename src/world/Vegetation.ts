@@ -988,13 +988,10 @@ export class Vegetation {
     const bushes = createBushes(masks);
     const reeds = createReeds(masks, this.uniforms);
     this.group.add(bushes, reeds);
-    console.info(`VEGDEBUG bushes=${bushes.count} reeds=${reeds.count}`);
     this.ready = true;
   }
 
   update(_dt: number, elapsed: number, cameraPos: THREE.Vector3, wind: THREE.Vector2): void {
-    const dbg = new URLSearchParams(location.search).get('vegcam'); // VEGDEBUG
-    if (dbg) { const [x, y, z] = dbg.split(',').map(Number); cameraPos.set(x, getTerrainHeight(x, z) + y, z); } // VEGDEBUG
     this.uniforms.uCam.value.set(cameraPos.x, cameraPos.z);
     this.uniforms.uWind.value.copy(wind);
     this.uniforms.uTime.value = elapsed;

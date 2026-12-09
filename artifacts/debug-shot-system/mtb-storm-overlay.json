@@ -1,0 +1,69 @@
+{
+  "scene": {
+    "vehicle": "mtb",
+    "pos": [
+      455,
+      300,
+      90
+    ],
+    "time": 21,
+    "weather": "storm",
+    "cam": null,
+    "ui": true,
+    "overlay": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      455,
+      4.57,
+      300
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 4.57,
+    "location": "Wał w Zarzeczu",
+    "time": 21,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "storm",
+      "rain": 1,
+      "fog": 0.4,
+      "wetness": 1,
+      "grip": 0.75
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        459.6,
+        6.78,
+        300
+      ],
+      "fov": 60
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "render": {
+      "fps": 17.3,
+      "frame": 98,
+      "calls": 4602,
+      "triangles": 7876850,
+      "geometries": 2735,
+      "textures": 195
+    }
+  }
+}
