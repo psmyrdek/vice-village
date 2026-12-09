@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SkylineInterior, SKYLINE_DRIVER_X } from './NissanSkylineInterior';
 
@@ -192,7 +193,7 @@ export class NissanSkyline {
   private loadModel(envMap: THREE.Texture | null): void {
     const loader = new GLTFLoader();
     loader.load(
-      '/models/nissan-skyline-r34.glb',
+      assetUrl('models/nissan-skyline-r34.glb'),
       (gltf) => {
         const scene = gltf.scene;
         // Center X/Z slightly and ensure tires rest cleanly at y = 0

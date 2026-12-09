@@ -1,4 +1,5 @@
 import loopDefinitions from './skylineLoops.json';
+import { assetUrl } from '../assetUrl';
 
 export interface CarAudioState {
   rpm: number;
@@ -69,8 +70,7 @@ export class CarAudio {
 
   private async loadLoops(): Promise<void> {
     const buffers = await Promise.all(loopDefinitions.map(async (definition) => {
-      const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      const response = await fetch(`${base}audio/skyline/${definition.file}`, { signal: AbortSignal.timeout(12000) });
+      const response = await fetch(assetUrl(`audio/skyline/${definition.file}`), { signal: AbortSignal.timeout(12000) });
       if (!response.ok) throw new Error('Engine sample unavailable');
       return this.ctx.decodeAudioData(await response.arrayBuffer());
     }));

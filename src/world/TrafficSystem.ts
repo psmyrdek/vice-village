@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -884,13 +885,13 @@ export class TrafficSystem {
   private loadCarFleet(): void {
     const loader = new GLTFLoader();
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('/draco/');
+    dracoLoader.setDecoderPath(assetUrl('draco/'));
     loader.setDRACOLoader(dracoLoader);
     loader.setMeshoptDecoder(MeshoptDecoder);
 
     for (const entry of REAL_CAR_CATALOG) {
       loader.load(
-        entry.url,
+        assetUrl(entry.url),
         (gltf) => {
           const template = this.prepareTemplate(gltf.scene, entry);
           this.templates.set(entry.id, template);

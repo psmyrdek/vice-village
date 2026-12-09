@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 
@@ -20,7 +21,7 @@ const assetCache = new Map<string, Promise<THREE.Group>>();
 function getLoader(): GLTFLoader {
   if (sharedLoader) return sharedLoader;
   const draco = new DRACOLoader();
-  draco.setDecoderPath('draco/');
+  draco.setDecoderPath(assetUrl('draco/'));
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
   sharedLoader = loader;
