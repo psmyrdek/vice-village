@@ -41,6 +41,7 @@ import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
 import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
+import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -261,6 +262,7 @@ class ViceVillageGame {
   /** Frame-rate governor of the canvas resolution (does nothing on the desktop tier). */
   private readonly governor = new ResolutionGovernor(QUALITY, window.devicePixelRatio || 1);
   private lastFrameAt = 0;
+  private failedFrames = 0;
   private waterWarnCooldown = 0;
   /** Touch UI: the vehicle stands still, so the button to get out of it is shown. */
   private exitOffered = false;
@@ -414,6 +416,7 @@ class ViceVillageGame {
     this.mood = new MoodFilter(this.renderer, this.scene, this.camera);
 
     this.bindEvents();
+    this.installCrashHandler();
     this.animate();
   }
 
@@ -1616,8 +1619,50 @@ class ViceVillageGame {
     }
   }
 
+  /**
+   * The frame loop. One frame that throws is logged and the next one is tried (a single bad
+   * frame often leaves the game playable); three in a row mean the game cannot go on, and
+   * the player gets the crash dialog instead of a frozen picture.
+   */
   private animate = (): void => {
+    if (hasCrashed()) return;
     requestAnimationFrame(this.animate);
+    try {
+      this.frame();
+      this.failedFrames = 0;
+    } catch (error) {
+      if (++this.failedFrames >= 3) reportCrash('frame', error);
+      else console.error(error);
+    }
+  };
+
+  /** What the crash dialog needs from the game (see src/crash/CrashDialog.ts). */
+  private installCrashHandler(): void {
+    installCrashHandler(this.renderer.domElement, {
+      // Draw once more and read the canvas in the same task, before the buffer is cleared
+      captureFrame: () => {
+        this.mood.render();
+        return this.renderer.domElement.toDataURL('image/jpeg', 0.85);
+      },
+      describe: () => {
+        const s = this.getActiveState();
+        const hours = Math.floor(this.timeOfDayHours);
+        const mins = Math.floor((this.timeOfDayHours - hours) * 60);
+        return [
+          `${this.activeVehicle} • ${getLocationName(s.position.x, s.position.z)} • ${Math.round(s.speedKmh)} km/h`,
+          `x ${s.position.x.toFixed(1)}  y ${s.position.y.toFixed(1)}  z ${s.position.z.toFixed(1)} • ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} • ${this.weather.state}`,
+          `${QUALITY.name} @${this.renderer.getPixelRatio()}x • ${window.innerWidth}×${window.innerHeight}`,
+        ];
+      },
+      onCrash: () => {
+        this.keys.clear();
+        this.mobile.reset();
+        this.audio.silence();
+      },
+    });
+  }
+
+  private frame(): void {
     this.debug?.onFrameStart?.();
 
     // Hold the frame rate on phones: fewer pixels when frames run long, more when there is room
@@ -1948,7 +1993,7 @@ class ViceVillageGame {
     this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();
     this.debug?.onFrame?.();
-  };
+  }
 }
 
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -2015,4 +2060,5 @@ async function boot(): Promise<void> {
   window.setTimeout(() => screenEl.remove(), 600);
 }
 
-void boot();
+// A boot that throws would leave the loading screen up forever
+boot().catch((error: unknown) => reportCrash('boot', error));

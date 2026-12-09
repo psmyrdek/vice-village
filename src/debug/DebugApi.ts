@@ -123,7 +123,9 @@ export function installDebugApi(host: DebugHost) {
   let jsMsMax = 0;
   let jsMsFrames = 0;
   const jsMs = { avg: 0, max: 0 };
+  let crashRequested = false;
   host.overrides.onFrameStart = () => {
+    if (crashRequested) throw new Error('__vv.crash(): debug crash in the frame loop');
     frameStart = performance.now();
   };
 
@@ -343,6 +345,15 @@ export function installDebugApi(host: DebugHost) {
       return status.error;
     },
     apply,
+    /**
+     * Makes every following frame throw, the way a real bug in the frame loop would: after
+     * three failed frames the crash dialog opens (src/crash/CrashDialog.ts). `'graphics'`
+     * drops the WebGL context instead, as iOS does to a tab that runs out of memory.
+     */
+    crash(kind: 'frame' | 'graphics' = 'frame'): void {
+      if (kind === 'graphics') host.renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();
+      else crashRequested = true;
+    },
     state,
     frames,
     settle,
