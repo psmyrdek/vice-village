@@ -64,6 +64,29 @@ function countTriangles(doc) {
 function dropMicroComponents(doc) {
   let droppedTris = 0;
   let droppedComps = 0;
+  // Measure the model's overall extent so MICRO_SIZE (metres) scales to any export unit
+  // (some GLBs are in cm, some in mm, some in ~0.01 scale; a car diagonal is ~5 m).
+  const docMin = [Infinity, Infinity, Infinity];
+  const docMax = [-Infinity, -Infinity, -Infinity];
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      if (!pos) continue;
+      const arr = pos.getArray();
+      const stride = pos.getElementSize();
+      for (let i = 0; i < pos.getCount(); i++) {
+        for (let c = 0; c < 3; c++) {
+          const val = arr[i * stride + c];
+          if (val < docMin[c]) docMin[c] = val;
+          if (val > docMax[c]) docMax[c] = val;
+        }
+      }
+    }
+  }
+  const docDiag = Math.hypot(docMax[0] - docMin[0], docMax[1] - docMin[1], docMax[2] - docMin[2]) || 1;
+  const microLimit = (MICRO_SIZE / 5.0) * docDiag;
+  const invPosEps = 1 / Math.max(docDiag * 1e-4, 1e-9);
+
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
       const indices = prim.getIndices();
@@ -73,7 +96,22 @@ function dropMicroComponents(doc) {
       const posArr = pos.getArray();
       const vertCount = pos.getCount();
       const stride = pos.getElementSize();
-      const parent = new Int32Array(vertCount).fill(-1);
+      // Map vertices by quantized 3D position so flat-shaded / UV-split faces that share
+      // a corner stay in the same connected component instead of looking like loose flakes.
+      const posKeyToId = new Map();
+      const vertPosId = new Int32Array(vertCount);
+      let nextPosId = 0;
+      for (let i = 0; i < vertCount; i++) {
+        const off = i * stride;
+        const key = `${Math.round(posArr[off] * invPosEps)},${Math.round(posArr[off + 1] * invPosEps)},${Math.round(posArr[off + 2] * invPosEps)}`;
+        let id = posKeyToId.get(key);
+        if (id === undefined) {
+          id = nextPosId++;
+          posKeyToId.set(key, id);
+        }
+        vertPosId[i] = id;
+      }
+      const parent = new Int32Array(nextPosId).fill(-1);
       const find = (i) => {
         let r = i;
         while (parent[r] >= 0) r = parent[r];
@@ -82,19 +120,20 @@ function dropMicroComponents(doc) {
       };
       const triCount = Math.floor(idx.length / 3);
       const triRoot = new Int32Array(triCount);
-      // Merge with freshly recomputed roots on every link: degenerate triangles
-      // (two identical indices, common after join/weld) make a cached root go stale
-      // mid-triangle, and linking to a stale root would create a parent cycle.
       const union = (v1, v2) => {
         const r1 = find(v1);
         const r2 = find(v2);
         if (r1 !== r2) parent[r2] = r1;
       };
       for (let t = 0; t < triCount; t++) {
-        const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2];
+        const a = vertPosId[idx[t * 3]];
+        const b = vertPosId[idx[t * 3 + 1]];
+        const c = vertPosId[idx[t * 3 + 2]];
         union(a, b);
         union(a, c);
-        triRoot[t] = find(a);
+      }
+      for (let t = 0; t < triCount; t++) {
+        triRoot[t] = find(vertPosId[idx[t * 3]]);
       }
       const compTris = new Map();
       for (let t = 0; t < triCount; t++) {
@@ -120,7 +159,7 @@ function dropMicroComponents(doc) {
         const dx = box.max[0] - box.min[0];
         const dy = box.max[1] - box.min[1];
         const dz = box.max[2] - box.min[2];
-        if (Math.sqrt(dx * dx + dy * dy + dz * dz) <= MICRO_SIZE) {
+        if (Math.sqrt(dx * dx + dy * dy + dz * dz) <= microLimit) {
           drop[t] = 1;
           droppedTris += 1;
           droppedComps += 1;
@@ -151,6 +190,25 @@ const files = [
   'xiaomi-su7.glb',
 ].filter((f) => !process.env.ONLY || f.includes(process.env.ONLY));
 
+// Showroom floors / detached artifacts that TrafficSystem strips by node name at load time.
+// Strip them BEFORE join() merges nodes by material, otherwise they get fused into the car
+// (turning vw-golf-5 into a 110 m showroom strip scaled down to 7 cm tall) or pull car parts
+// into a stripped node. Keep in sync with REAL_CAR_CATALOG.stripNodes in TrafficSystem.ts.
+const STRIP_NODES = {
+  'vw-golf-5.glb': new Set([
+    'Ground',
+    'LanternGlass1',
+    'LanternGlass2',
+    'LanternGlass3',
+    'LanternGlass4',
+    'LanternGlass5',
+    'LanternGlass6',
+    'LanternGlass7',
+    'LanternGlass8',
+  ]),
+  'porsche-930.glb': new Set(['Object_140', 'Object_76']),
+};
+
 let grandBefore = 0;
 let grandAfter = 0;
 for (const file of files) {
@@ -159,6 +217,20 @@ for (const file of files) {
   const doc = await io.read(filePath);
   const before = countTriangles(doc);
   grandBefore += before.tris;
+
+  const stripSet = STRIP_NODES[file];
+  if (stripSet) {
+    let stripped = 0;
+    for (const node of [...doc.getRoot().listNodes()]) {
+      if (stripSet.has(node.getName())) {
+        node.dispose();
+        stripped++;
+      }
+    }
+    if (stripped > 0) {
+      console.log(`  ${file}: stripped ${stripped} showroom/artifact node(s)`);
+    }
+  }
 
   // Uniform vertex layout lets join merge everything that shares a material.
   await doc.transform(
