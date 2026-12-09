@@ -8,64 +8,245 @@ export interface CarAudioState {
   shifting: boolean;
   inWater: boolean;
   interior: boolean;
+  speedKmh: number;
+  onRoad: boolean;
+  gear: string;
 }
 
 const clamp = (n: number, min = 0, max = 1): number => Math.max(min, Math.min(max, n));
 
-/** Recorded Skyline engine with one RPM-driven turbo swell per acceleration pull. */
+/**
+ * A 4-stroke inline six fires three times per revolution: engine RPM = firing Hz × 20.
+ * Every synth layer is tuned to this frequency so the oscillator stack and the recorded
+ * loops beat together as one engine instead of two detuned ones.
+ */
+const FIRING_DIV = 20;
+
+/** Band-limited harmonic wave: `harmonicCount` keeps the top harmonics below aliasing at redline. */
+function harmonicWave(ctx: AudioContext, harmonicCount: number, oddOnly: boolean): PeriodicWave {
+  const imag = new Float32Array(harmonicCount + 1);
+  const real = new Float32Array(harmonicCount + 1);
+  for (let k = 1; k <= harmonicCount; k++) {
+    if (oddOnly && k % 2 === 0) continue;
+    imag[k] = 1 / k;
+  }
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+}
+
+/** Soft-clip curve for the exhaust drive stage: adds the growl harmonics under throttle. */
+function driveCurve(amount: number) {
+  const n = 1024;
+  const curve = new Float32Array(n);
+  const k = Math.tanh(amount);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * amount) / k;
+  }
+  return curve;
+}
+
+/**
+ * Arcade hybrid engine: a full-band oscillator stack tuned to the firing frequency provides
+ * the punch, bite and sub the cabin-microphone recording never had, while four recorded
+ * loops crossfaded in log-RPM add the real Skyline's exhaust character on top. Around them:
+ * intake howl, turbo whistle and surge, blow-off, downshift backfires, a rev-limiter bounce,
+ * tyre/road rumble and wind, all gated on the same RPM/load state the physics reports.
+ */
 export class CarAudio {
   private readonly output: GainNode;
   private readonly cabin: BiquadFilterNode;
+  private readonly cabinBox: BiquadFilterNode;
+
+  /** Engine layers only: ducks with the rev-limiter bounce. */
+  private readonly engineBus: GainNode;
+
+  // Synthesised engine core
+  private readonly coreOscs: Array<{ osc: OscillatorNode; gain: GainNode }> = [];
+  private readonly coreFilter: BiquadFilterNode;
+  private readonly coreGain: GainNode;
+  private readonly preDrive: GainNode;
+  private readonly subOsc: OscillatorNode;
+  private readonly subGain: GainNode;
+  private readonly bodyOsc: OscillatorNode;
+  private readonly bodyGain: GainNode;
+  private readonly barkGain: GainNode;
+  private readonly glintGain: GainNode;
+
+  // Recorded loop bank (the recording's character, not its bandwidth)
+  private readonly loops: Array<{ source: AudioBufferSourceNode; gain: GainNode; rpm: number }> = [];
   private readonly exhaustFilter: BiquadFilterNode;
   private readonly exhaustGain: GainNode;
-  private readonly loops: Array<{ source: AudioBufferSourceNode; gain: GainNode; rpm: number }> = [];
+
+  // Forced-induction layers
+  private readonly intake: BiquadFilterNode;
+  private readonly intakeGain: GainNode;
+  private readonly whine: BiquadFilterNode;
+  private readonly whineGain: GainNode;
   private readonly turboAir: BiquadFilterNode;
   private readonly turboAirGain: GainNode;
   private readonly releaseGain: GainNode;
+
+  // Moving on the ground
+  private readonly roadRumbleFilter: BiquadFilterNode;
+  private readonly roadRumbleGain: GainNode;
+  private readonly roadHissFilter: BiquadFilterNode;
+  private readonly roadHissGain: GainNode;
+  private readonly windGain: GainNode;
+
+  private readonly noiseBuffer: AudioBuffer;
   private lastTime: number | null = null;
   private wasShifting = false;
   private boost = 0;
   private release = 0;
+  private limiterPhase = 0;
+  private wasLimiting = false;
+  private prevGear = '';
+  private crackleCooldown = 0;
+  private startUpUntil = 0;
 
   constructor(private readonly ctx: AudioContext, destination: AudioNode) {
     this.output = ctx.createGain();
     this.output.gain.value = 0;
+
+    // Only the car bus is compressed, to tame peaks; dynamics between idle and
+    // full throttle stay wide on purpose — arcade engines are meant to get LOUD.
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -8;
+    compressor.knee.value = 8;
+    compressor.ratio.value = 2.5;
+    compressor.attack.value = 0.008;
+    compressor.release.value = 0.25;
+
+    // Interior: muffled glass plus the boxy cabin resonance around 350 Hz.
     this.cabin = ctx.createBiquadFilter();
     this.cabin.type = 'lowpass';
     this.cabin.Q.value = 0.5;
-    // Only the car bus is compressed: radio and environmental sounds retain their mix.
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -10;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 2;
-    compressor.attack.value = 0.015;
-    compressor.release.value = 0.18;
-    this.cabin.connect(compressor);
+    this.cabinBox = ctx.createBiquadFilter();
+    this.cabinBox.type = 'peaking';
+    this.cabinBox.frequency.value = 350;
+    this.cabinBox.Q.value = 1.1;
+    this.cabinBox.gain.value = 0;
+
+    this.cabin.connect(this.cabinBox);
+    this.cabinBox.connect(compressor);
     compressor.connect(this.output);
     this.output.connect(destination);
 
+    // Independent offsets prevent correlated noise layers from comb-filtering each other.
+    this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    this.engineBus = this.gain(1);
+    this.engineBus.connect(this.cabin);
+
+    // ---- Synthesised engine core -------------------------------------------------
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = driveCurve(2.1);
+    shaper.oversample = '4x';
+    this.preDrive = this.gain(1);
+    this.coreFilter = ctx.createBiquadFilter();
+    this.coreFilter.type = 'lowpass';
+    this.coreFilter.Q.value = 0.7;
+    this.coreGain = this.gain();
+    this.preDrive.connect(shaper);
+    shaper.connect(this.coreFilter);
+    this.coreFilter.connect(this.coreGain);
+    this.coreGain.connect(this.engineBus);
+
+    // Two slightly detuned saws give width and the live engine's rough edge; the bark
+    // square (2× firing) is the straight-six drone, the glint (3×) its high-RPM buzzsaw.
+    const saw = harmonicWave(ctx, 26, false);
+    const square = harmonicWave(ctx, 12, true);
+    const coreSpecs: Array<{ wave: PeriodicWave | 'sine'; ratio: number; pan: number; detune: number }> = [
+      { wave: saw, ratio: 1, pan: -0.2, detune: -9 },
+      { wave: saw, ratio: 1, pan: 0.2, detune: 9 },
+      { wave: square, ratio: 2, pan: 0.15, detune: -5 },
+      { wave: square, ratio: 3, pan: -0.12, detune: 7 },
+    ];
+    const coreInitialGains = [0.5, 0.5, 0.12, 0.05];
+    coreSpecs.forEach((spec, i) => {
+      const osc = ctx.createOscillator();
+      if (spec.wave === 'sine') osc.type = 'sine';
+      else osc.setPeriodicWave(spec.wave);
+      osc.frequency.value = (950 / FIRING_DIV) * spec.ratio;
+      osc.detune.value = spec.detune;
+      const gain = this.gain(coreInitialGains[i]);
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = spec.pan;
+      osc.connect(gain);
+      gain.connect(panner);
+      panner.connect(this.preDrive);
+      osc.start(0);
+      this.coreOscs.push({ osc, gain });
+    });
+    // Fundamental + octave-down sub through their own clean path (never soft-clipped).
+    this.bodyOsc = ctx.createOscillator();
+    this.bodyOsc.type = 'sine';
+    this.bodyOsc.frequency.value = 950 / FIRING_DIV;
+    this.bodyGain = this.gain();
+    this.bodyOsc.connect(this.bodyGain);
+    this.bodyGain.connect(this.engineBus);
+    this.bodyOsc.start(0);
+    this.subOsc = ctx.createOscillator();
+    this.subOsc.type = 'sine';
+    this.subOsc.frequency.value = 950 / FIRING_DIV / 2;
+    this.subGain = this.gain();
+    const subFilter = ctx.createBiquadFilter();
+    subFilter.type = 'lowpass';
+    subFilter.frequency.value = 190;
+    this.subOsc.connect(subFilter);
+    subFilter.connect(this.subGain);
+    this.subGain.connect(this.engineBus);
+    this.subOsc.start(0);
+    this.barkGain = this.coreOscs[2].gain;
+    this.glintGain = this.coreOscs[3].gain;
+
+    // ---- Recorded loops ------------------------------------------------------------
     this.exhaustFilter = ctx.createBiquadFilter();
     this.exhaustFilter.type = 'lowpass';
     this.exhaustFilter.Q.value = 0.65;
     this.exhaustGain = this.gain();
     this.exhaustFilter.connect(this.exhaustGain);
-    // Load only bundled, credited recordings. Never fall back to the old oscillator buzz.
+    this.exhaustGain.connect(this.engineBus);
+    // Load only bundled, credited recordings; the synth layers keep working without them.
     void this.loadLoops().catch(() => {
       if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
         console.warn('Car audio: could not load bundled engine recordings');
       }
     });
 
-    // Independent offsets prevent correlated noise layers from comb-filtering each other.
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    this.turboAir = this.noise(buffer, 'bandpass', 2500, 0.65, 1.17);
+    // ---- Forced induction -----------------------------------------------------------
+    this.intake = this.noise('bandpass', 300, 0.9, 0.53);
+    this.intakeGain = this.gain();
+    this.intake.connect(this.intakeGain);
+    this.intakeGain.connect(this.engineBus);
+    this.whine = this.noise('bandpass', 2200, 9, 2.71);
+    this.whineGain = this.gain();
+    this.whine.connect(this.whineGain);
+    this.whineGain.connect(this.engineBus);
+    this.turboAir = this.noise('bandpass', 2500, 0.65, 1.17);
     this.turboAirGain = this.gain();
     this.turboAir.connect(this.turboAirGain);
-    const releaseFilter = this.noise(buffer, 'bandpass', 1900, 0.8, 2.31);
+    this.turboAirGain.connect(this.cabin);
+    const releaseFilter = this.noise('bandpass', 1900, 0.8, 2.31);
     this.releaseGain = this.gain();
     releaseFilter.connect(this.releaseGain);
+    this.releaseGain.connect(this.cabin);
+
+    // ---- Road, gravel and wind --------------------------------------------------------
+    this.roadRumbleFilter = this.noise('lowpass', 130, 0.7, 0.91);
+    this.roadRumbleGain = this.gain();
+    this.roadRumbleFilter.connect(this.roadRumbleGain);
+    this.roadRumbleGain.connect(this.cabin);
+    this.roadHissFilter = this.noise('bandpass', 700, 3.5, 1.73);
+    this.roadHissGain = this.gain();
+    this.roadHissFilter.connect(this.roadHissGain);
+    this.roadHissGain.connect(this.cabin);
+    const wind = this.noise('highpass', 750, 0.4, 3.19);
+    this.windGain = this.gain();
+    wind.connect(this.windGain);
+    this.windGain.connect(this.cabin);
   }
 
   private async loadLoops(): Promise<void> {
@@ -89,16 +270,15 @@ export class CarAudio {
     }
   }
 
-  private gain(): GainNode {
+  private gain(value = 0): GainNode {
     const gain = this.ctx.createGain();
-    gain.gain.value = 0;
-    gain.connect(this.cabin);
+    gain.gain.value = value;
     return gain;
   }
 
-  private noise(buffer: AudioBuffer, type: BiquadFilterType, hz: number, q: number, offset: number): BiquadFilterNode {
+  private noise(type: BiquadFilterType, hz: number, q: number, offset: number): BiquadFilterNode {
     const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = this.noiseBuffer;
     source.loop = true;
     const filter = this.ctx.createBiquadFilter();
     filter.type = type;
@@ -111,10 +291,122 @@ export class CarAudio {
 
   /** Clear all transient state on exit, reset, teleport, or floating in water. */
   public silence(): void {
-    this.output.gain.setTargetAtTime(0, this.ctx.currentTime, 0.025);
+    const now = this.ctx.currentTime;
+    this.output.gain.setTargetAtTime(0, now, 0.025);
     this.boost = this.release = 0;
     this.wasShifting = false;
+    this.wasLimiting = false;
     this.lastTime = null;
+    this.prevGear = '';
+    this.crackleCooldown = 0;
+  }
+
+  /** Ignition: a starter whir into a one-off rev the moment the driver climbs in. */
+  public startUp(): void {
+    const now = this.ctx.currentTime;
+    this.startUpUntil = now + 1.2;
+
+    const starter = this.ctx.createBufferSource();
+    starter.buffer = this.noiseBuffer;
+    starter.loop = true;
+    const starterBand = this.ctx.createBiquadFilter();
+    starterBand.type = 'bandpass';
+    starterBand.frequency.value = 240;
+    starterBand.Q.value = 1.6;
+    const starterGain = this.ctx.createGain();
+    starterGain.gain.setValueAtTime(0.0001, now);
+    starterGain.gain.linearRampToValueAtTime(0.05, now + 0.03);
+    starterGain.gain.setValueAtTime(0.05, now + 0.26);
+    starterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+    starter.connect(starterBand);
+    starterBand.connect(starterGain);
+    starterGain.connect(this.cabin);
+    starter.start(now, 0.7);
+    starter.stop(now + 0.45);
+
+    const times = new Float32Array([0, 0.13, 0.32, 0.55, 0.78, 1.1]);
+    // 800 → 2400 → settle to idle, in firing frequencies for the inline six.
+    const revs = new Float32Array([40, 80, 120, 90, 56, 47.5]);
+    const levels = new Float32Array([0.001, 0.14, 0.26, 0.17, 0.05, 0.001]);
+    const revFilter = this.ctx.createBiquadFilter();
+    revFilter.type = 'lowpass';
+    revFilter.frequency.value = 1500;
+    const revGain = this.ctx.createGain();
+    revGain.gain.setValueCurveAtTime(levels, now, 1.1);
+    revFilter.connect(revGain);
+    revGain.connect(this.cabin);
+    for (const spec of [
+      { wave: harmonicWave(this.ctx, 16, false), ratio: 1, level: 0.7 },
+      { wave: null, ratio: 0.5, level: 0.9 },
+    ]) {
+      const osc = this.ctx.createOscillator();
+      if (spec.wave) osc.setPeriodicWave(spec.wave);
+      else osc.type = 'sine';
+      const g = this.ctx.createGain();
+      g.gain.value = spec.level;
+      osc.frequency.setValueCurveAtTime(
+        new Float32Array(revs.map((f) => f * spec.ratio)),
+        now,
+        1.1
+      );
+      osc.connect(g);
+      g.connect(revFilter);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    }
+  }
+
+  /** Exhaust backfire: filtered noise crack + low thump + a touch of high crackle. */
+  private pop(intensity: number): void {
+    const now = this.ctx.currentTime;
+    const len = 0.09 + intensity * 0.05;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const band = this.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 150 + Math.random() * 120;
+    band.Q.value = 1.2;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.5 * intensity, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+    src.connect(band);
+    band.connect(gain);
+    gain.connect(this.cabin);
+    src.start(now, Math.random() * 3);
+    src.stop(now + len + 0.02);
+
+    const thump = this.ctx.createOscillator();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(70, now);
+    thump.frequency.exponentialRampToValueAtTime(34, now + 0.11);
+    const thumpGain = this.ctx.createGain();
+    thumpGain.gain.setValueAtTime(0.4 * intensity, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    thump.connect(thumpGain);
+    thumpGain.connect(this.cabin);
+    thump.start(now);
+    thump.stop(now + 0.14);
+
+    // The sharp spit of unburnt fuel in the hot exhaust, riding on top of the thump
+    const click = this.ctx.createBufferSource();
+    click.buffer = this.noiseBuffer;
+    click.playbackRate.value = 1.2;
+    const clickBand = this.ctx.createBiquadFilter();
+    clickBand.type = 'bandpass';
+    clickBand.frequency.value = 1800 + Math.random() * 900;
+    clickBand.Q.value = 1.6;
+    const clickGain = this.ctx.createGain();
+    clickGain.gain.setValueAtTime(0.0001, now);
+    clickGain.gain.linearRampToValueAtTime(0.3 * intensity, now + 0.002);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    click.connect(clickBand);
+    clickBand.connect(clickGain);
+    clickGain.connect(this.cabin);
+    click.start(now, Math.random() * 3);
+    click.stop(now + 0.07);
   }
 
   public update(state: CarAudioState): void {
@@ -129,11 +421,14 @@ export class CarAudio {
     const rpm = clamp(state.rpm, 750, 8200);
     const rev = clamp((rpm - 950) / 7050);
     const load = state.shifting ? 0 : clamp(state.throttle);
+    const spd = clamp(state.speedKmh / 200, 0, 1.2);
+    const firing = rpm / FIRING_DIV;
+
     // Rise once with engine load/RPM, then dump pressure on the clutch's rising
     // edge. No timers, periodic modulation, or speed-driven background hiss.
     const shiftStarted = state.shifting && !this.wasShifting;
     if (!fresh && shiftStarted) {
-      this.release = this.boost * 0.4;
+      this.release = this.boost * 0.6;
       this.boost = 0;
     }
     const boostTarget = !state.reversing ? load * Math.pow(clamp((rpm - 2800) / 5200), 1.4) : 0;
@@ -141,11 +436,61 @@ export class CarAudio {
     this.release *= Math.exp(-dt / 0.085);
     this.wasShifting = state.shifting;
 
+    // Gear events: a downshift fires a backfire pop, lifting off high in the revs
+    // makes the deceleration crackle.
+    const gearNum = /^\d+$/.test(state.gear) ? Number(state.gear) : null;
+    const prevGearNum = /^\d+$/.test(this.prevGear) ? Number(this.prevGear) : null;
+    if (gearNum !== null && prevGearNum !== null && gearNum < prevGearNum) {
+      this.pop(0.35 + 0.65 * clamp(rpm / 8000));
+    }
+    // R and N reset the tracker so no pop follows a reverse-and-go, only real downshifts.
+    this.prevGear = gearNum !== null ? state.gear : '';
+    this.crackleCooldown -= dt;
+    if (
+      !state.reversing && !state.shifting && load === 0 && rpm > 4200 &&
+      this.crackleCooldown <= 0 && now > this.startUpUntil && Math.random() < dt * 12
+    ) {
+      this.crackleCooldown = 0.09 + Math.random() * 0.18;
+      this.pop(0.1 + 0.14 * rev * Math.random());
+    }
+
     const target = (param: AudioParam, value: number, smoothing = 0.055): void => {
       param.setTargetAtTime(value, now, smoothing);
     };
     target(this.output.gain, 1, 0.06);
-    target(this.cabin.frequency, state.interior ? 2200 : 7500, 0.15);
+    target(this.cabin.frequency, state.interior ? 2100 : 8500, 0.15);
+    target(this.cabinBox.gain, state.interior ? 3 : -3, 0.15);
+
+    // ---- Synthesised core ----
+    for (let i = 0; i < this.coreOscs.length; i++) {
+      const ratio = [1, 1, 2, 3][i];
+      target(this.coreOscs[i].osc.frequency, firing * ratio, 0.02);
+    }
+    target(this.bodyOsc.frequency, firing, 0.02);
+    target(this.subOsc.frequency, firing / 2, 0.02);
+    // The drive stage saturates harder the more the throttle digs in: a clean
+    // putter at idle, a gritty howl at full boost.
+    target(this.preDrive.gain, 1 + load * 1.9, 0.07);
+    target(this.coreFilter.frequency, 380 + rev * 2400 + load * 3200, 0.06);
+    target(this.coreGain.gain, (0.12 + load * 0.06 + rev * 0.04) * (state.interior ? 0.85 : 1));
+    target(this.bodyGain.gain, 0.09 + load * 0.05 + rev * 0.025);
+    target(this.subGain.gain, 0.04 + load * 0.10 + rev * 0.02, 0.08);
+    target(this.barkGain.gain, rev * (0.10 + load * 0.16));
+    target(this.glintGain.gain, Math.pow(rev, 1.6) * (0.02 + load * 0.05));
+
+    // Rev limiter bounce: on the pegs, the whole engine stammers. Direct value
+    // writes (not automation) so the flutter stays visible at frame rate.
+    const limiting = rpm > 7450 && load > 0.45 && !state.shifting && !state.reversing;
+    if (limiting) {
+      this.limiterPhase += dt * Math.PI * 2 * 24;
+      this.engineBus.gain.cancelScheduledValues(now);
+      this.engineBus.gain.value = 1 - 0.44 * (0.5 + 0.5 * Math.sin(this.limiterPhase));
+    } else if (this.wasLimiting) {
+      target(this.engineBus.gain, 1, 0.04);
+    }
+    this.wasLimiting = limiting;
+
+    // ---- Recorded loops ----
     // Blend adjacent recordings in log-RPM space. Both follow the same firing
     // frequency; only nearby samples contribute, keeping the recorded timbre.
     let lower = 0;
@@ -160,10 +505,27 @@ export class CarAudio {
       const weight = i === lower ? Math.cos(blend * Math.PI / 2) : i === upper ? Math.sin(blend * Math.PI / 2) : 0;
       target(loop.gain.gain, weight, 0.035);
     }
-    target(this.exhaustFilter.frequency, 1700 + rev * 2200 + load * 2200);
-    target(this.exhaustGain.gain, (0.68 + rev * 0.18 + load * 0.95) * (state.shifting ? 0.55 : 1));
+    target(this.exhaustFilter.frequency, 1900 + rev * 2600 + load * 2600);
+    target(this.exhaustGain.gain, (0.42 + rev * 0.12 + load * 0.5) * (state.shifting ? 0.55 : 1));
+
+    // ---- Forced induction ----
+    target(this.intake.frequency, 260 + rev * 560, 0.1);
+    target(this.intakeGain.gain, load * (0.035 + rev * 0.05));
+    target(this.whine.frequency, 1900 + rev * 2400, 0.1);
+    target(this.whineGain.gain, rev * rev * (0.006 + load * 0.02), 0.09);
     target(this.turboAir.frequency, 1400 + this.boost * 1400, 0.12);
-    target(this.turboAirGain.gain, this.boost * 0.018, state.shifting ? 0.018 : 0.08);
-    target(this.releaseGain.gain, this.release * 0.035, 0.012);
+    target(this.turboAirGain.gain, this.boost * 0.045, state.shifting ? 0.018 : 0.08);
+    target(this.releaseGain.gain, this.release * 0.1, 0.012);
+
+    // ---- Road / gravel / wind ----
+    // Asphalt: a tyre hiss with some bite. Off-road: the same noise opens into a
+    // broadband gravel wash. The cabin filter muffles both behind the glass.
+    const surface = state.onRoad ? 1 : 0;
+    target(this.roadRumbleFilter.frequency, 110 + spd * 90, 0.1);
+    target(this.roadRumbleGain.gain, spd * (0.04 + spd * 0.075) * (state.onRoad ? 1 : 1.45) * (state.interior ? 0.6 : 1));
+    target(this.roadHissFilter.frequency, state.onRoad ? 650 + spd * 550 : 1100, 0.12);
+    target(this.roadHissFilter.Q, 1.4 + surface * 2.1, 0.1);
+    target(this.roadHissGain.gain, spd * (0.022 + spd * 0.05) * (state.onRoad ? 1 : 1.3) * (state.interior ? 0.4 : 1));
+    target(this.windGain.gain, spd * spd * 0.035 * (state.interior ? 0.55 : 1));
   }
 }

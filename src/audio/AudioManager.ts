@@ -123,8 +123,10 @@ export class AudioManager {
   private engineFilter: BiquadFilterNode | null = null;
   private engineMuted = true;
 
-  // Tire screech synth
+  // Tire screech synth: a body band that climbs in pitch with the slide plus a top-end squeal
   private screechGain: GainNode | null = null;
+  private screechBody: BiquadFilterNode | null = null;
+  private screechSqueal: BiquadFilterNode | null = null;
 
   // Radio Bielsko 106.7 FM (live HTMLAudioElement + offline WebAudio fallback)
   private radioGain: GainNode | null = null;
@@ -215,16 +217,30 @@ export class AudioManager {
     noise.buffer = buffer;
     noise.loop = true;
 
+    // Body of the squeal: a rubbery band whose pitch bends up the harder the tyres slide
     const bandpass = this.ctx.createBiquadFilter();
     bandpass.type = 'bandpass';
-    bandpass.frequency.value = 1150;
+    bandpass.frequency.value = 900;
     bandpass.Q.value = 5.5;
+    this.screechBody = bandpass;
+
+    // The shrill top octave of burning rubber, quieter and always present in the screech
+    const squeal = this.ctx.createBiquadFilter();
+    squeal.type = 'bandpass';
+    squeal.frequency.value = 2650;
+    squeal.Q.value = 3.2;
+    this.screechSqueal = squeal;
+    const squealLevel = this.ctx.createGain();
+    squealLevel.gain.value = 0.3;
 
     this.screechGain = this.ctx.createGain();
     this.screechGain.gain.value = 0;
 
     noise.connect(bandpass);
     bandpass.connect(this.screechGain);
+    noise.connect(squeal);
+    squeal.connect(squealLevel);
+    squealLevel.connect(this.screechGain);
     this.screechGain.connect(this.masterGain);
     noise.start();
   }
@@ -304,12 +320,15 @@ export class AudioManager {
   }
 
   public setVehicleMode(mode: 'car' | 'boat' | 'roadbike' | 'mtb' | 'foot'): void {
+    const enteredCar = mode === 'car' && !this.carActive;
     this.carActive = mode === 'car';
     this.engineMuted = mode !== 'boat';
     this.resetDriving();
     if (this.engineMuted && this.ctx && this.engineGain) {
       this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     }
+    // Climbing behind the wheel turns the key: starter whir into a rev.
+    if (enteredCar) this.carAudio?.startUp();
   }
 
   public resetDriving(): void {
@@ -509,10 +528,17 @@ export class AudioManager {
       this.engineGain.gain.setTargetAtTime(0.065 + throttle * 0.06 + (speedKmh / 180) * 0.04, now, 0.08);
     }
 
-    if (this.screechGain) {
-      const screechLevel = this.carActive ? 0.09 : 0.07;
+    if (this.screechGain && this.screechBody && this.screechSqueal) {
       const slip = Math.max(0, Math.min(1, skidIntensity));
-      this.screechGain.gain.setTargetAtTime(slip * screechLevel, now, slip > 0 ? 0.06 : 0.025);
+      // Fast attack, slow fade: a slide that ends still chirps out like real rubber.
+      // The band bends ~700 Hz upward as the slide deepens so hard slides squeal,
+      // not hiss.
+      this.screechGain.gain.setTargetAtTime(slip * 0.145, now, slip > 0.02 ? 0.025 : 0.15);
+      if (slip > 0.02) {
+        this.screechBody.frequency.setTargetAtTime(760 + slip * 700, now, 0.08);
+        this.screechBody.Q.setTargetAtTime(4.5 + slip * 3, now, 0.1);
+        this.screechSqueal.frequency.setTargetAtTime(2300 + slip * 900, now, 0.1);
+      }
     }
   }
 
