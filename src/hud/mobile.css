@@ -3,6 +3,13 @@
 .touch-ui { --touch-edge: max(14px, env(safe-area-inset-left)); --touch-right: max(14px, env(safe-area-inset-right)); --touch-bottom: max(20px, env(safe-area-inset-bottom)); }
 .touch-ui body { overscroll-behavior: none; touch-action: none; }
 .touch-ui #mobile-controls { display: block; position: absolute; inset: 0; pointer-events: none; }
+.touch-ui .cinema-bars { z-index: 19; }
+.intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
+.mobile-intro { position: absolute; top: calc(max(54px, 11vh) + env(safe-area-inset-top) + 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: 16px; background: #0a1828e6; border: 1px solid #ffffff25; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 24px #0003; }
+.mobile-intro strong { display: block; font-size: 12px; color: #f3f8ff; }
+.mobile-intro #mobile-intro-hint { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; color: #b8cadb; }
+.mobile-intro[data-phase='open'] { border-color: #b8ef7370; }
+.mobile-intro[data-phase='open'] .loading-spinner { animation: none; border-color: #c9ff8d; background: #c9ff8d; width: 9px; height: 9px; }
 .touch-ui #radio-banner, .touch-ui #help-btn, .touch-ui #hud-gauge, .touch-ui #hud-plate { display: none; }
 .touch-ui .hud-top-left { top: max(14px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 164px); height: 44px; padding: 0; align-items: center; gap: 8px; }
 .touch-ui .location-pill { font-size: 12px; overflow: hidden; }

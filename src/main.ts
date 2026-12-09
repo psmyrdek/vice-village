@@ -413,10 +413,12 @@ class ViceVillageGame {
   public markReady(): void {
     this.ready = true;
     this.started = true;
-    // The game opens at the closed level crossing: cinematic bars, no HUD until the train passes
+    // Keep touch driving available throughout the opening; other HUD elements wait.
     this.crossing.begin(this.spawnPose.heading);
     if (LEVEL_CROSSINGS[0]) {
       this.introCinema = true;
+      this.hud.setIntroActive(true);
+      this.hud.show();
       this.hud.setCinemaBars(true);
     } else {
       this.hud.show();
@@ -1475,6 +1477,7 @@ class ViceVillageGame {
         const past = (activePos.x - lc.x) * fwdX + (activePos.z - lc.z) * fwdZ;
         if (past > 6) {
           this.introCinema = false;
+          this.hud.setIntroActive(false);
           this.hud.setCinemaBars(false);
           this.hud.show();
           this.hud.setRadioStatus(this.audio.getRadioStatus());
@@ -1483,6 +1486,10 @@ class ViceVillageGame {
         }
       }
     }
+
+    this.mobile.setIntroPhase(this.introCinema
+      ? !this.crossing.closed ? 'open' : this.crossing.trainCleared ? 'opening' : 'closed'
+      : null);
 
     const allColliders = [
       ...this.world.getActiveColliders(activePos.x, activePos.z),
@@ -1739,6 +1746,7 @@ async function boot(): Promise<void> {
   const fillEl = document.getElementById('loading-fill')!;
   const pctEl = document.getElementById('loading-pct')!;
   const statusEl = document.getElementById('loading-status')!;
+  const progressEl = document.getElementById('loading-progress')!;
 
   let shown = 0;
   const setProgress = (fraction: number, status?: string): void => {
@@ -1746,7 +1754,8 @@ async function boot(): Promise<void> {
     const pct = Math.round(shown * 100);
     fillEl.style.width = `${pct}%`;
     pctEl.textContent = `${pct}%`;
-    if (status) statusEl.textContent = status;
+    progressEl.setAttribute('aria-valuenow', String(pct));
+    if (status && statusEl.textContent !== status) statusEl.textContent = status;
   };
 
   const manager = THREE.DefaultLoadingManager;
@@ -1754,12 +1763,12 @@ async function boot(): Promise<void> {
     manager.onLoad = () => resolve();
   });
   manager.onProgress = (_url, loaded, total) => {
-    setProgress(0.15 + 0.75 * (loaded / total), `Wczytywanie zasobów… ${loaded}/${total}`);
+    setProgress(0.15 + 0.75 * (loaded / total), 'Wczytywanie okolicy…');
   };
   manager.onError = (url) => console.warn(`Asset failed to load: ${url}`);
 
   // Building the world blocks the main thread, so get the loading screen on screen first
-  setProgress(0.05, 'Budowanie Zarzecza…');
+  setProgress(0.05, 'Przygotowanie trasy…');
   await nextFrame();
   await nextFrame();
 
@@ -1768,19 +1777,19 @@ async function boot(): Promise<void> {
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
     (window as unknown as { __game?: unknown }).__game = Object.assign(game, { __th: getTerrainHeight, __THREE: THREE });
   }
-  setProgress(0.15, 'Wczytywanie zasobów…');
+  setProgress(0.15, 'Wczytywanie okolicy…');
 
   // A stalled download must not lock the player out forever
   const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 45000));
   await Promise.race([assetsLoaded, timeout]);
 
   // The first frames with all models in the scene compile shaders and upload textures
-  setProgress(0.94, 'Rozgrzewanie silnika…');
+  setProgress(0.94, 'Ostatnie przygotowania…');
   for (let i = 0; i < 5; i++) {
     await nextFrame();
   }
 
-  setProgress(1, 'Gotowe');
+  setProgress(1, 'Ruszamy!');
   game.markReady();
   screenEl.classList.add('done');
   window.setTimeout(() => screenEl.remove(), 600);

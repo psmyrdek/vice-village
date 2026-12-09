@@ -26,3 +26,16 @@ braking overrides acceleration; simultaneous-pedal burnouts remain a keyboard
 interaction. NPCs and parked vehicles retain their existing behaviour.
 
 Validation: `npm run build` and `git diff --check` passed.
+
+## Loading and opening-crossing regression
+
+The subsequent `intro-*` captures and `intro-checks.json` cover the full opening
+without skipping the cinematic. Touch steering, gas, and brake remain visible
+above the letterbox bars while the rest of the HUD waits. The hint follows the
+real crossing state: closed, barriers lifting, then open. Holding the on-screen
+gas after the barriers open moves the car through the crossing and reveals the
+complete HUD. Pedal release clears throttle; the hint disappears after the intro.
+
+`loading-portrait.png` and `loading-desktop.png` show the revised loading copy,
+animated activity indicator, and progress bar. Model requests were delayed briefly
+to capture loading. The startup regression also checked landscape and 320px layouts.

@@ -19,10 +19,11 @@
     <div id="loading-screen">
       <div class="loading-card">
         <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
-        <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+        <p class="loading-heading">Za chwilę ruszamy</p>
+        <div id="loading-progress" class="loading-bar" role="progressbar" aria-label="Ładowanie gry" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill" class="loading-fill"></div></div>
         <div class="loading-meta">
-          <span id="loading-status">Uruchamianie…</span>
-          <span id="loading-pct">0%</span>
+          <span class="loading-stage"><span class="loading-spinner" aria-hidden="true"></span><span id="loading-status" role="status">Przygotowanie trasy…</span></span>
+          <span id="loading-pct" aria-hidden="true">0%</span>
         </div>
       </div>
     </div>
@@ -144,6 +145,7 @@
       <div id="hud-toast" class="hud-toast hidden"></div>
 
       <div id="mobile-controls" aria-label="Sterowanie dotykowe">
+        <div id="mobile-intro" class="mobile-intro" role="status" hidden><span class="loading-spinner" aria-hidden="true"></span><div><strong id="mobile-intro-title"></strong><span id="mobile-intro-hint"></span></div></div>
         <nav class="mobile-toolbar" aria-label="Skróty">
           <button class="touch-button" data-mobile-action="KeyM" type="button" aria-label="Mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16 M15 5v16"/></svg></button>
           <button class="touch-button" data-mobile-action="KeyC" type="button" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>

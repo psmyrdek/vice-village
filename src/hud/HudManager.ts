@@ -189,6 +189,10 @@ export class HudManager {
 
   public toggleMap(): void { this.setMapOpen(!this.mapOpen); }
 
+  public setIntroActive(active: boolean): void {
+    this.hudEl.classList.toggle('intro-active', active);
+  }
+
   /** Shows or retracts the top/bottom cinematic letterbox bars. */
   public setCinemaBars(active: boolean): void {
     document.getElementById('cinema-bars')?.classList.toggle('active', active);
@@ -753,7 +757,7 @@ export class HudManager {
       } else if (e.code === 'Enter' && this.mapOpen && this.teleportTarget) {
         e.preventDefault();
         confirmTeleport();
-      } else if (e.code === 'KeyM' && !e.repeat && !this.hudEl.classList.contains('hidden')) {
+      } else if (e.code === 'KeyM' && !e.repeat && !this.hudEl.classList.contains('hidden') && !this.hudEl.classList.contains('intro-active')) {
         this.setMapOpen(!this.mapOpen);
       }
     });

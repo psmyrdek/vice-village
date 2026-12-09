@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "loading copy and animated indicator",
+    "touch steering, gas, and brake visible/tappable during closed crossing",
+    "secondary HUD hidden during cinematic",
+    "portrait and landscape intro screenshots",
+    "real train/barrier cycle without skipping intro",
+    "touch-only acceleration through crossing reveals full HUD",
+    "pedal release clears throttle",
+    "320px intro controls remain visible"
+  ],
+  "errors": []
+}

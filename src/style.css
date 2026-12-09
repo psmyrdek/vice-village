@@ -57,7 +57,7 @@ canvas {
 }
 
 .loading-bar {
-  margin-top: 28px;
+  margin-top: 20px;
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
@@ -82,6 +82,15 @@ canvas {
   font-variant-numeric: tabular-nums;
   color: #94a3b8;
 }
+
+.loading-heading { margin-top: 28px; font-size: 15px; font-weight: 600; color: #e2edf7; }
+.loading-stage { display: inline-flex; align-items: center; gap: 9px; text-align: left; }
+.loading-spinner { display: inline-block; flex: none; width: 15px; height: 15px; border: 2px solid #7dd3fc30; border-top-color: #7dd3fc; border-radius: 50%; animation: loading-spin .85s linear infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
+
+/* Preserve the opening scene without hiding the touch input needed to leave it. */
+#hud.intro-active > :not(#mobile-controls) { display: none !important; }
 
 /* Start Overlay */
 #start-overlay {
