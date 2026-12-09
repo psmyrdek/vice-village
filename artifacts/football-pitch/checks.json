@@ -1,0 +1,37 @@
+{
+  "source": "headless Chrome against the Vite dev build, read from the scene graph through the dev-only window.__game handle",
+  "branchCommit": "93bdd0d",
+  "beforeCommit": "cdc5c67",
+  "pitchGroup": {
+    "name": "football-pitch",
+    "presentOnBeforeCommit": false,
+    "presentOnBranch": true,
+    "meshes": 71,
+    "triangles": 1266,
+    "bboxMin": [-471.3, 7.9, 712.5],
+    "bboxMax": [-364.7, 21.0, 787.5],
+    "center": [-418.0, 14.5, 750.0]
+  },
+  "collidersNearPitch": {
+    "searchBox": "pitch rectangle plus 40 m (half extents 90 x 72 m, pitch itself is 50 x 32 m)",
+    "labels": {
+      "Słupek bramki": 4,
+      "Bramka": 2,
+      "Piłkochwyt": 2,
+      "Ławka rezerwowych": 2,
+      "Trybuna": 1,
+      "Maszt oświetleniowy": 4,
+      "Drzewo": 18,
+      "unlabelled": 1
+    },
+    "note": "The 15 goal, fence, bench, stand and mast boxes are the pitch's own colliders and match the label sites in FootballPitchBuilder.ts exactly. The 18 tree boxes and the one unlabelled box lie in the wider search ring but outside the pitch footprint; they predate this change. The match ball contributes no collider, so it is decorative."
+  },
+  "treeCollidersInsidePitchFootprint": 0,
+  "totalWorldColliders": 5428,
+  "nightEmissiveMaterials": 18,
+  "pixels": {
+    "before-aerial.png": { "meanLuminance": 136.6, "stdev": 43.7, "greenPct": 48.86, "whitePct": 0.082, "distinctColors": 1083 },
+    "after-aerial.png": { "meanLuminance": 136.4, "stdev": 43.6, "greenPct": 49.37, "whitePct": 0.104, "distinctColors": 1101 },
+    "after-road.png": { "meanLuminance": 161.0, "stdev": 46.8, "greenPct": 17.39, "whitePct": 0.017, "distinctColors": 685 }
+  }
+}
