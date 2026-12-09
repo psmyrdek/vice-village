@@ -10,7 +10,8 @@ Either publishing branch updates the same site, so use one as the active release
 branch. A shared concurrency group prevents simultaneous Pages deployments.
 
 The build job uses Node.js 24, installs the exact `package-lock.json` dependencies
-with `npm ci`, then runs TypeScript and Vite through `npm run build`. It uploads
+with `npm ci`, checks day/night aircraft scheduling with `npm run test:sky`, then
+runs TypeScript and Vite through `npm run build`. It uploads
 only `dist/`. The deployment job publishes that artifact to the `github-pages`
 environment. Only that job receives `pages: write` and `id-token: write`.
 Actions are pinned to commit SHAs with their release versions in comments.

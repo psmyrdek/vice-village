@@ -18,6 +18,8 @@ npm run build
 npm run preview
 ```
 
+Run the accelerated day/night sky-traffic checks with `npm run test:sky`.
+
 ## Play online
 
 [Open the game on GitHub Pages](https://psmyrdek.github.io/vice-village/).

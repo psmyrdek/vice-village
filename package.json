@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:sky": "node scripts/check-sky-traffic.mjs"
   },
   "dependencies": {
     "hls.js": "^1.7.5",

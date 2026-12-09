@@ -73,6 +73,15 @@ interface PropPlaneInstance {
   smoothedPitch: number;
 }
 
+type FlightKind = 'airliner' | 'helicopter' | 'glider' | 'prop';
+
+interface ActiveFlight {
+  kind: FlightKind;
+  airlinerIndex: number;
+  age: number;
+  duration: number;
+}
+
 interface BirdFlockMember {
   root: THREE.Group;
   leftWing: THREE.Group;
@@ -118,10 +127,9 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * Overhead aviation & sky traffic tailored to Zarzecze, Jezioro Żywieckie & Góra Żar:
- * - 2× high-altitude commercial airliners with fading contrails & aviation lights
- * - 1× Polish LPR / GOPR Beskidy rescue helicopter on a scenic lake & village patrol
- * - 1× occasional PZL glider soaring out of Góra Żar in banking thermal circles
- * - 1× high-wing sightseeing / aerotow prop plane looping the valley
+ * - One aircraft at a time, with 2–4 quiet minutes between complete passes
+ * - Two commercial liveries, a rescue helicopter, a PZL glider and a prop plane
+ * - Gliders and sightseeing flights start only during daylight
  * - Occasional lakeside gull flock (mewy) & soaring Beskid hawks/buzzards (myszołowy) during daytime
  */
 export class SkyTrafficSystem {
@@ -133,6 +141,8 @@ export class SkyTrafficSystem {
   private readonly propPlane: PropPlaneInstance;
   private readonly gullFlock: GullFlockInstance;
   private readonly hawks: SoaringHawkInstance[] = [];
+  private activeFlight: ActiveFlight | null = null;
+  private nextFlightIn = 45 + Math.random() * 30;
 
   // Shared lightweight geometries
   private readonly puffGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -1202,6 +1212,7 @@ export class SkyTrafficSystem {
     const z = -35 + 210 * Math.sin(phase * 2) * 0.92;
     const y = 77 + 10 * Math.sin(phase * 1.5 + 0.4);
     out.set(x, y, z);
+    this.addFlightApproach(t, 78, out);
   }
 
   private sampleGliderPath(u: number, out: THREE.Vector3): void {
@@ -1239,6 +1250,41 @@ export class SkyTrafficSystem {
     const z = -40 + 265 * Math.sin(a);
     const y = 107 + 11 * Math.sin(a * 2 + 0.8);
     out.set(x, y, z);
+    this.addFlightApproach(t, 68, out);
+  }
+
+  /** Approach from, and depart toward, the distance instead of popping over the village. */
+  private addFlightApproach(t: number, duration: number, out: THREE.Vector3): void {
+    const away = (1 - smoothstep(0, 20, t)) + smoothstep(duration - 20, duration, t);
+    const radius = Math.hypot(out.x, out.z) || 1;
+    out.x += out.x / radius * away * 800;
+    out.z += out.z / radius * away * 800;
+  }
+
+  private updateFlightSchedule(dt: number, isNight: boolean): void {
+    if (this.activeFlight) {
+      this.activeFlight.age += dt;
+      if (this.activeFlight.age >= this.activeFlight.duration) {
+        this.activeFlight = null;
+        this.nextFlightIn = 120 + Math.random() * 120;
+      }
+      return;
+    }
+    this.nextFlightIn -= dt;
+    if (this.nextFlightIn > 0) return;
+
+    const choices: FlightKind[] = isNight ? ['airliner', 'helicopter'] : ['airliner', 'helicopter', 'glider', 'prop'];
+    const kind = choices[Math.floor(Math.random() * choices.length)];
+    const airlinerIndex = Math.floor(Math.random() * this.airliners.length);
+    const plane = this.airliners[airlinerIndex];
+    const duration = kind === 'airliner' ? 2 * plane.halfTrack / plane.speed
+      : kind === 'helicopter' ? 78 : kind === 'glider' ? 55 : 68;
+    this.activeFlight = { kind, airlinerIndex, age: 0, duration };
+    plane.contrailTimer = 0;
+    // A daylight flight already in progress finishes its pass if the time jumps to night.
+    this.glider.smoothedPitch = this.glider.smoothedRoll = 0;
+    this.propPlane.smoothedPitch = this.propPlane.smoothedRoll = 0;
+    this.helicopter.smoothedPitch = this.helicopter.smoothedRoll = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -1247,10 +1293,22 @@ export class SkyTrafficSystem {
   public update(dt: number, elapsed: number, isNight: boolean): void {
     const safeDt = Math.min(0.1, Math.max(0.001, dt));
 
+    this.updateFlightSchedule(safeDt, isNight);
     this.updateAirliners(safeDt, elapsed, isNight);
-    this.updateHelicopter(safeDt, elapsed, isNight);
-    this.updateGlider(safeDt, elapsed);
-    this.updatePropPlane(safeDt, elapsed, isNight);
+    const flight = this.activeFlight;
+    this.helicopter.root.visible = flight?.kind === 'helicopter';
+    this.glider.root.visible = flight?.kind === 'glider';
+    this.propPlane.root.visible = flight?.kind === 'prop';
+    if (flight?.kind === 'helicopter') this.updateHelicopter(safeDt, flight.age, isNight);
+    else {
+      this.helicopter.searchlightLevel = 0;
+      this.helicopter.searchlight.intensity = 0;
+      this.helicopter.searchlightBeam.visible = false;
+      this.helicopter.searchlightBeamMat.uniforms.uOpacity.value = 0;
+      this.helicopter.searchlightLensMat.opacity = 0;
+    }
+    if (flight?.kind === 'glider') this.updateGlider(safeDt, flight.age);
+    if (flight?.kind === 'prop') this.updatePropPlane(safeDt, flight.age, isNight);
     this.updateGullFlock(elapsed, isNight);
     this.updateHawks(elapsed, isNight);
   }
@@ -1272,22 +1330,22 @@ export class SkyTrafficSystem {
   }
 
   private updateAirliners(dt: number, elapsed: number, isNight: boolean): void {
-    for (const plane of this.airliners) {
-      plane.trackPos += plane.speed * dt;
-      if (plane.trackPos > plane.halfTrack) {
-        plane.trackPos = -plane.halfTrack;
+    for (const [index, plane] of this.airliners.entries()) {
+      const flight = this.activeFlight;
+      const flying = flight?.kind === 'airliner' && flight.airlinerIndex === index;
+      plane.root.visible = flying;
+      if (flying) {
+        plane.trackPos = -plane.halfTrack + plane.speed * flight.age;
+        const x = plane.offsetX + plane.dirX * plane.trackPos;
+        const z = plane.offsetZ + plane.dirZ * plane.trackPos;
+        plane.root.position.set(x, plane.altitude, z);
+        plane.root.updateMatrixWorld();
+        this.updateNavLights(plane.lights, elapsed, isNight, 1.35);
       }
 
-      const x = plane.offsetX + plane.dirX * plane.trackPos;
-      const z = plane.offsetZ + plane.dirZ * plane.trackPos;
-      plane.root.position.set(x, plane.altitude, z);
-      plane.root.updateMatrixWorld();
-
-      this.updateNavLights(plane.lights, elapsed, isNight, 1.35);
-
       // Spawn twin fading contrail puffs behind the engines
-      plane.contrailTimer += dt;
-      if (plane.contrailTimer >= 0.34) {
+      if (flying) plane.contrailTimer += dt;
+      if (flying && plane.contrailTimer >= 0.34) {
         plane.contrailTimer = 0;
         for (const localOff of plane.engineOffsets) {
           const puff = plane.contrails[plane.contrailIndex];
@@ -1392,18 +1450,7 @@ export class SkyTrafficSystem {
   private updateGlider(dt: number, elapsed: number): void {
     const g = this.glider;
     const activeDuration = 55;
-    const restDuration = 35;
-    const cycleDuration = activeDuration + restDuration;
-
-    // Start 5s into the active pass so the player can spot the glider shortly after launch
-    const cycleTime = (elapsed + 5) % cycleDuration;
-    if (cycleTime >= activeDuration) {
-      g.root.visible = false;
-      return;
-    }
-
-    g.root.visible = true;
-    const u = cycleTime / activeDuration;
+    const u = elapsed / activeDuration;
     const epsU = 0.0025;
 
     this.sampleGliderPath(u, this.tmpPos);
