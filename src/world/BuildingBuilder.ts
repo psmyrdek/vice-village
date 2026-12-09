@@ -1,3 +1,5 @@
+import { buildingRoads, clearHouseRoads, roadsClear } from './BuildingRoadClearance';
+import { rotatedBox } from './CollisionGeometry';
 import * as THREE from 'three';
 import {
   ColliderBox,
@@ -33,6 +35,7 @@ interface TexturePair {
 }
 
 interface PlacedBuilding {
+  sourceId: string;
   x: number;
   y: number;
   foundationBottomY: number;
@@ -214,17 +217,9 @@ function addRotatedCollider(
   rot: number,
   label?: string
 ): void {
-  const c = Math.abs(Math.cos(rot));
-  const s = Math.abs(Math.sin(rot));
-  const halfX = (w * c + d * s) * 0.48;
-  const halfZ = (w * s + d * c) * 0.48;
-  colliders.push({
-    minX: cx - halfX,
-    maxX: cx + halfX,
-    minZ: cz - halfZ,
-    maxZ: cz + halfZ,
-    label,
-  });
+  const collider = rotatedBox(cx, cz, w, d, rot, label ? `landmark:${label}` : undefined);
+  collider.label = label;
+  colliders.push(collider);
 }
 
 /**
@@ -1197,7 +1192,7 @@ function getHouseKit(): HouseKit {
 interface PlaceHousesOptions {
   /** Houses within 18 m of these points are dropped (hand-built landmarks stand there) */
   heroExclusionPoints: Array<{ x: number; z: number }>;
-  /** Sign applied to the footprint rotation (the two OSM extracts are consumed with opposite signs) */
+  /** OSM atan2(dz, dx) is the negative of THREE yaw in XZ. */
   rotSign: 1 | -1;
   isLakeside: (b: OsmBuilding) => boolean;
 }
@@ -1229,7 +1224,8 @@ function placeHouses(
   // 3. Filter & classify the ~587 real OSM buildings
   const placed: PlacedBuilding[] = [];
 
-  for (const b of osmBuildings) {
+  for (const input of osmBuildings) {
+    let b = input;
     if (isPointInLake(b.x, b.z)) continue;
 
     // Skip any OSM building within 18m of a hero landmark
@@ -1264,6 +1260,27 @@ function placeHouses(
       d = tmp;
       rot += Math.PI / 2;
     }
+
+    const sourceId = `house:${input.x},${input.z}`;
+    const roadList = buildingRoads(b.x, b.z, roads);
+    const site = clearHouseRoads(b.x, b.z, w, d, rot, roadList);
+    let finalSite: { x: number; z: number } | null = site;
+    if (isPointInLake(site.x, site.z)) {
+      // A relocation must never drop a house into the lake. Walk back toward the
+      // input spot to the furthest position that is both dry and road-clear.
+      finalSite = null;
+      for (let t = 0.9; t >= 0; t -= 0.05) {
+        const x = input.x + (site.x - input.x) * t;
+        const z = input.z + (site.z - input.z) * t;
+        if (!isPointInLake(x, z) && roadsClear(x, z, w, d, rot, roadList)) {
+          finalSite = { x, z };
+          break;
+        }
+      }
+      // No dry road-clear position on the line: keep the original rejection policy.
+      if (!finalSite) continue;
+    }
+    b = { ...b, ...finalSite };
 
     const r1 = hashCoords(b.x, b.z, 11);
     const r2 = hashCoords(b.x, b.z, 23);
@@ -1306,6 +1323,7 @@ function placeHouses(
     const y = Math.max(terrain.centerY, terrain.maxY - 0.25);
     const foundationBottomY = terrain.minY - 0.8;
     placed.push({
+      sourceId,
       x: b.x,
       y,
       foundationBottomY,
@@ -1323,7 +1341,10 @@ function placeHouses(
       chimneyOffsetZ: (r4 - 0.5) * d * 0.25,
     });
 
-    addRotatedCollider(colliders, b.x, b.z, w, d, rot);
+    const collider = rotatedBox(b.x, b.z, w + 0.12, d + 0.12, rot, sourceId);
+    collider.minY = foundationBottomY;
+    collider.maxY = y + wallH;
+    colliders.push(collider);
   }
 
   // 4. Build InstancedMeshes per archetype/variant for locked 60 FPS rendering
@@ -1342,12 +1363,14 @@ function placeHouses(
     const mesh = new THREE.InstancedMesh(geo, mat, items.length);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
+    if (setTransform === placeWall) mesh.userData.collisionRole = "wall";
     for (let i = 0; i < items.length; i++) {
       setTransform(items[i], dummy);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.sourceIds = items.map(b => b.sourceId);
     group.add(mesh);
   };
 
@@ -1567,7 +1590,7 @@ export function buildZarzeczeBuildings(
   // 3-4. The ~587 real OSM houses, instanced per archetype
   placeHouses(osmBuildings, roads, group, colliders, {
     heroExclusionPoints,
-    rotSign: 1,
+    rotSign: -1,
     isLakeside: (b) => b.x > 280,
   });
 

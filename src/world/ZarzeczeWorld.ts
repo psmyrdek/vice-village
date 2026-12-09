@@ -1,3 +1,4 @@
+import { circleBoxContact } from './CollisionGeometry';
 import * as THREE from 'three';
 import {
   BASIN_RIVERS,
@@ -32,7 +33,7 @@ import { WorldStreamer } from './WorldStreamer';
 import { StaticSceneryGroup } from './StaticSceneryGroup';
 import { RoadsideLamp, StreetLampLighting } from './StreetLampLighting';
 import { createTerrainMaterial } from './TerrainMaterial';
-import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
+import { TreeInstance, buildTreeMeshes, pickTreeSpecies, treeCollider } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
 import { lakeWaveAt, registerLakeWaterPlane } from './lakeWater';
 import realTrees from './zarzeczeTrees.json';
@@ -557,14 +558,7 @@ export class ZarzeczeWorld {
         z >= WORLD_BOUNDS.minZ - 20 &&
         z <= WORLD_BOUNDS.maxZ + 20
       ) {
-        const half = species === 'oak' || species === 'willow' ? 0.7 : species === 'birch' || species === 'apple' ? 0.35 : 0.5;
-        this.colliders.push({
-          minX: x - half,
-          maxX: x + half,
-          minZ: z - half,
-          maxZ: z + half,
-          label: 'Drzewo',
-        });
+        this.colliders.push(treeCollider(x, z, getTerrainHeight(x, z), species));
       }
     }
 
@@ -758,7 +752,7 @@ export class ZarzeczeWorld {
 
   private isInsideCollider(x: number, z: number, pad: number): boolean {
     for (const c of this.colliders) {
-      if (x >= c.minX - pad && x <= c.maxX + pad && z >= c.minZ - pad && z <= c.maxZ + pad) {
+      if (circleBoxContact(x, z, pad, c)) {
         return true;
       }
     }

@@ -1,3 +1,4 @@
+import { circleBoxContact } from './CollisionGeometry';
 import * as THREE from 'three';
 import { assetUrl } from '../assetUrl';
 import { compactRigidModel } from './compactRigidModel';
@@ -18,7 +19,7 @@ interface Waypoint {
   z: number;
 }
 
-interface TrafficRoute {
+export interface TrafficRoute {
   id: string;
   name: string;
   points: Waypoint[];
@@ -28,7 +29,7 @@ interface TrafficRoute {
   speedLimits: number[];
 }
 
-interface RouteSample {
+export interface RouteSample {
   x: number;
   z: number;
   heading: number;
@@ -190,6 +191,8 @@ interface TrafficCar {
   sideOffset: number;
   /** Rate of change of `sideOffset` (m/s). */
   sideVel: number;
+  sceneryCheckIn?: number;
+  sceneryBlocked?: boolean;
 }
 
 /**
@@ -325,6 +328,35 @@ function sampleRoute(route: TrafficRoute, distance: number, out: RouteSample): R
   // Heading convention: 0 faces -Z, fwd = (-sin(h), -cos(h))
   out.heading = Math.atan2(-(b.x - a.x), -(b.z - a.z));
   return out;
+}
+
+/**
+ * Scenery probe for one NPC car: does any world collider stand in the driven lane
+ * within braking reach? Sampled along the route arc (never chords), at the driven
+ * lateral offset, with the car's own body radius; 0.5 m arc steps keep the probe
+ * circles overlapping so no wall can hide between two samples. A collider that is
+ * vertically out of range (a trunk downhill, a house under an overpass) does not stop.
+ */
+export function sceneryBlockedAhead(
+  route: TrafficRoute,
+  distance: number,
+  speed: number,
+  halfLength: number,
+  halfWidth: number,
+  sideOffset: number,
+  boxes: readonly ColliderBox[],
+  scratch: RouteSample,
+  roadY: (x: number, z: number) => number = getRoadSurfaceHeight
+): boolean {
+  const reach = halfLength + speed * speed / 27 + 3;
+  for (let ahead = 0; ahead <= reach; ahead += Math.max(0.5, halfWidth)) {
+    const p = sampleRoute(route, distance + ahead, scratch);
+    const px = p.x + Math.cos(p.heading) * sideOffset;
+    const pz = p.z - Math.sin(p.heading) * sideOffset;
+    const y = roadY(px, pz) + 0.7;
+    if (boxes.some(box => circleBoxContact(px, pz, halfWidth + 0.15, box, y))) return true;
+  }
+  return false;
 }
 
 function routeSpeedLimit(route: TrafficRoute, distance: number): number {
@@ -1147,12 +1179,16 @@ export class TrafficSystem {
    * does not honk at a car nobody sits in. `gates` are closed level crossings: a car that has
    * not yet entered one waits at its barrier, one already inside drives on out.
    */
+  /** Probes the lane ahead of one NPC car for world scenery at 5 Hz per car. */
+  private readonly sceneryProbe: RouteSample = { x: 0, z: 0, heading: 0 };
+
   public update(
     dt: number,
     playerPos: THREE.Vector3,
     isNight: boolean,
     parked: readonly THREE.Vector3[] = [],
-    gates: ReadonlyArray<{ x: number; z: number; half: number }> = []
+    gates: ReadonlyArray<{ x: number; z: number; half: number }> = [],
+    scenery?: (x: number, z: number) => readonly ColliderBox[]
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
@@ -1166,6 +1202,15 @@ export class TrafficSystem {
       // 1. Slow down for bends and U-turns
       let targetSpeed = Math.min(car.cruiseSpeed, routeSpeedLimit(car.route, car.distance));
       let obstacleAhead = false;
+      if (scenery) {
+        car.sceneryCheckIn = (car.sceneryCheckIn ?? 0) - safeDt;
+        if (car.sceneryCheckIn <= 0) {
+          car.sceneryCheckIn = 0.2;
+          car.sceneryBlocked = sceneryBlockedAhead(car.route, car.distance, car.currentSpeed,
+            car.halfLength, car.halfWidth, car.sideOffset, scenery(car.x, car.z), this.sceneryProbe);
+        }
+        if (car.sceneryBlocked) { targetSpeed = 0; obstacleAhead = true; }
+      }
       let playerAhead = false;
 
       // 2. Yield to player car if directly ahead in the same lane within ~14.5m

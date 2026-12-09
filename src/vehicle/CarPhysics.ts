@@ -1,3 +1,4 @@
+import { circleBoxContact } from '../world/CollisionGeometry';
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
@@ -150,8 +151,8 @@ export class CarPhysics {
   private readonly maxReverseSpeed = 14; // ~50 km/h
   private readonly brakeDecel = 36;
   /** 2-sphere capsule along car centerline: matches real ~1.84m width & ~4.34m length */
-  private readonly capsuleRadius = 0.92;
-  private readonly capsuleHalfSpan = 1.25;
+  public readonly capsuleRadius = 0.92;
+  public readonly capsuleHalfSpan = 1.25;
 
   private isOnPier(x: number, z: number): boolean {
     return (
@@ -474,7 +475,6 @@ export class CarPhysics {
     // Resolve a 2-sphere capsule (front & rear halves) with 2 passes so weaving between
     // traffic cars matches the true fender width (~1.84m) without phantom snagging.
     let impactStrength = 0;
-    const rSq = this.capsuleRadius * this.capsuleRadius;
     const sphereOffsets = [this.capsuleHalfSpan, -this.capsuleHalfSpan];
 
     for (let pass = 0; pass < 2; pass++) {
@@ -483,34 +483,9 @@ export class CarPhysics {
         const sz = s.position.z + nFwdZ * off;
 
         for (const box of colliders) {
-          const closestX = THREE.MathUtils.clamp(sx, box.minX, box.maxX);
-          const closestZ = THREE.MathUtils.clamp(sz, box.minZ, box.maxZ);
-          const dx = sx - closestX;
-          const dz = sz - closestZ;
-          const distSq = dx * dx + dz * dz;
-
-          if (distSq < rSq) {
-            let nx: number;
-            let nz: number;
-            let overlap: number;
-
-            if (distSq > 1e-6) {
-              const dist = Math.sqrt(distSq);
-              nx = dx / dist;
-              nz = dz / dist;
-              overlap = this.capsuleRadius - dist;
-            } else {
-              // Sphere center is inside the AABB: push out along nearest edge
-              const dl = Math.abs(sx - box.minX);
-              const dr = Math.abs(box.maxX - sx);
-              const dtEdge = Math.abs(sz - box.minZ);
-              const db = Math.abs(box.maxZ - sz);
-              const m = Math.min(dl, dr, dtEdge, db);
-              if (m === dl) { nx = -1; nz = 0; overlap = dl + this.capsuleRadius; }
-              else if (m === dr) { nx = 1; nz = 0; overlap = dr + this.capsuleRadius; }
-              else if (m === dtEdge) { nx = 0; nz = -1; overlap = dtEdge + this.capsuleRadius; }
-              else { nx = 0; nz = 1; overlap = db + this.capsuleRadius; }
-            }
+          const contact = circleBoxContact(sx, sz, this.capsuleRadius, box, s.position.y + 0.7);
+          if (contact) {
+            const { nx, nz, depth: overlap } = contact;
 
             // Push out
             s.position.x += nx * overlap;

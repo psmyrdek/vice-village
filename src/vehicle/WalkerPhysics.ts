@@ -1,3 +1,4 @@
+import { circleBoxContact } from '../world/CollisionGeometry';
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
@@ -91,7 +92,7 @@ export class WalkerPhysics {
   /** Set for one update when the walker goes from dry feet into swimming. */
   public enteredWater = false;
 
-  private readonly radius = 0.32;
+  public readonly radius = 0.32;
   private speed = 0;
   private yawVel = 0;
   private walkTime = 0;
@@ -261,27 +262,10 @@ export class WalkerPhysics {
     const r = this.radius;
     for (let pass = 0; pass < 2; pass++) {
       for (const box of colliders) {
-        const cx = THREE.MathUtils.clamp(p.x, box.minX, box.maxX);
-        const cz = THREE.MathUtils.clamp(p.z, box.minZ, box.maxZ);
-        const dx = p.x - cx;
-        const dz = p.z - cz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= r * r) continue;
-        if (d2 > 1e-8) {
-          const d = Math.sqrt(d2);
-          p.x += (dx / d) * (r - d);
-          p.z += (dz / d) * (r - d);
-        } else {
-          // Inside the box: leave by the nearest edge
-          const l = p.x - box.minX;
-          const rr = box.maxX - p.x;
-          const t = p.z - box.minZ;
-          const b = box.maxZ - p.z;
-          const m = Math.min(l, rr, t, b);
-          if (m === l) p.x = box.minX - r;
-          else if (m === rr) p.x = box.maxX + r;
-          else if (m === t) p.z = box.minZ - r;
-          else p.z = box.maxZ + r;
+        const contact = circleBoxContact(p.x, p.z, r, box, p.y + 0.7);
+        if (contact) {
+          p.x += contact.nx * contact.depth;
+          p.z += contact.nz * contact.depth;
         }
       }
       for (const obb of orientedBoxes) {

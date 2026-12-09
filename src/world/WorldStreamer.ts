@@ -55,6 +55,7 @@ interface LoadedChunk {
   cz: number;
   group: THREE.Group;
   colliders: ColliderBox[];
+  roads: RoadSegment[];
 }
 
 // Terrain tiles cover the basin and the mountains around the Przegibek corridor
@@ -151,7 +152,7 @@ function roundCorners(pts: Array<[number, number]>): Array<[number, number]> {
  * 2.5 m across, so the 5 m terrain lattice never pokes through between them.
  * UVs match createAsphaltMaterial: u = 0..1 across the road, v = metres along / 22.
  */
-function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number): THREE.BufferGeometry {
+export function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number): THREE.BufferGeometry {
   const pts = roundCorners(rawPts);
   const sampled: Array<[number, number]> = [pts[0]];
   const dist: number[] = [0];
@@ -226,7 +227,8 @@ export class WorldStreamer {
   private readonly terrainMat: THREE.MeshStandardMaterial;
   private readonly terrainTiles = new Map<string, TerrainTile>();
   private readonly loadedChunks = new Map<string, LoadedChunk>();
-  private readonly pendingChunks = new Set<string>();
+  private readonly pendingChunks = new Map<string, AbortController>();
+  private disposed = false;
 
   private lastPlayerCx = Number.NaN;
   private lastPlayerCz = Number.NaN;
@@ -237,6 +239,22 @@ export class WorldStreamer {
     this.group.add(this.contentGroup);
     // Synchronously build initial terrain around origin (0, 0) before first frame
     this.update(0, 0);
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    for (const request of this.pendingChunks.values()) request.abort();
+    this.pendingChunks.clear();
+    for (const [key, chunk] of this.loadedChunks) {
+      this.contentGroup.remove(chunk.group);
+      disposeGroup(chunk.group);
+      unregisterStreamedRoads(key);
+    }
+    this.loadedChunks.clear();
+    for (const tile of this.terrainTiles.values()) tile.mesh.geometry.dispose();
+    this.terrainTiles.clear();
+    this.terrainGroup.clear();
+    this.group.removeFromParent();
   }
 
   /** Returns colliders from currently loaded outer-basin chunks near (x, z). */
@@ -256,6 +274,7 @@ export class WorldStreamer {
   }
 
   public update(playerX: number, playerZ: number): void {
+    if (this.disposed) return;
     const pcx = Math.floor(playerX / CHUNK_SIZE);
     const pcz = Math.floor(playerZ / CHUNK_SIZE);
     if (pcx === this.lastPlayerCx && pcz === this.lastPlayerCz) return;
@@ -369,6 +388,14 @@ export class WorldStreamer {
     const LOAD_RADIUS = 1; // Load 3x3 (~2.4 km x 2.4 km) around the car
     const UNLOAD_RADIUS = 2; // Unload & dispose beyond 2 chunks away
 
+    for (const [key, request] of this.pendingChunks) {
+      const [cx, cz] = key.split('_').map(Number);
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > UNLOAD_RADIUS) {
+        this.pendingChunks.delete(key);
+        request.abort();
+      }
+    }
+
     // Unload distant chunks to keep memory & draw calls low
     for (const [key, chunk] of this.loadedChunks.entries()) {
       if (Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cz - pcz)) > UNLOAD_RADIUS) {
@@ -393,10 +420,12 @@ export class WorldStreamer {
   }
 
   private fetchAndMountChunk(key: string, cx: number, cz: number): void {
-    this.pendingChunks.add(key);
-    fetch(`chunks/c_${key}.json`)
+    const request = new AbortController();
+    this.pendingChunks.set(key, request);
+    fetch(`chunks/c_${key}.json`, { signal: request.signal })
       .then((res) => (res.ok ? (res.json() as Promise<ChunkJson>) : null))
       .then((data) => {
+        if (this.disposed || this.pendingChunks.get(key) !== request) return;
         this.pendingChunks.delete(key);
         if (!data) return;
         // Player may have already driven far away while fetch was in flight
@@ -406,9 +435,10 @@ export class WorldStreamer {
         const built = this.buildChunkScene(key, data);
         this.contentGroup.add(built.group);
         this.loadedChunks.set(key, built);
+        registerStreamedRoads(key, built.roads);
       })
       .catch(() => {
-        this.pendingChunks.delete(key);
+        if (this.pendingChunks.get(key) === request) this.pendingChunks.delete(key);
       });
   }
 
@@ -416,6 +446,23 @@ export class WorldStreamer {
     const group = new THREE.Group();
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
+    // Construction can fail on malformed chunk data. The half-built group was never
+    // mounted, so release the graphics resources it already owns before rethrowing.
+    try {
+      return this.assembleChunkScene(group, colliders, roadSegs, key, data);
+    } catch (err) {
+      disposeGroup(group);
+      throw err;
+    }
+  }
+
+  private assembleChunkScene(
+    group: THREE.Group,
+    colliders: ColliderBox[],
+    roadSegs: RoadSegment[],
+    key: string,
+    data: ChunkJson
+  ): LoadedChunk {
 
     // 1. Draped roads + center stripes
     for (const r of data.roads) {
@@ -440,7 +487,6 @@ export class WorldStreamer {
         });
       }
     }
-    registerStreamedRoads(key, roadSegs);
 
     // 2. Chunk bridges
     for (const br of data.bridges) {
@@ -559,8 +605,29 @@ export class WorldStreamer {
       trunkInst.instanceMatrix.needsUpdate = true;
       crownInst.instanceMatrix.needsUpdate = true;
       group.add(trunkInst, crownInst);
+
+      // Trunk colliders fitted to the actual pentagonal prism at mover heights, so nobody
+      // drives through a visible trunk; the crown stays soft because branches give way.
+      const trunkPos = trunkGeo.attributes.position;
+      for (const t of trees) {
+        let reach = 0;
+        for (let h = -0.25; h <= 1.9 + 1e-9; h += 0.05) {
+          const localY = h / t.s - 1.1; // trunk centre sits 1.1*s above ground
+          if (localY < -1.25) continue; // below the trunk; the ground blocks there
+          for (let i = 0; i < trunkPos.count; i++) {
+            if (trunkPos.getY(i) > localY + 1e-9) continue;
+            const rr = Math.hypot(trunkPos.getX(i), trunkPos.getZ(i)) * t.s;
+            if (rr > reach) reach = rr;
+          }
+        }
+        colliders.push({
+          minX: t.x - reach, maxX: t.x + reach, minZ: t.z - reach, maxZ: t.z + reach,
+          minY: t.y - 0.15 * t.s, maxY: t.y + 2.35 * t.s,
+          label: 'Drzewo', sourceId: `tree:${t.x},${t.z}`, circle: reach,
+        });
+      }
     }
 
-    return { key, cx: data.cx, cz: data.cz, group, colliders };
+    return { key, cx: data.cx, cz: data.cz, group, colliders, roads: roadSegs };
   }
 }

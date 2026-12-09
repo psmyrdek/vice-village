@@ -1,3 +1,5 @@
+import { CollisionDebug } from './world/CollisionDebug';
+import { circleBoxContact } from './world/CollisionGeometry';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
@@ -20,6 +22,8 @@ import {
   getTerrainNormal,
   getWaterFloorY,
   isBelowDam,
+  clampToPlayableArea,
+  isPointInLake,
 } from './world/mapData';
 import { AudioManager, type RadioStatus } from './audio/AudioManager';
 import { HudManager } from './hud/HudManager';
@@ -157,6 +161,7 @@ class ViceVillageGame {
   private camera: THREE.PerspectiveCamera;
 
   private world: ZarzeczeWorld;
+  public collisionDebug: CollisionDebug | null = null;
   private traffic: TrafficSystem;
   private skyTraffic: SkyTrafficSystem;
   private carModel: NissanSkyline;
@@ -279,6 +284,9 @@ class ViceVillageGame {
 
     // Build Zarzecze world, AI traffic & Nissan Skyline GT-R R34
     this.world = new ZarzeczeWorld(this.scene);
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV && new URLSearchParams(location.search).get('collisions') === '1') {
+      this.collisionDebug = new CollisionDebug(this.scene);
+    }
     this.scene.add(this.world.group);
 
     this.traffic = new TrafficSystem(this.renderer);
@@ -397,6 +405,7 @@ class ViceVillageGame {
     // Weather-driven cinematic colour grade (post-process)
     this.mood = new MoodFilter(this.renderer, this.scene, this.camera, this.mobile.isEnabled);
 
+    this.applySpawnQuery();
     this.bindEvents();
     this.animate();
   }
@@ -597,6 +606,51 @@ class ViceVillageGame {
     this.pedestrian.root.visible = mode === 'foot' || mode === 'boat';
   }
 
+  /**
+   * Dev-only capture state: `?at=x,z[,heading]&mode=car|foot|roadbike|mtb|boat`
+   * spawns one mover directly at a pose, so screenshots and traces can be taken
+   * in a fixed scene instead of driving there. Ignored unless the Vite dev server
+   * serves the page, and ignored entirely for malformed values, so a normal
+   * startup is never affected. Everything goes through the same reset/setMode
+   * paths as riding does, which keeps parked vehicles, colliders and traffic
+   * consistent; `&collisions=1` adds the obstacle overlay.
+   */
+  private applySpawnQuery(): void {
+    if (!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) return;
+    const query = new URLSearchParams(location.search);
+    const rawMode = query.get('mode') as VehicleMode | null;
+    const mode: VehicleMode | null =
+      rawMode === 'car' || rawMode === 'foot' || rawMode === 'roadbike' || rawMode === 'mtb' || rawMode === 'boat' ? rawMode : null;
+    if (!mode) return;
+    const parts = (query.get('at') ?? '').split(',').map(Number);
+    if (parts.length < 2 || parts.length > 3 || parts.some((v) => !Number.isFinite(v))) return;
+    const pose = { x: parts[0], z: parts[1] };
+    clampToPlayableArea(pose.x, pose.z, pose);
+    // Movers only start where they physically can: on land, or on the lake in the boat.
+    if (mode === 'boat' ? !isPointInLake(pose.x, pose.z) : isPointInLake(pose.x, pose.z)) return;
+    const heading = parts.length === 3 ? parts[2] : this.spawnPose.heading;
+    const elapsed = this.clock.elapsedTime;
+    if (mode === 'foot') {
+      this.walker.reset(pose.x, pose.z, heading, elapsed);
+    } else if (mode === 'boat') {
+      this.boatPhysics.reset(pose.x, pose.z, heading);
+    } else {
+      // The mover takes this pose; whatever vehicle it leaves behind is parked in place.
+      if (mode === 'car') {
+        this.carPhysics.reset(pose.x, pose.z, heading);
+      } else {
+        const { physics, model } = this.bikeParts(mode);
+        physics.reset(pose.x, pose.z, heading);
+        model.setRiderVisible(true);
+        model.bodyGroup.rotation.set(0, 0, 0);
+        const other = mode === 'roadbike' ? 'mtb' : 'roadbike';
+        this.placeParkedBike(other, this.activeVehicle !== other);
+      }
+    }
+    this.setMode(mode);
+    this.camHeading = heading;
+  }
+
   /** Puts a bike back in its rack slot, upright and riderless. */
   private parkBikeAtSlot(bike: BikeMode, slot: number): void {
     const s = this.bikeSlots[slot];
@@ -626,24 +680,31 @@ class ViceVillageGame {
     ];
   }
 
-  /** First candidate spot (lateral, forward offsets) that is clear of colliders; else the first. */
+  /** First candidate spot (lateral, forward offsets) that is clear of colliders; else the least-biased. */
   private findStepOutSpot(x: number, z: number, heading: number, offsets: Array<[number, number]>): [number, number] {
     const colliders = this.world.getActiveColliders(x, z);
     const dyn = this.traffic.getDynamicColliders();
     const pad = 0.4;
-    const blocked = (px: number, pz: number): boolean => {
+    /** Total penetration depth into obstacles; 0 when the spot is free. */
+    const penetration = (px: number, pz: number): number => {
+      let depth = 0;
       for (const list of [colliders, dyn]) {
         for (const c of list) {
-          if (px > c.minX - pad && px < c.maxX + pad && pz > c.minZ - pad && pz < c.maxZ + pad) return true;
+          const hit = circleBoxContact(px, pz, pad, c);
+          if (hit) depth += hit.depth;
         }
       }
-      return false;
+      return depth;
     };
+    let best: [number, number] | null = null;
+    let bestDepth = Infinity;
     for (const [lat, fwd] of offsets) {
       const [px, pz] = this.offsetPose(x, z, heading, lat, fwd);
-      if (!blocked(px, pz)) return [px, pz];
+      const depth = penetration(px, pz);
+      if (depth <= 0) return [px, pz];
+      if (depth < bestDepth) { bestDepth = depth; best = [px, pz]; }
     }
-    return this.offsetPose(x, z, heading, offsets[0][0], offsets[0][1]);
+    return best ?? this.offsetPose(x, z, heading, offsets[0][0], offsets[0][1]);
   }
 
   private static readonly CAR_TARGET: Interaction = { kind: 'car' };
@@ -1471,7 +1532,7 @@ class ViceVillageGame {
     } else {
       this.audio.setTrainRumble(0, 0);
     }
-    this.traffic.update(dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates());
+    this.traffic.update(dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates(), (x,z) => this.world.getActiveColliders(x,z));
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
     this.skyTraffic.update(dt, elapsed, sunDown);
@@ -1736,6 +1797,14 @@ class ViceVillageGame {
       }
     } else if (currentView?.enabled) this.camera.clearViewOffset();
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
+    this.collisionDebug?.setVisible(this.activeVehicle !== 'boat');
+    if (this.collisionDebug && this.activeVehicle !== 'boat') {
+      const p = this.getActiveState().position;
+      const radius = this.activeVehicle === 'car' ? this.carPhysics.capsuleRadius : this.activeVehicle === 'foot' ? this.walker.radius : this.bikePhysics.bikeRadius;
+      this.collisionDebug.update(elapsed, p.x, p.y, p.z, this.getActiveState().heading, radius,
+        this.activeVehicle === 'car' ? this.carPhysics.capsuleHalfSpan : 0,
+        () => [...this.world.getActiveColliders(p.x,p.z), ...this.traffic.getDynamicColliders()]);
+    }
     this.mood.render();
     this.carModel.renderMirrors(this.renderer, this.scene, this.vegetation.group);
   };

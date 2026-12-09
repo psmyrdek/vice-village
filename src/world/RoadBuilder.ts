@@ -631,7 +631,7 @@ function smoothRoadPiece(
  * junction nodes, plus a junction polygon sharing the ribbon end vertices exactly.
  * No two asphalt triangles overlap in plan view (except roads crossing without a node).
  */
-function buildRoadSurface(polylines: OsmRoadPolyline[]): RoadSurface {
+export function buildRoadSurface(polylines: OsmRoadPolyline[]): RoadSurface {
   const lift = ROAD_SURFACE_LIFT.secondary;
   const ground = (x: number, z: number) => getTerrainHeight(x, z) + lift;
 

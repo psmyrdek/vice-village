@@ -1,0 +1,56 @@
+{
+  "physicsPassages": 24,
+  "enclosingBoxMutationsDetected": 16,
+  "trunkPhysics": {
+    "species": "oak",
+    "variant": 0,
+    "reach": 0.678474109482914,
+    "cases": 4
+  },
+  "npcProbeCases": [
+    "wall in lane ahead stops the NPC",
+    "beyond braking reach does not",
+    "beside the lane does not",
+    "thin wall cannot hide between steps",
+    "height-separated wall does not",
+    "curved path ignores straight-ahead ghost",
+    "curved path sees the wall around the bend"
+  ],
+  "overlay": "hits/order/5Hz gate/12-gon/128-cap/visibility/dispose verified",
+  "dt": 0.008333333333333333,
+  "modes": [
+    "car",
+    "road",
+    "mtb",
+    "walker"
+  ],
+  "directions": [
+    "forward",
+    "reverse"
+  ],
+  "angles": [
+    0,
+    1.0471975511965976,
+    1.5707963267948966
+  ],
+  "neighbour": {
+    "b": {
+      "x": -671.3,
+      "z": -987.9,
+      "w": 13.7,
+      "d": 13.6,
+      "rot": 2.697
+    },
+    "road": {
+      "id": "basin-110323398-0-1:-646.5,-979.2:-590.7,-1008.3",
+      "name": "",
+      "x1": -646.5,
+      "z1": -979.2,
+      "x2": -590.7,
+      "z2": -1008.3,
+      "width": 8.5,
+      "isMain": false
+    },
+    "chunk": "c_-1_-2.json"
+  }
+}

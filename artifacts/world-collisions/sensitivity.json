@@ -1,0 +1,84 @@
+{
+  "note": "Each case injects one defect into a freshly built real core scene and requires the auditor to fire the named category. Case 0 proves the unmodified scene yields zero certain findings, so no detection below is background noise.",
+  "cleanCore": {
+    "certain": 0,
+    "review": 0
+  },
+  "cases": [
+    {
+      "name": "orphan collider",
+      "categories": [
+        "orphan-collider"
+      ],
+      "detail": "synthetic house: collider without any solid"
+    },
+    {
+      "name": "missing collider",
+      "categories": [
+        "missing-wall-collider"
+      ],
+      "detail": "removed collider of house:30.4,63.6"
+    },
+    {
+      "name": "instance yaw +0.44 rad",
+      "categories": [
+        "collider-outside-solid",
+        "solid-outside-collider"
+      ],
+      "detail": "house:-233.1,-733.8"
+    },
+    {
+      "name": "instance scale 0.5",
+      "categories": [
+        "collider-outside-solid"
+      ],
+      "detail": "house:253.1,-779.7"
+    },
+    {
+      "name": "instance translated 3 m",
+      "categories": [
+        "solid-outside-collider",
+        "collider-outside-solid"
+      ],
+      "detail": "house:79.5,-333.2"
+    },
+    {
+      "name": "collider shifted 4 m onto a real road",
+      "categories": [
+        "collider-outside-solid"
+      ],
+      "detail": "house:-11.4,-534.3"
+    },
+    {
+      "name": "solid + collider moved onto a real road",
+      "categories": [
+        "rendered-asphalt-overlap",
+        "solid-on-carriageway",
+        "mover-clearance:car",
+        "mover-clearance:road-bike",
+        "mover-clearance:mtb",
+        "mover-clearance:walker"
+      ],
+      "detail": "house:-239.2,-58.9"
+    },
+    {
+      "name": "relocated house into the lake",
+      "categories": [
+        "relocated-into-water"
+      ],
+      "detail": "house:257.4,63.2 after 236 m east"
+    },
+    {
+      "name": "house-house overlap pair",
+      "categories": [
+        "house-house-overlap"
+      ],
+      "detail": "synthetic 3 m penetration, review severity"
+    },
+    {
+      "name": "vertical separation ignored",
+      "categories": [],
+      "detail": "stacked colliders correctly produce no finding"
+    }
+  ]
+}

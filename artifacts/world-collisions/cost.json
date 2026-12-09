@@ -1,0 +1,11 @@
+{
+  "environment": "Node v24.22.2 darwin/arm64",
+  "callsPerTrial": 200000,
+  "measuredTrials": 5,
+  "oldAabbMedianMs": 6.688,
+  "exactObbMedianMs": 9.663,
+  "checksum": 118013,
+  "roadIndexBytes": 130760,
+  "roadIndexGzipBytes": 41384,
+  "note": "CPU microbenchmark on identical probes, not browser frame time or FPS. NPC scenery query is capped at 5 Hz per actor."
+}
