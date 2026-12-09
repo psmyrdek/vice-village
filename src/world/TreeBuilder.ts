@@ -331,14 +331,21 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
 };
 
 /**
- * Builds the instanced meshes for every tree. One draw call per species variant.
+ * Builds the instanced meshes for every tree: one InstancedMesh per species variant
+ * per TREE_CELL_SIZE metre cell (not one world-spanning mesh per variant). Instanced
+ * meshes cull as a unit by their bounding sphere, so a single mesh across the whole
+ * map meant every tree was vertex-transformed every frame — in the main pass and in
+ * both shadow cascades. Cells let the frustum and the cascades drop distant stands.
  */
+const TREE_CELL_SIZE = 300;
+
 export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
   const buckets = new Map<string, { species: TreeSpecies; variant: number; items: TreeInstance[] }>();
   for (const tree of trees) {
     const def = SPECIES[tree.species];
     const variant = Math.floor(hash(tree.x, tree.z, 21) * def.variants) % def.variants;
-    const key = `${tree.species}-${variant}`;
+    const key = `${tree.species}-${variant}`
+      + `|${Math.floor(tree.x / TREE_CELL_SIZE)}|${Math.floor(tree.z / TREE_CELL_SIZE)}`;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { species: tree.species, variant, items: [] };
@@ -353,15 +360,27 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
     roughness: 0.9,
   });
 
+  // One merged geometry per species variant, shared by all its cell meshes
+  const geoByKey = new Map<string, THREE.BufferGeometry>();
+  const geometryFor = (species: TreeSpecies, variant: number): THREE.BufferGeometry => {
+    const key = `${species}-${variant}`;
+    let geometry = geoByKey.get(key);
+    if (!geometry) {
+      const parts = SPECIES[species].build(variant * 17 + 3);
+      geometry = mergeGeometries(parts)!;
+      parts.forEach((p) => p.dispose());
+      geoByKey.set(key, geometry);
+    }
+    return geometry;
+  };
+
   const meshes: THREE.InstancedMesh[] = [];
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
   for (const { species, variant, items } of buckets.values()) {
     const def = SPECIES[species];
-    const parts = def.build(variant * 17 + 3);
-    const geometry = mergeGeometries(parts);
-    parts.forEach((p) => p.dispose());
+    const geometry = geometryFor(species, variant);
 
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     mesh.name = `trees-${species}-${variant}`;

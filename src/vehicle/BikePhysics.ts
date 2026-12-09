@@ -11,6 +11,7 @@ import {
   getPierDeckHeight,
   getRaisedSurfaceLift,
   getStreamedRoadSegments,
+  getStreamedRoadsRevision,
   getTerrainHeight,
   getTerrainNormal,
   getWaterFloorY,
@@ -173,7 +174,26 @@ export class BikePhysics {
     );
   }
 
+  private roadMemoX = NaN;
+  private roadMemoZ = NaN;
+  private roadMemoVal = false;
+  private roadMemoRev = -1;
+
   private checkOnRoad(x: number, z: number): boolean {
+    // Same spot queried repeatedly per frame (surface probe, status checks): memoize by
+    // position — the answer only depends on the (static) road layout around it.
+    // ...and on which streamed roads are loaded: a chunk arriving under a standing vehicle counts
+    const rev = getStreamedRoadsRevision();
+    if (x === this.roadMemoX && z === this.roadMemoZ && rev === this.roadMemoRev) return this.roadMemoVal;
+    const res = this.computeOnRoad(x, z);
+    this.roadMemoX = x;
+    this.roadMemoZ = z;
+    this.roadMemoVal = res;
+    this.roadMemoRev = rev;
+    return res;
+  }
+
+  private computeOnRoad(x: number, z: number): boolean {
     // Kostka pavements are a hard paved surface too (rolling drag, grip)
     if (this.isOnPier(x, z) || isPointInPlaza(x, z) || getRaisedSurfaceLift(x, z) > 0) {
       return true;

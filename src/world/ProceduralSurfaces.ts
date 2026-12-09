@@ -167,6 +167,8 @@ export interface SurfaceSpec {
   body: string;
   /** Extra GLSL declarations (uniforms, helper functions). */
   pars?: string;
+  /** Extra GLSL declarations for the vertex shader (in addition to the standard varyings). */
+  vertexPars?: string;
   defines?: Record<string, number | string>;
   uniforms?: Record<string, THREE.IUniform>;
   /** true: pEmis masks the material's emissive colour (lit windows). 'add': pEmis is added as light. */
@@ -175,6 +177,8 @@ export interface SurfaceSpec {
   vertexColorIsMask?: boolean;
   /** Size in metres of non-instanced geometry already authored in metres. */
   dims?: THREE.Vector3;
+  /** Extra GLSL appended to the vertex main block (may read `position`, write `transformed`). */
+  vertex?: string;
 }
 
 export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec: SurfaceSpec): T {
@@ -190,9 +194,9 @@ export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec
     Object.assign(shader.uniforms, uniforms);
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
+      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}\n${spec.vertexPars ?? ''}`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERTEX_NORMAL}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}\n${spec.vertex ?? ''}`);
 
     let fs = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${defines}\n${FRAGMENT_PARS}\n${spec.pars ?? ''}`)
@@ -1184,23 +1188,37 @@ pEmis = uProcSky * fres * (0.5 + 0.2 * (r1 - 0.5) * pFade(fp, 1.1) + 0.12 * (r2 
 pRough = 1.0 + 0.9 * gust * (1.0 - fR3 * 0.5);
 `;
 
-export function createWaterMaterial(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+export function createWaterMaterial(
+  params: THREE.MeshStandardMaterialParameters,
+  opts?: { lakeWaves?: boolean }
+): THREE.MeshStandardMaterial {
   const uniforms = {
     uProcTime: { value: 0 },
     uProcSky: { value: new THREE.Color(0x7cc4f5) },
   };
+  // Jezioro Żywieckie's long swell runs on the game clock (uWaveTime) and must match
+  // lakeWaveAt() in lakeWater.ts exactly — boats and swimmers stand on the CPU formula,
+  // the rendered surface on this GPU copy of it.
+  const waveTime = { value: 0 };
   const mat = proceduralize(new THREE.MeshStandardMaterial(params), {
-    key: 'water',
+    key: opts?.lakeWaves ? 'water-lake' : 'water',
     pars: /* glsl */ `
       uniform float uProcTime;
       uniform vec3 uProcSky;`,
     body: WATER_BODY,
-    uniforms,
+    uniforms: opts?.lakeWaves ? { ...uniforms, uWaveTime: waveTime } : uniforms,
     emissive: 'add',
+    vertexPars: opts?.lakeWaves ? /* glsl */ `uniform float uWaveTime;` : undefined,
+    vertex: opts?.lakeWaves
+      ? /* glsl */ `
+  transformed.y += sin(position.x * 0.045 + uWaveTime * 1.4) * 0.14
+                 + cos(position.z * 0.038 + uWaveTime * 1.1) * 0.12;`
+      : undefined,
   });
   mat.onBeforeRender = (_renderer, scene) => {
     uniforms.uProcTime.value = (performance.now() / 1000) % 3600;
     if (scene.background instanceof THREE.Color) uniforms.uProcSky.value.copy(scene.background);
   };
+  if (opts?.lakeWaves) mat.userData.waveTime = waveTime;
   return mat;
 }

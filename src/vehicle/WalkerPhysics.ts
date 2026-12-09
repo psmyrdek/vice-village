@@ -144,17 +144,33 @@ export class WalkerPhysics {
     return ground + Math.max(raised, this.onPavement(x, z) ? ROAD_SURFACE_LIFT.secondary : 0);
   }
 
+  private pavMemoX = NaN;
+  private pavMemoZ = NaN;
+  private pavMemoVal = false;
+
   private onPavement(x: number, z: number): boolean {
-    if (isPointInPlaza(x, z)) return true;
-    for (const r of ROADS) {
-      if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5) return true;
-    }
-    for (const segs of getStreamedRoadSegments()) {
-      for (const r of segs) {
-        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5) return true;
+    // surfaceHeightAt is probed at the same point for both feet and several times per
+    // frame; memoize the road scan by position.
+    if (x === this.pavMemoX && z === this.pavMemoZ) return this.pavMemoVal;
+    let res = false;
+    if (isPointInPlaza(x, z)) res = true;
+    if (!res) {
+      for (const r of ROADS) {
+        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5) { res = true; break; }
       }
     }
-    return false;
+    if (!res) {
+      for (const segs of getStreamedRoadSegments()) {
+        for (const r of segs) {
+          if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5) { res = true; break; }
+        }
+        if (res) break;
+      }
+    }
+    this.pavMemoX = x;
+    this.pavMemoZ = z;
+    this.pavMemoVal = res;
+    return res;
   }
 
   private gearLabel(): string {

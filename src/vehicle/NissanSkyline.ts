@@ -356,6 +356,10 @@ export class NissanSkyline {
 
   public setHeadlights(on: boolean): void {
     this.headlightsOn = on;
+    // SpotLight.visible follows the switch: an invisible light drops out of every
+    // fragment shader's light loop (both variants are prewarmed at boot, main.ts).
+    this.lights.headlightLeft.visible = on;
+    this.lights.headlightRight.visible = on;
     const intensity = on ? 68 : 0;
     this.lights.headlightLeft.intensity = intensity;
     this.lights.headlightRight.intensity = intensity;
