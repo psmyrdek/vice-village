@@ -1,0 +1,5 @@
+[
+  { "name": "car", "pos": [-418, 700], "snap": true, "time": 13, "weather": "clear", "vehicle": "car" },
+  { "name": "mtb", "vehicle": "mtb" },
+  { "name": "foot", "vehicle": "foot" }
+]

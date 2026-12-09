@@ -102,15 +102,21 @@ export class MobileControls {
     const bike = mode === 'roadbike' || mode === 'mtb';
     this.primary.setAttribute('aria-label', mode === 'foot' ? 'Idź' : bike ? 'Pedałuj' : 'Gaz');
     this.secondary.setAttribute('aria-label', mode === 'foot' ? 'Cofnij' : 'Hamulec i wsteczny');
-    this.auxiliary.querySelector('span')!.textContent = mode === 'car' ? 'RĘCZNY' : mode === 'foot' ? 'BIEG' : 'SPRINT';
+    this.setAuxiliary(mode === 'car' ? 'handbrake' : 'boost', mode === 'car' ? 'Hamulec ręczny' : mode === 'foot' ? 'Bieg' : 'Sprint');
     this.auxiliary.hidden = mode === 'boat';
     this.updateContext(false, null);
+  }
+
+  /** The middle button is icon-only: which icon it shows, and its name for screen readers. */
+  private setAuxiliary(icon: 'handbrake' | 'boost', name: string): void {
+    this.auxiliary.dataset.icon = icon;
+    this.auxiliary.setAttribute('aria-label', name);
   }
 
   public updateContext(swimming: boolean, prompt: string | null): void {
     if (this.mode === 'foot' && swimming !== this.swimming) {
       this.primary.setAttribute('aria-label', swimming ? 'Płyń' : 'Idź');
-      this.auxiliary.querySelector('span')!.textContent = swimming ? 'SZYBCIEJ' : 'BIEG';
+      this.setAuxiliary('boost', swimming ? 'Płyń szybciej' : 'Bieg');
     }
     this.swimming = swimming;
     const label = prompt?.replace(/^[^:]+:\s*/, '') ?? (this.mode === 'car' ? 'Wysiądź' : this.mode === 'foot' ? '' : this.mode === 'boat' ? 'Opuść łódź' : 'Zsiądź');

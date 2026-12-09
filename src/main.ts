@@ -841,14 +841,14 @@ class ViceVillageGame {
         model.bodyGroup.rotation.set(0, 0, 0);
         if (this.isDark()) model.setHeadlights(true);
         this.setMode(target.bike);
-        this.hud.showToast(this.mobile.isEnabled ? 'Przytrzymaj PEDAŁUJ lub SPRINT. Przód / Tył: balans ciała.' : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, H: dzwonek, F: zsiądź', 2600);
+        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: pedałuj. Błyskawica: sprint. Strzałki góra / dół: balans ciała.' : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, H: dzwonek, F: zsiądź', 2600);
       } else {
         this.boatModel.seatAnchor.add(this.pedestrian.root);
         this.pedestrian.root.position.set(0, 0.1 - 0.96, 0);
         this.pedestrian.root.rotation.set(0, 0, 0);
         if (this.isDark()) this.boatModel.setNavLights(true);
         this.setMode('boat');
-        this.hud.showToast(this.mobile.isEnabled ? 'GAZ: płyń. HAMUJ / R: zwolnij i cofnij. Lewy drążek: ster.' : 'Łódź KŻ „Halny”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź', 4200);
+        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: płyń. Hamulec: zwolnij i cofnij. Strzałki: ster.' : 'Łódź KŻ „Halny”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź', 4200);
       }
       return;
     }
@@ -1554,7 +1554,7 @@ class ViceVillageGame {
       this.waterFx.splash(ws.position.x + fx * 0.6, ws.position.z + fz * 0.6, t, 1.2);
       this.audio.playSplash(0.9);
       const lake = isBelowDam(ws.position.x, ws.position.z) ? 'Jeziorze Międzybrodzkim' : 'Jeziorze Żywieckim';
-      this.hud.showToast(this.mobile.isEnabled ? `Pływasz w ${lake}! Przytrzymaj SZYBCIEJ, żeby przyspieszyć.` : `Pływasz w ${lake}! Shift: szybciej`, 2400);
+      this.hud.showToast(this.mobile.isEnabled ? `Pływasz w ${lake}! Przytrzymaj błyskawicę, żeby przyspieszyć.` : `Pływasz w ${lake}! Shift: szybciej`, 2400);
     }
     this.swimFxTimer -= dt;
     if (this.swimFxTimer <= 0) {
