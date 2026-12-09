@@ -227,6 +227,55 @@ function addRotatedCollider(
   });
 }
 
+/**
+ * Match a rotated solid's actual footprint without blocking the empty corners of
+ * its enclosing AABB. The shared movers consume AABBs, so cover the footprint in
+ * narrow world-X slices instead. Use only for plaza landmarks: ordinary houses
+ * keep their existing inexpensive bounds.
+ */
+function addMeshFootprintColliders(colliders: ColliderBox[], mesh: THREE.Mesh, label: string): void {
+  mesh.updateWorldMatrix(true, false);
+  mesh.geometry.computeBoundingBox();
+  const { min, max } = mesh.geometry.boundingBox!;
+  const corners = [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]];
+  const vertex = new THREE.Vector3();
+  const polygon = corners.map(([x, z]) => {
+    vertex.set(x, min.y, z).applyMatrix4(mesh.matrixWorld);
+    return { x: vertex.x, z: vertex.z };
+  });
+  const minX = Math.min(...polygon.map((p) => p.x));
+  const maxX = Math.max(...polygon.map((p) => p.x));
+  const clip = (points: typeof polygon, bound: number, keepRight: boolean): typeof polygon => {
+    const result: typeof polygon = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const aInside = keepRight ? a.x >= bound : a.x <= bound;
+      const bInside = keepRight ? b.x >= bound : b.x <= bound;
+      if (aInside) result.push(a);
+      if (aInside !== bInside) {
+        const t = (bound - a.x) / (b.x - a.x);
+        result.push({ x: bound, z: a.z + t * (b.z - a.z) });
+      }
+    }
+    return result;
+  };
+  // At the plaza's ~35-degree building angles this bounds the stair-step excess
+  // to <0.6 m, rather than the old envelope's 6–9 m invisible wedges.
+  const slices = Math.max(1, Math.ceil((maxX - minX) / 0.4));
+  for (let i = 0; i < slices; i++) {
+    const left = minX + (maxX - minX) * i / slices;
+    const right = minX + (maxX - minX) * (i + 1) / slices;
+    const slice = clip(clip(polygon, left, true), right, false);
+    if (slice.length < 3) continue;
+    colliders.push({
+      minX: left, maxX: right,
+      minZ: Math.min(...slice.map((p) => p.z)),
+      maxZ: Math.max(...slice.map((p) => p.z)),
+      label,
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Procedural CanvasTexture helpers
 // ---------------------------------------------------------------------------
@@ -761,7 +810,8 @@ function buildOspHero(
   tWin.position.set(w / 2 - 1.2, 10.2, -d / 2 + 3.45);
   g.add(tWin);
 
-  addRotatedCollider(colliders, x, z, w + 0.8, d + 0.8, faceAngle, 'OSP Zarzecze');
+  addMeshFootprintColliders(colliders, plinth, 'OSP Zarzecze');
+  addMeshFootprintColliders(colliders, tower, 'OSP Zarzecze');
   return g;
 }
 
@@ -855,7 +905,7 @@ function buildDinoHero(
     g.add(win);
   }
 
-  addRotatedCollider(colliders, x, z, w + 0.8, d + 1.0, faceAngle, 'T-REX');
+  addMeshFootprintColliders(colliders, plinth, 'T-REX');
   return g;
 }
 

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test:sky": "node scripts/check-sky-traffic.mjs"
+    "test:sky": "node scripts/check-sky-traffic.mjs",
+    "test:radio": "node scripts/check-radio-displays.mjs",
+    "test:perf": "node scripts/check-static-scenery.mjs && node scripts/check-bridge-batching.mjs && node scripts/check-rigid-model.mjs && node scripts/check-cockpit-mirrors.mjs && node scripts/check-skyline-mirror-geometry.mjs"
   },
   "dependencies": {
     "hls.js": "^1.7.5",
@@ -15,6 +17,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.174.0",
+    "esbuild": "^0.25.12",
     "typescript": "^5.8.2",
     "vite": "^6.2.0"
   }

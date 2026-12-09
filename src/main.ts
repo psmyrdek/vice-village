@@ -21,7 +21,7 @@ import {
   getWaterFloorY,
   isBelowDam,
 } from './world/mapData';
-import { AudioManager } from './audio/AudioManager';
+import { AudioManager, type RadioStatus } from './audio/AudioManager';
 import { HudManager } from './hud/HudManager';
 import { MobileControls } from './hud/MobileControls';
 import { WeatherSystem } from './world/WeatherSystem';
@@ -359,8 +359,9 @@ class ViceVillageGame {
     this.hud = new HudManager();
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
     this.audio.onRadioStatusChange = (status) => {
-      this.hud.setRadioStatus(status);
+      this.updateRadioDisplays(status);
     };
+    this.updateRadioDisplays(this.audio.getRadioStatus());
 
     // Expanding ground ring shown when the car lands after a map teleport
     const ringGeo = new THREE.RingGeometry(1.8, 2.35, 48);
@@ -422,7 +423,7 @@ class ViceVillageGame {
       this.hud.setCinemaBars(true);
     } else {
       this.hud.show();
-      this.hud.setRadioStatus(this.audio.getRadioStatus());
+      this.updateRadioDisplays(this.audio.getRadioStatus());
       this.welcomeShown = true;
       this.hud.showWelcome();
     }
@@ -443,10 +444,14 @@ class ViceVillageGame {
     );
   }
 
+  private updateRadioDisplays(status: RadioStatus): void {
+    this.hud.setRadioStatus(status);
+    this.carModel.setRadioStatus(status);
+  }
+
   private tuneRadio(stationIndex: number): void {
     const st = this.audio.selectStation(stationIndex);
-    this.hud.setRadioStatus(st);
-    this.hud.showToast(`${st.preset} • ${st.stationName}`, 1800);
+    this.updateRadioDisplays(st);
   }
 
   private bindEvents(): void {
@@ -460,8 +465,7 @@ class ViceVillageGame {
       this.audio.init();
       if (button === 'power') {
         const st = this.audio.cycleRadio();
-        this.hud.setRadioStatus(st);
-        this.hud.showToast(st.enabled ? st.trackLabel : 'Radio wyłączone');
+        this.updateRadioDisplays(st);
       } else {
         this.tuneRadio(button - 1);
       }
@@ -511,8 +515,7 @@ class ViceVillageGame {
     if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
     if (code === 'KeyR') {
       const st = this.audio.cycleRadio();
-      this.hud.setRadioStatus(st);
-      this.hud.showToast(st.enabled ? st.trackLabel : 'Radio wyłączone');
+      this.updateRadioDisplays(st);
     } else if (/^Digit[1-6]$/.test(code)) {
       // Head-unit preset buttons 1-6
       this.tuneRadio(Number(code.slice(5)) - 1);
@@ -534,16 +537,13 @@ class ViceVillageGame {
       if (this.activeVehicle === 'car') {
         const next = !this.carModel.areHeadlightsOn();
         this.carModel.setHeadlights(next);
-        this.hud.showToast(next ? 'Światła mijania: WŁĄCZONE' : 'Światła mijania: WYŁĄCZONE');
       } else if (this.activeVehicle === 'boat') {
         const next = !this.boatModel.areNavLightsOn();
         this.boatModel.setNavLights(next);
-        this.hud.showToast(next ? 'Światła nawigacyjne: WŁĄCZONE' : 'Światła nawigacyjne: WYŁĄCZONE');
       } else if (this.isOnBike()) {
         const bike = this.getActiveBikeModel();
         const next = !bike.areHeadlightsOn();
         bike.setHeadlights(next);
-        this.hud.showToast(next ? 'Lampka rowerowa LED: WŁĄCZONA' : 'Lampka rowerowa LED: WYŁĄCZONA');
       }
     } else if (code === 'KeyH' || code === 'KeyB') {
       if (this.isOnBike()) {
@@ -1480,7 +1480,7 @@ class ViceVillageGame {
           this.hud.setIntroActive(false);
           this.hud.setCinemaBars(false);
           this.hud.show();
-          this.hud.setRadioStatus(this.audio.getRadioStatus());
+          this.updateRadioDisplays(this.audio.getRadioStatus());
           this.welcomeShown = true;
           this.hud.showWelcome();
         }
@@ -1727,8 +1727,8 @@ class ViceVillageGame {
       }
     } else if (currentView?.enabled) this.camera.clearViewOffset();
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
-    this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();
+    this.carModel.renderMirrors(this.renderer, this.scene, this.vegetation.group);
   };
 }
 

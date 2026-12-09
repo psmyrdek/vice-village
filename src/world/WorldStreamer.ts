@@ -23,6 +23,7 @@ import {
 import { buildStreamedHouses } from './BuildingBuilder';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
+import { StaticSceneryGroup } from './StaticSceneryGroup';
 
 interface ChunkRoadData {
   id: string;
@@ -219,8 +220,8 @@ function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number): THR
  */
 export class WorldStreamer {
   public readonly group = new THREE.Group();
-  private readonly terrainGroup = new THREE.Group();
-  private readonly contentGroup = new THREE.Group();
+  private readonly terrainGroup = new StaticSceneryGroup();
+  private readonly contentGroup = new StaticSceneryGroup();
 
   private readonly terrainMat: THREE.MeshStandardMaterial;
   private readonly terrainTiles = new Map<string, TerrainTile>();

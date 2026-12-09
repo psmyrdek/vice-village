@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchStaticBoxes } from './StaticBoxBatch';
 import {
   BASIN_RIVERS,
   DAM_POLYGON,
@@ -358,6 +359,7 @@ export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
     g.add(pier);
   }
 
+  batchStaticBoxes(g);
   return g;
 }
 
@@ -399,6 +401,7 @@ function buildTresnaDam(): THREE.Group {
     g.add(pier);
   }
 
+  batchStaticBoxes(g);
   return g;
 }
 

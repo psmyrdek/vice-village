@@ -25,6 +25,7 @@ import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
 import { isNearEmbankment } from './zarzeczeEmbankment';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
+import { StaticSceneryGroup } from './StaticSceneryGroup';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
@@ -45,6 +46,7 @@ interface Sailboat {
 
 export class ZarzeczeWorld {
   public readonly group = new THREE.Group();
+  private readonly staticScenery = new StaticSceneryGroup();
   public readonly colliders: ColliderBox[] = [];
   public readonly speedBumps: SpeedBump[] = [];
 
@@ -73,19 +75,20 @@ export class ZarzeczeWorld {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+    this.group.add(this.staticScenery);
     this.setupLights();
     this.buildTerrain();
     this.skyline = buildBeskidySkyline();
     this.group.add(this.skyline.group);
     this.buildLakeAndMarina();
     this.riversAndBridges = buildRiversAndCoreBridges();
-    this.group.add(this.riversAndBridges.group);
+    this.staticScenery.add(this.riversAndBridges.group);
     // Jezioro Międzybrodzkie and the turnaround at Przełęcz Przegibek
     const przegibek = buildPrzegibekScenery();
-    this.group.add(przegibek.group);
+    this.staticScenery.add(przegibek.group);
     this.colliders.push(...przegibek.colliders);
     // The wał between Zarzecze and the lake
-    this.group.add(buildZarzeczeEmbankment());
+    this.staticScenery.add(buildZarzeczeEmbankment());
     this.buildRoads();
     this.buildRailroad();
     this.buildBuildings();
@@ -231,7 +234,8 @@ export class ZarzeczeWorld {
       segZ: waterGeo.parameters.heightSegments,
     });
     this.waterMesh.receiveShadow = true;
-    this.group.add(this.waterMesh);
+    // Wave heights animate vertices, not this mesh's transform.
+    this.staticScenery.add(this.waterMesh);
 
     // Przystań KŻ "Halny" at real OSM coordinates HALNY_PIER (x = 426..516, z = -124)
     const pierZ = HALNY_PIER.z;
@@ -250,7 +254,7 @@ export class ZarzeczeWorld {
     const pierDeck = new THREE.Mesh(this.createDrapedSlab(deckSamples, pierZ, hw, 0.25), woodMat);
     pierDeck.castShadow = true;
     pierDeck.receiveShadow = true;
-    this.group.add(pierDeck);
+    this.staticScenery.add(pierDeck);
 
     // Short ramp from the ground (3 m inland) up to the deck's landward end
     const rampX0 = HALNY_PIER.xStart - 3;
@@ -272,7 +276,7 @@ export class ZarzeczeWorld {
       woodMat
     );
     ramp.receiveShadow = true;
-    this.group.add(ramp);
+    this.staticScenery.add(ramp);
 
     // Pier posts & mooring bollards, only where the deck is level over the water
     for (let x = HALNY_PIER.xStart + 4; x <= HALNY_PIER.xEnd - 2; x += 10) {
@@ -280,7 +284,7 @@ export class ZarzeczeWorld {
       for (const zOff of [-hw + 0.35, hw - 0.35]) {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.8, 7), postMat);
         post.position.set(x, -0.1, pierZ + zOff);
-        this.group.add(post);
+        this.staticScenery.add(post);
       }
     }
 
@@ -395,20 +399,20 @@ export class ZarzeczeWorld {
 
   private buildRoads(): void {
     const { group, colliders, speedBumps } = buildRoadNetwork();
-    this.group.add(group);
+    this.staticScenery.add(group);
     this.colliders.push(...colliders);
     this.speedBumps.push(...speedBumps);
   }
 
   private buildRailroad(): void {
     const { group, colliders } = buildRailroadNetwork();
-    this.group.add(group);
+    this.staticScenery.add(group);
     this.colliders.push(...colliders);
   }
 
   private buildBuildings(): void {
     const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS, ROADS, LANDMARKS);
-    this.group.add(buildingsResult.group);
+    this.staticScenery.add(buildingsResult.group);
     this.colliders.push(...buildingsResult.colliders);
     this.windowMaterials.push(...buildingsResult.windowMaterials);
   }
@@ -472,7 +476,7 @@ export class ZarzeczeWorld {
       const pole = new THREE.Mesh(poleGeo, poleMat);
       pole.position.set(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
       pole.castShadow = true;
-      this.group.add(pole);
+      this.staticScenery.add(pole);
 
       const bulbMat = new THREE.MeshStandardMaterial({
         color: 0xfff7d6,
@@ -483,12 +487,12 @@ export class ZarzeczeWorld {
 
       const bulb = new THREE.Mesh(bulbGeo, bulbMat);
       bulb.position.set(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
-      this.group.add(bulb);
+      this.staticScenery.add(bulb);
 
       if (lc.light) {
         const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
         pl.position.set(lc.x - lc.nx * 0.6, baseY + 6.2, lc.z - lc.nz * 0.6);
-        this.group.add(pl);
+        this.staticScenery.add(pl);
         this.streetPointLights.push(pl);
       }
     }
@@ -557,7 +561,7 @@ export class ZarzeczeWorld {
 
     // One instanced mesh per species variant (spruce, pine, birch, oak, lime, poplar, willow, apple)
     for (const mesh of buildTreeMeshes(trees)) {
-      this.group.add(mesh);
+      this.staticScenery.add(mesh);
     }
   }
 
@@ -628,7 +632,7 @@ export class ZarzeczeWorld {
       );
       board.position.set(0, 2.75, 0);
       g.add(board);
-      this.group.add(g);
+      this.staticScenery.add(g);
     };
 
     // North-east boundary of ul. Beskidzka (points[0] -> points[1] heads INWARD into Zarzecze)

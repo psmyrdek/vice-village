@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { assetUrl } from '../assetUrl';
+import { compactRigidModel } from './compactRigidModel';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -1026,7 +1027,7 @@ export class TrafficSystem {
     });
 
     return {
-      scene: wrapper,
+      scene: compactRigidModel(wrapper),
       width: Math.min(2.0, Math.max(1.65, finalSize.x * 0.92)),
       length: finalSize.z,
     };

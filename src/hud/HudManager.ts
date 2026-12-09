@@ -28,6 +28,12 @@ const RADAR_SCALE = 0.26; // world metres -> minimap pixels
 const RADAR_VIEW_RADIUS = Math.ceil((RADAR_SIZE / 2) * Math.SQRT2); // the view rotates
 const CACHE_SIZE = 640;
 
+// Replacing identical text still creates a fresh Text node. Keep stable HUD values
+// untouched so the animation loop does not leave detached nodes for GC each frame.
+function setTextIfChanged(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 /** Street-map palette. */
 const MAP = {
   land: '#eef0e9',
@@ -240,9 +246,9 @@ export class HudManager {
   public setRadioStatus(status: RadioStatus): void {
     this.radioBannerEl.classList.toggle('active', status.enabled);
     // Station name is the fixed main line; tuning data sits small beside it
-    this.radioStationEl.textContent = status.stationName.toUpperCase();
-    this.radioBandEl.textContent = status.band;
-    this.radioFreqEl.textContent = status.frequency;
+    setTextIfChanged(this.radioStationEl, status.stationName.toUpperCase());
+    setTextIfChanged(this.radioBandEl, status.band);
+    setTextIfChanged(this.radioFreqEl, status.frequency);
     this.radioUnitEl.hidden = !/^[\d.]+$/.test(status.frequency);
     this.radioPresetEls.forEach((el, i) => el.classList.toggle('hu-lit', i + 1 === status.preset));
 
@@ -346,16 +352,16 @@ export class HudManager {
     timeOfDayHours: number,
     headlightsOn: boolean
   ): void {
-    this.streetEl.textContent = getLocationName(car.position.x, car.position.z);
+    setTextIfChanged(this.streetEl, getLocationName(car.position.x, car.position.z));
 
     // Format HH:MM clock
     const hours = Math.floor(timeOfDayHours) % 24;
     const mins = Math.floor((timeOfDayHours - Math.floor(timeOfDayHours)) * 60);
-    this.timeEl.textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    setTextIfChanged(this.timeEl, `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`);
 
     // Speed & Gear
-    this.speedEl.textContent = String(car.speedKmh);
-    this.gearEl.textContent = car.gear;
+    setTextIfChanged(this.speedEl, String(car.speedKmh));
+    setTextIfChanged(this.gearEl, car.gear);
     if (this.vehicleMode === 'car') {
       this.gauge.update(car.speedKmh, car.gear, headlightsOn);
     }

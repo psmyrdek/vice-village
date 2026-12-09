@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { RadioStatus } from '../audio/AudioManager';
 
 /** Driver seat side: -1 = left-hand drive (European spec), +1 = right-hand drive. */
 const DRIVER_SIDE = -1;
@@ -38,11 +39,16 @@ export class SkylineInterior {
 
   // Working mirrors: one wide rear-facing render shared by the centre and both door mirrors,
   // each glass showing its own horizontally flipped slice of it.
-  private readonly mirrorTarget = new THREE.WebGLRenderTarget(1024, 256, {
+  private readonly mirrorTarget = new THREE.WebGLRenderTarget(512, 128, {
     type: THREE.HalfFloatType,
+    generateMipmaps: false,
   });
   private readonly mirrorCamera = new THREE.PerspectiveCamera(28, 4, 0.4, 900);
-  private mirrorFrame = 0;
+  private readonly doorMirrorGlasses = new Map<-1 | 1, THREE.Mesh>();
+
+  private headUnitTexture!: THREE.CanvasTexture;
+  private headUnitCtx!: CanvasRenderingContext2D;
+  private radioDisplayKey = '';
 
   private currentWheelAngle = 0;
   private shownRpm = 0.1;
@@ -274,29 +280,29 @@ export class SkylineInterior {
     add(mirrorBody);
     const mirrorMat = new THREE.MeshBasicMaterial({
       map: this.mirrorTarget.texture,
-      color: 0xc9d2dc,
+      color: 0xffffff,
+      transparent: false,
+      depthWrite: true,
       fog: false,
     });
     // Slice of the rear render shown by a glass: u runs right-to-left so the image is mirrored
-    const mirrorGlassGeo = (w: number, h: number, u0: number, u1: number, v0: number, v1: number) => {
+    const mirrorGlassGeo = (w: number, h: number, centreU: number, vSpan: number) => {
       const geo = new THREE.PlaneGeometry(w, h);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) {
-        uv.setXY(i, u1 - uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-      }
+      this.cropMirrorGlass(geo, w / h, centreU, vSpan);
       return geo;
     };
-    const mirrorGlass = new THREE.Mesh(mirrorGlassGeo(0.184, 0.04, 0.29, 0.71, 0.32, 0.68), mirrorMat);
+    const mirrorGlass = new THREE.Mesh(mirrorGlassGeo(0.184, 0.04, 0.5, 0.36), mirrorMat);
     mirrorGlass.position.z = 0.0125;
     mirrorBody.add(mirrorGlass);
 
     // Door mirror glasses seated in the exterior housings (their own dark glass is hidden in
     // cockpit view). Left glass shows the left-rear slice of the render, right the right-rear.
-    for (const sx of [-1, 1]) {
-      const u0 = sx < 0 ? 0.6 : 0.04;
-      const glass = new THREE.Mesh(mirrorGlassGeo(0.14, 0.08, u0, u0 + 0.36, 0.09, 0.91), mirrorMat);
-      glass.position.set(sx * 0.872, 0.975, -0.402);
+    for (const sx of [-1, 1] as const) {
+      // Fallback while the exterior asset loads; replaced by its exact glass triangles.
+      const glass = new THREE.Mesh(mirrorGlassGeo(0.1642, 0.1061, sx < 0 ? 0.78 : 0.22, 0.82), mirrorMat);
+      glass.position.set(sx * 0.8716, 0.9755, -0.4101);
       glass.rotation.y = -sx * 0.57;
+      this.doorMirrorGlasses.set(sx, glass);
       add(glass);
     }
 
@@ -369,22 +375,55 @@ export class SkylineInterior {
     this.updateSteering(0, 1);
   }
 
-  /**
-   * Renders the rear view into the mirror texture (cockpit view only, every other frame).
-   * Call before the main scene render.
-   */
-  public renderMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
-    if (!this.group.visible) return;
-    this.mirrorFrame = (this.mirrorFrame + 1) % 2;
-    if (this.mirrorFrame !== 0) return;
+  private cropMirrorGlass(geometry: THREE.BufferGeometry, aspect: number, centreU: number, vSpan: number): void {
+    const uSpan = aspect / this.mirrorCamera.aspect * vSpan;
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, centreU + uSpan * (0.5 - uv.getX(i)), 0.5 + vSpan * (uv.getY(i) - 0.5));
+    }
+    uv.needsUpdate = true;
+  }
 
+  /** Exact glass is supplied in body-local space, including its fitted outline and tilt. */
+  public setDoorMirrorGeometry(side: -1 | 1, geometry: THREE.BufferGeometry): void {
+    const glass = this.doorMirrorGlasses.get(side)!;
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox!.getSize(new THREE.Vector3());
+    this.cropMirrorGlass(geometry, Math.hypot(size.x, size.z) / size.y, side < 0 ? 0.78 : 0.22, 0.82);
+    glass.geometry.dispose();
+    glass.geometry = geometry;
+    glass.position.set(0, 0, 0);
+    glass.rotation.set(0, 0, 0);
+  }
+
+  /** One shared capture every visible frame. Call AFTER the main scene render. */
+  public renderMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene, fineVegetation?: THREE.Object3D): void {
+    if (!this.group.visible) return;
     const prevTarget = renderer.getRenderTarget();
+    const prevFace = renderer.getActiveCubeFace();
+    const prevMip = renderer.getActiveMipmapLevel();
     const prevShadowUpdate = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false; // reuse the main pass shadow maps
-    renderer.setRenderTarget(this.mirrorTarget);
-    renderer.render(scene, this.mirrorCamera);
-    renderer.setRenderTarget(prevTarget);
-    renderer.shadowMap.autoUpdate = prevShadowUpdate;
+    const prevShadowNeedsUpdate = renderer.shadowMap.needsUpdate;
+    const prevWorldUpdate = scene.matrixWorldAutoUpdate;
+    const prevVegetationVisible = fineVegetation?.visible;
+    try {
+      // The main render just refreshed transforms and shadows. Reuse both; lower
+      // resolution alone cannot remove the CPU cost of walking the world again.
+      scene.matrixWorldAutoUpdate = false;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = false;
+      // Tiny blades/bushes/reeds are subpixel detail here. Keep terrain, trees,
+      // vehicles, people, crossings, weather and lights in the reflection.
+      if (fineVegetation) fineVegetation.visible = false;
+      renderer.setRenderTarget(this.mirrorTarget);
+      renderer.render(scene, this.mirrorCamera);
+    } finally {
+      renderer.setRenderTarget(prevTarget, prevFace, prevMip);
+      renderer.shadowMap.autoUpdate = prevShadowUpdate;
+      renderer.shadowMap.needsUpdate = prevShadowNeedsUpdate;
+      scene.matrixWorldAutoUpdate = prevWorldUpdate;
+      if (fineVegetation) fineVegetation.visible = prevVegetationVisible!;
+    }
   }
 
   /** Rotates a dial needle; `t` is 0..1 across the 259° sweep drawn in the cluster texture. */
@@ -564,10 +603,6 @@ export class SkylineInterior {
     ctx.fillRect(0, 0, 256, 96);
     ctx.fillStyle = '#04141a';
     ctx.fillRect(58, 10, 186, 40);
-    ctx.fillStyle = '#2dd4bf';
-    ctx.font = 'bold 22px monospace';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('FM1  106.7', 68, 31);
     ctx.strokeStyle = '#4b5563';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -575,9 +610,32 @@ export class SkylineInterior {
     ctx.stroke();
     ctx.fillStyle = '#1f2937';
     for (let i = 0; i < 6; i++) ctx.fillRect(12 + i * 40, 64, 32, 20);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+    this.headUnitCtx = ctx;
+    this.headUnitTexture = new THREE.CanvasTexture(c);
+    this.headUnitTexture.colorSpace = THREE.SRGBColorSpace;
+    return this.headUnitTexture;
+  }
+
+  /** Repaint the existing faceplate only on tuner changes, including while outside the car. */
+  public setRadioStatus(status: RadioStatus): void {
+    const key = `${status.enabled}:${status.state}:${status.preset}:${status.band}:${status.frequency}`;
+    if (key === this.radioDisplayKey) return;
+    this.radioDisplayKey = key;
+    const ctx = this.headUnitCtx;
+    const powered = status.enabled && status.state !== 'off';
+    ctx.fillStyle = '#04141a';
+    ctx.fillRect(58, 10, 186, 40);
+    if (powered) {
+      ctx.fillStyle = status.state === 'connecting' ? '#fbbf24' : '#2dd4bf';
+      ctx.font = 'bold 22px monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${status.band}  ${status.frequency}`, 68, 31, 166);
+    }
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = powered && status.preset === i + 1 ? '#2dd4bf' : '#1f2937';
+      ctx.fillRect(12 + i * 40, 64, 32, 20);
+    }
+    this.headUnitTexture.needsUpdate = true;
   }
 
   private createMfdTexture(): THREE.CanvasTexture {

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { RadioStatus } from '../audio/AudioManager';
+import { extractSkylineDoorMirrorGeometry } from './skylineMirrorGeometry';
 import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SkylineInterior, SKYLINE_DRIVER_X } from './NissanSkylineInterior';
@@ -306,12 +308,36 @@ export class NissanSkyline {
         // and wheel hubs into root (stay grounded on the road)
         this.bodyGroup.add(scene);
         this.root.add(this.frontLeftPivot, this.frontRightPivot, rearLeftHub, rearRightHub);
+
+        // Reflection fitting is cosmetic. Mount the complete car and its wheels first,
+        // so an unavailable/malformed pane can never prevent the vehicle from appearing.
+        this.fitDoorMirrors();
       },
       undefined,
       (err) => {
         console.error('Failed to load Nissan Skyline R34 model:', err);
       }
     );
+  }
+
+  private fitDoorMirrors(): void {
+    this.bodyGroup.updateWorldMatrix(true, true);
+    const worldToBody = this.bodyGroup.matrixWorld.clone().invert();
+    const sourceToBody = new THREE.Matrix4();
+    for (const mesh of this.cabinGlassMeshes) {
+      sourceToBody.multiplyMatrices(worldToBody, mesh.matrixWorld);
+      for (const side of [-1, 1] as const) {
+        let geometry: THREE.BufferGeometry | null = null;
+        try {
+          geometry = extractSkylineDoorMirrorGeometry(mesh.geometry, sourceToBody, side);
+          if (geometry) this.interior.setDoorMirrorGeometry(side, geometry);
+        } catch (error) {
+          // Keep the interior's fallback pane and release a rejected optional copy.
+          geometry?.dispose();
+          console.warn('Failed to fit Nissan Skyline door mirror:', error);
+        }
+      }
+    }
   }
 
   private rigWheel(
@@ -368,6 +394,10 @@ export class NissanSkyline {
     return this.headlightsOn;
   }
 
+  public setRadioStatus(status: RadioStatus): void {
+    this.interior.setRadioStatus(status);
+  }
+
   public setInteriorView(active: boolean): void {
     if (this.interiorViewActive === active) return;
     this.interiorViewActive = active;
@@ -377,9 +407,9 @@ export class NissanSkyline {
     }
   }
 
-  /** Updates the cockpit's working mirrors; call once per frame before the main render. */
-  public renderMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
-    this.interior.renderMirrors(renderer, scene);
+  /** Updates the cockpit's working mirrors; call once per frame after the main render. */
+  public renderMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene, fineVegetation?: THREE.Object3D): void {
+    this.interior.renderMirrors(renderer, scene, fineVegetation);
   }
 
   public getInteriorCameraPose(outPos: THREE.Vector3, outLook: THREE.Vector3): void {
