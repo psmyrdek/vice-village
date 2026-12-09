@@ -145,7 +145,6 @@
       <div id="hud-toast" class="hud-toast hidden"></div>
 
       <div id="mobile-controls" aria-label="Sterowanie dotykowe">
-        <div id="mobile-intro" class="mobile-intro" role="status" hidden><span class="loading-spinner" aria-hidden="true"></span><div><strong id="mobile-intro-title"></strong><span id="mobile-intro-hint"></span></div></div>
         <nav class="mobile-toolbar" aria-label="Skróty">
           <button class="touch-button" data-mobile-action="KeyM" type="button" aria-label="Mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16 M15 5v16"/></svg></button>
           <button class="touch-button" data-mobile-action="KeyC" type="button" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
@@ -155,12 +154,11 @@
           <div class="mobile-steering">
             <div class="mobile-lean" aria-label="Balans na rowerze"><button class="touch-button" data-hold="lean-forward" type="button">PRZÓD</button><button class="touch-button" data-hold="lean-back" type="button">TYŁ</button></div>
             <div id="mobile-steer" class="touch-button" role="group" aria-label="Skręt: przesuń kciuk w lewo lub prawo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="mobile-thumb"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
-            <div class="mobile-control-caption">PRZESUŃ KCIUK</div>
           </div>
           <button id="mobile-aux" class="touch-button" data-hold="aux" type="button"><span>RĘCZNY</span></button>
           <div class="mobile-pedals">
-            <button id="mobile-brake" class="touch-button mobile-pedal" data-hold="brake" type="button"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="2" width="26" height="18" rx="4"/><path d="M8 6v10 M15 6v10 M22 6v10"/></svg><span>HAMUJ / R</span></button>
-            <button id="mobile-throttle" class="touch-button mobile-pedal" data-hold="throttle" type="button"><svg viewBox="0 0 24 38" aria-hidden="true"><rect x="4" y="2" width="16" height="34" rx="5"/><path d="M8 10h8 M8 16h8 M8 22h8 M8 28h8"/></svg><span>GAZ</span></button>
+            <button id="mobile-brake" class="touch-button mobile-pedal" data-hold="brake" type="button" aria-label="Hamulec i wsteczny"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="2" width="26" height="18" rx="4"/><path d="M8 6v10 M15 6v10 M22 6v10"/></svg></button>
+            <button id="mobile-throttle" class="touch-button mobile-pedal" data-hold="throttle" type="button" aria-label="Gaz"><svg viewBox="0 0 24 38" aria-hidden="true"><rect x="4" y="2" width="16" height="34" rx="5"/><path d="M8 10h8 M8 16h8 M8 22h8 M8 28h8"/></svg></button>
           </div>
         </div>
         <button id="mobile-interact" class="touch-button mobile-interact" data-mobile-action="KeyF" type="button">Wysiądź</button>

@@ -1487,10 +1487,6 @@ class ViceVillageGame {
       }
     }
 
-    this.mobile.setIntroPhase(this.introCinema
-      ? !this.crossing.closed ? 'open' : this.crossing.trainCleared ? 'opening' : 'closed'
-      : null);
-
     const allColliders = [
       ...this.world.getActiveColliders(activePos.x, activePos.z),
       ...this.traffic.getDynamicColliders(),

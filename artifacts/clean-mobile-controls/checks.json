@@ -1,0 +1,11 @@
+{
+  "url": "http://localhost:5173",
+  "checks": [
+    "no crossing indicator or control captions",
+    "icon-only pedals retain accessible labels",
+    "touch controls visible during intro",
+    "touch-only drive through real crossing unlocks full HUD",
+    "all five vehicle modes and swimming accessible names"
+  ],
+  "errors": []
+}

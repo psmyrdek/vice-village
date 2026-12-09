@@ -26,7 +26,6 @@ export class MobileControls {
   private blocked = false;
   private pedalFill = 0;
   private interactionLabel = '';
-  private introPhase: 'closed' | 'opening' | 'open' | null = null;
 
   constructor() {
     const refresh = (): void => {
@@ -122,22 +121,6 @@ export class MobileControls {
   public get menuOpen(): boolean { return !this.menu.hidden; }
   private closeMenu(): void { this.menu.hidden = true; this.more.setAttribute('aria-expanded', 'false'); }
 
-  public setIntroPhase(phase: 'closed' | 'opening' | 'open' | null): void {
-    if (phase === this.introPhase) return;
-    this.introPhase = phase;
-    const indicator = document.getElementById('mobile-intro')!;
-    indicator.hidden = phase === null;
-    if (!phase) return;
-    indicator.dataset.phase = phase;
-    const labels = {
-      closed: ['Przejazd zamknięty', 'Poczekaj, aż przejedzie pociąg.'],
-      opening: ['Szlabany się podnoszą', 'Jeszcze chwila — zaraz ruszamy.'],
-      open: ['Droga wolna', 'Przytrzymaj GAZ i przejedź przez przejazd.'],
-    };
-    document.getElementById('mobile-intro-title')!.textContent = labels[phase][0];
-    document.getElementById('mobile-intro-hint')!.textContent = labels[phase][1];
-  }
-
   public reset(): void {
     this.held.clear();
     this.steeringPointer = null;
@@ -155,8 +138,8 @@ export class MobileControls {
     this.mode = mode;
     document.documentElement.dataset.vehicle = mode;
     const bike = mode === 'roadbike' || mode === 'mtb';
-    this.primary.querySelector('span')!.textContent = mode === 'foot' ? 'IDŹ' : bike ? 'PEDAŁUJ' : 'GAZ';
-    this.secondary.querySelector('span')!.textContent = mode === 'foot' ? 'COFNIJ' : 'HAMUJ / R';
+    this.primary.setAttribute('aria-label', mode === 'foot' ? 'Idź' : bike ? 'Pedałuj' : 'Gaz');
+    this.secondary.setAttribute('aria-label', mode === 'foot' ? 'Cofnij' : 'Hamulec i wsteczny');
     this.auxiliary.querySelector('span')!.textContent = mode === 'car' ? 'RĘCZNY' : mode === 'foot' ? 'BIEG' : 'SPRINT';
     this.auxiliary.hidden = mode === 'boat';
     this.pad.setAttribute('aria-label', mode === 'foot' ? 'Ruch i obrót: przesuń kciuk' : 'Skręt: przesuń kciuk w lewo lub prawo');
@@ -165,7 +148,7 @@ export class MobileControls {
 
   public updateContext(swimming: boolean, prompt: string | null): void {
     if (this.mode === 'foot' && swimming !== this.swimming) {
-      this.primary.querySelector('span')!.textContent = swimming ? 'PŁYŃ' : 'IDŹ';
+      this.primary.setAttribute('aria-label', swimming ? 'Płyń' : 'Idź');
       this.auxiliary.querySelector('span')!.textContent = swimming ? 'SZYBCIEJ' : 'BIEG';
     }
     this.swimming = swimming;
