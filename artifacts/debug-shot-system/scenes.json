@@ -1,0 +1,6 @@
+[
+  { "name": "car-default", "time": 13, "weather": "clear" },
+  { "name": "aerial-no-ui", "pos": [-418, 700], "snap": true, "time": 15.3, "cam": [-300, 78, 900], "look": [-418, 1, 750], "ui": false },
+  { "name": "mtb-storm-overlay", "vehicle": "mtb", "pos": [455, 300, 90], "time": 21, "weather": "storm", "cam": null, "ui": true, "overlay": true },
+  { "name": "car-dam-no-ui", "vehicle": "car", "pos": [2468, -2984], "snap": true, "time": 12, "weather": "clear", "ui": false, "overlay": false }
+]

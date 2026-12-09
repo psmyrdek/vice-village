@@ -256,6 +256,11 @@ export class WorldStreamer {
     return out;
   }
 
+  /** True while chunk files around the player are still downloading. */
+  public get busy(): boolean {
+    return this.pendingChunks.size > 0;
+  }
+
   public update(playerX: number, playerZ: number): void {
     const pcx = Math.floor(playerX / CHUNK_SIZE);
     const pcz = Math.floor(playerZ / CHUNK_SIZE);

@@ -368,6 +368,12 @@ export class WeatherSystem {
     return next;
   }
 
+  /** Debug: switch to a state at once and stay there (no automatic change afterwards). */
+  public forceState(next: WeatherState): void {
+    this.beginTransition(next, 0.01, Infinity);
+    this.wetness = STATE_PARAMS[next].rain > 0.05 ? STATE_PARAMS[next].rain : 0;
+  }
+
   public update(dt: number, elapsed: number, camera: THREE.Camera, timeOfDayHours: number): void {
     this.clockTime = elapsed;
     this.updateStateMachine(dt, timeOfDayHours);

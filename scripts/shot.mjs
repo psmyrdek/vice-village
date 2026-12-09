@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+// Screenshots and state checks of the running game, through the debug API (window.__vv,
+// src/debug/DebugApi.ts). Starts its own Vite server, loads the game in headless Chrome,
+// puts it into each scene, saves a PNG and prints the game state. See AGENTS.md.
+//
+//   node scripts/shot.mjs artifacts/<task>/after.png --pos 455,300,90 --time 15 --no-ui
+//   node scripts/shot.mjs artifacts/<task>/ --scenes artifacts/<task>/scenes.json
+//   node scripts/shot.mjs --state --vehicle boat            (no picture, state only)
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const HELP = `Usage: node scripts/shot.mjs [out.png | out-dir/] [options]
+
+Scene (all optional; what is not given stays as the game has it):
+  --pos x,z[,heading]   place the active mover; heading in degrees, 0 = north (-Z), 90 = west
+  --snap                snap --pos to the nearest road (and face along it if no heading)
+  --vehicle <v>         car | roadbike | mtb | foot | boat
+  --time <h>            hour of day 0..24, pinned
+  --weather <w>         clear | cloudy | overcast | lightRain | storm | fog
+  --cam x,y,z           fixed camera (world metres); without it the game camera is used
+  --look x,y,z          point the fixed camera looks at (default: the mover)
+  --fov <deg>           field of view of the fixed camera
+  --no-ui               hide the HUD and every other DOM layer: the 3D world only
+  --overlay             show the debug read-out (position, surface, fps, draw calls)
+  --intro               keep the opening at the level crossing (a scene skips it by default)
+  --settle <frames>     frames rendered after streaming finished (default 20)
+
+Capture:
+  --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
+                        scene keys as above (pos, cam, look as arrays; ui: false); the first
+                        argument is then the output directory. A scene inherits the state
+                        left by the one before it.
+  --viewport WxH        default 1440x810
+  --dpr <n>             device pixel ratio, default 1
+  --mobile              phone: 390x844, DPR 2, touch (combine with --viewport 844x390 for landscape)
+  --eval <js>           expression run in the page after the scene; result goes into the state output
+  --wait <ms>           extra wait before the capture (animations, toasts)
+  --state               also write the state as <out>.json (always printed)
+  --url <url>           use a server that already runs instead of starting one
+  --swiftshader         software WebGL instead of the GPU
+`;
+
+function parseArgs(argv) {
+  const opts = { scene: {} };
+  const list = (v) => v.split(',').map(Number);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const next = () => {
+      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      return argv[++i];
+    };
+    if (a === '-h' || a === '--help') opts.help = true;
+    else if (a === '--pos') opts.scene.pos = list(next());
+    else if (a === '--cam') opts.scene.cam = list(next());
+    else if (a === '--look') opts.scene.look = list(next());
+    else if (a === '--snap') opts.scene.snap = true;
+    else if (a === '--vehicle') opts.scene.vehicle = next();
+    else if (a === '--time') opts.scene.time = Number(next());
+    else if (a === '--weather') opts.scene.weather = next();
+    else if (a === '--fov') opts.scene.fov = Number(next());
+    else if (a === '--no-ui') opts.scene.ui = false;
+    else if (a === '--overlay') opts.scene.overlay = true;
+    else if (a === '--intro') opts.scene.intro = true;
+    else if (a === '--settle') opts.scene.settleFrames = Number(next());
+    else if (a === '--scenes') opts.scenes = next();
+    else if (a === '--viewport') opts.viewport = next();
+    else if (a === '--dpr') opts.dpr = Number(next());
+    else if (a === '--mobile') opts.mobile = true;
+    else if (a === '--eval') opts.eval = next();
+    else if (a === '--wait') opts.wait = Number(next());
+    else if (a === '--state') opts.state = true;
+    else if (a === '--url') opts.url = next();
+    else if (a === '--swiftshader') opts.swiftshader = true;
+    else if (a.startsWith('--')) throw new Error(`Unknown option ${a} (see --help)`);
+    else if (opts.out === undefined) opts.out = a;
+    else throw new Error(`Unexpected argument ${a}`);
+  }
+  return opts;
+}
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ];
+  // A Chromium that Playwright downloaded works too
+  const pw = join(homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright');
+  if (existsSync(pw)) {
+    for (const dir of readdirSync(pw).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse()) {
+      for (const rel of [
+        'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
+        'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+        'chrome-linux/chrome',
+      ]) candidates.push(join(pw, dir, rel));
+    }
+  }
+  const found = candidates.find((p) => p && existsSync(p));
+  if (!found) throw new Error('No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.');
+  return found;
+}
+
+/** The scene as URL parameters, so a person can open the same view in a browser. */
+function sceneQuery(scene) {
+  const q = [];
+  for (const [key, value] of Object.entries(scene)) {
+    if (key === 'name' || key === 'settleFrames' || value === null) continue;
+    q.push(`${key}=${Array.isArray(value) ? value.join(',') : value === true ? 1 : value === false ? 0 : value}`);
+  }
+  return q.length ? `?${q.join('&')}` : '';
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(HELP);
+    return 0;
+  }
+
+  let scenes;
+  if (opts.scenes) {
+    scenes = JSON.parse(readFileSync(opts.scenes, 'utf8'));
+    if (!Array.isArray(scenes) || scenes.some((s) => !s.name)) throw new Error('--scenes: expected an array of scenes, each with a "name"');
+    if (!opts.out) throw new Error('--scenes needs an output directory as the first argument');
+    scenes = scenes.map((s) => ({ ...opts.scene, ...s }));
+  } else {
+    scenes = [{ ...opts.scene }];
+    if (!opts.out && !opts.state) throw new Error('Give an output PNG path, or --state for the state alone (see --help)');
+  }
+  const outPath = (scene) => (opts.scenes ? join(opts.out, `${scene.name}.png`) : opts.out);
+
+  let [width, height] = opts.mobile ? [390, 844] : [1440, 810];
+  if (opts.viewport) {
+    [width, height] = opts.viewport.split('x').map(Number);
+    if (!(width > 0 && height > 0)) throw new Error('--viewport expects WxH, e.g. 1440x810');
+  }
+  const dpr = opts.dpr ?? (opts.mobile ? 2 : 1);
+
+  let server = null;
+  let browser = null;
+  let failed = false;
+  try {
+    let url = opts.url;
+    if (!url) {
+      const { createServer } = await import('vite');
+      // HMR off: an edit made while a capture runs must not reload the page mid-shot
+      server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5390, strictPort: false, hmr: false } });
+      await server.listen();
+      url = server.resolvedUrls.local[0];
+    }
+
+    browser = await puppeteer.launch({
+      executablePath: findChrome(),
+      headless: true,
+      args: [
+        '--no-first-run',
+        '--mute-audio',
+        '--autoplay-policy=no-user-gesture-required',
+        '--ignore-gpu-blocklist',
+        '--enable-webgl',
+        ...(opts.swiftshader ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=default']),
+        `--window-size=${width},${height}`,
+      ],
+    });
+    const page = await browser.newPage();
+    await page.setViewport({ width, height, deviceScaleFactor: dpr, isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
+    if (opts.mobile) {
+      await page.setUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+      );
+    }
+
+    const problems = [];
+    page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
+    page.on('console', (msg) => {
+      // Failed requests are reported with their URL by the response handler below
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) problems.push(`console.error: ${msg.text()}`);
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400 && !res.url().endsWith('/favicon.ico')) problems.push(`HTTP ${res.status()}: ${res.url()}`);
+    });
+
+    const pageUrl = new URL(url);
+    pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
+    await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => window.__vv?.ready || window.__vv?.error, { timeout: 180000, polling: 250 });
+
+    const results = [];
+    for (const scene of scenes) {
+      const { name, ...sceneArgs } = scene;
+      const state = await page.evaluate((s) => window.__vv.apply(s), sceneArgs);
+      const result = { name: name ?? null, state };
+      if (opts.eval) result.eval = await page.evaluate(opts.eval);
+      if (opts.wait) await new Promise((r) => setTimeout(r, opts.wait));
+      if (opts.out) {
+        const file = resolve(outPath(scene));
+        mkdirSync(dirname(file), { recursive: true });
+        await page.screenshot({ path: file, type: 'png' });
+        result.file = file;
+        if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval }, null, 2) + '\n');
+      }
+      result.url = `${new URL(url).origin}/${sceneQuery(sceneArgs)}`;
+      results.push(result);
+
+      const cam = sceneArgs.cam;
+      if (cam && Math.hypot(cam[0] - state.pos[0], cam[2] - state.pos[2]) > 800) {
+        problems.push(`scene "${name ?? 'default'}": the camera is over 800 m from the mover. The world streams around the mover, so set pos near what you shoot.`);
+      }
+    }
+
+    console.log(JSON.stringify(opts.scenes ? results : results[0], null, 2));
+    if (problems.length) {
+      console.error(`\n${problems.length} problem(s) reported by the page:`);
+      for (const p of [...new Set(problems)]) console.error(`  - ${p}`);
+    }
+  } catch (err) {
+    failed = true;
+    console.error(`shot.mjs failed: ${err.message}`);
+  } finally {
+    await browser?.close().catch(() => {});
+    await server?.close().catch(() => {});
+  }
+  return failed ? 1 : 0;
+}
+
+main().then(
+  (code) => process.exit(code),
+  (err) => {
+    console.error(`shot.mjs failed: ${err.message}`);
+    process.exit(1);
+  }
+);
