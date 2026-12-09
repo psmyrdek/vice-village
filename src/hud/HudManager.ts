@@ -183,6 +183,12 @@ export class HudManager {
     this.hudEl.classList.add('hud-reveal');
   }
 
+  public get inputBlocked(): boolean {
+    return this.mapOpen || !document.getElementById('help-modal')!.classList.contains('hidden');
+  }
+
+  public toggleMap(): void { this.setMapOpen(!this.mapOpen); }
+
   /** Shows or retracts the top/bottom cinematic letterbox bars. */
   public setCinemaBars(active: boolean): void {
     document.getElementById('cinema-bars')?.classList.toggle('active', active);

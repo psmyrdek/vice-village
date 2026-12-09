@@ -2,13 +2,15 @@
 <html lang="pl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1828" />
     <title>Vice-Village: Zarzecze 3D</title>
     <!-- Render-blocking on purpose: nothing paints until the styles are in -->
     <style>
       html, body { background: #0d1620; }
     </style>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/hud/mobile.css" />
   </head>
   <body>
     <div id="game-root"></div>
@@ -125,7 +127,13 @@
             <div><kbd>Backspace</kbd></div>
             <div>Powrót (auto na drogę, łódź do przystani)</div>
           </div>
-          <button id="help-close" type="button">ZAMKNIJ (ESC)</button>
+          <div class="mobile-help">
+            <p><strong>Lewy kciuk — skręt.</strong> Przesuń drążek w lewo lub w prawo. Na piechotę możesz nim też iść do przodu i do tyłu.</p>
+            <p><strong>Prawy kciuk — gaz i hamulec.</strong> Przytrzymaj pedał, żeby przyspieszać. Puść, żeby odjąć gaz. Hamulec zatrzymuje pojazd, a potem włącza wsteczny.</p>
+            <p><strong>Przycisk środkowy</strong> to ręczny w aucie, sprint na rowerze lub bieg i szybsze pływanie. Na rowerze przyciski Przód / Tył przenoszą ciężar ciała.</p>
+            <p>Dotknij minimapy, żeby otworzyć mapę. W menu ••• znajdziesz radio, światła, pogodę i powrót na drogę.</p>
+          </div>
+          <button id="help-close" type="button">ZAMKNIJ</button>
         </div>
       </div>
 
@@ -134,6 +142,44 @@
 
       <!-- Toast notification -->
       <div id="hud-toast" class="hud-toast hidden"></div>
+
+      <div id="mobile-controls" aria-label="Sterowanie dotykowe">
+        <nav class="mobile-toolbar" aria-label="Skróty">
+          <button class="touch-button" data-mobile-action="KeyM" type="button" aria-label="Mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16 M15 5v16"/></svg></button>
+          <button class="touch-button" data-mobile-action="KeyC" type="button" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+          <button id="mobile-more" class="touch-button" type="button" aria-label="Menu gry" aria-controls="mobile-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        </nav>
+        <div class="mobile-drive">
+          <div class="mobile-steering">
+            <div class="mobile-lean" aria-label="Balans na rowerze"><button class="touch-button" data-hold="lean-forward" type="button">PRZÓD</button><button class="touch-button" data-hold="lean-back" type="button">TYŁ</button></div>
+            <div id="mobile-steer" class="touch-button" role="group" aria-label="Skręt: przesuń kciuk w lewo lub prawo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="mobile-thumb"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
+            <div class="mobile-control-caption">PRZESUŃ KCIUK</div>
+          </div>
+          <button id="mobile-aux" class="touch-button" data-hold="aux" type="button"><span>RĘCZNY</span></button>
+          <div class="mobile-pedals">
+            <button id="mobile-brake" class="touch-button mobile-pedal" data-hold="brake" type="button"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="2" width="26" height="18" rx="4"/><path d="M8 6v10 M15 6v10 M22 6v10"/></svg><span>HAMUJ / R</span></button>
+            <button id="mobile-throttle" class="touch-button mobile-pedal" data-hold="throttle" type="button"><svg viewBox="0 0 24 38" aria-hidden="true"><rect x="4" y="2" width="16" height="34" rx="5"/><path d="M8 10h8 M8 16h8 M8 22h8 M8 28h8"/></svg><span>GAZ</span></button>
+          </div>
+        </div>
+        <button id="mobile-interact" class="touch-button mobile-interact" data-mobile-action="KeyF" type="button">Wysiądź</button>
+        <div id="mobile-menu" class="mobile-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" hidden>
+          <div class="mobile-menu-card">
+            <div class="mobile-menu-header"><h3 id="mobile-menu-title">Twoja przejażdżka</h3><button id="mobile-menu-close" class="touch-button" type="button" aria-label="Zamknij menu">×</button></div>
+            <div class="mobile-menu-grid">
+              <button class="touch-button" data-mobile-action="KeyL" type="button">Światła</button>
+              <button class="touch-button" data-mobile-action="KeyR" type="button">Radio wł. / wył.</button>
+              <button class="touch-button" data-mobile-action="KeyH" type="button">Dzwonek</button>
+              <button class="touch-button" data-mobile-action="KeyP" type="button">Pogoda</button>
+              <button class="touch-button" data-mobile-action="KeyT" type="button">Pora dnia</button>
+              <button class="touch-button" data-mobile-action="Backspace" type="button">Powrót na start</button>
+              <button class="touch-button" data-mobile-action="Help" type="button">Jak grać</button>
+            </div>
+            <p>STACJE RADIOWE</p>
+            <div class="mobile-presets" aria-label="Stacje radiowe"><button class="touch-button" data-mobile-action="Digit1" type="button" aria-label="Radio Bielsko">1</button><button class="touch-button" data-mobile-action="Digit2" type="button" aria-label="RMF FM">2</button><button class="touch-button" data-mobile-action="Digit3" type="button" aria-label="Radio ZET">3</button><button class="touch-button" data-mobile-action="Digit4" type="button" aria-label="Radio Eska">4</button><button class="touch-button" data-mobile-action="Digit5" type="button" aria-label="Czwórka">5</button><button class="touch-button" data-mobile-action="Digit6" type="button" aria-label="Radio eM">6</button></div>
+            <p>Przytrzymaj pedał, żeby jechać. Puść, żeby odjąć gaz. Hamulec ma pierwszeństwo przed gazem.</p>
+          </div>
+        </div>
+      </div>
 
       <!-- Arrival title card, shown once when the train passes -->
       <div id="hud-welcome" class="hud-welcome hidden">

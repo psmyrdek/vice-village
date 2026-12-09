@@ -23,6 +23,7 @@ import {
 } from './world/mapData';
 import { AudioManager } from './audio/AudioManager';
 import { HudManager } from './hud/HudManager';
+import { MobileControls } from './hud/MobileControls';
 import { WeatherSystem } from './world/WeatherSystem';
 import { MoodFilter } from './world/MoodFilter';
 import { EnvironmentIBL } from './world/EnvironmentIBL';
@@ -201,6 +202,7 @@ class ViceVillageGame {
   private spawnPose: SpawnPose;
 
   private keys = new Set<string>();
+  private readonly mobile = new MobileControls();
   private started = false;
   private crossing: LevelCrossingTrain;
   private ready = false;
@@ -254,7 +256,7 @@ class ViceVillageGame {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.mobile.isEnabled ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -446,6 +448,10 @@ class ViceVillageGame {
   }
 
   private bindEvents(): void {
+    this.mobile.onAction = code => this.performAction(code);
+    const clearInputs = (): void => { this.keys.clear(); this.mobile.reset(); };
+    window.addEventListener('blur', clearInputs);
+    document.addEventListener('visibilitychange', clearInputs);
     // Mouse clicks on the stereo faceplate
     this.hud.onRadioButton = (button) => {
       if (!this.started) return;
@@ -460,6 +466,7 @@ class ViceVillageGame {
     };
 
     window.addEventListener('resize', () => {
+      clearInputs();
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -470,8 +477,9 @@ class ViceVillageGame {
     const unlockAudio = () => {
       if (!this.ready) return;
       this.audio.init();
+      window.removeEventListener('pointerdown', unlockAudio);
     };
-    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('pointerdown', unlockAudio);
 
     window.addEventListener('keydown', (e) => {
       if (this.started) {
@@ -484,59 +492,68 @@ class ViceVillageGame {
       this.keys.add(e.code);
 
       if (!this.started || e.repeat) return;
-
-      if (e.code === 'KeyR') {
-        const st = this.audio.cycleRadio();
-        this.hud.setRadioStatus(st);
-        this.hud.showToast(st.enabled ? st.trackLabel : 'Radio wyłączone');
-      } else if (/^Digit[1-6]$/.test(e.code)) {
-        // Head-unit preset buttons 1-6
-        this.tuneRadio(Number(e.code.slice(5)) - 1);
-      } else if (e.code === 'Minus') {
-        const pct = this.audio.adjustRadioVolume(-0.1);
-        this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
-      } else if (e.code === 'Equal') {
-        const pct = this.audio.adjustRadioVolume(0.1);
-        this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
-      } else if (e.code === 'KeyC') {
-        const order = CAMERA_MODES[this.activeVehicle];
-        const current = order.indexOf(this.effectiveCameraMode());
-        this.cameraMode = order[(current + 1) % order.length];
-      } else if (e.code === 'KeyT') {
-        // Jump time of day by +4 hours (Day -> Sunset -> Night -> Morning)
-        this.timeOfDayHours = (this.timeOfDayHours + 4) % 24;
-        this.hud.showToast(`Zmiana pory dnia: ${Math.floor(this.timeOfDayHours)}:00`);
-      } else if (e.code === 'KeyL') {
-        if (this.activeVehicle === 'car') {
-          const next = !this.carModel.areHeadlightsOn();
-          this.carModel.setHeadlights(next);
-          this.hud.showToast(next ? 'Światła mijania: WŁĄCZONE' : 'Światła mijania: WYŁĄCZONE');
-        } else if (this.activeVehicle === 'boat') {
-          const next = !this.boatModel.areNavLightsOn();
-          this.boatModel.setNavLights(next);
-          this.hud.showToast(next ? 'Światła nawigacyjne: WŁĄCZONE' : 'Światła nawigacyjne: WYŁĄCZONE');
-        } else if (this.isOnBike()) {
-          const bike = this.getActiveBikeModel();
-          const next = !bike.areHeadlightsOn();
-          bike.setHeadlights(next);
-          this.hud.showToast(next ? 'Lampka rowerowa LED: WŁĄCZONA' : 'Lampka rowerowa LED: WYŁĄCZONA');
-        }
-      } else if (e.code === 'KeyH' || e.code === 'KeyB') {
-        if (this.isOnBike()) {
-          this.audio.playBikeBell();
-        }
-      } else if (e.code === 'KeyP') {
-        this.weather.cycleState();
-      } else if (e.code === 'KeyF') {
-        this.interact();
-      } else if (e.code === 'Backspace') {
-        this.resetActive();
-      }
+      // HudManager owns the keyboard map shortcut; touch calls toggleMap directly.
+      if (e.code !== 'KeyM') this.performAction(e.code);
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
+  }
+
+  /** Shared discrete actions for keyboard and the mobile action bar. */
+  private performAction(code: string): void {
+    if (!this.started) return;
+    this.audio.init();
+    if (code === 'KeyM') { this.hud.toggleMap(); return; }
+    if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
+    if (code === 'KeyR') {
+      const st = this.audio.cycleRadio();
+      this.hud.setRadioStatus(st);
+      this.hud.showToast(st.enabled ? st.trackLabel : 'Radio wyłączone');
+    } else if (/^Digit[1-6]$/.test(code)) {
+      // Head-unit preset buttons 1-6
+      this.tuneRadio(Number(code.slice(5)) - 1);
+    } else if (code === 'Minus') {
+      const pct = this.audio.adjustRadioVolume(-0.1);
+      this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
+    } else if (code === 'Equal') {
+      const pct = this.audio.adjustRadioVolume(0.1);
+      this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
+    } else if (code === 'KeyC') {
+      const order = CAMERA_MODES[this.activeVehicle];
+      const current = order.indexOf(this.effectiveCameraMode());
+      this.cameraMode = order[(current + 1) % order.length];
+    } else if (code === 'KeyT') {
+      // Jump time of day by +4 hours (Day -> Sunset -> Night -> Morning)
+      this.timeOfDayHours = (this.timeOfDayHours + 4) % 24;
+      this.hud.showToast(`Zmiana pory dnia: ${Math.floor(this.timeOfDayHours)}:00`);
+    } else if (code === 'KeyL') {
+      if (this.activeVehicle === 'car') {
+        const next = !this.carModel.areHeadlightsOn();
+        this.carModel.setHeadlights(next);
+        this.hud.showToast(next ? 'Światła mijania: WŁĄCZONE' : 'Światła mijania: WYŁĄCZONE');
+      } else if (this.activeVehicle === 'boat') {
+        const next = !this.boatModel.areNavLightsOn();
+        this.boatModel.setNavLights(next);
+        this.hud.showToast(next ? 'Światła nawigacyjne: WŁĄCZONE' : 'Światła nawigacyjne: WYŁĄCZONE');
+      } else if (this.isOnBike()) {
+        const bike = this.getActiveBikeModel();
+        const next = !bike.areHeadlightsOn();
+        bike.setHeadlights(next);
+        this.hud.showToast(next ? 'Lampka rowerowa LED: WŁĄCZONA' : 'Lampka rowerowa LED: WYŁĄCZONA');
+      }
+    } else if (code === 'KeyH' || code === 'KeyB') {
+      if (this.isOnBike()) {
+        this.audio.playBikeBell();
+      }
+    } else if (code === 'KeyP') {
+      this.weather.cycleState();
+    } else if (code === 'KeyF') {
+      this.interact();
+    } else if (code === 'Backspace') {
+      this.resetActive();
+    }
   }
 
   private isOnBike(): boolean {
@@ -567,6 +584,8 @@ class ViceVillageGame {
   }
 
   private setMode(mode: VehicleMode): void {
+    this.keys.clear();
+    this.mobile.setMode(mode);
     this.activeVehicle = mode;
     this.hud.setVehicleMode(mode);
     this.audio.setVehicleMode(mode);
@@ -681,14 +700,14 @@ class ViceVillageGame {
         model.bodyGroup.rotation.set(0, 0, 0);
         if (this.isDark()) model.setHeadlights(true);
         this.setMode(target.bike);
-        this.hud.showToast('Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, H: dzwonek, F: zsiądź', 2600);
+        this.hud.showToast(this.mobile.isEnabled ? 'Przytrzymaj PEDAŁUJ lub SPRINT. Przód / Tył: balans ciała.' : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, H: dzwonek, F: zsiądź', 2600);
       } else {
         this.boatModel.seatAnchor.add(this.pedestrian.root);
         this.pedestrian.root.position.set(0, 0.1 - 0.96, 0);
         this.pedestrian.root.rotation.set(0, 0, 0);
         if (this.isDark()) this.boatModel.setNavLights(true);
         this.setMode('boat');
-        this.hud.showToast('Łódź KŻ „Halny”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź', 4200);
+        this.hud.showToast(this.mobile.isEnabled ? 'GAZ: płyń. HAMUJ / R: zwolnij i cofnij. Lewy drążek: ster.' : 'Łódź KŻ „Halny”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź', 4200);
       }
       return;
     }
@@ -963,6 +982,8 @@ class ViceVillageGame {
 
   /** Backspace: send whatever the player is using back home. */
   private resetActive(): void {
+    this.keys.clear();
+    this.mobile.reset();
     const t = this.clock.elapsedTime;
     if (this.activeVehicle === 'car') {
       this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
@@ -1000,8 +1021,10 @@ class ViceVillageGame {
     }
   }
 
-  private readInput(): BikeInput {
-    if (!this.started) {
+  private readInput(dt: number): BikeInput {
+    const blocked = !this.started || this.hud.inputBlocked || this.mobile.menuOpen || this.teleportAnim !== null;
+    const touch = this.mobile.readInput(dt, blocked);
+    if (blocked) {
       return { throttle: 0, brake: 0, steer: 0, handbrake: false, sprint: false };
     }
 
@@ -1010,20 +1033,20 @@ class ViceVillageGame {
     // over the bars (stoppie).
     const onBike = this.activeVehicle === 'roadbike' || this.activeVehicle === 'mtb';
     const arrows = !onBike;
-    const throttle = this.keys.has('KeyW') || (arrows && this.keys.has('ArrowUp')) ? 1 : 0;
-    const brake = this.keys.has('KeyS') || (arrows && this.keys.has('ArrowDown')) ? 1 : 0;
-    let steer = 0;
+    const throttle = this.keys.has('KeyW') || (arrows && this.keys.has('ArrowUp')) ? 1 : touch.throttle;
+    const brake = this.keys.has('KeyS') || (arrows && this.keys.has('ArrowDown')) ? 1 : touch.brake;
+    let steer = touch.steer;
     if (this.keys.has('KeyA') || (arrows && this.keys.has('ArrowLeft'))) steer += 1;
     if (this.keys.has('KeyD') || (arrows && this.keys.has('ArrowRight'))) steer -= 1;
-    let pitch = 0;
+    let pitch = touch.pitch ?? 0;
     if (onBike) {
       if (this.keys.has('ArrowDown')) pitch += 1;
       if (this.keys.has('ArrowUp')) pitch -= 1;
     }
-    const handbrake = this.keys.has('Space');
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const handbrake = this.keys.has('Space') || touch.handbrake;
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || touch.sprint;
 
-    return { throttle, brake, steer, handbrake, sprint, pitch };
+    return { throttle, brake, steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake, sprint, pitch: THREE.MathUtils.clamp(pitch, -1, 1) };
   }
 
   /**
@@ -1357,7 +1380,7 @@ class ViceVillageGame {
       this.waterFx.splash(ws.position.x + fx * 0.6, ws.position.z + fz * 0.6, t, 1.2);
       this.audio.playSplash(0.9);
       const lake = isBelowDam(ws.position.x, ws.position.z) ? 'Jeziorze Międzybrodzkim' : 'Jeziorze Żywieckim';
-      this.hud.showToast(`Pływasz w ${lake}! Shift: szybciej`, 2400);
+      this.hud.showToast(this.mobile.isEnabled ? `Pływasz w ${lake}! Przytrzymaj SZYBCIEJ, żeby przyspieszyć.` : `Pływasz w ${lake}! Shift: szybciej`, 2400);
     }
     this.swimFxTimer -= dt;
     if (this.swimFxTimer <= 0) {
@@ -1442,7 +1465,7 @@ class ViceVillageGame {
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
     this.skyTraffic.update(dt, elapsed, sunDown);
 
-    const input = this.teleportAnim ? this.idleInput : this.readInput();
+    const input = this.readInput(dt);
     const activePos = this.getActiveState().position;
     if (this.introCinema) {
       const lc = LEVEL_CROSSINGS[0];
@@ -1599,13 +1622,10 @@ class ViceVillageGame {
     }
 
     // Interaction hint
-    if (this.activeVehicle === 'foot') {
-      this.hud.setPrompt(this.findInteraction()?.label ?? null);
-    } else if (this.activeVehicle === 'boat') {
-      this.hud.setPrompt(this.boatExitHint);
-    } else {
-      this.hud.setPrompt(null);
-    }
+    const interactionPrompt = this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
+      : this.activeVehicle === 'boat' ? this.boatExitHint : null;
+    this.mobile.updateContext(this.activeVehicle === 'foot' && this.walker.pose === 'swim', interactionPrompt);
+    this.hud.setPrompt(interactionPrompt);
 
     this.lakeLife.update(dt, elapsed, this.waterFx, this.camera.position);
     this.waterFx.setLight(0.25 + 0.75 * THREE.MathUtils.clamp((Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) + 0.12) / 0.55, 0, 1));
@@ -1687,6 +1707,19 @@ class ViceVillageGame {
       this.applyCameraFeel(dt, elapsed);
     }
     this.vegetation.update(dt, elapsed, this.camera.position, this.weather.wind);
+    // Portrait thumbs occupy the lower part of the screen. Lift the chase view
+    // above them, while hood/interior and cinematic cameras keep their framing.
+    const viewWidth = window.innerWidth, viewHeight = window.innerHeight;
+    const cameraMode = this.effectiveCameraMode();
+    const viewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.introCinema && !this.teleportAnim
+      && (cameraMode === 'chase' || cameraMode === 'close')
+      ? Math.round(viewHeight * (viewHeight < 700 ? .14 : .06)) : 0;
+    const currentView = this.camera.view;
+    if (viewOffset > 0) {
+      if (!currentView?.enabled || currentView.offsetY !== viewOffset || currentView.fullWidth !== viewWidth || currentView.fullHeight !== viewHeight) {
+        this.camera.setViewOffset(viewWidth, viewHeight, 0, viewOffset, viewWidth, viewHeight);
+      }
+    } else if (currentView?.enabled) this.camera.clearViewOffset();
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();

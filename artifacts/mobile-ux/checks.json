@@ -1,0 +1,55 @@
+{
+  "results": [
+    "multi-touch throttle ramp, immediate release, independent fingers, pointer cancellation",
+    "brake overrides gas; map/menu block inputs",
+    "all five movement modes and swimming labels",
+    "portrait, landscape, and 320px layout: all primary targets fit without overlaps",
+    "98, 100, and 220 km/h: speed, unit, and gear stay inside panel at 320/390/844px",
+    "desktop analog HUD, W key, and single-toggle M map shortcut"
+  ],
+  "errors": [],
+  "boxes": [
+    {
+      "selector": "#mobile-steer",
+      "x": 14,
+      "y": 431,
+      "w": 108,
+      "h": 100
+    },
+    {
+      "selector": "#mobile-throttle",
+      "x": 246,
+      "y": 419,
+      "w": 60,
+      "h": 114
+    },
+    {
+      "selector": "#mobile-brake",
+      "x": 188,
+      "y": 455,
+      "w": 50,
+      "h": 78
+    },
+    {
+      "selector": "#mobile-aux",
+      "x": 136,
+      "y": 470,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "selector": ".hud-bottom-right",
+      "x": 168,
+      "y": 72,
+      "w": 138,
+      "h": 98
+    },
+    {
+      "selector": ".radar-wrap",
+      "x": 14,
+      "y": 72,
+      "w": 96,
+      "h": 96
+    }
+  ]
+}
