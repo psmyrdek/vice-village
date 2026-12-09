@@ -667,7 +667,7 @@ class ViceVillageGame {
     if (dCar < 1.3) {
       bestD = dCar;
       out.target = ViceVillageGame.CAR_TARGET;
-      out.label = 'F: wsiądź';
+      out.label = 'F: Jedź';
     }
     for (const bike of ['roadbike', 'mtb'] as const) {
       const bs = (bike === 'roadbike' ? this.roadBikePhysics : this.mtbBikePhysics).state;
