@@ -1,11 +1,7 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
-import { TRAFFIC_LOD_NAME, buildTrafficLod, trafficLodReady } from './TrafficLod';
+import { TRAFFIC_CAR_SPECS, TrafficCarSpec, TrafficCarTemplate, buildTrafficCarTemplate } from './TrafficCarModels';
 import { freezeStatic, skipMatricesWhileHidden } from './sceneGraph';
-import { assetUrl } from '../assetUrl';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {
   ColliderBox,
   OSM_POLYLINES,
@@ -36,129 +32,10 @@ interface RouteSample {
   heading: number;
 }
 
-interface RealCarCatalogEntry {
-  id: string;
-  label: string;
-  url: string;
-  targetLength: number;
-  yawOffset: number;
-  stripNodes?: string[];
-  paintColors: number[];
-  /** Headlight height above the road (m) for the flash glare; defaults to 0.68. */
-  headlightY?: number;
-  /**
-   * Panel to add over the engine bay when the source model ships without a bonnet.
-   * Measured on the finished template (metres, car centred, nose towards -Z).
-   */
-  bonnet?: { halfWidth: number; zFront: number; zBack: number; yFront: number; yBack: number; crown: number; color: number };
-}
-
-const REAL_CAR_CATALOG: RealCarCatalogEntry[] = [
-  {
-    id: 'vw-golf-5',
-    label: 'VW Golf V',
-    url: '/models/traffic/vw-golf-5.glb',
-    targetLength: 4.2,
-    yawOffset: -Math.PI / 2,
-    // The export ships with its showroom set: eight lanterns standing ~2 m out from the car.
-    // Left in, they inflate the bounding box and the car gets scaled down to toy size.
-    stripNodes: [
-      'Ground',
-      'LanternGlass1',
-      'LanternGlass2',
-      'LanternGlass3',
-      'LanternGlass4',
-      'LanternGlass5',
-      'LanternGlass6',
-      'LanternGlass7',
-      'LanternGlass8',
-    ],
-    paintColors: [0xdbe2ea, 0x1f2937, 0x991b1b, 0x1e3a5f, 0xf1f5f9],
-  },
-  {
-    // "Volvo 240 styled sedan car" by Libau Media (sketchfab.com/robinmikart), CC-BY-4.0.
-    // Cleaned copy: the file's second car, camera and light are removed and the body material
-    // is renamed to `paint` so the per-car tint picks it up.
-    id: 'volvo-240',
-    label: 'Volvo 240',
-    url: '/models/traffic/volvo-240.glb',
-    targetLength: 4.79,
-    yawOffset: Math.PI,
-    paintColors: [0x5b1a1e, 0x1e3a5f, 0xd9d2bf, 0xe2e8f0, 0x1f3a2e],
-  },
-  {
-    id: 'mercedes-g63',
-    label: 'Mercedes-AMG G63',
-    url: '/models/traffic/mercedes-g63.glb',
-    targetLength: 4.85,
-    yawOffset: Math.PI,
-    headlightY: 0.98,
-    paintColors: [0x11151c, 0xe5e7eb, 0x1f3a2e, 0x334155],
-  },
-  {
-    id: 'xiaomi-su7',
-    label: 'Xiaomi SU7 Max',
-    url: '/models/traffic/xiaomi-su7.glb',
-    targetLength: 4.92,
-    yawOffset: Math.PI,
-    paintColors: [0x38bdf8, 0x94a3b8, 0x1e293b, 0x0f766e],
-  },
-  {
-    id: 'toyota-corolla-2014',
-    label: 'Toyota Corolla 2014',
-    url: '/models/traffic/toyota-corolla-2014.glb',
-    targetLength: 4.61,
-    yawOffset: Math.PI / 2,
-    paintColors: [0x94a3b8, 0x1f2937, 0xe2e8f0, 0x1e3a5f, 0x7f1d1d],
-  },
-  {
-    id: 'subaru-xv',
-    label: 'Subaru XV',
-    url: '/models/traffic/subaru-xv.glb',
-    targetLength: 4.46,
-    yawOffset: 0,
-    headlightY: 0.8,
-    paintColors: [0xe2e8f0, 0x334155, 0x1e3a5f, 0x991b1b, 0x475569],
-  },
-  {
-    id: 'bmw-m2',
-    label: 'BMW M2',
-    url: '/models/traffic/bmw-m2.glb',
-    targetLength: 4.58,
-    yawOffset: Math.PI,
-    paintColors: [0x1e3a5f, 0xdbe2ea, 0x1f2937, 0x991b1b, 0x475569],
-  },
-  {
-    id: 'porsche-930',
-    label: 'Porsche 911 (930)',
-    url: '/models/traffic/porsche-930.glb',
-    targetLength: 4.35,
-    yawOffset: 0,
-    stripNodes: ['Object_140', 'Object_76'],
-    paintColors: [0x991b1b, 0xe2e8f0, 0x1f2937, 0x1e3a5f, 0x64748b],
-  },
-  {
-    id: 'nissan-silvia-s15',
-    label: 'Nissan Silvia S15',
-    url: '/models/traffic/nissan-silvia-s15.glb',
-    targetLength: 4.45,
-    yawOffset: 0,
-    paintColors: [0xe2e8f0, 0x1e3a5f, 0x991b1b, 0x374151],
-    // The source file is a drift build with the bonnet taken off (engine bay exposed)
-    bonnet: { halfWidth: 0.725, zFront: -1.98, zBack: -0.84, yFront: 0.545, yBack: 0.712, crown: 0.034, color: 0xe2e8f0 },
-  },
-];
-
-interface LoadedTemplate {
-  scene: THREE.Group;
-  width: number;
-  length: number;
-}
-
 interface TrafficCar {
   id: string;
   label: string;
-  catalogEntry: RealCarCatalogEntry;
+  spec: TrafficCarSpec;
   paintColor: number;
   route: TrafficRoute;
   distance: number;
@@ -176,8 +53,6 @@ interface TrafficCar {
   isBraking: boolean;
   root: THREE.Group;
   modelHolder: THREE.Group;
-  brakeLightMats: THREE.MeshStandardMaterial[];
-  headlightMats: THREE.MeshStandardMaterial[];
   nightGlowMesh: THREE.Mesh;
   /** Headlight glare sprites, shown only while the driver flashes the player. */
   flashSprites: THREE.Sprite[];
@@ -193,10 +68,9 @@ interface TrafficCar {
   sideOffset: number;
   /** Rate of change of `sideOffset` (m/s). */
   sideVel: number;
-  /** The loaded model's full-detail parts and its decimated stand-in (see updateDetail). */
-  fullMeshes: THREE.Object3D[];
-  lodMesh: THREE.Object3D | null;
-  /** 0 full, 1 decimated, 2 decimated without shadow, 3 not drawn; -1 = not decided yet. */
+  /** The body meshes that cast a shadow while the car is near (see updateDetail). */
+  shadowCasters: THREE.Mesh[];
+  /** 0 drawn with its shadow, 2 drawn without, 3 not drawn; -1 = not decided yet. */
   lodLevel: number;
 }
 
@@ -450,9 +324,13 @@ export class TrafficSystem {
 
   private readonly routes: TrafficRoute[] = [];
   private readonly cars: TrafficCar[] = [];
-  private readonly templates = new Map<string, LoadedTemplate>();
-  private readonly envMap: THREE.Texture | null;
-  private readonly renderer: THREE.WebGLRenderer | null;
+  private readonly templates = new Map<string, TrafficCarTemplate>();
+  /** One paint material per colour, shared by every car that wears it. */
+  private readonly paintMats = new Map<number, THREE.MeshStandardMaterial>();
+  private readonly trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
+  /** Head and tail lamps of the whole fleet: lit from dusk, in each lamp's own colour. */
+  private readonly lampMat = this.createLampMaterial();
+  private lampsLit = false;
   private readonly shadowTex: THREE.CanvasTexture;
   private readonly headlightPoolTex = createHeadlightPoolTexture();
   private readonly flashGlareMat = new THREE.SpriteMaterial({
@@ -474,54 +352,26 @@ export class TrafficSystem {
   private readonly yawQuat = new THREE.Quaternion();
   private readonly colliders: ColliderBox[] = [];
 
-  constructor(renderer?: THREE.WebGLRenderer) {
-    this.renderer = renderer ?? null;
-    this.envMap = renderer ? this.createOutdoorEnvMap(renderer) : null;
+  constructor() {
     this.shadowTex = this.createContactShadowTexture();
     this.routes = this.createRoutes();
+    for (const spec of TRAFFIC_CAR_SPECS) this.templates.set(spec.id, buildTrafficCarTemplate(spec));
     this.spawnVehicles();
-    this.loadCarFleet();
   }
 
-  private createOutdoorEnvMap(renderer: THREE.WebGLRenderer): THREE.Texture {
-    const W = 256;
-    const H = 128;
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d')!;
-
-    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.52);
-    sky.addColorStop(0.0, '#1e3a5f');
-    sky.addColorStop(0.5, '#4b749f');
-    sky.addColorStop(0.88, '#9ab5cc');
-    sky.addColorStop(1.0, '#bccad6');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H * 0.52);
-
-    const sunGrad = ctx.createRadialGradient(74, 28, 1, 74, 28, 18);
-    sunGrad.addColorStop(0.0, 'rgba(255, 250, 232, 0.65)');
-    sunGrad.addColorStop(1.0, 'rgba(255, 246, 214, 0.0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(50, 6, 48, 48);
-
-    const ground = ctx.createLinearGradient(0, H * 0.5, 0, H);
-    ground.addColorStop(0.0, '#2c3a2e');
-    ground.addColorStop(0.45, '#171d1b');
-    ground.addColorStop(1.0, '#0b0e11');
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, H * 0.5, W, H * 0.5);
-
-    const equirect = new THREE.CanvasTexture(canvas);
-    equirect.mapping = THREE.EquirectangularReflectionMapping;
-    equirect.colorSpace = THREE.SRGBColorSpace;
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    const envRT = pmrem.fromEquirectangular(equirect);
-    equirect.dispose();
-    pmrem.dispose();
-    return envRT.texture;
+  /**
+   * Lamps glow in their vertex colour (warm white at the nose, red at the tail) when
+   * `emissiveIntensity` is raised; three's emissive is one colour per material otherwise.
+   */
+  private createLampMaterial(): THREE.MeshStandardMaterial {
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, emissive: 0xffffff, emissiveIntensity: 0 });
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;'
+      );
+    };
+    return mat;
   }
 
   private createContactShadowTexture(): THREE.CanvasTexture {
@@ -774,14 +624,14 @@ export class TrafficSystem {
           startDist = wrapDistance(route, startDist + 32);
         }
 
-        const catalogEntry = REAL_CAR_CATALOG[carCounter % REAL_CAR_CATALOG.length];
-        const colorIdx = Math.floor(carCounter / REAL_CAR_CATALOG.length) % catalogEntry.paintColors.length;
-        const paintColor = catalogEntry.paintColors[colorIdx];
+        const spec = TRAFFIC_CAR_SPECS[carCounter % TRAFFIC_CAR_SPECS.length];
+        const colorIdx = Math.floor(carCounter / TRAFFIC_CAR_SPECS.length) % spec.paintColors.length;
+        const paintColor = spec.paintColors[colorIdx];
         const cruiseSpeed = 10.6 + ((carCounter * 1.37) % 4.6); // ~38 to 55 km/h
 
         const car = this.createCarContainer(
           `traffic_${carCounter}`,
-          catalogEntry,
+          spec,
           paintColor,
           route,
           startDist,
@@ -801,7 +651,7 @@ export class TrafficSystem {
 
   private createCarContainer(
     id: string,
-    catalogEntry: RealCarCatalogEntry,
+    spec: TrafficCarSpec,
     paintColor: number,
     route: TrafficRoute,
     startDist: number,
@@ -812,8 +662,26 @@ export class TrafficSystem {
     const modelHolder = new THREE.Group();
     root.add(modelHolder);
 
-    const bodyWidth = 1.9;
-    const bodyLength = catalogEntry.targetLength;
+    const bodyWidth = spec.width;
+    const bodyLength = spec.length;
+
+    // The body: three meshes on geometry shared by every car of this type. Nothing in it
+    // moves within the car, so the parts keep fixed local matrices.
+    const template = this.templates.get(spec.id)!;
+    let paintMat = this.paintMats.get(paintColor);
+    if (!paintMat) {
+      paintMat = new THREE.MeshStandardMaterial({ color: paintColor, roughness: 0.42, metalness: 0.22 });
+      this.paintMats.set(paintColor, paintMat);
+    }
+    const paint = new THREE.Mesh(template.paint, paintMat);
+    const trim = new THREE.Mesh(template.trim, this.trimMat);
+    const lamps = new THREE.Mesh(template.lamps, this.lampMat);
+    for (const mesh of [paint, trim]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
+    modelHolder.add(paint, trim, lamps);
+    freezeStatic(modelHolder);
 
     // Ground contact shadow under each car
     const shadowPlane = new THREE.Mesh(
@@ -855,7 +723,7 @@ export class TrafficSystem {
     for (const side of [-1, 1]) {
       const sprite = new THREE.Sprite(this.flashGlareMat);
       sprite.scale.setScalar(1.15);
-      sprite.position.set(side * 0.62, catalogEntry.headlightY ?? 0.68, -bodyLength * 0.5 - 0.04);
+      sprite.position.set(side * 0.62, spec.noseY - 0.14, -bodyLength * 0.5 - 0.04);
       sprite.visible = false;
       root.add(sprite);
       flashSprites.push(sprite);
@@ -863,8 +731,8 @@ export class TrafficSystem {
 
     return {
       id,
-      label: catalogEntry.label,
-      catalogEntry,
+      label: spec.label,
+      spec,
       paintColor,
       route,
       distance: startDist,
@@ -880,8 +748,6 @@ export class TrafficSystem {
       isBraking: false,
       root,
       modelHolder,
-      brakeLightMats: [],
-      headlightMats: [],
       nightGlowMesh,
       flashSprites,
       blockedTime: 0,
@@ -889,336 +755,37 @@ export class TrafficSystem {
       flashLeft: 0,
       sideOffset: 0,
       sideVel: 0,
-      fullMeshes: [],
-      lodMesh: null,
+      shadowCasters: [paint, trim],
       lodLevel: -1,
       hornPitch: 0.86 + Math.random() * 0.3,
     };
   }
 
-  private loadCarFleet(): void {
-    const loader = new GLTFLoader();
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath(assetUrl('draco/'));
-    loader.setDRACOLoader(dracoLoader);
-    loader.setMeshoptDecoder(MeshoptDecoder);
-
-    for (const entry of REAL_CAR_CATALOG) {
-      loader.load(
-        assetUrl(entry.url),
-        (gltf) => {
-          // The distant mesh is cut from the loaded one, which needs the simplifier's wasm
-          void trafficLodReady.then((canSimplify) => {
-            const template = this.prepareTemplate(gltf.scene, entry);
-            if (canSimplify) {
-              const lod = buildTrafficLod(template.scene);
-              if (lod) template.scene.add(lod);
-            }
-            this.templates.set(entry.id, template);
-            this.uploadTextures(template.scene);
-
-            // Populate all traffic cars using this model
-            for (const car of this.cars) {
-              if (car.catalogEntry.id === entry.id) {
-                this.attachModelInstance(car, template);
-              }
-            }
-          });
-        },
-        undefined,
-        (err) => {
-          console.warn(`Failed to load traffic model ${entry.id}:`, err);
-        }
-      );
-    }
+  /** Debug API: where every traffic car is and which body type it has. */
+  public debugCars(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number }> {
+    return this.cars.map((car) => ({
+      model: car.spec.id,
+      pos: [car.root.position.x, car.root.position.y, car.root.position.z],
+      headingDeg: (((car.heading * 180) / Math.PI) % 360 + 360) % 360,
+      speedKmh: car.currentSpeed * 3.6,
+    }));
   }
 
   /**
-   * Sends a model's textures to the GPU while the loading screen is still up. A car that
-   * starts beyond the fog is not drawn, and three uploads a texture the first time it is
-   * drawn: without this, each model's maps (decode + upload of several 1024 px images)
-   * would land in whichever frame that model first drives into view.
-   */
-  private uploadTextures(root: THREE.Object3D): void {
-    const renderer = this.renderer;
-    if (!renderer) return;
-    const done = new Set<THREE.Texture>();
-    root.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
-        for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
-          if (value instanceof THREE.Texture && value.image && !done.has(value)) {
-            done.add(value);
-            renderer.initTexture(value);
-          }
-        }
-      }
-    });
-  }
-
-  private prepareTemplate(rawScene: THREE.Group, entry: RealCarCatalogEntry): LoadedTemplate {
-    // Strip stray showroom floors / shadow planes / detached artifacts
-    if (entry.stripNodes && entry.stripNodes.length > 0) {
-      const stripSet = new Set(entry.stripNodes);
-      const toRemove: THREE.Object3D[] = [];
-      rawScene.traverse((obj) => {
-        if (stripSet.has(obj.name)) toRemove.push(obj);
-      });
-      for (const obj of toRemove) {
-        obj.parent?.remove(obj);
-      }
-    }
-
-    // Rotate so the car faces -Z (game convention)
-    const wrapper = new THREE.Group();
-    if (entry.yawOffset !== 0) {
-      rawScene.rotation.y += entry.yawOffset;
-    }
-    wrapper.add(rawScene);
-    wrapper.updateMatrixWorld(true);
-
-    // Measure and scale cleanly to real-world target length
-    const box = new THREE.Box3().setFromObject(wrapper);
-    const size = box.getSize(new THREE.Vector3());
-    const currentLen = Math.max(size.z, 0.001);
-    const scale = entry.targetLength / currentLen;
-    rawScene.scale.multiplyScalar(scale);
-    wrapper.updateMatrixWorld(true);
-
-    // Re-measure after scaling, center X/Z and ground tires flush at Y = 0
-    const scaledBox = new THREE.Box3().setFromObject(wrapper);
-    const center = scaledBox.getCenter(new THREE.Vector3());
-    rawScene.position.x -= center.x;
-    rawScene.position.z -= center.z;
-    rawScene.position.y -= scaledBox.min.y;
-    wrapper.updateMatrixWorld(true);
-
-    const finalSize = scaledBox.getSize(new THREE.Vector3());
-
-    if (entry.bonnet) {
-      this.addBonnet(wrapper, entry.bonnet);
-    }
-
-    // Normalize PBR materials for crisp outdoor lighting & performance
-    wrapper.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const mat of mats) {
-        if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-
-        if (this.envMap) {
-          mat.envMap = this.envMap;
-          mat.envMapIntensity = 0.42;
-        }
-
-        // Disable expensive transmission pass & tone down excessive clearcoat from raw Sketchfab exports
-        const wasTransmissive = mat instanceof THREE.MeshPhysicalMaterial && mat.transmission > 0;
-        if (mat instanceof THREE.MeshPhysicalMaterial) {
-          if (mat.transmission > 0) mat.transmission = 0;
-          if (mat.clearcoat > 0.35) {
-            mat.clearcoat = 0.25;
-            mat.clearcoatRoughness = Math.max(mat.clearcoatRoughness, 0.26);
-          }
-        }
-
-        const n = (mat.name || '').toLowerCase();
-        const isLightGlass =
-          n.includes('red_glass') ||
-          n.includes('light_glass') ||
-          n.includes('lens') ||
-          n.includes('light') ||
-          n.includes('lamp') ||
-          n === 'glass-0';
-        // Windows by name, plus any untextured see-through material that is not a lamp cover
-        const isWindowGlass =
-          !isLightGlass &&
-          !n.includes('mirror') &&
-          (n.includes('glass') ||
-            n.includes('window') ||
-            n.includes('windshield') ||
-            n.includes('stuklo') ||
-            (!mat.map && (wasTransmissive || (mat.transparent && mat.opacity < 0.9))));
-        if (isWindowGlass) {
-          // Fully blacked-out privacy glass: the cabins are never visible. Blended glTF
-          // materials load with depthWrite off, which let the interior draw over the pane.
-          mat.transparent = false;
-          mat.depthWrite = true;
-          mat.alphaTest = 0;
-          mat.map = null;
-          mat.alphaMap = null;
-          mat.side = THREE.DoubleSide;
-          mat.opacity = 1.0;
-          mat.color.setHex(0x0b121c);
-          mat.roughness = 0.16;
-          mat.metalness = 0.18;
-          mat.envMapIntensity = 0.6;
-          mat.needsUpdate = true;
-        } else if (n.includes('tire') || n.includes('tyre') || n.includes('rubber')) {
-          mat.roughness = 0.88;
-          mat.metalness = 0.04;
-          mat.envMapIntensity = 0.15;
-        } else {
-          // Prevent raw GLB materials from looking like wet glossy plastic
-          mat.roughness = Math.max(mat.roughness, 0.32);
-          if (mat.metalness > 0.85 && mat.roughness > 0.45) {
-            mat.metalness = 0.28;
-          }
-        }
-      }
-    });
-
-    return {
-      scene: wrapper,
-      width: Math.min(2.0, Math.max(1.65, finalSize.x * 0.92)),
-      length: finalSize.z,
-    };
-  }
-
-  /** Closes an open engine bay with a gently crowned panel in the car's own paint. */
-  private addBonnet(wrapper: THREE.Group, b: NonNullable<RealCarCatalogEntry['bonnet']>): void {
-    let paint: THREE.Material | null = null;
-    wrapper.traverse((obj) => {
-      if (paint || !(obj instanceof THREE.Mesh)) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      paint = mats.find((m) => (m.name || '').toLowerCase().includes('paint')) ?? null;
-    });
-    if (!paint) return;
-
-    const COLS = 10;
-    const ROWS = 9; // row 0 is a lip folded down over the nose
-    const positions: number[] = [];
-    const indices: number[] = [];
-    for (let r = 0; r <= ROWS; r++) {
-      const lip = r === 0;
-      const t = lip ? 0 : (r - 1) / (ROWS - 1); // 0 at the nose, 1 at the windscreen
-      const z = THREE.MathUtils.lerp(b.zFront, b.zBack, t) - (lip ? 0.06 : 0);
-      const halfWidth = b.halfWidth * (0.93 + 0.07 * Math.min(1, t * 2.5)); // tapers at the nose
-      const rise = THREE.MathUtils.lerp(b.yFront, b.yBack, t) + Math.sin(t * Math.PI) * 0.014;
-      for (let c = 0; c <= COLS; c++) {
-        const u = (c / COLS) * 2 - 1;
-        const y = rise + b.crown * (1 - u * u) - (lip ? 0.085 : 0);
-        positions.push(u * halfWidth, y, z);
-      }
-    }
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const a = r * (COLS + 1) + c;
-        const d = a + COLS + 1;
-        indices.push(a, d, a + 1, a + 1, d, d + 1);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-
-    // Own copy of the paint without its texture maps: the panel has no UVs to sample them with.
-    // This body is coloured by its texture, so it is never re-tinted per car; the panel gets
-    // the matching silver-white and a name the per-car paint tint does not pick up.
-    const bonnetMat = (paint as THREE.MeshStandardMaterial).clone();
-    bonnetMat.name = 'bonnet-panel';
-    bonnetMat.color.setHex(b.color);
-    bonnetMat.metalness = 0.38;
-    bonnetMat.roughness = 0.36;
-    bonnetMat.map = null;
-    bonnetMat.normalMap = null;
-    bonnetMat.roughnessMap = null;
-    bonnetMat.metalnessMap = null;
-    bonnetMat.aoMap = null;
-    bonnetMat.emissiveMap = null;
-
-    const bonnet = new THREE.Mesh(geo, bonnetMat);
-    bonnet.name = 'bonnet';
-    wrapper.add(bonnet);
-  }
-
-  private attachModelInstance(car: TrafficCar, template: LoadedTemplate): void {
-    const clone = template.scene.clone(true);
-    car.halfWidth = template.width * 0.5;
-    car.halfLength = template.length * 0.5;
-    car.axleHalf = template.length * 0.3;
-
-    // Tint the primary paint material per vehicle instance for rich street variety
-    const clonedPaintMats = new Map<THREE.Material, THREE.Material>();
-    clone.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const nextMats = origMats.map((m) => {
-        if (!(m instanceof THREE.MeshStandardMaterial)) return m;
-        const name = (m.name || '').toLowerCase();
-        const isPaint =
-          name === 'paint-0' ||
-          name === 'body' ||
-          name === 'carosserie' ||
-          name === 'ceramic pearl white' ||
-          name.includes('coloured') ||
-          name.includes('carpaint') ||
-          name.includes('car_paint') ||
-          name.includes('paint');
-        if (isPaint && !m.map) {
-          let replacement = clonedPaintMats.get(m);
-          if (!replacement) {
-            const p = m.clone();
-            p.color.setHex(car.paintColor);
-            p.metalness = 0.38;
-            p.roughness = 0.36;
-            if (p instanceof THREE.MeshPhysicalMaterial) {
-              p.clearcoat = 0.24;
-              p.clearcoatRoughness = 0.28;
-            }
-            if (this.envMap) {
-              p.envMap = this.envMap;
-              p.envMapIntensity = 0.5;
-            }
-            clonedPaintMats.set(m, p);
-            replacement = p;
-          }
-          return replacement;
-        }
-        return m;
-      });
-      obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
-    });
-
-    // Full and distant version sit side by side; update() shows one of them
-    car.lodMesh = clone.getObjectByName(TRAFFIC_LOD_NAME) ?? null;
-    car.fullMeshes = clone.children.filter((c) => c !== car.lodMesh);
-    car.lodLevel = -1;
-    // No part of the body moves within the car, and only one of the two versions is drawn:
-    // the parts keep fixed local matrices, and whichever version is hidden is skipped
-    freezeStatic(clone);
-    for (const part of car.fullMeshes) skipMatricesWhileHidden(part);
-    if (car.lodMesh) skipMatricesWhileHidden(car.lodMesh);
-    car.modelHolder.add(clone);
-  }
-
-  /**
-   * Draws each car with as much as can be seen of it from `viewPos`: the full mesh close
-   * up, the decimated one farther out, no cast shadow beyond the shadow cascades' reach,
-   * and nothing at all once the fog has swallowed it (`cullDistance`). Only what is drawn
-   * changes: a car out of sight keeps driving, colliding and honking exactly as before.
+   * Draws each car with as much as can be seen of it from `viewPos`: no cast shadow beyond
+   * the shadow cascades' reach, and nothing at all once the fog has swallowed it
+   * (`cullDistance`). Only what is drawn changes: a car out of sight keeps driving,
+   * colliding and honking exactly as before.
    */
   private updateDetail(car: TrafficCar, viewPos: THREE.Vector3, cullDistance: number): void {
     const dist = Math.hypot(car.x - viewPos.x, car.z - viewPos.z);
     // A little slack around the level the car is in, so it does not flicker on a boundary
     const slack = (level: number): number => (car.lodLevel >= level ? -3 : 3);
-    const level =
-      dist > cullDistance + slack(3) ? 3
-      : dist > QUALITY.trafficShadowDistance + slack(2) ? 2
-      : dist > QUALITY.trafficLodDistance + slack(1) && car.lodMesh ? 1
-      : 0;
+    const level = dist > cullDistance + slack(3) ? 3 : dist > QUALITY.trafficShadowDistance + slack(2) ? 2 : 0;
     if (level === car.lodLevel) return;
     car.lodLevel = level;
     car.root.visible = level < 3;
-    const useLod = level >= 1 && !!car.lodMesh;
-    for (const part of car.fullMeshes) part.visible = !useLod;
-    if (car.lodMesh) {
-      car.lodMesh.visible = useLod;
-      for (const mesh of car.lodMesh.children) mesh.castShadow = level < 2;
-    }
+    for (const mesh of car.shadowCasters) mesh.castShadow = level < 2;
   }
 
   /**
@@ -1237,6 +804,10 @@ export class TrafficSystem {
     cullDistance = Infinity
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
+    if (isNight !== this.lampsLit) {
+      this.lampsLit = isNight;
+      this.lampMat.emissiveIntensity = isNight ? 1.4 : 0;
+    }
 
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i];

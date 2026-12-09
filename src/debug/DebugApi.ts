@@ -41,6 +41,7 @@ export interface DebugHost {
   skipIntro(): void;
   isStreaming(): boolean;
   getQuality(): { tier: string; pixelRatio: number };
+  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number }>;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   getState(): CarState;
@@ -336,6 +337,67 @@ export function installDebugApi(host: DebugHost) {
     overlay(!overlayEl);
   });
 
+  /**
+   * What the scene holds in memory, estimated from the scene graph: textures as uncompressed
+   * pixels with their mip chain (what the GPU keeps, whatever the file format was), geometry
+   * as its buffers. The browser keeps the decoded image of most textures as well, and the
+   * geometry twice (JavaScript and GPU), so the real cost is up to twice these numbers.
+   * `topTextures` lists the largest ones with the object and material slot that use them.
+   */
+  const memory = (top = 15) => {
+    const T = host.THREE;
+    const textures = new Map<string, { tex: THREE_NS.Texture; owner: string; slot: string }>();
+    const geometries = new Set<THREE_NS.BufferGeometry>();
+    const note = (value: unknown, owner: string, slot: string): void => {
+      const tex = value as THREE_NS.Texture | null;
+      if (tex && tex.isTexture && !textures.has(tex.uuid)) textures.set(tex.uuid, { tex, owner, slot });
+    };
+    host.scene.traverse((obj) => {
+      const mesh = obj as THREE_NS.Mesh;
+      const owner = obj.name || obj.parent?.name || obj.type;
+      if (mesh.geometry) geometries.add(mesh.geometry);
+      const mats = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : [];
+      for (const mat of mats) {
+        for (const [slot, value] of Object.entries(mat as unknown as Record<string, unknown>)) note(value, owner, slot);
+        const uniforms = (mat as THREE_NS.ShaderMaterial).uniforms;
+        if (uniforms) for (const [slot, u] of Object.entries(uniforms)) note(u?.value, owner, slot);
+      }
+      const shadowMap = (obj as THREE_NS.DirectionalLight).shadow?.map;
+      if (shadowMap) note(shadowMap.texture, owner, 'shadow map');
+    });
+    note(host.scene.background, 'scene', 'background');
+    note(host.scene.environment, 'scene', 'environment');
+
+    let textureBytes = 0;
+    const sized: Array<{ mb: number; text: string }> = [];
+    for (const { tex, owner, slot } of textures.values()) {
+      const image = (tex.image ?? {}) as { width?: number; height?: number };
+      const w = image.width ?? 0;
+      const h = image.height ?? 0;
+      const bytesPerPixel = tex.type === T.FloatType ? 16 : tex.type === T.HalfFloatType ? 8 : 4;
+      const mips = tex.generateMipmaps || (tex.mipmaps?.length ?? 0) > 1 ? 4 / 3 : 1;
+      const bytes = w * h * bytesPerPixel * mips * ((tex as THREE_NS.CubeTexture).isCubeTexture ? 6 : 1);
+      textureBytes += bytes;
+      sized.push({ mb: bytes / 1048576, text: `${w}x${h} ${owner} ${slot}` });
+    }
+    let geometryBytes = 0;
+    for (const geo of geometries) {
+      for (const attr of Object.values(geo.attributes)) geometryBytes += (attr as THREE_NS.BufferAttribute).array.byteLength;
+      if (geo.index) geometryBytes += geo.index.array.byteLength;
+    }
+    const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+    return {
+      textureMB: round(textureBytes / 1048576, 1),
+      textureCount: textures.size,
+      geometryMB: round(geometryBytes / 1048576, 1),
+      geometryCount: geometries.size,
+      /** Objects three.js has on the GPU right now; a number that only grows while driving is a leak. */
+      gpu: { ...host.renderer.info.memory, programs: host.renderer.info.programs?.length ?? 0 },
+      jsHeapMB: heap ? round(heap / 1048576, 1) : null,
+      topTextures: sized.sort((a, b) => b.mb - a.mb).slice(0, top).map((t) => `${round(t.mb, 1)} MB ${t.text}`),
+    };
+  };
+
   const api = {
     /** True once the game runs and any scene from the URL has been applied. */
     get ready(): boolean {
@@ -368,6 +430,9 @@ export function installDebugApi(host: DebugHost) {
       count: countFrozen(host.scene),
       drift: findFrozenDrift(host.scene),
     }),
+    /** Every NPC traffic car: body type, position, heading, speed. */
+    traffic: () => host.getTraffic(),
+    memory,
     vehicles: VEHICLES,
     weathers: WEATHERS,
     /** Raw handles for one-off scene-graph checks: `__vv.scene.getObjectByName(…)`. */

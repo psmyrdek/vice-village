@@ -300,7 +300,7 @@ class ViceVillageGame {
     this.world = new ZarzeczeWorld(this.scene);
     this.scene.add(this.world.group);
 
-    this.traffic = new TrafficSystem(this.renderer);
+    this.traffic = new TrafficSystem();
     this.scene.add(this.traffic.group);
     this.traffic.onHonk = (x, z, pitch, long) => {
       // Louder the closer the impatient driver is; panned to their side of the camera
@@ -484,6 +484,7 @@ class ViceVillageGame {
       skipIntro: () => this.endIntro(false),
       isStreaming: () => this.world.isStreaming,
       getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
+      getTraffic: () => this.traffic.debugCars(),
       pinPixelRatio: (ratio: number | true | null) => {
         const next = this.governor.pin(ratio);
         if (next !== this.renderer.getPixelRatio()) {
