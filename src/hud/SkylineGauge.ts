@@ -112,14 +112,29 @@ export class SkylineGauge {
       ctx.stroke();
     }
 
-    // Numerals
-    ctx.font = NUMERAL_FONT.replace('{px}', String(Math.round(r * 0.135)));
+    // Numerals: every 20 km/h the next one is a 20-degree step along the numeral circle,
+    // so the widest numeral (a three-digit one) must not outgrow that chord or neighbours
+    // collide — 140/160 did. Pick the largest font that still leaves a gap, since font
+    // metrics differ per platform; also keep one shared radius, the old inner circle for
+    // kmh >= 100 tightened the chord exactly where the numerals are widest.
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const numeralR = r * 0.62;
+    const numeralRoom = 2 * numeralR * Math.sin(Math.PI / 18) - r * 0.02; // chord minus a gap
+    const inkWidth = (text: string): number => {
+      const m = ctx.measureText(text);
+      return m.actualBoundingBoxLeft + m.actualBoundingBoxRight; // italic overhang included
+    };
+    let numeralPx = Math.round(r * 0.135);
+    for (; numeralPx > 8; numeralPx--) {
+      ctx.font = NUMERAL_FONT.replace('{px}', String(numeralPx));
+      let widest = 0;
+      for (let kmh = 100; kmh <= MAX_KMH; kmh += 20) widest = Math.max(widest, inkWidth(String(kmh)));
+      if (widest <= numeralRoom) break;
+    }
     for (let kmh = 0; kmh <= MAX_KMH; kmh += 20) {
       const a = START_ANGLE + (kmh / MAX_KMH) * SWEEP;
-      const nr = r * (kmh >= 100 ? 0.59 : 0.62);
-      ctx.fillText(String(kmh), c + Math.cos(a) * nr, c + Math.sin(a) * nr);
+      ctx.fillText(String(kmh), c + Math.cos(a) * numeralR, c + Math.sin(a) * numeralR);
     }
 
     // Unit label
