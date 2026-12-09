@@ -746,6 +746,12 @@ export class HudManager {
     const radarWrap = this.radarCanvas.parentElement!;
     radarWrap.title = 'Otwórz mapę (M)';
     radarWrap.addEventListener('click', () => this.setMapOpen(true));
+    // On touch screens the minimap is hidden behind this icon; it opens the same dialog
+    const mapOpenBtn = document.getElementById('map-open-btn') as HTMLButtonElement | null;
+    mapOpenBtn?.addEventListener('click', () => {
+      this.setMapOpen(true);
+      mapOpenBtn.blur(); // keep Space / Enter for driving, not for re-pressing the button
+    });
     modal.querySelector('.map-close')!.addEventListener('click', () => this.setMapOpen(false));
     modal.addEventListener('click', (e) => {
       if (e.target === modal) this.setMapOpen(false);
@@ -1036,9 +1042,11 @@ export class HudManager {
   /**
    * Street-map style minimap, heading-up, showing only the player. The map itself is painted
    * once into an offscreen window and reused: a frame costs one image blit, and frames where
-   * the vehicle has not moved cost nothing.
+   * the vehicle has not moved cost nothing. On touch screens the tile is just a map button
+   * (see mobile.css), so nothing is painted at all and the canvas keeps its last render.
    */
   private drawRadar(car: CarState): void {
+    if (document.documentElement.classList.contains('touch-ui')) return;
     const x = car.position.x;
     const z = car.position.z;
     const heading = car.heading;
