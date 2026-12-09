@@ -547,22 +547,38 @@ class ViceVillageGame {
   /**
    * The night lighting setup (street-lamp PointLights + headlight SpotLights visible)
    * compiles a different shader variant than the day one (no punctual lights at all).
-   * Compile both at boot, in the background, so the dusk flip is free on the first night.
+   * Compile both at boot, in the background: the dusk flip is then free on the first night,
+   * and so is the first appearance of anything that starts out hidden (a traffic car's
+   * full or distant mesh, see TrafficSystem.updateDetail). compile() walks hidden objects
+   * too, where rendering would only build a program the first time the object is drawn,
+   * which on a phone is a frozen frame in the middle of the drive.
    */
   private prewarmLightShaderVariants(): void {
     const lamps = this.world.streetPointLights;
     const wasDark = this.autoLightsDark;
-    for (const pl of lamps) pl.visible = true;
-    this.carModel.setHeadlights(true);
-    this.roadBikeModel.setHeadlights(true);
-    this.mtbBikeModel.setHeadlights(true);
-    this.renderer.compileAsync(this.scene, this.camera).finally(() => {
+    const setLights = (on: boolean): void => {
+      for (const pl of lamps) pl.visible = on;
+      this.carModel.setHeadlights(on);
+      this.roadBikeModel.setHeadlights(on);
+      this.mtbBikeModel.setHeadlights(on);
+    };
+    const restore = (): void => {
       // Back to whatever the light sensor says; the next world.update() re-syncs lamps.
       this.autoLightsDark = wasDark;
       this.carModel.setHeadlights(wasDark);
       this.roadBikeModel.setHeadlights(wasDark);
       this.mtbBikeModel.setHeadlights(wasDark);
-    });
+    };
+    // compile() reads the lights when it is called, so each variant is set up just before its call
+    // ... and it builds programs for the bound render target: the scene goes to the composer's
+    const prevTarget = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.mood.sceneTarget);
+    setLights(false);
+    const day = this.renderer.compileAsync(this.scene, this.camera);
+    setLights(true);
+    const night = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(prevTarget);
+    void Promise.allSettled([day, night]).then(restore);
   }
 
   /**

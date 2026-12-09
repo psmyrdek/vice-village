@@ -124,6 +124,9 @@ export class ResolutionGovernor {
   private frames = 0;
   private window = 0;
   private goodWindows = 0;
+  private badWindows = 0;
+  private sinceRaise = 1000;
+  private ceiling: number;
   /** Frame budget in ms. 60 Hz until the display proves to be capped at 30 (iOS Low Power Mode). */
   private budget = 1000 / 60;
   private lastDropAvg = 0;
@@ -134,6 +137,7 @@ export class ResolutionGovernor {
     this.max = Math.min(devicePixelRatio, tier.maxPixelRatio);
     this.min = Math.min(this.max, tier.minPixelRatio);
     this.ratio = this.max;
+    this.ceiling = this.max;
   }
 
   public get pixelRatio(): number {
@@ -146,7 +150,7 @@ export class ResolutionGovernor {
    */
   public pin(ratio: number | true | null): number {
     this.pinned = ratio !== null;
-    this.sum = this.frames = this.window = this.goodWindows = this.cooldown = 0;
+    this.sum = this.frames = this.window = this.goodWindows = this.badWindows = this.cooldown = 0;
     if (ratio !== null) this.ratio = ratio === true ? this.max : Math.min(this.max, Math.max(0.25, ratio));
     return this.ratio;
   }
@@ -180,20 +184,29 @@ export class ResolutionGovernor {
       return null;
     }
 
+    this.sinceRaise++;
     if (avg > this.budget * 1.18) {
       this.goodWindows = 0;
-      if (this.ratio <= this.min) return null;
+      // One slow second can be anything (a chunk arriving, a train passing): wait for two
+      if (++this.badWindows < 2 || this.ratio <= this.min) return null;
+      this.badWindows = 0;
       this.lastDropAvg = avg;
       this.cooldown = 1;
-      // Further over budget: a bigger step (pixel count goes with the square of the ratio)
-      return this.set(this.ratio * (avg > this.budget * 1.6 ? 0.8 : 0.9));
+      // A step up that had to be taken back was one too many: never go above here again.
+      // Every change reallocates the canvas and the render targets, which is a visible
+      // hitch on a phone, so the governor must settle, not hunt.
+      const next = this.ratio * 0.8;
+      if (this.sinceRaise < 15) this.ceiling = Math.max(this.min, next);
+      return this.set(next);
     }
+    this.badWindows = 0;
     if (avg < this.budget * 1.06) {
-      // Raise slowly and only after a long clean stretch, so it does not hunt up and down
-      if (++this.goodWindows >= 6 && this.ratio < this.max) {
+      // Raise only after a long clean stretch, and never past a level that failed before
+      if (++this.goodWindows >= 20 && this.ratio < this.ceiling) {
         this.goodWindows = 0;
         this.cooldown = 1;
-        return this.set(this.ratio * 1.08);
+        this.sinceRaise = 0;
+        return this.set(Math.min(this.ceiling, this.ratio * 1.25));
       }
     } else {
       this.goodWindows = 0;

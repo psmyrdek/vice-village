@@ -307,6 +307,15 @@ export class MoodFilter {
     this.bloomPass.strength = c.bloom + weather.lightningFlash * 0.5;
   }
 
+  /**
+   * The target the scene is drawn into. Shaders must be prewarmed against it: three builds
+   * a different program for a linear HDR target than for the canvas (no tone mapping, no
+   * sRGB output), so a compile() with the canvas bound warms programs nobody uses.
+   */
+  public get sceneTarget(): THREE.WebGLRenderTarget {
+    return this.composer.readBuffer;
+  }
+
   public render(): void {
     this.composer.render();
   }

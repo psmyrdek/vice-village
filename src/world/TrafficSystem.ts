@@ -451,6 +451,7 @@ export class TrafficSystem {
   private readonly cars: TrafficCar[] = [];
   private readonly templates = new Map<string, LoadedTemplate>();
   private readonly envMap: THREE.Texture | null;
+  private readonly renderer: THREE.WebGLRenderer | null;
   private readonly shadowTex: THREE.CanvasTexture;
   private readonly headlightPoolTex = createHeadlightPoolTexture();
   private readonly flashGlareMat = new THREE.SpriteMaterial({
@@ -473,6 +474,7 @@ export class TrafficSystem {
   private readonly colliders: ColliderBox[] = [];
 
   constructor(renderer?: THREE.WebGLRenderer) {
+    this.renderer = renderer ?? null;
     this.envMap = renderer ? this.createOutdoorEnvMap(renderer) : null;
     this.shadowTex = this.createContactShadowTexture();
     this.routes = this.createRoutes();
@@ -911,6 +913,7 @@ export class TrafficSystem {
               if (lod) template.scene.add(lod);
             }
             this.templates.set(entry.id, template);
+            this.uploadTextures(template.scene);
 
             // Populate all traffic cars using this model
             for (const car of this.cars) {
@@ -926,6 +929,29 @@ export class TrafficSystem {
         }
       );
     }
+  }
+
+  /**
+   * Sends a model's textures to the GPU while the loading screen is still up. A car that
+   * starts beyond the fog is not drawn, and three uploads a texture the first time it is
+   * drawn: without this, each model's maps (decode + upload of several 1024 px images)
+   * would land in whichever frame that model first drives into view.
+   */
+  private uploadTextures(root: THREE.Object3D): void {
+    const renderer = this.renderer;
+    if (!renderer) return;
+    const done = new Set<THREE.Texture>();
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
+          if (value instanceof THREE.Texture && value.image && !done.has(value)) {
+            done.add(value);
+            renderer.initTexture(value);
+          }
+        }
+      }
+    });
   }
 
   private prepareTemplate(rawScene: THREE.Group, entry: RealCarCatalogEntry): LoadedTemplate {
