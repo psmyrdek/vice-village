@@ -52,10 +52,18 @@
 #mobile-throttle::before { content: ''; position: absolute; inset: auto 0 0; height: var(--pedal-fill, 0%); background: #a0ef5d2b; }
 #mobile-throttle.pressed { border-color: #c9ff8d; box-shadow: 0 0 25px #a4ff541c; }
 #mobile-throttle svg { width: 24px; height: 37px; }
-#mobile-aux { position: absolute; left: calc(50% - 28px); bottom: calc(var(--touch-bottom) + 30px); width: 56px; height: 56px; border-radius: 50%; font-size: 8px; font-weight: 800; }
+/* Icon only, like every other control held while driving: a parking-brake sign in the car,
+   a bolt for "faster" (sprint, run, swim faster) everywhere else. */
+#mobile-aux { position: absolute; left: calc(50% - 28px); bottom: calc(var(--touch-bottom) + 30px); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #ffe9a8; border-color: #ffd97a50; }
+#mobile-aux svg { display: none; width: 26px; height: 26px; }
+#mobile-aux[data-icon='handbrake'] .icon-handbrake, #mobile-aux[data-icon='boost'] .icon-boost { display: block; }
+#mobile-aux.pressed { border-color: #ffe9a8; }
 .mobile-interact { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--touch-bottom) + 130px); min-height: 44px; max-width: min(230px, 75vw); padding: 12px 20px; border-radius: 24px; background: #d4ff91; border: 1px solid #e8ffc5; color: #18251a; font-size: 12px; font-weight: 800; }
 .mobile-lean { display: none; gap: 8px; margin-bottom: 9px; }
-.mobile-lean button { height: 44px; flex: 1; border-radius: 14px; font-size: 9px; }
+.mobile-lean button { height: 44px; flex: 1; border-radius: 14px; display: grid; place-items: center; }
+.mobile-lean svg { opacity: .85; }
+/* On a bike the weight-shift keys sit where the centred prompt would land: move it beside them. */
+.touch-ui[data-vehicle='roadbike'] .mobile-interact, .touch-ui[data-vehicle='mtb'] .mobile-interact { left: calc(var(--touch-edge) + 162px); transform: none; }
 .touch-ui[data-vehicle='roadbike'] .mobile-lean, .touch-ui[data-vehicle='mtb'] .mobile-lean { display: flex; }
 .touch-ui:not([data-vehicle='roadbike']):not([data-vehicle='mtb']) [data-mobile-action='KeyH'], .touch-ui[data-vehicle='foot'] [data-mobile-action='KeyL'] { display: none; }
 .mobile-menu[hidden], .touch-ui [hidden] { display: none !important; }
