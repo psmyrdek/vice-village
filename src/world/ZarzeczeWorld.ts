@@ -14,6 +14,7 @@ import {
   getPierDeckHeight,
   getShoreXAtZ,
   getTerrainHeight,
+  isPointInFootballPitch,
   pointToSegmentDistance,
   signedLakeDistance,
 } from './mapData';
@@ -33,6 +34,7 @@ import realTrees from './zarzeczeTrees.json';
 /** [x, z, conifer (1) or deciduous (0)] */
 const REAL_TREES = realTrees as Array<[number, number, number]>;
 import { buildZarzeczeBuildings } from './BuildingBuilder';
+import { buildFootballPitch } from './FootballPitchBuilder';
 import { BeskidySkylineResult, buildBeskidySkyline } from './BeskidySkyline';
 
 interface Sailboat {
@@ -87,6 +89,11 @@ export class ZarzeczeWorld {
     this.buildRoads();
     this.buildRailroad();
     this.buildBuildings();
+    // Boisko przy ul. Sportowej — turf, goals, fences, dugouts, bleachers, floodlights
+    const pitch = buildFootballPitch();
+    this.group.add(pitch.group);
+    this.colliders.push(...pitch.colliders);
+    this.windowMaterials.push(...pitch.lightMaterials);
     this.buildStreetLamps();
     this.buildTrees();
     this.buildTownSigns();
@@ -517,6 +524,7 @@ export class ZarzeczeWorld {
       const lakeDist = signedLakeDistance(x, z);
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
+      if (isPointInFootballPitch(x, z, 6)) continue;
       if (this.isTooCloseToRoad(x, z, 7.5)) continue;
       if (this.isTooCloseToRail(x, z, 6.5)) continue;
       if (this.isTooCloseToRiver(x, z, 3.0)) continue;
