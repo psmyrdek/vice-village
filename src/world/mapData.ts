@@ -195,7 +195,7 @@ export const BASIN_BRIDGES: OsmBridge[] = (
   id: b.id,
   name: b.name,
   kind: b.kind === 'rail' ? 'rail' : 'road',
-  width: b.width,
+  width: widenedBridgeWidth(b.kind, b.width),
   points: b.points.map((pt): [number, number] => [pt[0], pt[1]]),
 }));
 export const ZARZECZE_BRIDGES: OsmBridge[] = (
@@ -204,7 +204,7 @@ export const ZARZECZE_BRIDGES: OsmBridge[] = (
   id: b.id,
   name: b.name,
   kind: b.kind === 'rail' ? 'rail' : 'road',
-  width: b.width,
+  width: widenedBridgeWidth(b.kind, b.width),
   points: b.points.map((pt): [number, number] => [pt[0], pt[1]]),
 }));
 export interface RadarRoad {
@@ -256,6 +256,25 @@ function isMainOsmRoad(name: string, highway: string): boolean {
   return MAIN_ROAD_KEYWORDS.some((kw) => name.includes(kw));
 }
 
+/**
+ * Game width bonus on every drivable road & road bridge, so there is room to slide a car.
+ * The OSM/JSON data keeps its real-world widths; this widens the built world a little.
+ * Kerbs, kostka pavements, junction polygons, markings, street furniture, tree & house
+ * clearance, NPC lanes and the physics on-road tests all derive from this single width,
+ * so the whole cross-section (asphalt + curb + pavement) moves outward together and stays
+ * aligned on bends and junctions.
+ */
+export function widenForDrift(width: number): number {
+  if (width >= 8) return width + 1.0; // arterials: 8.5 → 9.5, 9 → 10 m
+  if (width >= 6) return width + 0.8; // local residential streets
+  return width + 0.5; // living streets & alleys
+}
+
+/** Widened width of a road bridge deck (rail bridges keep their structural width). */
+export function widenedBridgeWidth(kind: string, width: number): number {
+  return kind === 'road' ? widenForDrift(width) : width;
+}
+
 export const OSM_POLYLINES: OsmRoadPolyline[] = (osmData.roads as RawOsmRoad[]).map((r) => {
   const cleanName = r.name && r.name.trim().length > 0 ? r.name.trim() : 'Droga lokalna';
   const points: Array<[number, number]> = r.points.map((pt) => [pt[0], pt[1]]);
@@ -263,7 +282,7 @@ export const OSM_POLYLINES: OsmRoadPolyline[] = (osmData.roads as RawOsmRoad[]).
     id: r.id,
     name: cleanName,
     highway: r.highway,
-    width: r.width,
+    width: widenForDrift(r.width),
     points,
     isMain: isMainOsmRoad(cleanName, r.highway),
   };

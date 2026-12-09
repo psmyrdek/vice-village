@@ -19,6 +19,8 @@ import {
   registerStreamedRoads,
   signedLakeDistance,
   unregisterStreamedRoads,
+  widenForDrift,
+  widenedBridgeWidth,
 } from './mapData';
 import { buildStreamedHouses } from './BuildingBuilder';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
@@ -416,11 +418,12 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
 
-    // 1. Draped roads + center stripes
+    // 1. Draped roads + center stripes (same drift width bonus as the village core)
     for (const r of data.roads) {
       if (r.points.length < 2) continue;
+      const roadW = widenForDrift(r.width);
       const roadMesh = new THREE.Mesh(
-        buildDrapedRoadGeo(r.points, r.width),
+        buildDrapedRoadGeo(r.points, roadW),
         r.isMain ? sharedMainRoadMat : sharedLocalRoadMat
       );
       roadMesh.receiveShadow = true;
@@ -434,16 +437,16 @@ export class WorldStreamer {
           z1: r.points[i][1],
           x2: r.points[i + 1][0],
           z2: r.points[i + 1][1],
-          width: r.width,
+          width: roadW,
           isMain: r.isMain,
         });
       }
     }
     registerStreamedRoads(key, roadSegs);
 
-    // 2. Chunk bridges
+    // 2. Chunk bridges (road decks widen with their approaches; rail decks do not)
     for (const br of data.bridges) {
-      group.add(buildBridgeMesh(br));
+      group.add(buildBridgeMesh({ ...br, width: widenedBridgeWidth(br.kind, br.width) }));
     }
 
     // 3. Houses from the village kit (textured facades, gable roofs, chimneys, lit windows)
