@@ -1,0 +1,6 @@
+[
+  { "name": "village-day", "pos": [-418, 700], "snap": true, "time": 15.3, "weather": "clear" },
+  { "name": "village-night", "time": 22, "weather": "clear" },
+  { "name": "lakeside-day", "pos": [455, 300, 90], "time": 13, "weather": "clear" },
+  { "name": "outer-basin-day", "pos": [2400, -2900], "snap": true, "time": 13, "weather": "clear" }
+]

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
+import { freezeStatic } from './sceneGraph';
 import {
   BASIN_RIVERS,
   ColliderBox,
@@ -113,6 +114,25 @@ export class ZarzeczeWorld {
     this.buildStreetLamps();
     this.buildTrees();
     this.buildTownSigns();
+    this.freezeStaticScenery();
+  }
+
+  /**
+   * Everything built above stays where it is, apart from the few things listed here, so
+   * three.js need not recompute its matrices every frame (see sceneGraph.ts). Anything
+   * added to the group later that moves must be left out the same way.
+   */
+  private freezeStaticScenery(): void {
+    const moving = new Set<THREE.Object3D>([
+      this.skyline.group, // follows the player
+      this.streamer.group, // tiles and chunks come and go; each is frozen as it is built
+      this.waterMesh,
+      ...this.sailboats.map((b) => b.group), // bob on the waves
+      ...this.streetPointLights, // the mobile tier moves them between lamps
+    ]);
+    for (const child of this.group.children) {
+      if (!moving.has(child)) freezeStatic(child);
+    }
   }
 
   /**

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { TRAFFIC_LOD_NAME, buildTrafficLod, trafficLodReady } from './TrafficLod';
+import { freezeStatic, skipMatricesWhileHidden } from './sceneGraph';
 import { assetUrl } from '../assetUrl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -807,6 +808,7 @@ export class TrafficSystem {
     cruiseSpeed: number
   ): TrafficCar {
     const root = new THREE.Group();
+    skipMatricesWhileHidden(root); // culled by distance in updateDetail()
     const modelHolder = new THREE.Group();
     root.add(modelHolder);
 
@@ -1185,6 +1187,11 @@ export class TrafficSystem {
     car.lodMesh = clone.getObjectByName(TRAFFIC_LOD_NAME) ?? null;
     car.fullMeshes = clone.children.filter((c) => c !== car.lodMesh);
     car.lodLevel = -1;
+    // No part of the body moves within the car, and only one of the two versions is drawn:
+    // the parts keep fixed local matrices, and whichever version is hidden is skipped
+    freezeStatic(clone);
+    for (const part of car.fullMeshes) skipMatricesWhileHidden(part);
+    if (car.lodMesh) skipMatricesWhileHidden(car.lodMesh);
     car.modelHolder.add(clone);
   }
 

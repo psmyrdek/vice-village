@@ -13,6 +13,7 @@ import type * as THREE_NS from 'three';
 import type { CarState } from '../vehicle/CarPhysics';
 import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
 import { getLocationName, getTerrainHeight, getWaterFloorY, isPointInLake } from '../world/mapData';
+import { countFrozen, findFrozenDrift } from '../world/sceneGraph';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
@@ -359,6 +360,14 @@ export function installDebugApi(host: DebugHost) {
     settle,
     ground,
     overlay,
+    /**
+     * Scenery with frozen matrices (sceneGraph.ts): how many objects, and the ones whose
+     * position / rotation / scale something still writes to (must be empty).
+     */
+    frozen: (): { count: number; drift: string[] } => ({
+      count: countFrozen(host.scene),
+      drift: findFrozenDrift(host.scene),
+    }),
     vehicles: VEHICLES,
     weathers: WEATHERS,
     /** Raw handles for one-off scene-graph checks: `__vv.scene.getObjectByName(…)`. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStatic, unfreeze } from './sceneGraph';
 import {
   AVAILABLE_CHUNKS,
   BASIN_RIVERS,
@@ -300,6 +301,7 @@ export class WorldStreamer {
       const target = wanted.get(key);
       if (!target) {
         this.terrainGroup.remove(tile.mesh);
+        unfreeze(tile.mesh);
         tile.mesh.geometry.dispose();
         this.terrainTiles.delete(key);
       }
@@ -329,8 +331,10 @@ export class WorldStreamer {
       if (cur) {
         // Replace the stale-LOD tile only once the new one is in hand — never a gap
         this.terrainGroup.remove(cur.mesh);
+        unfreeze(cur.mesh);
         cur.mesh.geometry.dispose();
       }
+      freezeStatic(mesh);
       this.terrainGroup.add(mesh);
       this.terrainTiles.set(key, { cx: spec.cx, cz: spec.cz, lod: spec.lod, mesh });
     }
@@ -408,6 +412,7 @@ export class WorldStreamer {
     for (const [key, chunk] of this.loadedChunks.entries()) {
       if (Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cz - pcz)) > UNLOAD_RADIUS) {
         this.contentGroup.remove(chunk.group);
+        unfreeze(chunk.group);
         disposeGroup(chunk.group);
         unregisterStreamedRoads(key);
         this.loadedChunks.delete(key);
@@ -439,6 +444,7 @@ export class WorldStreamer {
           return;
         }
         const built = this.buildChunkScene(key, data);
+        freezeStatic(built.group); // roads, houses, bridges and trees of a chunk never move
         this.contentGroup.add(built.group);
         this.loadedChunks.set(key, built);
       })
