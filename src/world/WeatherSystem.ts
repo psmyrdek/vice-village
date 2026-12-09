@@ -1,0 +1,651 @@
+import * as THREE from 'three';
+
+export type WeatherState = 'clear' | 'cloudy' | 'overcast' | 'lightRain' | 'storm' | 'fog';
+
+interface WeatherParams {
+  cloudCover: number; // 0..1
+  rain: number; // 0..1
+  fog: number; // 0..1
+  windSpeed: number; // m/s
+  storm: number; // 0..1, lightning activity
+}
+
+const STATE_PARAMS: Record<WeatherState, WeatherParams> = {
+  clear: { cloudCover: 0.14, rain: 0, fog: 0, windSpeed: 2.0, storm: 0 },
+  cloudy: { cloudCover: 0.5, rain: 0, fog: 0, windSpeed: 4.0, storm: 0 },
+  overcast: { cloudCover: 0.86, rain: 0, fog: 0.15, windSpeed: 5.0, storm: 0 },
+  lightRain: { cloudCover: 0.9, rain: 0.4, fog: 0.25, windSpeed: 5.5, storm: 0 },
+  storm: { cloudCover: 1.0, rain: 1.0, fog: 0.4, windSpeed: 12.0, storm: 1 },
+  fog: { cloudCover: 0.45, rain: 0, fog: 1.0, windSpeed: 0.8, storm: 0 },
+};
+
+// Weighted next-state table; no direct jumps between clear and storm
+const TRANSITIONS: Record<WeatherState, Array<[WeatherState, number]>> = {
+  clear: [['cloudy', 4], ['overcast', 3], ['fog', 2]],
+  cloudy: [['clear', 2], ['overcast', 3], ['lightRain', 4], ['fog', 1]],
+  overcast: [['cloudy', 1], ['lightRain', 4], ['storm', 3], ['fog', 1]],
+  lightRain: [['overcast', 3], ['storm', 2], ['cloudy', 2]],
+  storm: [['lightRain', 4], ['overcast', 2]],
+  fog: [['clear', 3], ['cloudy', 3], ['overcast', 1]],
+};
+
+// Manual cycle order (test key)
+const STATE_ORDER: WeatherState[] = ['clear', 'cloudy', 'overcast', 'lightRain', 'storm', 'fog'];
+
+const STATE_TOASTS: Record<WeatherState, string> = {
+  clear: 'Przejaśnia się — słońce nad Beskidami',
+  cloudy: 'Chmury nadciągają znad Skrzycznego',
+  overcast: 'Zachmurzenie całkowite nad Zarzeczem',
+  lightRain: 'Zaczyna kropić — uważaj na mokrym asfalcie',
+  storm: 'Nadciąga burza nad Jezioro Żywieckie!',
+  fog: 'Mgła nad Jeziorem Żywieckim — zwolnij',
+};
+
+const MAX_DROPS = 5000;
+const RAIN_BOX = new THREE.Vector3(40, 22, 40);
+const CLOUD_DOME_RADIUS = 340; // inside the sun disc orbit (>= ~380 m), so clouds can cover the sun
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+const RAIN_VERT = /* glsl */ `
+attribute vec2 aCorner;
+attribute float aRand;
+uniform vec3 uBox;
+uniform vec3 uOffset;
+uniform vec3 uVel;
+uniform float uLength;
+uniform float uWidth;
+varying float vAlpha;
+varying float vSide;
+
+void main() {
+  // Drops are world-stable; the box wraps around the camera
+  vec3 origin = cameraPosition - uBox * 0.5;
+  vec3 head = origin + mod(position * uBox + uOffset - origin, uBox);
+  vec3 p = head - uVel * uLength * (0.7 + 0.6 * aRand) * aCorner.y;
+
+  vec3 toCam = p - cameraPosition;
+  float dist = max(length(toCam), 1e-3);
+  vec3 c = cross(normalize(uVel), toCam / dist);
+  float cl = length(c);
+  vec3 side = cl > 1e-4 ? c / cl : vec3(1.0, 0.0, 0.0);
+  p += side * uWidth * (1.0 + dist * 0.04) * aCorner.x;
+
+  // Fade near the camera and at the box faces so wrapping never pops
+  vec2 rel = abs(head.xz - cameraPosition.xz) / (uBox.xz * 0.5);
+  float edgeXZ = 1.0 - smoothstep(0.7, 1.0, max(rel.x, rel.y));
+  float edgeY = 1.0 - smoothstep(0.75, 1.0, abs(head.y - cameraPosition.y) / (uBox.y * 0.5));
+  vAlpha = (1.0 - aCorner.y * 0.9) * smoothstep(0.6, 2.4, dist) * edgeXZ * edgeY;
+  vSide = aCorner.x;
+
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+
+const RAIN_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uOpacity;
+varying float vAlpha;
+varying float vSide;
+
+void main() {
+  float a = vAlpha * uOpacity * (1.0 - vSide * vSide);
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(uColor, a);
+  #include <colorspace_fragment>
+}
+`;
+
+const CLOUD_VERT = /* glsl */ `
+varying vec3 vDir;
+
+void main() {
+  vDir = position;
+  // Dome is centred on the camera every frame without touching the scene graph
+  gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+}
+`;
+
+const CLOUD_FRAG = /* glsl */ `
+uniform vec3 uLit;
+uniform vec3 uDark;
+uniform vec3 uHorizon;
+uniform float uCover;
+uniform float uDarkness;
+uniform float uOpacity;
+uniform float uFlash;
+uniform vec2 uOffset;
+varying vec3 vDir;
+
+// Hash on small integer lattice coords (wrapped) keeps precision on mobile GPUs
+float hash(vec2 i) {
+  i = mod(i, 289.0);
+  vec2 q = fract(i * vec2(0.1031, 0.1030));
+  q += dot(q, q.yx + 33.33);
+  return fract((q.x + q.y) * q.x);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 5; i++) {
+    v += a * vnoise(p);
+    p = r * p;
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  if (h < 0.02) discard;
+
+  // Project onto a flat cloud ceiling: big overhead, small towards the horizon
+  vec2 uv = d.xz / (h + 0.12) * 1.3 + uOffset;
+  float n = fbm(uv);
+
+  float thr = mix(0.74, 0.08, uCover);
+  float alpha = smoothstep(thr, thr + 0.16, n);
+  float thick = smoothstep(thr, thr + 0.42, n);
+
+  vec3 col = mix(uLit, uDark, clamp(thick * (0.3 + 0.7 * uDarkness), 0.0, 1.0));
+  col = mix(uHorizon, col, smoothstep(0.04, 0.45, h));
+  col += uFlash * vec3(0.75, 0.8, 0.95) * (0.35 + 0.65 * thick);
+
+  alpha *= smoothstep(0.05, 0.26, h) * uOpacity;
+  if (alpha < 0.004) discard;
+  gl_FragColor = vec4(col, alpha);
+  #include <colorspace_fragment>
+}
+`;
+
+interface WetMaterial {
+  mat: THREE.MeshStandardMaterial;
+  baseRoughness: number;
+  baseColor: THREE.Color;
+}
+
+/**
+ * Procedural weather: state machine with cross-faded parameters, camera-following rain,
+ * a noise cloud dome, fog/sky/light modulation, lightning and wet asphalt.
+ * Call update() after ZarzeczeWorld.update() so it composes with the day/night palette.
+ */
+export class WeatherSystem {
+  public state: WeatherState = 'clear';
+
+  // Continuous parameters (all interpolated, never snapped)
+  public cloudCover = STATE_PARAMS.clear.cloudCover;
+  public rainIntensity = 0;
+  public fogDensity = 0;
+  public windSpeed = STATE_PARAMS.clear.windSpeed;
+  public stormLevel = 0;
+  public wetness = 0;
+  public readonly wind = new THREE.Vector2(); // m/s on world x / z
+  public lightningFlash = 0;
+
+  public onStateChange: ((state: WeatherState, message: string) => void) | null = null;
+  public onLightning: ((intensity: number, thunderDelaySec: number) => void) | null = null;
+
+  private scene: THREE.Scene;
+  private from: WeatherParams = { ...STATE_PARAMS.clear };
+  private to: WeatherParams = { ...STATE_PARAMS.clear };
+  private blendT = 1;
+  private blendDuration = 20;
+  private holdTimer = 12 + Math.random() * 8; // first change comes quickly so the system is noticed
+  private windAngle = (Math.random() - 0.5) * 1.2; // mostly from the west (Beskid Śląski)
+
+  // Lightning: up to 3 flicker pulses per strike
+  private lightningTimer = 8;
+  private readonly pulseTime = [-99, -99, -99];
+  private readonly pulseAmp = [0, 0, 0];
+  private clockTime = 0;
+
+  // Scene refs found at runtime (supports dual-cascade sun directional lights)
+  private sunLights: THREE.DirectionalLight[] = [];
+  private hemiLight: THREE.HemisphereLight | null = null;
+  private ambientLight: THREE.AmbientLight | null = null;
+  private baseFogNear = 150;
+  private baseFogFar = 620;
+  private wetMaterials: WetMaterial[] = [];
+  private lastAppliedWetness = -1;
+  private water: WetMaterial | null = null;
+
+  // Rain
+  private rainMesh: THREE.Mesh;
+  private rainMat: THREE.ShaderMaterial;
+  private rainGeo: THREE.BufferGeometry;
+  private readonly rainOffset = new THREE.Vector3();
+  private readonly rainVel = new THREE.Vector3();
+
+  // Clouds
+  private cloudMesh: THREE.Mesh;
+  private cloudMat: THREE.ShaderMaterial;
+  private readonly cloudOffset = new THREE.Vector2();
+
+  // Scratch colours (no per-frame allocation)
+  private readonly cGrey = new THREE.Color();
+  private readonly cTmp = new THREE.Color();
+  private readonly cOvercast = new THREE.Color(0x9aa3ad);
+  private readonly cStorm = new THREE.Color(0x56606b);
+  private readonly cMist = new THREE.Color(0xc8cfd5);
+  private readonly cNightGrey = new THREE.Color(0x121821);
+  private readonly cFlash = new THREE.Color(0xc7d2fe);
+  private readonly cCloudDay = new THREE.Color(0xf4f6f9);
+  private readonly cCloudSunset = new THREE.Color(0xffb486);
+  private readonly cCloudNight = new THREE.Color(0x1a2130);
+  private readonly cCloudStorm = new THREE.Color(0x3a424c);
+  private readonly cRainDay = new THREE.Color(0xc4ccd6);
+  private readonly cRainNight = new THREE.Color(0x4a5563);
+  private readonly cWetAsphalt = new THREE.Color(0x5a5f66);
+  private readonly cWaterRain = new THREE.Color(0x2c4f5e);
+
+  constructor(scene: THREE.Scene, worldGroup: THREE.Object3D) {
+    this.scene = scene;
+
+    // ZarzeczeWorld adds its lights directly to the scene
+    for (const child of scene.children) {
+      if (child instanceof THREE.DirectionalLight) this.sunLights.push(child);
+      else if (child instanceof THREE.HemisphereLight && !this.hemiLight) this.hemiLight = child;
+      else if (child instanceof THREE.AmbientLight && !this.ambientLight) this.ambientLight = child;
+    }
+    if (scene.fog instanceof THREE.Fog) {
+      this.baseFogNear = scene.fog.near;
+      this.baseFogFar = scene.fog.far;
+    }
+
+    this.collectSurfaceMaterials(worldGroup);
+
+    // Rain streak quads: 4 verts per drop, all sharing the drop's seed position
+    this.rainGeo = new THREE.BufferGeometry();
+    const seeds = new Float32Array(MAX_DROPS * 4 * 3);
+    const corners = new Float32Array(MAX_DROPS * 4 * 2);
+    const rands = new Float32Array(MAX_DROPS * 4);
+    const index = new Uint16Array(MAX_DROPS * 6);
+    const cornerPattern = [-1, 0, 1, 0, -1, 1, 1, 1];
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const sx = Math.random();
+      const sy = Math.random();
+      const sz = Math.random();
+      const r = Math.random();
+      for (let v = 0; v < 4; v++) {
+        const k = i * 4 + v;
+        seeds[k * 3] = sx;
+        seeds[k * 3 + 1] = sy;
+        seeds[k * 3 + 2] = sz;
+        corners[k * 2] = cornerPattern[v * 2];
+        corners[k * 2 + 1] = cornerPattern[v * 2 + 1];
+        rands[k] = r;
+      }
+      const b = i * 4;
+      index.set([b, b + 1, b + 2, b + 2, b + 1, b + 3], i * 6);
+    }
+    this.rainGeo.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
+    this.rainGeo.setAttribute('aCorner', new THREE.BufferAttribute(corners, 2));
+    this.rainGeo.setAttribute('aRand', new THREE.BufferAttribute(rands, 1));
+    this.rainGeo.setIndex(new THREE.BufferAttribute(index, 1));
+    this.rainGeo.setDrawRange(0, 0);
+
+    this.rainMat = new THREE.ShaderMaterial({
+      vertexShader: RAIN_VERT,
+      fragmentShader: RAIN_FRAG,
+      uniforms: {
+        uBox: { value: RAIN_BOX.clone() },
+        uOffset: { value: new THREE.Vector3() },
+        uVel: { value: new THREE.Vector3(0, -9, 0) },
+        uLength: { value: 0.06 },
+        uWidth: { value: 0.011 },
+        uColor: { value: new THREE.Color() },
+        uOpacity: { value: 0.4 },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.rainMesh = new THREE.Mesh(this.rainGeo, this.rainMat);
+    this.rainMesh.frustumCulled = false;
+    this.rainMesh.renderOrder = 10; // after the lake water and other transparents
+    this.rainMesh.visible = false;
+    scene.add(this.rainMesh);
+
+    // Cloud dome: upper hemisphere seen from inside
+    this.cloudMat = new THREE.ShaderMaterial({
+      vertexShader: CLOUD_VERT,
+      fragmentShader: CLOUD_FRAG,
+      uniforms: {
+        uLit: { value: new THREE.Color() },
+        uDark: { value: new THREE.Color() },
+        uHorizon: { value: new THREE.Color() },
+        uCover: { value: this.cloudCover },
+        uDarkness: { value: 0 },
+        uOpacity: { value: 0.95 },
+        uFlash: { value: 0 },
+        uOffset: { value: this.cloudOffset },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.BackSide,
+      toneMapped: false,
+    });
+    this.cloudMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(CLOUD_DOME_RADIUS, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      this.cloudMat
+    );
+    this.cloudMesh.frustumCulled = false;
+    this.cloudMesh.renderOrder = -10; // first among transparents, before the lake
+    scene.add(this.cloudMesh);
+
+    this.wind.set(Math.cos(this.windAngle), Math.sin(this.windAngle)).multiplyScalar(this.windSpeed);
+  }
+
+  /** 1 when dry, ~0.75 on soaked asphalt. */
+  public get gripFactor(): number {
+    return 1 - 0.25 * this.wetness;
+  }
+
+  /** Test helper: jump to the next state in a fixed order with a short cross-fade. */
+  public cycleState(): WeatherState {
+    const next = STATE_ORDER[(STATE_ORDER.indexOf(this.state) + 1) % STATE_ORDER.length];
+    this.beginTransition(next, 0.8, 20);
+    // Manual switches also set the road wetness right away instead of soaking in / drying out
+    this.wetness = STATE_PARAMS[next].rain > 0.05 ? Math.max(this.wetness, STATE_PARAMS[next].rain) : 0;
+    return next;
+  }
+
+  public update(dt: number, elapsed: number, camera: THREE.Camera, timeOfDayHours: number): void {
+    this.clockTime = elapsed;
+    this.updateStateMachine(dt, timeOfDayHours);
+    this.updateParams(dt, elapsed);
+    this.updateLightning(dt);
+
+    // Same sun model as ZarzeczeWorld.update
+    const sunY = Math.sin(((timeOfDayHours - 6) / 24) * Math.PI * 2);
+    const dayFactor = THREE.MathUtils.clamp((sunY + 0.12) / 0.55, 0, 1);
+    const sunsetFactor = THREE.MathUtils.clamp(1 - Math.abs(sunY - 0.12) / 0.28, 0, 1);
+
+    // Valley mist thins out higher up the hillside
+    const fogEff = this.fogDensity * (1 - 0.45 * THREE.MathUtils.smoothstep(camera.position.y, 20, 60));
+
+    this.applySkyAndFog(dayFactor, fogEff);
+    this.applyLights();
+    this.applyClouds(dt, dayFactor, sunsetFactor, fogEff);
+    this.applyRain(dt, dayFactor);
+    this.applyWetSurfaces();
+  }
+
+  private updateStateMachine(dt: number, hour: number): void {
+    if (this.blendT < 1) {
+      this.blendT = Math.min(1, this.blendT + dt / this.blendDuration);
+    }
+    this.holdTimer -= dt;
+    if (this.holdTimer <= 0 && this.blendT >= 1) {
+      this.beginTransition(this.pickNext(hour), 10 + Math.random() * 6, 40 + Math.random() * 50);
+    }
+  }
+
+  private pickNext(hour: number): WeatherState {
+    const options = TRANSITIONS[this.state];
+    const morning = hour >= 4 && hour < 10;
+    const afternoon = hour >= 12 && hour < 20;
+    let total = 0;
+    const weights = options.map(([s, w]) => {
+      let weight = w;
+      if (s === 'fog') weight *= morning ? 3 : afternoon ? 0.3 : 1;
+      total += weight;
+      return weight;
+    });
+    let r = Math.random() * total;
+    for (let i = 0; i < options.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return options[i][0];
+    }
+    return options[options.length - 1][0];
+  }
+
+  private beginTransition(next: WeatherState, blendSec: number, holdSec: number): void {
+    this.from.cloudCover = this.cloudCover;
+    this.from.rain = this.rainIntensity;
+    this.from.fog = this.fogDensity;
+    this.from.windSpeed = this.windSpeed;
+    this.from.storm = this.stormLevel;
+    Object.assign(this.to, STATE_PARAMS[next]);
+    this.blendT = 0;
+    this.blendDuration = blendSec;
+    this.holdTimer = blendSec + holdSec;
+    this.state = next;
+    this.onStateChange?.(next, STATE_TOASTS[next]);
+  }
+
+  private updateParams(dt: number, elapsed: number): void {
+    const t = this.blendT;
+    const f = this.from;
+    const to = this.to;
+    // Clouds build before rain starts and linger after it stops
+    const rainRising = to.rain > f.rain;
+    const tCover = smooth(clamp01(rainRising ? t / 0.7 : (t - 0.3) / 0.7));
+    const tRain = smooth(clamp01(rainRising ? (t - 0.35) / 0.65 : t / 0.65));
+    const tAll = smooth(t);
+
+    this.cloudCover = f.cloudCover + (to.cloudCover - f.cloudCover) * tCover;
+    this.rainIntensity = f.rain + (to.rain - f.rain) * tRain;
+    this.stormLevel = f.storm + (to.storm - f.storm) * tRain;
+    this.fogDensity = f.fog + (to.fog - f.fog) * tAll;
+    this.windSpeed = f.windSpeed + (to.windSpeed - f.windSpeed) * tAll;
+
+    // Slowly veering wind with gusts
+    this.windAngle += Math.sin(elapsed * 0.031) * 0.012 * dt;
+    const gust = 1 + 0.22 * Math.sin(elapsed * 0.73) * Math.sin(elapsed * 0.29 + 1.3);
+    const speed = this.windSpeed * gust;
+    this.wind.set(Math.cos(this.windAngle) * speed, Math.sin(this.windAngle) * speed);
+
+    // Roads soak in ~25 s of heavy rain and dry over a couple of minutes
+    if (this.rainIntensity > 0.05) {
+      this.wetness = Math.min(1, this.wetness + dt * this.rainIntensity * 0.04);
+    } else {
+      const dryRate = (1 + (1 - this.cloudCover) * 1.5) / 160;
+      this.wetness = Math.max(0, this.wetness - dt * dryRate);
+    }
+  }
+
+  private updateLightning(dt: number): void {
+    const now = this.clockTime;
+    if (this.stormLevel > 0.55) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        const strength = 0.55 + Math.random() * 0.45;
+        // One main flash plus up to two weaker flickers
+        this.pulseTime[0] = now;
+        this.pulseAmp[0] = strength;
+        this.pulseTime[1] = now + 0.09 + Math.random() * 0.08;
+        this.pulseAmp[1] = Math.random() < 0.7 ? strength * 0.6 : 0;
+        this.pulseTime[2] = now + 0.28 + Math.random() * 0.15;
+        this.pulseAmp[2] = Math.random() < 0.35 ? strength * 0.4 : 0;
+        this.onLightning?.(strength, 0.7 + Math.random() * 3.3);
+        // At least ~6 s between strikes; more frequent the stronger the storm
+        this.lightningTimer = 6 + (1 - this.stormLevel) * 14 + Math.random() * 12;
+      }
+    } else {
+      this.lightningTimer = Math.max(this.lightningTimer, 4);
+    }
+
+    let flash = 0;
+    for (let i = 0; i < 3; i++) {
+      const age = now - this.pulseTime[i];
+      if (age >= 0 && age < 1.2) {
+        flash = Math.max(flash, this.pulseAmp[i] * Math.exp(-age * 11));
+      }
+    }
+    this.lightningFlash = flash;
+  }
+
+  private applySkyAndFog(dayFactor: number, fogEff: number): void {
+    // Weather grey for the current light level
+    const stormMix = clamp01(this.rainIntensity * 0.9 + this.stormLevel * 0.3);
+    this.cGrey.copy(this.cOvercast).lerp(this.cStorm, stormMix);
+    this.cGrey.lerp(this.cMist, clamp01(fogEff - this.rainIntensity * 0.5));
+    this.cTmp.copy(this.cNightGrey).lerp(this.cGrey, dayFactor);
+    this.cGrey.copy(this.cTmp);
+
+    const greyAmount = clamp01(
+      Math.max(
+        THREE.MathUtils.smoothstep(this.cloudCover, 0.25, 1) * 0.75,
+        fogEff * 0.9,
+        this.rainIntensity * 0.85
+      )
+    );
+
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.lerp(this.cGrey, greyAmount);
+      if (this.lightningFlash > 0) this.scene.background.lerp(this.cFlash, this.lightningFlash * 0.35);
+    }
+
+    const fog = this.scene.fog;
+    if (fog instanceof THREE.Fog) {
+      fog.color.lerp(this.cGrey, greyAmount);
+      if (this.lightningFlash > 0) fog.color.lerp(this.cFlash, this.lightningFlash * 0.2);
+
+      let near = this.baseFogNear * (1 - 0.3 * this.cloudCover);
+      let far = this.baseFogFar * (1 - 0.15 * this.cloudCover);
+      near += (28 - near) * this.rainIntensity;
+      far += (240 - far) * this.rainIntensity;
+      near += (3 - near) * fogEff;
+      far += (100 - far) * fogEff;
+      fog.near = near;
+      fog.far = far;
+    }
+  }
+
+  private applyLights(): void {
+    const overcast = THREE.MathUtils.smoothstep(this.cloudCover, 0.3, 1);
+    const sunMul = (1 - 0.82 * overcast) * (1 - 0.5 * this.fogDensity);
+
+    for (const sun of this.sunLights) {
+      sun.intensity *= sunMul;
+      sun.shadow.intensity = clamp01(0.15 + 0.85 * sunMul);
+    }
+    if (this.hemiLight) {
+      // Diffuse sky light partially replaces the sun under cloud
+      this.hemiLight.intensity *= 1 + 0.15 * overcast - 0.28 * this.rainIntensity;
+      this.hemiLight.intensity += this.lightningFlash * 2.2;
+    }
+    if (this.ambientLight) {
+      this.ambientLight.intensity *= 1 + 0.25 * overcast;
+      this.ambientLight.intensity += this.lightningFlash * 0.8;
+    }
+  }
+
+  private applyClouds(dt: number, dayFactor: number, sunsetFactor: number, fogEff: number): void {
+    // Drift with the wind (UV units per metre of wind travel)
+    this.cloudOffset.x += this.wind.x * dt * 0.0035;
+    this.cloudOffset.y += this.wind.y * dt * 0.0035;
+    if (Math.abs(this.cloudOffset.x) > 200) this.cloudOffset.x = 0;
+    if (Math.abs(this.cloudOffset.y) > 200) this.cloudOffset.y = 0;
+
+    const u = this.cloudMat.uniforms;
+    const lit = u.uLit.value as THREE.Color;
+    const dark = u.uDark.value as THREE.Color;
+    const stormy = clamp01(this.rainIntensity * 0.8 + this.stormLevel * 0.3);
+
+    lit.copy(this.cCloudDay).lerp(this.cCloudSunset, sunsetFactor * 0.55);
+    lit.lerp(this.cCloudStorm, stormy * 0.55);
+    lit.lerp(this.cCloudNight, 1 - dayFactor);
+    dark.copy(lit).multiplyScalar(0.62 - 0.22 * stormy);
+
+    (u.uHorizon.value as THREE.Color).copy(
+      this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : this.cGrey
+    );
+    u.uCover.value = this.cloudCover;
+    u.uDarkness.value = clamp01(this.cloudCover * 0.5 + this.rainIntensity * 0.6);
+    u.uOpacity.value = 0.95 * (1 - 0.7 * fogEff);
+    u.uFlash.value = this.lightningFlash;
+  }
+
+  private applyRain(dt: number, dayFactor: number): void {
+    const rain = this.rainIntensity;
+    const count = Math.floor(MAX_DROPS * clamp01(rain * 1.1));
+    this.rainMesh.visible = count > 0;
+    if (!this.rainMesh.visible) return;
+
+    const fall = 8 + 3 * rain;
+    this.rainVel.set(this.wind.x * 0.9, -fall, this.wind.y * 0.9);
+    this.rainOffset.addScaledVector(this.rainVel, dt);
+    this.rainOffset.x = ((this.rainOffset.x % RAIN_BOX.x) + RAIN_BOX.x) % RAIN_BOX.x;
+    this.rainOffset.y = ((this.rainOffset.y % RAIN_BOX.y) + RAIN_BOX.y) % RAIN_BOX.y;
+    this.rainOffset.z = ((this.rainOffset.z % RAIN_BOX.z) + RAIN_BOX.z) % RAIN_BOX.z;
+
+    this.rainGeo.setDrawRange(0, count * 6);
+    const u = this.rainMat.uniforms;
+    (u.uOffset.value as THREE.Vector3).copy(this.rainOffset);
+    (u.uVel.value as THREE.Vector3).copy(this.rainVel);
+    const color = u.uColor.value as THREE.Color;
+    color.copy(this.cRainNight).lerp(this.cRainDay, dayFactor);
+    if (this.lightningFlash > 0) color.lerp(this.cFlash, Math.min(1, this.lightningFlash));
+    u.uOpacity.value = 0.22 + 0.3 * rain;
+    u.uWidth.value = 0.008 + 0.006 * rain;
+  }
+
+  /** Finds asphalt (and the lake) once; does nothing if the road materials can't be identified. */
+  private collectSurfaceMaterials(root: THREE.Object3D): void {
+    const seen = new Set<THREE.Material>();
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!(m instanceof THREE.MeshStandardMaterial) || seen.has(m)) continue;
+        seen.add(m);
+
+        // RoadBuilder asphalt: procedural map + bump + roughness maps, non-metallic, opaque
+        const named = /asphalt|asfalt|road/i.test(m.name);
+        const looksAsphalt =
+          m.map !== null && m.bumpMap !== null && m.roughnessMap !== null && m.metalness < 0.2;
+        if (!m.transparent && (named || looksAsphalt)) {
+          this.wetMaterials.push({ mat: m, baseRoughness: m.roughness, baseColor: m.color.clone() });
+          continue;
+        }
+
+        // Jezioro Żywieckie: the large transparent water plane
+        if (!this.water && m.transparent && obj.geometry instanceof THREE.PlaneGeometry) {
+          const p = obj.geometry.parameters;
+          if (p.width > 300 && p.height > 300) {
+            this.water = { mat: m, baseRoughness: m.roughness, baseColor: m.color.clone() };
+          }
+        }
+      }
+    });
+  }
+
+  private applyWetSurfaces(): void {
+    const w = this.wetness;
+    if (Math.abs(w - this.lastAppliedWetness) > 0.002) {
+      this.lastAppliedWetness = w;
+      for (const wm of this.wetMaterials) {
+        wm.mat.roughness = wm.baseRoughness * (1 - 0.62 * w);
+        wm.mat.color.copy(wm.baseColor).lerp(this.cWetAsphalt, 0.55 * w);
+      }
+    }
+
+    if (this.water) {
+      // Rain-roughened, greyer lake under heavy cloud
+      const m = this.water.mat;
+      const k = clamp01(this.cloudCover * 0.35 + this.rainIntensity * 0.55);
+      m.color.copy(this.water.baseColor).lerp(this.cWaterRain, k);
+      m.roughness = this.water.baseRoughness + (0.6 - this.water.baseRoughness) * this.rainIntensity;
+    }
+  }
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vice-Village: Zarzecze 3D</title>
+    <!-- Render-blocking on purpose: nothing paints until the styles are in -->
+    <style>
+      html, body { background: #0d1620; }
+    </style>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game-root"></div>
+
+    <!-- Loading screen: shown until assets are loaded and the first frames are rendered -->
+    <div id="loading-screen">
+      <div class="loading-card">
+        <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
+        <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+        <div class="loading-meta">
+          <span id="loading-status">Uruchamianie…</span>
+          <span id="loading-pct">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen FX: vignette + windshield sun-strip tint -->
+    <div id="screen-fx"><div class="fx-tint"></div><div class="fx-vignette"></div></div>
+
+    <!-- GTA-style HUD -->
+    <div id="hud" class="hidden">
+      <!-- Above the minimap: street name & clock -->
+      <div class="hud-top-left">
+        <div class="location-pill">
+          <span class="loc-dot"></span>
+          <span id="hud-street">ul. Beskidzka</span>
+        </div>
+        <span id="hud-time" class="sub-info">12:30</span>
+      </div>
+
+      <!-- Top Center: 90s Japanese single-DIN head unit tuned to Radio Bielsko -->
+      <div id="radio-banner" class="head-unit">
+        <button id="radio-power" class="hu-power-btn" type="button" data-action="power" title="Radio: włącz / wyłącz (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9" /><path d="M6.3 7.2a8 8 0 1 0 11.4 0" /></svg>
+          <span>PWR</span>
+        </button>
+        <div class="hu-main">
+          <div class="hu-display">
+            <div class="hu-row">
+              <span id="radio-station" class="hu-station">RADIO BIELSKO</span>
+              <span class="hu-tuning">
+                <span><span id="radio-band">FM1</span> <i class="hu-st">ST</i></span>
+                <span><span id="radio-freq">106.7</span><small id="radio-unit">MHz</small></span>
+              </span>
+              <span class="hu-eq"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>
+            </div>
+            <div class="hu-text"><span id="radio-track">RADIO OFF</span></div>
+          </div>
+          <div class="hu-buttons">
+            <span data-preset="1" class="hu-lit">1</span><span data-preset="2">2</span><span data-preset="3">3</span><span data-preset="4">4</span><span data-preset="5">5</span><span data-preset="6">6</span>
+            
+          </div>
+        </div>
+        <div class="hu-side">
+          <span class="hu-model">ZX-R34</span>
+          <span class="hu-power">50W×4</span>
+        </div>
+      </div>
+
+      <!-- Top Right: Controls mini hint -->
+      <div class="hud-top-right">
+        <button id="help-btn" class="help-btn" type="button" title="Sterowanie">⌨ Klawisze</button>
+        <div id="hud-drift" class="drift-badge hidden">DRIFT!</div>
+      </div>
+
+      <!-- Bottom Left: street-map minimap -->
+      <div class="radar-wrap">
+        <canvas id="radar-canvas" width="210" height="210"></canvas>
+        <div class="radar-compass"><div id="radar-compass" class="radar-needle"></div></div>
+      </div>
+
+      <!-- Bottom Right: Speedometer -->
+      <div class="hud-bottom-right gauge-mode">
+        <div class="vehicle-name">
+          <span id="hud-vehicle-name">NISSAN SKYLINE R34</span>
+          <span id="hud-plate" class="plate" hidden></span>
+        </div>
+        <canvas id="hud-gauge" class="skyline-gauge" width="208" height="208"></canvas>
+        <div class="speed-row">
+          <span id="hud-speed">0</span>
+          <span class="speed-unit">KM/H</span>
+          <span id="hud-gear" class="gear-pill">N</span>
+        </div>
+      </div>
+
+      <!-- Keyboard shortcuts modal -->
+      <div id="help-modal" class="help-modal hidden">
+        <div class="help-card">
+          <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
+          <h3>STEROWANIE</h3>
+          <div id="help-grid" class="controls-grid">
+            <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lub strzałki</div>
+            <div>Jazda, chód, pływanie i skręt</div>
+            <div><kbd>F</kbd></div>
+            <div>Wsiądź / wysiądź (auto, rower, łódź)</div>
+            <div><kbd>↓</kbd> / <kbd>↑</kbd> na rowerze</div>
+            <div>Wheelie / stoppie</div>
+            <div><kbd>Shift</kbd></div>
+            <div>Bieg / Sprint na rowerze</div>
+            <div><kbd>W</kbd> + <kbd>S</kbd> w aucie</div>
+            <div>Palenie gumy</div>
+            <div><kbd>SPACJA</kbd></div>
+            <div>Hamulec ręczny / Drift</div>
+            <div><kbd>R</kbd> / <kbd>1</kbd>–<kbd>6</kbd></div>
+            <div>Radio / Stacje</div>
+            <div><kbd>C</kbd></div>
+            <div>Zmiana kamery</div>
+            <div><kbd>T</kbd> / <kbd>L</kbd></div>
+            <div>Pora dnia / Światła</div>
+            <div><kbd>P</kbd></div>
+            <div>Pogoda</div>
+            <div><kbd>H</kbd></div>
+            <div>Dzwonek rowerowy</div>
+            <div><kbd>Backspace</kbd></div>
+            <div>Powrót (auto na drogę, łódź do przystani)</div>
+          </div>
+          <button id="help-close" type="button">ZAMKNIJ (ESC)</button>
+        </div>
+      </div>
+
+      <!-- Interaction hint (F: wsiądź ...) -->
+      <div id="hud-prompt" class="hud-prompt hidden"></div>
+
+      <!-- Toast notification -->
+      <div id="hud-toast" class="hud-toast hidden"></div>
+
+      <!-- Arrival title card, shown once when the train passes -->
+      <div id="hud-welcome" class="hud-welcome hidden">
+        <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
+        <div class="hw-place">Zarzecze</div>
+      </div>
+    </div>
+
+    <!-- Cinematic letterbox bars for the opening level-crossing sequence -->
+    <div id="cinema-bars" class="cinema-bars" aria-hidden="true">
+      <div class="cinema-bar top"></div>
+      <div class="cinema-bar bottom"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

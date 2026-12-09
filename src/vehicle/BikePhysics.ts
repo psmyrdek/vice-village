@@ -1,0 +1,606 @@
+import * as THREE from 'three';
+import {
+  BRIDGE_BARRIERS,
+  ColliderBox,
+  HALNY_PIER,
+  ROADS,
+  ROAD_SURFACE_LIFT,
+  clampToPlayableArea,
+  getBridgeDeckHeight,
+  getBridgeDeckNormal,
+  getPierDeckHeight,
+  getRaisedSurfaceLift,
+  getStreamedRoadSegments,
+  getTerrainHeight,
+  getTerrainNormal,
+  getWaterFloorY,
+  isPointInLake,
+  isPointInPlaza,
+  pointToSegmentDistance,
+} from '../world/mapData';
+import { CarInput, CarState, SpeedBump } from './CarPhysics';
+
+export type BikeType = 'road' | 'mtb';
+
+export interface BikeInput extends CarInput {
+  sprint?: boolean;
+  /** Rider weight shift: +1 leans back (wheelie), -1 leans over the bars (stoppie). */
+  pitch?: number;
+}
+
+interface BikeTuning {
+  cruiseMaxSpeed: number;
+  sprintMaxSpeed: number;
+  maxReverseSpeed: number;
+  pedalAccel: number;
+  sprintAccel: number;
+  brakeDecel: number;
+  baseDragCoast: number;
+  baseDragPedal: number;
+  offRoadDrag: number;
+  offRoadGrip: number;
+  maxSteerAngle: number;
+  yawRateScale: number;
+  maxLean: number;
+  springK: number;
+  damping: number;
+  bounceMin: number;
+  bounceMax: number;
+  rumbleAmpScale: number;
+  rumbleMax: number;
+  bumpHopScale: number;
+  gears: number;
+}
+
+const BIKE_TUNING: Record<BikeType, BikeTuning> = {
+  // Aero road bike: fast & sleek on asphalt, firmer ride & slower off-road
+  road: {
+    cruiseMaxSpeed: 8.35, // ~30 km/h on flat
+    sprintMaxSpeed: 9.45, // ~34 km/h sprint on flat
+    maxReverseSpeed: 2.4,
+    pedalAccel: 7.4,
+    sprintAccel: 10.4,
+    brakeDecel: 19.5,
+    baseDragCoast: 0.72,
+    baseDragPedal: 0.16,
+    offRoadDrag: 0.92,
+    offRoadGrip: 0.66,
+    maxSteerAngle: 0.52,
+    yawRateScale: 2.95,
+    maxLean: 0.48,
+    springK: 185,
+    damping: 17,
+    bounceMin: -0.04,
+    bounceMax: 0.22,
+    rumbleAmpScale: 0.0042,
+    rumbleMax: 0.04,
+    bumpHopScale: 0.75,
+    gears: 11,
+  },
+  // Full-suspension enduro MTB: plush long-travel suspension, shreds grass/dirt & bumps
+  mtb: {
+    cruiseMaxSpeed: 5.7, // ~20.5 km/h on flat
+    sprintMaxSpeed: 6.95, // ~25 km/h sprint on flat
+    maxReverseSpeed: 2.8,
+    pedalAccel: 6.8,
+    sprintAccel: 9.4,
+    brakeDecel: 20.5,
+    baseDragCoast: 1.02,
+    baseDragPedal: 0.22,
+    offRoadDrag: 0.08,
+    offRoadGrip: 0.96,
+    maxSteerAngle: 0.6,
+    yawRateScale: 3.25,
+    maxLean: 0.44,
+    springK: 76,
+    damping: 8.5,
+    bounceMin: -0.14,
+    bounceMax: 0.44,
+    rumbleAmpScale: 0.0022,
+    rumbleMax: 0.024,
+    bumpHopScale: 1.25,
+    gears: 12,
+  },
+};
+
+/**
+ * Dual-profile Bicycle physics (Road Bike & Full-Suspension MTB) producing the same
+ * `CarState` interface as `CarPhysics` so HUD, radar, and chase camera work seamlessly.
+ */
+export class BikePhysics {
+  public readonly state: CarState = {
+    position: new THREE.Vector3(-15, 0, -10),
+    heading: 0,
+    vx: 0,
+    vz: 0,
+    forwardSpeed: 0,
+    lateralSpeed: 0,
+    speedKmh: 0,
+    steerAngle: 0,
+    isDrifting: false,
+    isBraking: false,
+    isReversing: false,
+    gear: 'N',
+    lateralG: 0,
+    accelG: 0,
+    inWater: false,
+    isOnRoad: true,
+    suspensionBounce: 0,
+    groundNormal: new THREE.Vector3(0, 1, 0),
+  };
+
+  public bikeType: BikeType = 'road';
+
+  /** Target bicycle lean angle in radians (positive = leaning left into a left turn). */
+  public leanAngle = 0;
+
+  /** Front fork suspension compression (0 = extended, 1 = bottomed out). */
+  public frontCompression = 0;
+
+  /** Rear shock suspension compression (0 = extended, 1 = bottomed out). */
+  public rearCompression = 0;
+
+  /** True when rider is actively sprinting (Shift + throttle). */
+  public isSprinting = false;
+
+  /** Bike pitch in radians: positive = front wheel in the air (wheelie), negative = rear wheel up (stoppie). */
+  public pitchAngle = 0;
+  private pitchVel = 0;
+
+  /** Weather grip multiplier (1 dry, ~0.75 wet). */
+  public surfaceGrip = 1;
+
+  private prevForwardSpeed = 0;
+  private collisionCooldown = 0;
+  private surfaceOffset = 0;
+  private readonly targetNormal = new THREE.Vector3(0, 1, 0);
+  private bounceOffset = 0;
+  private bounceVelocity = 0;
+  private bumpCooldown = 0;
+  private rumblePhase = 0;
+
+  private readonly bikeRadius = 0.65;
+
+  public setBikeType(type: BikeType): void {
+    this.bikeType = type;
+  }
+
+  private isOnPier(x: number, z: number): boolean {
+    return (
+      x >= HALNY_PIER.xStart &&
+      x <= HALNY_PIER.xEnd &&
+      Math.abs(z - HALNY_PIER.z) < HALNY_PIER.halfWidth
+    );
+  }
+
+  private checkOnRoad(x: number, z: number): boolean {
+    // Kostka pavements are a hard paved surface too (rolling drag, grip)
+    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || getRaisedSurfaceLift(x, z) > 0) {
+      return true;
+    }
+    for (const r of ROADS) {
+      const dist = pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2);
+      if (dist <= r.width * 0.5 + 0.65) {
+        return true;
+      }
+    }
+    for (const segs of getStreamedRoadSegments()) {
+      for (const r of segs) {
+        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5 + 0.65) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private surfaceTargetY(x: number, z: number, onPier: boolean, onRoad: boolean): number {
+    if (onPier) return getPierDeckHeight(x);
+    const bridgeY = getBridgeDeckHeight(x, z);
+    if (bridgeY !== null) return bridgeY;
+    const lift = Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+    return Math.max(getWaterFloorY(x, z, 0.45), getTerrainHeight(x, z) + lift);
+  }
+
+  private computeSurfaceNormal(
+    x: number,
+    z: number,
+    onPier: boolean,
+    floating: boolean,
+    out: THREE.Vector3
+  ): void {
+    if (floating) {
+      out.set(0, 1, 0);
+    } else if (onPier) {
+      const slopeX = (getPierDeckHeight(x + 1) - getPierDeckHeight(x - 1)) / 2;
+      out.set(-slopeX, 1, 0).normalize();
+    } else {
+      const bn = getBridgeDeckNormal(x, z);
+      if (bn !== null) {
+        out.set(bn.nx, bn.ny, bn.nz);
+      } else {
+        const n = getTerrainNormal(x, z);
+        out.set(n.nx, n.ny, n.nz);
+      }
+    }
+  }
+
+  public reset(x = -15, z = -10, heading = 0): void {
+    const onPier = this.isOnPier(x, z);
+    const onRoad = this.checkOnRoad(x, z);
+    this.surfaceOffset = this.surfaceTargetY(x, z, onPier, onRoad) - getTerrainHeight(x, z);
+    const groundY = getTerrainHeight(x, z) + this.surfaceOffset;
+    this.computeSurfaceNormal(x, z, onPier, false, this.state.groundNormal);
+
+    this.bounceOffset = 0;
+    this.bounceVelocity = 0;
+    this.bumpCooldown = 0;
+    this.rumblePhase = 0;
+    this.leanAngle = 0;
+    this.pitchAngle = 0;
+    this.pitchVel = 0;
+    this.frontCompression = 0;
+    this.rearCompression = 0;
+    this.isSprinting = false;
+    this.prevForwardSpeed = 0;
+
+    this.state.position.set(x, groundY, z);
+    this.state.heading = heading;
+    this.state.vx = 0;
+    this.state.vz = 0;
+    this.state.forwardSpeed = 0;
+    this.state.lateralSpeed = 0;
+    this.state.speedKmh = 0;
+    this.state.steerAngle = 0;
+    this.state.isDrifting = false;
+    this.state.isBraking = false;
+    this.state.isReversing = false;
+    this.state.inWater = false;
+    this.state.isOnRoad = onRoad;
+    this.state.suspensionBounce = 0;
+    this.state.gear = 'N';
+  }
+
+  /**
+   * Advances bicycle physics by `dt` seconds.
+   * Returns collision impact intensity (0..1) if a hit occurred.
+   */
+  public update(
+    dt: number,
+    input: BikeInput,
+    colliders: ColliderBox[],
+    speedBumps?: SpeedBump[]
+  ): number {
+    const s = this.state;
+    const t = BIKE_TUNING[this.bikeType];
+    this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
+    this.bumpCooldown = Math.max(0, this.bumpCooldown - dt);
+
+    const onRoadNow = this.checkOnRoad(s.position.x, s.position.z);
+    s.isOnRoad = onRoadNow;
+
+    // Local forward (-Z when heading=0) and right (+X when heading=0)
+    const fwdX = -Math.sin(s.heading);
+    const fwdZ = -Math.cos(s.heading);
+    const rightX = Math.cos(s.heading);
+    const rightZ = -Math.sin(s.heading);
+
+    let vFwd = s.vx * fwdX + s.vz * fwdZ;
+    let vLat = s.vx * rightX + s.vz * rightZ;
+
+    const isSprinting = Boolean(input.sprint) && input.throttle > 0;
+    this.isSprinting = isSprinting;
+    const maxSpeed = isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed;
+    const accel = isSprinting ? t.sprintAccel : t.pedalAccel;
+
+    let braking = false;
+    if (input.throttle > 0) {
+      if (vFwd < -0.3) {
+        vFwd += t.brakeDecel * dt;
+        braking = true;
+      } else if (vFwd < maxSpeed) {
+        const speedRatio = Math.max(0, vFwd / maxSpeed);
+        const torqueCurve = Math.max(0.24, 1.12 - speedRatio * 0.85);
+        vFwd = Math.min(maxSpeed, vFwd + input.throttle * accel * torqueCurve * dt);
+      }
+    }
+
+    if (input.brake > 0) {
+      if (vFwd > 0.45) {
+        vFwd -= t.brakeDecel * input.brake * dt;
+        braking = true;
+      } else {
+        vFwd -= input.brake * 5.2 * dt;
+      }
+    }
+
+    // Rear-wheel skid brake (Space)
+    if (input.handbrake) {
+      braking = true;
+      vFwd *= Math.max(0, 1 - 2.4 * dt);
+    }
+
+    // Wheelie / stoppie (rider weight shift). Leaning back with some speed lifts the front
+    // wheel, and pedalling holds it up; leaning forward brakes hard on the front wheel and
+    // lifts the rear. Either wheel drops back under gravity once the rider lets go or the
+    // bike runs out of speed.
+    const pitchIn = s.inWater ? 0 : (input.pitch ?? 0);
+    let pitchTarget = 0;
+    if (pitchIn > 0 && vFwd > 1.2) {
+      pitchTarget = (this.bikeType === 'mtb' ? 0.98 : 0.86) * Math.min(1, 0.55 + vFwd / 9);
+    } else if (pitchIn < 0 && vFwd > 2.2) {
+      pitchTarget = -0.5 * Math.min(1, vFwd / 6);
+      vFwd -= t.brakeDecel * 0.55 * dt;
+      braking = true;
+    }
+    const lifting = Math.abs(pitchTarget) > Math.abs(this.pitchAngle);
+    const pitchK = lifting ? (input.throttle > 0 || pitchTarget < 0 ? 46 : 30) : 26;
+    const pitchC = lifting ? 10 : 5.5;
+    this.pitchVel += ((pitchTarget - this.pitchAngle) * pitchK - this.pitchVel * pitchC) * dt;
+    const prevPitch = this.pitchAngle;
+    this.pitchAngle += this.pitchVel * dt;
+    if (pitchTarget === 0 && prevPitch !== 0 && Math.sign(this.pitchAngle) !== Math.sign(prevPitch)) {
+      // The lifted wheel slaps back down: stop the rotation and let the suspension take the hit
+      this.bounceVelocity -= Math.min(1.6, Math.abs(this.pitchVel) * 0.5);
+      this.pitchAngle = 0;
+      this.pitchVel = 0;
+    }
+    const frontAir = THREE.MathUtils.clamp(this.pitchAngle / 0.25, 0, 1);
+
+    // Coasting & rolling resistance (road bike flies on tarmac, MTB shreds grass & dirt)
+    const baseDrag = input.throttle === 0 && input.brake === 0 ? t.baseDragCoast : t.baseDragPedal;
+    const offRoadDrag = onRoadNow ? 0 : t.offRoadDrag;
+    vFwd *= Math.max(0, 1 - (baseDrag + offRoadDrag) * dt);
+
+    // Smoothly ease back down to cruise speed if releasing Shift while above cruiseMaxSpeed
+    if (!isSprinting && vFwd > t.cruiseMaxSpeed) {
+      vFwd = THREE.MathUtils.lerp(vFwd, t.cruiseMaxSpeed, Math.min(1, dt * 2.0));
+    }
+
+    if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0) {
+      vFwd = 0;
+    }
+
+    vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.sprintMaxSpeed);
+
+    // Nimble tight steering (responsive even at low weaving speeds)
+    const speedFactor = THREE.MathUtils.clamp(Math.abs(vFwd) / 2.6, 0, 1);
+    const highSpeedDamp = 1 - THREE.MathUtils.clamp((Math.abs(vFwd) - 7.5) / 16, 0, 0.36);
+    const targetSteerAngle = input.steer * t.maxSteerAngle;
+    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, targetSteerAngle, Math.min(1, dt * 14));
+
+    const reverseSign = vFwd >= -0.05 ? 1 : -1;
+    const skidTurnBoost = input.handbrake ? 1.35 : 1.0;
+    const yawRate =
+      input.steer * t.yawRateScale * speedFactor * highSpeedDamp * skidTurnBoost * reverseSign *
+      (1 - 0.65 * frontAir); // front wheel in the air: only body english steers
+    s.heading += yawRate * dt;
+
+    // Recompute basis after yaw
+    const nFwdX = -Math.sin(s.heading);
+    const nFwdZ = -Math.cos(s.heading);
+    const nRightX = Math.cos(s.heading);
+    const nRightZ = -Math.sin(s.heading);
+
+    // High lateral grip normally; rear-wheel skid with Space
+    const baseLateralGrip = input.handbrake ? 2.1 : 12.8;
+    const surfaceGripFactor = onRoadNow ? 1.0 : t.offRoadGrip;
+    const lateralGrip = baseLateralGrip * surfaceGripFactor * this.surfaceGrip;
+    vLat *= Math.max(0, 1 - lateralGrip * dt);
+
+    if (input.handbrake && Math.abs(vFwd) > 3.5 && Math.abs(input.steer) > 0.1) {
+      vLat -= input.steer * Math.abs(vFwd) * 0.14 * dt * 8;
+    }
+
+    s.vx = nFwdX * vFwd + nRightX * vLat;
+    s.vz = nFwdZ * vFwd + nRightZ * vLat;
+
+    // Integrate position
+    s.position.x += s.vx * dt;
+    s.position.z += s.vz * dt;
+
+    // World bounds clamp (basin rectangle + the road corridor up to Przełęcz Przegibek)
+    clampToPlayableArea(s.position.x, s.position.z, s.position);
+
+    // Water check (Jezioro Żywieckie, except on the Halny pier!)
+    const onPier = this.isOnPier(s.position.x, s.position.z);
+    if (isPointInLake(s.position.x, s.position.z) && !onPier) {
+      s.inWater = true;
+      s.vx *= Math.max(0, 1 - 6.5 * dt);
+      s.vz *= Math.max(0, 1 - 6.5 * dt);
+    } else {
+      s.inWater = false;
+    }
+
+    // Small-radius collisions (0.65m) so the bike weaves cleanly through alleys & onto the pier
+    let impactStrength = 0;
+    for (const box of colliders) {
+      const closestX = THREE.MathUtils.clamp(s.position.x, box.minX, box.maxX);
+      const closestZ = THREE.MathUtils.clamp(s.position.z, box.minZ, box.maxZ);
+      const dx = s.position.x - closestX;
+      const dz = s.position.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < this.bikeRadius * this.bikeRadius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = this.bikeRadius - dist;
+
+        s.position.x += nx * overlap;
+        s.position.z += nz * overlap;
+
+        const vn = s.vx * nx + s.vz * nz;
+        if (vn < 0) {
+          const hitSpeed = -vn;
+          s.vx -= 1.25 * vn * nx;
+          s.vz -= 1.25 * vn * nz;
+          s.vx *= 0.65;
+          s.vz *= 0.65;
+
+          if (hitSpeed > 3.5 && this.collisionCooldown <= 0) {
+            impactStrength = Math.min(1, (hitSpeed - 2.5) / 11);
+            this.collisionCooldown = 0.28;
+          }
+        }
+      }
+    }
+
+    // Oriented bridge guardrail / truss barrier collisions
+    for (const bar of BRIDGE_BARRIERS) {
+      if (
+        s.position.x < bar.minX ||
+        s.position.x > bar.maxX ||
+        s.position.z < bar.minZ ||
+        s.position.z > bar.maxZ
+      ) {
+        continue;
+      }
+      const bdx = bar.bx - bar.ax;
+      const bdz = bar.bz - bar.az;
+      const lenSq = bdx * bdx + bdz * bdz;
+      const t = lenSq > 1e-6
+        ? THREE.MathUtils.clamp(((s.position.x - bar.ax) * bdx + (s.position.z - bar.az) * bdz) / lenSq, 0, 1)
+        : 0;
+      const cx = bar.ax + t * bdx;
+      const cz = bar.az + t * bdz;
+      const dx = s.position.x - cx;
+      const dz = s.position.z - cz;
+      const minDist = this.bikeRadius + bar.halfThick;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < minDist * minDist) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = minDist - dist;
+        s.position.x += nx * overlap;
+        s.position.z += nz * overlap;
+
+        const vn = s.vx * nx + s.vz * nz;
+        if (vn < 0) {
+          const hitSpeed = -vn;
+          s.vx -= 1.2 * vn * nx;
+          s.vz -= 1.2 * vn * nz;
+          s.vx *= 0.8;
+          s.vz *= 0.8;
+
+          if (hitSpeed > 3.2 && this.collisionCooldown <= 0) {
+            impactStrength = Math.min(1, (hitSpeed - 2.2) / 11);
+            this.collisionCooldown = 0.28;
+          }
+        }
+      }
+    }
+
+    s.isOnRoad = this.checkOnRoad(s.position.x, s.position.z);
+    const totalSpeed = Math.hypot(s.vx, s.vz);
+
+    // Speed bump hop
+    if (speedBumps && speedBumps.length > 0 && this.bumpCooldown <= 0 && totalSpeed > 2.5) {
+      for (const bump of speedBumps) {
+        const dist = Math.hypot(s.position.x - bump.x, s.position.z - bump.z);
+        if (dist < bump.radius + 0.5) {
+          const hopVelocity = Math.min(3.6, (0.8 + (totalSpeed - 2.5) * 0.22) * t.bumpHopScale);
+          this.bounceVelocity += hopVelocity;
+          this.bumpCooldown = 0.38;
+          break;
+        }
+      }
+    }
+
+    // Damped suspension spring
+    const springAccel = -t.springK * this.bounceOffset - t.damping * this.bounceVelocity;
+    this.bounceVelocity += springAccel * dt;
+    this.bounceOffset = THREE.MathUtils.clamp(
+      this.bounceOffset + this.bounceVelocity * dt,
+      t.bounceMin,
+      t.bounceMax
+    );
+
+    // Subtle trail vibration off-road
+    let offRoadRumble = 0;
+    if (!s.isOnRoad && !s.inWater && totalSpeed > 0.6) {
+      this.rumblePhase += totalSpeed * dt * 3.4;
+      const rumbleAmp = Math.min(t.rumbleMax, totalSpeed * t.rumbleAmpScale);
+      offRoadRumble = Math.sin(this.rumblePhase) * rumbleAmp;
+    }
+
+    s.suspensionBounce = this.bounceOffset + offRoadRumble;
+
+    // Ground / bridge following (follow bridge deck directly instead of riverbed below)
+    const bridgeY = getBridgeDeckHeight(s.position.x, s.position.z);
+    if (bridgeY !== null) {
+      s.isOnRoad = true;
+    }
+    const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(s.position.x, s.position.z);
+    const targetY = this.surfaceTargetY(s.position.x, s.position.z, onPier, s.isOnRoad);
+    this.surfaceOffset = THREE.MathUtils.lerp(
+      this.surfaceOffset,
+      targetY - baseY,
+      Math.min(1, dt * 16)
+    );
+    s.position.y = baseY + this.surfaceOffset + s.suspensionBounce;
+
+    // Surface slope normal
+    this.computeSurfaceNormal(
+      s.position.x,
+      s.position.z,
+      onPier,
+      !onPier && bridgeY === null && baseY < getWaterFloorY(s.position.x, s.position.z, 0.45),
+      this.targetNormal
+    );
+    s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * 10)).normalize();
+
+    // Telemetry
+    s.forwardSpeed = s.vx * nFwdX + s.vz * nFwdZ;
+    s.lateralSpeed = s.vx * nRightX + s.vz * nRightZ;
+    s.speedKmh = Math.round(totalSpeed * 3.6);
+    s.isBraking = braking;
+    s.isReversing = s.forwardSpeed < -0.35;
+    s.isDrifting =
+      input.handbrake && Math.abs(s.lateralSpeed) > 1.35 && totalSpeed > 3.6 && !s.inWater;
+
+    s.accelG = (s.forwardSpeed - this.prevForwardSpeed) / Math.max(0.016, dt);
+    s.lateralG = s.lateralSpeed * 0.55 + yawRate * totalSpeed * 0.18;
+    this.prevForwardSpeed = s.forwardSpeed;
+
+    // Live suspension compression for animated MTB fork & rear shock (0..1)
+    const staticSag = this.bikeType === 'mtb' ? 0.2 : 0.0;
+    const bumpComp = THREE.MathUtils.clamp(-this.bounceOffset * 4.5 + Math.abs(offRoadRumble) * 9, 0, 0.75);
+    const brakeDiveComp = braking && s.forwardSpeed > 1.2 ? 0.36 : 0;
+    const accelSquatComp = input.throttle > 0 && s.accelG > 1.5 ? Math.min(0.24, s.accelG * 0.025) : 0;
+    const targetFrontComp = THREE.MathUtils.clamp(staticSag + bumpComp + brakeDiveComp, 0, 1);
+    const targetRearComp = THREE.MathUtils.clamp(staticSag + bumpComp * 0.9 + accelSquatComp, 0, 1);
+    this.frontCompression = THREE.MathUtils.lerp(
+      this.frontCompression,
+      targetFrontComp,
+      Math.min(1, dt * 14)
+    );
+    this.rearCompression = THREE.MathUtils.lerp(
+      this.rearCompression,
+      targetRearComp,
+      Math.min(1, dt * 12)
+    );
+
+    // Realistic bicycle lean INTO corners (positive = leaning left when yawRate > 0)
+    const leanFactor = THREE.MathUtils.clamp(totalSpeed / 9.0, 0, 1);
+    const targetLean = THREE.MathUtils.clamp(yawRate * leanFactor * 0.19, -t.maxLean, t.maxLean);
+    this.leanAngle = THREE.MathUtils.lerp(this.leanAngle, targetLean, Math.min(1, dt * 9));
+
+    // Gear indicator (11-speed road / 12-speed MTB + Sprint)
+    if (s.speedKmh < 2) {
+      s.gear = 'N';
+    } else if (s.isReversing) {
+      s.gear = 'R';
+    } else if (isSprinting && s.speedKmh >= Math.round(t.cruiseMaxSpeed * 3.4)) {
+      s.gear = 'S';
+    } else {
+      const topKmh = t.cruiseMaxSpeed * 3.6;
+      const g = Math.min(t.gears, Math.max(1, Math.ceil((s.speedKmh / topKmh) * t.gears)));
+      s.gear = String(g);
+    }
+
+    return impactStrength;
+  }
+}

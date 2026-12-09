@@ -1,0 +1,1206 @@
+import * as THREE from 'three';
+
+/**
+ * Resolution-independent surface detail.
+ *
+ * Every pattern here (roof tiles, pavers, windows, furrows, road markings, cracks…) is a
+ * function evaluated per pixel in metres, not a bitmap: there is no texel grid to magnify, so
+ * nothing blurs up close, nothing repeats, and nothing stretches when a wall is longer than the
+ * image painted for it. Edges are antialiased against the pixel footprint (`pFoot`), and detail
+ * smaller than a pixel fades to its mean colour (`pFade`) instead of shimmering.
+ *
+ * `proceduralize` splices a surface body into a MeshStandardMaterial, so lighting, shadows, fog
+ * and the weather system's wet-road tweaks keep working unchanged.
+ */
+
+/** sRGB hex -> linear GLSL vec3 literal. */
+function C(hex: string): string {
+  const c = new THREE.Color(hex);
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+}
+
+const VERTEX_PARS = /* glsl */ `
+varying vec3 vProcW;   // world position
+varying vec3 vProcR;   // world-oriented position relative to the object / instance origin
+varying vec3 vProcL;   // object-space position in metres (unit geometry * scale)
+varying vec3 vProcN;   // object-space normal
+varying vec3 vProcWN;  // world-space normal
+varying vec4 vProcI;   // xyz = object size in metres, w = per-object random
+varying vec2 vProcUv;
+uniform vec3 uProcDims;
+`;
+
+const VERTEX_NORMAL = /* glsl */ `
+vProcWN = inverseTransformDirection(transformedNormal, viewMatrix);
+`;
+
+const VERTEX_MAIN = /* glsl */ `
+{
+  mat4 pm = modelMatrix;
+  #ifdef USE_INSTANCING
+    pm = modelMatrix * instanceMatrix;
+  #endif
+  vec3 pScale = vec3(length(pm[0].xyz), length(pm[1].xyz), length(pm[2].xyz));
+  vec3 pOrigin = pm[3].xyz;
+  vProcW = (pm * vec4(transformed, 1.0)).xyz;
+  vProcR = vProcW - pOrigin;
+  vProcL = position * pScale;
+  vProcN = normal;
+  vProcI = vec4(pScale * uProcDims, fract(sin(dot(pOrigin.xz, vec2(12.9898, 78.233))) * 43758.5453));
+  vProcUv = uv;
+}
+`;
+
+const FRAGMENT_PARS = /* glsl */ `
+varying vec3 vProcW;
+varying vec3 vProcR;
+varying vec3 vProcL;
+varying vec3 vProcN;
+varying vec3 vProcWN;
+varying vec4 vProcI;
+varying vec2 vProcUv;
+
+float pHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec2 pHash2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float pNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x),
+    mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float pFbm(vec2 p) {
+  float a = 0.5;
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) {
+    s += a * pNoise(p);
+    p = p * 2.03 + vec2(17.1, 9.7);
+    a *= 0.5;
+  }
+  return s / 0.9375;
+}
+/** x = distance to nearest cell point, y = distance to the cell border, z = cell random. */
+vec3 pVoronoi(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  float id = 0.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 r = g + pHash2(i + g) - f;
+      float d = dot(r, r);
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        id = pHash(i + g + 7.7);
+      } else if (d < d2) {
+        d2 = d;
+      }
+    }
+  }
+  d1 = sqrt(d1);
+  d2 = sqrt(d2);
+  return vec3(d1, 0.5 * (d2 - d1), id);
+}
+/** Size of one pixel in the units of p (metres). */
+float pFoot(vec2 p) {
+  vec2 w = fwidth(p);
+  return max(max(w.x, w.y), 1e-5);
+}
+/**
+ * 1 while a repeating feature of the given size is resolved on screen, 0 before it reaches two
+ * pixels per repeat: past that it could only alias into moire, so it settles to its mean.
+ */
+float pFade(float foot, float size) {
+  return 1.0 - smoothstep(0.16 * size, 0.5 * size, foot);
+}
+float pBox(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+/** Antialiased coverage of a signed distance (negative = inside). */
+float pFill(float d, float aa) {
+  return 1.0 - smoothstep(-aa, aa, d);
+}
+/** Antialiased coverage of a <= x <= b. */
+float pBand(float x, float a, float b, float aa) {
+  return clamp(smoothstep(a - aa, a + aa, x) - smoothstep(b - aa, b + aa, x), 0.0, 1.0);
+}
+/**
+ * Coverage of a line of half-width hw at distance d from its centre. Thinner than a pixel, it
+ * fades in proportion instead of being drawn a full pixel wide (which would thicken it).
+ */
+float pLine(float d, float hw, float foot) {
+  return clamp((hw - d) / foot + 0.5, 0.0, 1.0) * clamp(3.0 * hw / foot, 0.0, 1.0);
+}
+/** Tilts the shading normal by the slope of a height field given in metres. */
+vec3 pBump(vec3 N, vec3 surfPos, float h, float faceDir) {
+  vec3 dpdx = dFdx(surfPos);
+  vec3 dpdy = dFdy(surfPos);
+  float dhx = dFdx(h);
+  float dhy = dFdy(h);
+  vec3 r1 = cross(dpdy, N);
+  vec3 r2 = cross(N, dpdx);
+  float det = dot(dpdx, r1) * faceDir;
+  vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+  return normalize(abs(det) * N - grad);
+}
+`;
+
+export interface SurfaceSpec {
+  /** Unique per distinct shader source (three caches compiled programs by this key). */
+  key: string;
+  /** GLSL statements that set pCol / pRough / pH / pEmis. */
+  body: string;
+  /** Extra GLSL declarations (uniforms, helper functions). */
+  pars?: string;
+  defines?: Record<string, number | string>;
+  uniforms?: Record<string, THREE.IUniform>;
+  /** true: pEmis masks the material's emissive colour (lit windows). 'add': pEmis is added as light. */
+  emissive?: boolean | 'add';
+  /** Vertex colours are used as a mask by the body, not multiplied into the surface. */
+  vertexColorIsMask?: boolean;
+  /** Size in metres of non-instanced geometry already authored in metres. */
+  dims?: THREE.Vector3;
+}
+
+export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec: SurfaceSpec): T {
+  const uniforms: Record<string, THREE.IUniform> = {
+    uProcDims: { value: spec.dims ?? new THREE.Vector3(1, 1, 1) },
+    ...spec.uniforms,
+  };
+  const defines = Object.entries(spec.defines ?? {})
+    .map(([k, v]) => `#define ${k} ${v}`)
+    .join('\n');
+
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
+      .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERTEX_NORMAL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);
+
+    let fs = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${defines}\n${FRAGMENT_PARS}\n${spec.pars ?? ''}`)
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        vec3 pCol = vec3(1.0);
+        float pRough = 1.0;
+        float pH = 0.0;
+        vec3 pEmis = vec3(0.0);
+        {
+          ${spec.body}
+        }
+        diffuseColor.rgb *= pCol;
+        `
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * pRough, 0.04, 1.0);`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>\nnormal = pBump(normal, -vViewPosition, pH, faceDirection);`
+      );
+    if (spec.emissive) {
+      const op = spec.emissive === 'add' ? '+=' : '*=';
+      fs = fs.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance ${op} pEmis;`);
+    }
+    if (spec.vertexColorIsMask) {
+      fs = fs.replace('#include <color_fragment>', '');
+    }
+    shader.fragmentShader = fs;
+  };
+  mat.customProgramCacheKey = () => `proc:${spec.key}`;
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Asphalt
+// ---------------------------------------------------------------------------
+
+export type AsphaltKind = 'main' | 'secondary' | 'plain';
+
+/**
+ * `main` = marked two-lane road (edge lines + dashed centre line), `secondary` = plain village
+ * street with no paint, `plain` = junction polygons.
+ * Road ribbons carry uv = (0..1 across the carriageway, metres along / 22); junction polygons
+ * have no lane direction and get `plain`. Surface grain is in world metres, so it runs
+ * continuously across ribbons and junctions.
+ */
+const ASPHALT_BODY = /* glsl */ `
+vec2 w = vProcW.xz;
+float fp = pFoot(w);
+
+float big = pFbm(w * 0.045);
+float mid = pFbm(w * 0.55 + 31.0);
+// Weathered mid-grey: dark enough to read as tarmac, light enough for shadows to show on it
+vec3 col = ${C('#5a5f66')} * (0.74 + 0.34 * big + 0.24 * mid);
+float rough = 1.0;
+float h = 0.0;
+
+// Aggregate: individual stones in the binder
+float fAgg = pFade(fp, 0.03);
+vec3 agg = pVoronoi(w * 46.0);
+float stone = smoothstep(0.55, 0.2, agg.x) * fAgg;
+col *= 1.0 + stone * (agg.z - 0.45) * 0.9;
+col = mix(col, ${C('#7f858c')}, stone * smoothstep(0.86, 0.96, agg.z) * 0.3);
+col *= 1.0 + (pNoise(w * 190.0) - 0.5) * 0.28 * pFade(fp, 0.01);
+h += stone * 0.0016;
+
+#if MARK > 0
+  float u = vProcUv.x;
+  float v = vProcUv.y * 22.0;
+  float fu = fwidth(u) * 0.75;
+
+  // Wheel paths polished lighter and smoother by traffic
+  vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
+  tc = exp(-tc * tc);
+  float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12)));
+  col *= 1.0 + 0.3 * track;
+  rough -= 0.2 * track;
+
+  // Crumbling, dusty edge where the surfacing meets the verge
+  float verge = smoothstep(0.045, 0.0, min(u, 1.0 - u)) * (0.35 + 0.65 * pNoise(w * 1.7));
+  col = mix(col, ${C('#6b6558')}, verge * 0.55);
+
+  // Fresh rectangular repair patches
+  vec2 pg = vec2(floor(v / 14.0), floor(u * 2.0));
+  vec2 pr = pHash2(pg + 3.1);
+  vec2 pc = vec2((pg.y + 0.3 + 0.4 * pr.x) * 0.5, (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
+  float pd = pBox(vec2((u - pc.x) * 6.5, v - pc.y), vec2(0.6 + pr.y * 0.5, 0.9 + pr.x * 1.6));
+  float hasPatch = step(0.72, pHash(pg + 9.4));
+  float pAA = fp * 0.8 + 0.004;
+  col = mix(col, col * 0.62, pFill(pd, pAA) * hasPatch);
+  float patchSeam = pBand(pd, -0.03, 0.03, pAA) * hasPatch;
+#else
+  float patchSeam = 0.0;
+#endif
+
+// Tar-sealed cracks, clustered in the worn stretches
+vec2 cw = w + 0.7 * (vec2(pNoise(w * 0.8), pNoise(w * 0.8 + 50.0)) - 0.5);
+vec3 cv = pVoronoi(cw * 0.3);
+float worn = smoothstep(0.58, 0.7, pNoise(w * 0.06 + 5.0));
+// Each crack wanders in and out rather than closing a neat polygon
+worn *= smoothstep(0.35, 0.6, pNoise(w * 0.45 + 17.0));
+float crack = pLine(cv.y / 0.3, 0.013, fp) * worn;
+float tar = max(crack, patchSeam);
+col = mix(col, ${C('#15171a')}, tar * 0.8);
+rough = mix(rough, 0.5, tar);
+
+#if MARK > 1
+  // Painted lines (marked two-lane roads only): analytic edges, razor sharp at any distance
+  float edgeLine = pBand(u, EDGE_IN, EDGE_IN + EDGE_W, fu) + pBand(u, 1.0 - EDGE_IN - EDGE_W, 1.0 - EDGE_IN, fu);
+  float dashPos = fract(v / DASH_LEN) * DASH_LEN;
+  float dash = pBand(dashPos, 0.0, DASH_LEN * DASH_DUTY, fwidth(v) * 0.75);
+  float paint = max(edgeLine, pBand(u, 0.5 - CENTRE_W, 0.5 + CENTRE_W, fu) * dash);
+  // Worn through where tyres and frost have chipped it
+  float chips = smoothstep(0.3, 0.6, pFbm(w * 6.0 + 3.0));
+  paint *= PAINT_ALPHA * mix(1.0, 0.45 + 0.55 * chips, pFade(fp, 0.25)) * (1.0 - 0.8 * tar);
+  col = mix(col, ${C('#e9edf0')}, paint);
+  rough = mix(rough, 0.74, paint);
+  h += paint * 0.0015;
+#endif
+
+pCol = col;
+pRough = rough;
+pH = h;
+`;
+
+export function createAsphaltMaterial(kind: AsphaltKind): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04 });
+  mat.name = `asphalt-${kind}`; // WeatherSystem finds wet-road surfaces by this name
+  const f = (n: number) => n.toFixed(4);
+  const defines: Record<string, number | string> =
+    kind === 'main'
+      ? { MARK: 2, EDGE_IN: f(0.035), EDGE_W: f(0.0176), CENTRE_W: f(0.0098), DASH_LEN: f(2.75), DASH_DUTY: f(0.53), PAINT_ALPHA: f(0.9) }
+      : kind === 'secondary'
+        ? { MARK: 1 } // worn like a road (wheel paths, verges, patches) but never painted
+        : { MARK: 0 };
+  return proceduralize(mat, { key: `asphalt-${kind}`, body: ASPHALT_BODY, defines });
+}
+
+// ---------------------------------------------------------------------------
+// Sidewalk pavers (kostka brukowa) & concrete
+// ---------------------------------------------------------------------------
+
+/** uv is metres / 1.8 (see GeoAccumulator.addRibbonPrism): 20 x 10 cm blocks in running bond. */
+const PAVER_BODY = /* glsl */ `
+vec2 m = vProcUv * 1.8;
+float fp = pFoot(m);
+float fB = pFade(fp, 0.1);
+
+vec2 bs = vec2(0.2, 0.1);
+vec2 q = m / bs;
+q.x += 0.5 * mod(floor(q.y), 2.0);
+vec2 id = floor(q);
+vec2 dE = (0.5 - abs(fract(q) - 0.5)) * bs;
+float dj = min(dE.x, dE.y);
+
+float rnd = mix(0.5, pHash(id), fB);
+vec3 col = mix(${C('#8a9098')}, ${C('#a9aeb4')}, rnd);
+col = mix(col, ${C('#9c948a')}, step(0.8, rnd) * 0.7 * fB);
+col *= 0.84 + 0.32 * pFbm(m * 0.7 + 11.0);
+col *= 1.0 + (pNoise(m * 140.0) - 0.5) * 0.22 * pFade(fp, 0.014);
+
+// Sand-filled joints, with moss creeping in along the damp ones
+float joint = pLine(dj, 0.0045, fp);
+vec3 jointCol = mix(${C('#4c4a45')}, ${C('#4d5a36')}, smoothstep(0.55, 0.75, pNoise(m * 0.9 + 40.0)));
+col = mix(col, jointCol, max(joint * 0.9, 0.1 * (1.0 - fB)));
+
+pCol = col;
+pRough = 1.0 - 0.12 * rnd;
+pH = smoothstep(0.0, 0.012, dj) * 0.004 * fB;
+`;
+
+export function createPaverMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.01 });
+  return proceduralize(mat, { key: 'paver', body: PAVER_BODY });
+}
+
+/** Cast concrete / plaster / roofing felt: tinted by the material colour, grain in world metres. */
+const CONCRETE_BODY = /* glsl */ `
+vec3 an = abs(normalize(vProcWN));
+vec2 m = an.y > 0.6 ? vProcW.xz : vec2(an.x > an.z ? vProcW.z : vProcW.x, vProcW.y);
+float fp = pFoot(m);
+float tone = 0.86 + 0.3 * pFbm(m * 0.9);
+tone *= 1.0 + (pNoise(m * 120.0) - 0.5) * GRAIN * pFade(fp, 0.016);
+// Rain streaks down vertical faces
+float streak = smoothstep(0.5, 0.9, pFbm(vec2(m.x * 3.1, m.y * 0.3))) * (1.0 - step(0.6, an.y));
+tone *= 1.0 - STREAK * streak;
+#if SEAMS == 1
+  // Overlapping strips of roofing felt
+  float sd = abs(fract(m.x / 1.0) - 0.5) * 1.0;
+  tone *= 1.0 - 0.3 * (1.0 - smoothstep(0.01, 0.02 + fp, sd)) * pFade(fp, 0.5);
+#endif
+pCol = vec3(tone);
+pH = (pNoise(m * 60.0) - 0.5) * 0.002 * pFade(fp, 0.03);
+`;
+
+export function makeMasonry<T extends THREE.MeshStandardMaterial>(
+  mat: T,
+  opts: { grain?: number; streak?: number; seams?: boolean } = {}
+): T {
+  const grain = opts.grain ?? 0.16;
+  const streak = opts.streak ?? 0.1;
+  const seams = opts.seams ? 1 : 0;
+  return proceduralize(mat, {
+    key: `masonry-${grain}-${streak}-${seams}`,
+    body: CONCRETE_BODY,
+    defines: { GRAIN: grain.toFixed(3), STREAK: streak.toFixed(3), SEAMS: seams },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Roofs
+// ---------------------------------------------------------------------------
+
+export type RoofKind = 'terracotta' | 'brown' | 'graphite' | 'copper';
+
+/**
+ * Works on any pitched plane: courses are laid out from the world-space slope direction, so
+ * rows are level and tiles keep their real size whatever the roof's scale or UVs.
+ */
+const ROOF_BODY = /* glsl */ `
+vec3 n = normalize(vProcWN);
+if (n.y < 0.0) n = -n;
+float sl = max(length(n.xz), 0.08);
+vec2 hd = n.xz / sl;
+float along = dot(vProcR.xz, vec2(-hd.y, hd.x));
+float down = -vProcR.y / sl;
+vec2 m = vec2(along, down);
+float fp = pFoot(m);
+float seed = vProcI.w;
+
+float h = 0.0;
+float rough = 1.0;
+vec3 col;
+
+#if KIND == 2
+  // Standing-seam copper sheet with verdigris
+  float pw = 0.52;
+  float fS = pFade(fp, 0.12);
+  float panel = floor(along / pw);
+  float sx = (fract(along / pw) - 0.5) * pw;
+  float pr = mix(0.5, pHash(vec2(panel, seed * 31.0)), fS);
+  float pat = pFbm(m * vec2(1.6, 0.5) + seed * 40.0);
+  col = mix(${C('#5f8a76')}, ${C('#86b39c')}, pat);
+  col = mix(col, ${C('#6d5a44')}, smoothstep(0.62, 0.8, pFbm(m * 0.8 + 90.0)) * 0.55);
+  col *= 0.9 + 0.2 * pr;
+  float sd = (abs(sx) - pw * 0.5) / 0.016;
+  float seam = exp(-sd * sd);
+  col = mix(col, col * 0.6, seam * 0.55 * fS);
+  h = seam * 0.02 * fS;
+  rough = 0.95 + 0.25 * pat;
+#else
+  vec2 ts = vec2(TILE_W, TILE_L);
+  float fT = pFade(fp, TILE_W);
+  vec2 q = m / ts;
+  #if KIND == 1
+    q.x += 0.5 * mod(floor(q.y), 2.0);
+  #endif
+  vec2 id = floor(q);
+  vec2 f = fract(q);
+  float rnd = mix(0.5, pHash(id + seed * 91.0), fT);
+
+  col = mix(COL_A, COL_B, 0.3 + 0.4 * rnd);
+  col = mix(col, COL_C, step(0.9, rnd) * 0.6 * fT);
+
+  #if KIND == 0
+    // S-profile clay pantile: a rounded roll and a shaded trough
+    float prof = 0.5 + 0.5 * cos(6.2832 * (f.x - 0.3));
+    prof = prof * prof * (3.0 - 2.0 * prof);
+    col *= mix(1.0, 0.5 + 0.68 * prof, fT);
+    h += prof * 0.045 * fT;
+  #else
+    // Flat interlocking tile with a tight side joint
+    float sj = min(f.x, 1.0 - f.x) * ts.x;
+    col *= 1.0 - 0.4 * (1.0 - smoothstep(0.004, 0.008 + fp, sj)) * fT;
+    h += smoothstep(0.0, 0.01, sj) * 0.004 * fT;
+  #endif
+
+  // Each course overlaps the one below: shadow under the butt edge, tile thickest at its foot
+  float lap = smoothstep(0.0, 0.14, f.y);
+  col *= mix(1.0, 0.5 + 0.5 * lap, fT);
+  h += lap * (1.0 - smoothstep(0.9, 1.0, f.y)) * 0.012 * fT;
+
+  // Weathering: run-off streaks down the slope and lichen blooms
+  float streak = pNoise(vec2(along * 2.6 + seed * 60.0, down * 0.22));
+  col *= 0.84 + 0.26 * streak;
+  float lichen = smoothstep(0.6, 0.78, pFbm(m * 1.4 + seed * 70.0));
+  col = mix(col, LICHEN, lichen * LICHEN_AMT);
+  col *= 0.92 + 0.16 * seed;
+  rough = 1.0 + 0.15 * lichen - 0.1 * rnd;
+
+  #ifdef RIDGE
+    // Half-round ridge tiles capping the apex
+    float rd = (vProcI.y - vProcL.y) / sl;
+    float cap = pFill(rd - 0.17, fp);
+    float along2 = vProcL.x / 0.42;
+    float capJoint = 1.0 - smoothstep(0.01, 0.02 + fp, (0.5 - abs(fract(along2) - 0.5)) * 0.42);
+    vec3 capCol = mix(COL_A, COL_B, 0.5) * (0.72 + 0.4 * smoothstep(0.17, 0.0, rd)) * (1.0 - 0.45 * capJoint * fT);
+    col = mix(col, capCol, cap);
+    h = mix(h, sqrt(max(0.0, 1.0 - (rd / 0.17) * (rd / 0.17))) * 0.05, cap);
+  #endif
+#endif
+
+pCol = col;
+pRough = rough;
+pH = h;
+`;
+
+const ROOF_PALETTES: Record<RoofKind, Record<string, string | number>> = {
+  terracotta: {
+    KIND: 0, TILE_W: '0.30', TILE_L: '0.36',
+    COL_A: C('#8e3825'), COL_B: C('#b04c30'), COL_C: C('#c2683f'),
+    LICHEN: C('#8d8a6a'), LICHEN_AMT: '0.4',
+  },
+  brown: {
+    KIND: 0, TILE_W: '0.30', TILE_L: '0.36',
+    COL_A: C('#48301f'), COL_B: C('#6c4530'), COL_C: C('#7a5238'),
+    LICHEN: C('#5f6a44'), LICHEN_AMT: '0.45',
+  },
+  graphite: {
+    KIND: 1, TILE_W: '0.33', TILE_L: '0.40',
+    COL_A: C('#2b2f36'), COL_B: C('#40454e'), COL_C: C('#4c5058'),
+    LICHEN: C('#5a6455'), LICHEN_AMT: '0.3',
+  },
+  copper: { KIND: 2 },
+};
+
+export function createRoofMaterial(
+  kind: RoofKind,
+  opts: { roughness?: number; metalness?: number; ridge?: boolean } = {}
+): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    roughness: opts.roughness ?? 0.8,
+    metalness: opts.metalness ?? 0,
+    side: THREE.DoubleSide,
+  });
+  const defines = { ...ROOF_PALETTES[kind] };
+  if (opts.ridge) defines.RIDGE = 1;
+  return proceduralize(mat, { key: `roof-${kind}-${opts.ridge ? 1 : 0}`, body: ROOF_BODY, defines });
+}
+
+// ---------------------------------------------------------------------------
+// House facades
+// ---------------------------------------------------------------------------
+
+export type FacadeArch = 'kostka' | 'beskidzki' | 'cottage';
+
+/**
+ * A whole elevation generated from the wall's real size: storeys from its height, window bays
+ * from its length. Windows, doors and shutters are signed-distance shapes of fixed physical
+ * size, so a long wall gets more windows instead of wider ones. Each building and each window
+ * draws its own random numbers (plaster shade, curtains, blinds, lights on at night).
+ */
+const FACADE_PARS = /* glsl */ `
+uniform vec3 uWall;
+uniform vec3 uTrim;
+uniform vec3 uAccent;
+
+/** Glazing, frame, mullions and curtains for an opening of half-size b centred on p. */
+void pWindow(
+  vec2 p, vec2 b, float panes, float aa, float rnd, float rnd2, vec3 frameCol,
+  inout vec3 col, inout float rough, inout vec3 emis
+) {
+  float dOuter = pBox(p, b);
+  float inFrame = pFill(dOuter, aa);
+  if (inFrame <= 0.0) return;
+
+  float ft = 0.055;
+  vec2 gb = b - ft;
+  float inGlass = pFill(pBox(p, gb), aa);
+  // Mullions between panes, plus a transom on two-light windows
+  float paneW = 2.0 * gb.x / panes;
+  float dm = (0.5 - abs(fract((p.x + gb.x) / paneW) - 0.5)) * paneW;
+  float bars = 1.0 - smoothstep(0.02, 0.02 + aa * 2.0, dm);
+  bars = max(bars, panes < 2.5 ? pBand(p.y, gb.y * 0.32 - 0.018, gb.y * 0.32 + 0.018, aa) : 0.0);
+  // Only the edge mullions exist at the glass border; suppress the ones on the frame itself
+  bars *= step(0.03, gb.x - abs(p.x));
+  float glassM = inGlass * (1.0 - bars);
+
+  float gy = p.y / gb.y * 0.5 + 0.5;
+  vec3 glass = mix(${C('#141d28')}, ${C('#31475f')}, gy);
+  // Sky caught in the pane: a soft diagonal sheen that differs per pane
+  float pane = floor((p.x + gb.x) / paneW);
+  float sheen = smoothstep(0.25, 0.0, abs(fract((p.x * 0.9 + p.y * 0.6) * 0.9 + pane * 0.37 + rnd) - 0.5));
+  glass += ${C('#9fc4e4')} * sheen * 0.16;
+
+  // Net curtains gathered at the sides, sometimes a blind pulled part-way down
+  float fold = 0.82 + 0.18 * sin(p.x * 95.0 + rnd * 20.0);
+  float curtain = smoothstep(0.5, 0.78, abs(p.x) / gb.x) * step(0.3, rnd2);
+  curtain = max(curtain, step(0.82, rnd2) * 0.85);
+  float blind = step(rnd2, 0.22) * pFill(gb.y * (1.0 - 1.2 * rnd) - p.y, aa);
+  vec3 inside = mix(glass, ${C('#d9d6cc')} * fold, curtain * 0.5);
+  inside = mix(inside, ${C('#c9c3b2')} * (0.9 + 0.1 * sin(p.y * 160.0)), blind * 0.9);
+  // The reveal shades the top and one side of the glass
+  inside *= 0.62 + 0.38 * smoothstep(0.0, 0.07, min(gb.y - p.y, gb.x - abs(p.x + 0.02)));
+
+  vec3 frame = frameCol * (0.9 + 0.1 * smoothstep(-b.y, b.y, p.y));
+  vec3 wcol = mix(frame, inside, glassM);
+  col = mix(col, wcol, inFrame);
+  rough = mix(rough, mix(0.55, 0.13, glassM * (1.0 - 0.7 * max(curtain * 0.5, blind))), inFrame);
+
+  // At night roughly two windows in three are lit, each a slightly different warm white
+  float lit = step(0.36, fract(rnd * 7.31 + rnd2 * 3.17));
+  vec3 warm = mix(vec3(1.0, 0.78, 0.5), vec3(1.0, 0.95, 0.82), fract(rnd * 13.7));
+  float glow = (0.55 + 0.45 * curtain) * (1.0 - 0.6 * blind) * (0.75 + 0.25 * gy);
+  emis += warm * glow * glassM * inFrame * lit * (0.55 + 0.45 * rnd2);
+}
+`;
+
+const FACADE_BODY = /* glsl */ `
+vec3 S = vProcI.xyz;
+float seed = vProcI.w;
+vec3 an = abs(vProcN);
+float W;
+float u;
+float faceId;
+if (an.x > 0.5) {
+  W = S.z;
+  u = -vProcL.z * sign(vProcN.x);
+  faceId = vProcN.x > 0.0 ? 1.0 : 3.0;
+} else {
+  W = S.x;
+  u = vProcL.x * sign(vProcN.z);
+  faceId = vProcN.z > 0.0 ? 0.0 : 2.0;
+}
+u += W * 0.5;
+float H = S.y;
+float v = vProcL.y + H * 0.5;
+vec2 uv2 = vec2(u, v);
+float fp = pFoot(uv2);
+float aa = fp * 0.7;
+
+float bSeed = pHash(vec2(seed * 517.0, 3.3));
+float bSeed2 = pHash(vec2(seed * 271.0, 8.1));
+
+vec3 col;
+float rough = 1.0;
+float h = 0.0;
+vec3 emis = vec3(0.0);
+
+// ---- wall finish ----------------------------------------------------------
+#if ARCH == 2
+  // Horizontal lapped timber boards
+  float bh = 0.155;
+  float board = floor(v / bh);
+  float bf = fract(v / bh);
+  float fBd = pFade(fp, bh);
+  float br = mix(0.5, pHash(vec2(board, seed * 77.0)), fBd);
+  col = uWall * (0.8 + 0.4 * br) * (0.9 + 0.2 * bSeed);
+  float grain = pNoise(vec2(u * 2.2 + br * 30.0, v * 150.0));
+  col *= 1.0 + (grain - 0.5) * 0.3 * pFade(fp, 0.012);
+  float knot = smoothstep(0.09, 0.02, pVoronoi(vec2(u * 0.9 + br * 9.0, board * 1.7)).x);
+  col *= 1.0 - 0.45 * knot * fBd;
+  col *= mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 0.16, bf), fBd);
+  h += bf * (1.0 - smoothstep(0.9, 1.0, bf)) * 0.012 * fBd;
+  // Corner boards
+  float cornerB = 1.0 - pBand(u, 0.13, W - 0.13, aa);
+  col = mix(col, uTrim * 0.55, cornerB);
+  float plinthH = 0.4;
+  float topBand = 0.0;
+  rough = 0.95;
+#else
+  // Rendered masonry: per-house shade, trowel blotches, fine stucco grain
+  col = uWall * (0.9 + 0.2 * bSeed);
+  col = mix(col, col * vec3(1.05, 1.0, 0.9), bSeed2 * 0.6);
+  col *= 0.93 + 0.14 * pFbm(uv2 * 0.6 + seed * 30.0 + faceId * 7.0);
+  col *= 1.0 + (pNoise(uv2 * 170.0) - 0.5) * 0.14 * pFade(fp, 0.012);
+  h += (pNoise(uv2 * 90.0) - 0.5) * 0.0015 * pFade(fp, 0.02);
+  #if ARCH == 0
+    float plinthH = 0.7;
+    float topBand = 0.34;
+  #else
+    float plinthH = 0.55;
+    float topBand = 0.3;
+  #endif
+#endif
+
+// ---- storeys & bays from the wall's real size -------------------------------
+float bodyH = H - plinthH - topBand;
+float nFl = clamp(floor(bodyH / 2.35), 1.0, 3.0);
+float flH = bodyH / nFl;
+float fl = clamp(floor((v - plinthH) / flH), 0.0, nFl - 1.0);
+float vf = v - plinthH - fl * flH;
+
+float nB = max(1.0, floor(W / BAY_W + 0.35));
+float bw = W / nB;
+float bay = clamp(floor(u / bw), 0.0, nB - 1.0);
+float ub = u - (bay + 0.5) * bw;
+
+vec2 wid = vec2(bay + faceId * 13.0, fl + seed * 191.0);
+float wr = pHash(wid);
+float wr2 = pHash(wid + 41.7);
+
+vec2 wb = vec2(min(WIN_HW, bw * 0.5 - 0.35), min(0.7, flH * 0.5 - 0.48));
+float vc = min(flH * 0.5 + 0.1, 1.75);
+vec2 wp = vec2(ub, vf - vc);
+
+float doorBay = floor(bSeed2 * nB);
+bool isDoor = faceId < 0.5 && fl < 0.5 && abs(bay - doorBay) < 0.5;
+// Blank stretches of wall on the gable sides
+bool hasWin = !isDoor && !(faceId == 1.0 && wr2 > 0.7) && !(faceId == 3.0 && wr2 > 0.8);
+#if OPENINGS == 0
+  isDoor = false;
+  hasWin = false;
+#endif
+
+#if ARCH != 2
+  // Weathering: soot under the eaves, splash-back above the plinth, run-off below each sill
+  col *= 1.0 - 0.16 * smoothstep(0.45, 0.0, H - topBand - v);
+  col *= 1.0 - 0.2 * smoothstep(0.6, 0.0, v - plinthH) * (0.6 + 0.4 * pNoise(vec2(u * 3.0, 1.0)));
+  float runoff = smoothstep(0.5, 0.9, pFbm(vec2(u * 3.1 + seed * 50.0, v * 0.3)));
+  col *= 1.0 - 0.07 * runoff * smoothstep(plinthH, H, v);
+  if (hasWin) {
+    float below = -wb.y - 0.07 - wp.y;
+    float under = pBand(wp.x, -wb.x - 0.06, wb.x + 0.06, 0.05) * step(0.0, below);
+    col *= 1.0 - under * 0.16 * exp(-below / 0.55) * (0.5 + 0.5 * pNoise(vec2(u * 30.0, 2.0)));
+  }
+  // Soft contact shade in the wall corners
+  col *= 0.9 + 0.1 * smoothstep(0.0, 0.3, min(u, W - u));
+#endif
+
+#if ARCH == 0
+  // Cast-concrete floor band between storeys
+  float seamY = abs(vf - 0.0) ;
+  col *= 1.0 - 0.22 * (1.0 - smoothstep(0.03, 0.05 + aa, seamY)) * step(0.5, fl);
+#endif
+
+// ---- openings ---------------------------------------------------------------
+if (hasWin) {
+  #if ARCH == 1
+    // Painted render surround
+    float surround = pFill(pBox(wp, wb + 0.09), aa);
+    col = mix(col, uTrim, surround * 0.92);
+  #endif
+  #if SHUTTERS == 1
+    float sw = 0.17;
+    if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && wr > 0.25) {
+      vec2 sp = vec2(abs(wp.x) - wb.x - sw - 0.04, wp.y);
+      float sm = pFill(pBox(sp, vec2(sw, wb.y)), aa);
+      float slat = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(wp.y / 0.065) - 0.5));
+      slat = mix(0.86, slat, pFade(fp, 0.065));
+      float rail = pFill(pBox(sp, vec2(sw - 0.035, wb.y - 0.035)), aa);
+      col = mix(col, uAccent * mix(1.0, slat, rail), sm);
+      rough = mix(rough, 0.7, sm);
+    }
+  #endif
+
+  // Shadowed reveal, then the window itself
+  col *= 1.0 - 0.45 * pFill(pBox(wp - vec2(0.015, -0.02), wb + 0.02), aa + 0.01);
+  pWindow(wp, wb, PANES, aa, wr, wr2, WIN_FRAME, col, rough, emis);
+
+  // Sill with its own cast shadow
+  vec2 sp2 = vec2(wp.x, wp.y + wb.y + 0.04);
+  float sill = pFill(pBox(sp2, vec2(wb.x + 0.09, 0.035)), aa);
+  col *= 1.0 - 0.3 * pFill(pBox(sp2 + vec2(0.0, 0.07), vec2(wb.x + 0.08, 0.04)), aa + 0.015) * (1.0 - sill);
+  col = mix(col, ${C('#cfcbc2')}, sill);
+
+  #if FLOWERS == 1
+    if (wr2 > 0.45 && wr < 0.8) {
+      // Window box of geraniums
+      vec2 fb = vec2(wp.x, wp.y + wb.y - 0.02);
+      float boxM = pFill(pBox(fb + vec2(0.0, 0.07), vec2(wb.x - 0.05, 0.075)), aa);
+      col = mix(col, ${C('#553722')}, boxM);
+      float fF = pFade(fp, 0.06);
+      vec3 fv = pVoronoi(vec2(wp.x * 16.0 + wr * 9.0, fb.y * 16.0));
+      float bush = pBand(fb.y, -0.02, 0.11 + 0.07 * pNoise(vec2(wp.x * 9.0, wr * 5.0)), aa + 0.01)
+        * pBand(wp.x, -wb.x + 0.02, wb.x - 0.02, aa + 0.01);
+      vec3 leaf = mix(${C('#1f4d26')}, ${C('#3f7d39')}, fv.z);
+      vec3 petal = mix(${C('#d02f2f')}, ${C('#f06aa8')}, step(0.5, fract(wr * 5.0)));
+      leaf = mix(leaf, petal, step(0.45, fv.z) * smoothstep(0.34, 0.2, fv.x) * fF + 0.18 * (1.0 - fF));
+      col = mix(col, leaf, bush);
+      emis *= 1.0 - bush;
+      rough = mix(rough, 1.0, bush);
+    }
+  #endif
+} else if (isDoor) {
+  vec2 dhs = vec2(0.5, min(1.05, flH * 0.5 - 0.1));
+  vec2 dp = vec2(ub, vf - dhs.y);
+  float dAll = pBox(dp, dhs);
+  col = mix(col, uTrim * 0.92, pFill(dAll - 0.08, aa) * step(0.0, vf));
+  float dm = pFill(dAll, aa);
+  // Framed-and-panelled timber leaf
+  vec3 wood = DOOR_COL * (0.82 + 0.36 * pNoise(vec2(dp.x * 9.0, dp.y * 1.2 + seed * 9.0)));
+  wood *= 1.0 + (pNoise(vec2(dp.x * 140.0, dp.y * 6.0)) - 0.5) * 0.25 * pFade(fp, 0.012);
+  vec2 pp = vec2(dp.x, dp.y + dhs.y * 0.42);
+  float panel = pBox(pp, vec2(dhs.x - 0.13, dhs.y * 0.42));
+  wood *= 1.0 - 0.4 * pBand(panel, -0.018, 0.012, aa);
+  col = mix(col, wood, dm);
+  rough = mix(rough, 0.62, dm);
+  // Glazed upper light
+  vec2 gp = vec2(dp.x, dp.y - dhs.y * 0.5);
+  pWindow(gp, vec2(dhs.x - 0.15, dhs.y * 0.32), 2.0, aa, wr, 0.5, DOOR_COL * 0.7, col, rough, emis);
+  // Brass lever handle
+  float handle = pFill(pBox(dp - vec2(dhs.x - 0.1, -0.05), vec2(0.045, 0.014)), aa);
+  col = mix(col, ${C('#c8a13a')}, handle);
+  rough = mix(rough, 0.3, handle);
+}
+
+// ---- eaves band --------------------------------------------------------------
+#if ARCH == 0
+  // Parapet coping of the flat roof
+  float coping = step(H - topBand, v);
+  col = mix(col, ${C('#77746e')} * (0.85 + 0.3 * pNoise(uv2 * vec2(3.0, 40.0))), coping);
+  col *= 1.0 - 0.3 * pBand(v, H - topBand - 0.09, H - topBand, aa + 0.02);
+#elif ARCH == 1
+  // Timber frieze boards under the eaves
+  float frieze = step(H - topBand, v);
+  float fz = 0.78 + 0.3 * pNoise(vec2(u * 1.3, v * 60.0));
+  fz *= 1.0 - 0.3 * (1.0 - smoothstep(0.004, 0.012 + aa, abs(v - (H - topBand * 0.5))));
+  col = mix(col, ${C('#63432a')} * fz, frieze);
+  col *= 1.0 - 0.32 * pBand(v, H - topBand - 0.11, H - topBand, aa + 0.02);
+  emis *= 1.0 - frieze;
+#endif
+
+// ---- plinth -------------------------------------------------------------------
+float inPlinth = pFill(v - plinthH, aa);
+if (inPlinth > 0.0) {
+  // Coursed stone: random-length blocks, every other course offset
+  float ch = PLINTH_COURSE;
+  float course = floor(v / ch);
+  float fPl = pFade(fp, ch);
+  float sx = u / (ch * 2.3) + 0.5 * mod(course, 2.0) + pHash(vec2(course, seed * 9.0));
+  vec2 sid = vec2(floor(sx), course);
+  float sr = mix(0.5, pHash(sid + seed * 57.0), fPl);
+  vec3 stone = mix(PLINTH_A, PLINTH_B, sr);
+  stone *= 0.85 + 0.3 * pNoise(uv2 * 26.0 + sr * 40.0);
+  float jd = min((0.5 - abs(fract(sx) - 0.5)) * ch * 2.3, (0.5 - abs(fract(v / ch) - 0.5)) * ch);
+  float mortar = 1.0 - smoothstep(0.006, 0.012 + fp, jd);
+  stone = mix(stone, ${C('#45433f')}, mix(0.18, mortar * 0.85, fPl));
+  // Rising damp and moss low down
+  stone = mix(stone, ${C('#3f4a33')}, smoothstep(0.25, 0.0, v) * 0.4 * pNoise(vec2(u * 2.0, 5.0)));
+  // Door steps
+  if (isDoor) {
+    float stepM = pBand(ub, -0.75, 0.75, aa);
+    vec3 stepC = ${C('#9a968e')} * (0.8 + 0.2 * step(0.5, fract(v / (plinthH * 0.5))));
+    stone = mix(stone, stepC * (0.9 + 0.2 * pNoise(uv2 * 30.0)), stepM);
+  }
+  // Drip ledge capping the plinth
+  float ledge = pBand(v, plinthH - 0.06, plinthH, aa);
+  stone = mix(stone, ${C('#8d8a82')}, ledge);
+  col = mix(col, stone, inPlinth);
+  rough = mix(rough, 1.05, inPlinth);
+  h = mix(h, smoothstep(0.0, 0.02, jd) * 0.006 * fPl, inPlinth);
+  emis *= 1.0 - inPlinth;
+}
+col *= 1.0 - 0.22 * pBand(v, plinthH, plinthH + 0.05, aa + 0.01);
+// Grounding shade where the wall meets the lawn
+col *= 0.72 + 0.28 * smoothstep(0.0, 0.35, v);
+
+// Top and bottom faces are never seen as elevations
+float isCap = step(0.5, an.y);
+pCol = mix(col, uWall * 0.6, isCap);
+pRough = mix(rough, 1.0, isCap);
+pH = h * (1.0 - isCap);
+pEmis = emis * (1.0 - isCap);
+`;
+
+export interface FacadeOptions {
+  arch: FacadeArch;
+  wall: string;
+  trim?: string;
+  accent?: string;
+  shutters?: boolean;
+  /** false = bare wall finish only, for buildings that model their own windows and doors. */
+  openings?: boolean;
+  /** Size in metres when the wall mesh is a real-size box rather than a scaled unit instance. */
+  dims?: THREE.Vector3;
+}
+
+export function createFacadeMaterial(opts: FacadeOptions): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    emissive: 0xffe4a0,
+    emissiveIntensity: 0.04,
+    roughness: 0.84,
+    metalness: 0.02,
+  });
+  const arch = opts.arch === 'kostka' ? 0 : opts.arch === 'beskidzki' ? 1 : 2;
+  const shutters = opts.shutters ? 1 : 0;
+  const openings = opts.openings === false ? 0 : 1;
+  const defines: Record<string, number | string> = {
+    ARCH: arch,
+    OPENINGS: openings,
+    SHUTTERS: shutters,
+    FLOWERS: arch === 0 ? 0 : 1,
+    BAY_W: arch === 0 ? '3.1' : arch === 1 ? '2.8' : '2.9',
+    WIN_HW: arch === 0 ? '0.78' : arch === 1 ? '0.6' : '0.58',
+    PANES: arch === 0 ? '3.0' : '2.0',
+    WIN_FRAME: arch === 2 ? C('#f1ebde') : C('#f2f2ef'),
+    DOOR_COL: arch === 0 ? C('#6d5236') : arch === 1 ? C('#5c3820') : C('#4f321c'),
+    PLINTH_COURSE: arch === 0 ? '0.23' : '0.19',
+    PLINTH_A: arch === 0 ? C('#4d4c4a') : arch === 1 ? C('#665f56') : C('#4f4b46'),
+    PLINTH_B: arch === 0 ? C('#75726d') : arch === 1 ? C('#94897a') : C('#6e6860'),
+  };
+  return proceduralize(mat, {
+    key: `facade-${arch}-${shutters}-${openings}`,
+    pars: FACADE_PARS,
+    body: FACADE_BODY,
+    defines,
+    emissive: true,
+    dims: opts.dims,
+    uniforms: {
+      uWall: { value: new THREE.Color(opts.wall) },
+      uTrim: { value: new THREE.Color(opts.trim ?? '#f3f1ea') },
+      uAccent: { value: new THREE.Color(opts.accent ?? '#5c3b24') },
+    },
+  });
+}
+
+/**
+ * Gable triangles (szczyty): vertical weatherboards under a barge board, with an attic window
+ * where the triangle is wide enough for one. Geometry: apex at y = 1, base z = -0.5..0.5.
+ */
+const GABLE_BODY = /* glsl */ `
+vec3 S = vProcI.xyz;
+float seed = vProcI.w;
+float side = sign(vProcN.x);
+float u = vProcL.z;
+float v = vProcL.y;
+float H = S.y;
+vec2 uv2 = vec2(u, v);
+float fp = pFoot(uv2);
+float aa = fp * 0.7;
+
+float bwd = 0.14;
+float board = floor(u / bwd);
+float fBd = pFade(fp, bwd);
+float br = mix(0.5, pHash(vec2(board, seed * 63.0 + side)), fBd);
+vec3 col = uWall * (0.8 + 0.4 * br) * (0.9 + 0.2 * pHash(vec2(seed * 517.0, 3.3)));
+col *= 1.0 + (pNoise(vec2(u * 150.0, v * 2.4 + br * 20.0)) - 0.5) * 0.3 * pFade(fp, 0.012);
+float seam = (0.5 - abs(fract(u / bwd) - 0.5)) * bwd;
+col *= 1.0 - 0.5 * (1.0 - smoothstep(0.004, 0.01 + fp, seam)) * fBd;
+float h = smoothstep(0.0, 0.012, seam) * 0.006 * fBd;
+float rough = 1.0;
+vec3 emis = vec3(0.0);
+
+// Distance in from the sloping roof edge: barge board, then the overhang's shadow
+float halfBase = S.z * 0.5;
+float dEdge = (halfBase * (1.0 - v / H) - abs(u)) * H / length(vec2(H, halfBase));
+col *= 0.58 + 0.42 * smoothstep(0.1, 0.7, dEdge);
+col = mix(col, uTrim * 0.5, pFill(dEdge - 0.13, aa));
+
+// Attic window
+vec2 wb = vec2(0.42, 0.5);
+float wy = 1.0;
+if (halfBase * (1.0 - (wy + wb.y) / H) > wb.x + 0.5) {
+  vec2 wp = vec2(u, v - wy);
+  float wr = pHash(vec2(seed * 311.0, side * 3.0 + 5.0));
+  col = mix(col, uTrim, pFill(pBox(wp, wb + 0.07), aa));
+  pWindow(wp, wb, 2.0, aa, wr, pHash(vec2(wr, 9.1)), ${C('#f2f2ef')}, col, rough, emis);
+}
+
+pCol = col;
+pRough = rough;
+pH = h;
+pEmis = emis;
+`;
+
+export function createGableMaterial(wall: string, trim = '#f3f1ea'): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    emissive: 0xffe4a0,
+    emissiveIntensity: 0.04,
+    roughness: 0.84,
+  });
+  return proceduralize(mat, {
+    key: 'gable',
+    pars: FACADE_PARS,
+    body: GABLE_BODY,
+    emissive: true,
+    uniforms: {
+      uWall: { value: new THREE.Color(wall) },
+      uTrim: { value: new THREE.Color(trim) },
+      uAccent: { value: new THREE.Color('#000000') },
+    },
+  });
+}
+
+/** Stretcher-bond brickwork on a scaled unit box (chimney stacks). */
+const BRICK_BODY = /* glsl */ `
+vec3 an = abs(vProcN);
+vec2 m = an.y > 0.5 ? vProcL.xz : vec2(an.x > 0.5 ? vProcL.z : vProcL.x, vProcL.y);
+float fp = pFoot(m);
+vec2 bs = vec2(0.25, 0.075);
+float fB = pFade(fp, bs.y);
+vec2 q = m / bs;
+q.x += 0.5 * mod(floor(q.y), 2.0);
+float rnd = mix(0.5, pHash(floor(q) + vProcI.w * 37.0), fB);
+vec2 dE = (0.5 - abs(fract(q) - 0.5)) * bs;
+float dj = min(dE.x, dE.y);
+vec3 col = mix(${C('#7a3d2e')}, ${C('#a45a41')}, rnd);
+col = mix(col, ${C('#5a3a30')}, step(0.85, rnd) * fB);
+col *= 0.85 + 0.3 * pNoise(m * 40.0);
+float mortar = 1.0 - smoothstep(0.005, 0.01 + fp, dj);
+col = mix(col, ${C('#a39c90')}, mix(0.2, mortar * 0.9, fB));
+// Soot towards the pot, concrete cap on top
+col *= 1.0 - 0.45 * smoothstep(0.25, 0.7, vProcL.y / vProcI.y + 0.5 - 0.5 * an.y);
+col = mix(col, ${C('#6f6b64')}, step(0.5, an.y));
+pCol = col;
+pH = smoothstep(0.0, 0.01, dj) * 0.004 * fB * (1.0 - step(0.5, an.y));
+`;
+
+export function createBrickMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  return proceduralize(mat, { key: 'brick', body: BRICK_BODY });
+}
+
+/**
+ * Coursed stone foundation / podmurówka on a scaled unit box.
+ * Courses align to the top edge so stepped hillside basements blend seamlessly under house walls.
+ */
+const FOUNDATION_BODY = /* glsl */ `
+vec3 S = vProcI.xyz;
+float seed = vProcI.w;
+vec3 an = abs(vProcN);
+float u = an.x > 0.5 ? -vProcL.z * sign(vProcN.x) : vProcL.x * sign(vProcN.z);
+float vTop = S.y * 0.5 - vProcL.y;
+vec2 uv2 = vec2(u, vTop);
+float fp = pFoot(uv2);
+float aa = fp * 0.7;
+
+float ch = 0.21;
+float course = floor(vTop / ch);
+float fPl = pFade(fp, ch);
+float sx = u / (ch * 2.3) + 0.5 * mod(course, 2.0) + pHash(vec2(course, seed * 9.0));
+vec2 sid = vec2(floor(sx), course);
+float sr = mix(0.5, pHash(sid + seed * 57.0), fPl);
+vec3 stone = mix(${C('#56524c')}, ${C('#827a6f')}, sr);
+stone *= 0.85 + 0.3 * pNoise(uv2 * 26.0 + sr * 40.0);
+float jd = min((0.5 - abs(fract(sx) - 0.5)) * ch * 2.3, (0.5 - abs(fract(vTop / ch) - 0.5)) * ch);
+float mortar = 1.0 - smoothstep(0.006, 0.012 + fp, jd);
+stone = mix(stone, ${C('#45433f')}, mix(0.18, mortar * 0.85, fPl));
+// Subtle dampness & moss further down the hillside wall
+stone = mix(stone, ${C('#3f4a33')}, smoothstep(0.5, 2.2, vTop) * 0.32 * pNoise(vec2(u * 1.6, vTop * 0.9 + 5.0)));
+// Concrete coping cap along the top edge and on the horizontal stepped ledge
+float capBand = pBand(vTop, 0.0, 0.07, aa);
+stone = mix(stone, ${C('#8d8a82')}, capBand);
+stone *= 1.0 - 0.22 * pBand(vTop, 0.07, 0.14, aa + 0.01);
+
+float isCap = step(0.5, an.y);
+vec3 capCol = ${C('#848078')} * (0.9 + 0.2 * pNoise(vProcL.xz * 14.0));
+pCol = mix(stone, capCol, isCap);
+pRough = mix(1.0, 0.92, isCap);
+pH = smoothstep(0.0, 0.02, jd) * 0.006 * fPl * (1.0 - isCap) * (1.0 - capBand);
+`;
+
+export function createFoundationMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.02 });
+  return proceduralize(mat, { key: 'foundation', body: FOUNDATION_BODY });
+}
+
+// ---------------------------------------------------------------------------
+// Terrain
+// ---------------------------------------------------------------------------
+
+/**
+ * Meadow, strip fields, forest floor and shore sand, all generated in world metres. Which one
+ * shows where still comes from the land-cover map (uLandcover: R = field, G = woodland).
+ * Vertex colour is a mask: r = sand, g = lakebed, b = darkening on steep / high ground.
+ */
+export const TERRAIN_BODY = /* glsl */ `
+vec2 w = vProcW.xz;
+float fp = pFoot(w);
+vec2 tuv = vec2(w.x / uTerrainSize + 0.5, 0.5 - w.y / uTerrainSize);
+float inCore =
+  smoothstep(0.0, 0.04, tuv.x) * smoothstep(1.0, 0.96, tuv.x) *
+  smoothstep(0.0, 0.04, tuv.y) * smoothstep(1.0, 0.96, tuv.y);
+vec2 ctuv = clamp(tuv, 0.002, 0.998);
+vec3 coreLc = texture2D(uLandcover, ctuv).rgb;
+vec3 coreTint = texture2D(uTint, ctuv).rgb * 2.0;
+float outerField = clamp(pFbm(w / 180.0 + 4.2) * 1.4 - 0.55, 0.0, 1.0);
+float outerWood = clamp(smoothstep(22.0, 68.0, vProcW.y) * 0.9 + (pFbm(w / 140.0 + 17.0) - 0.5) * 0.6, 0.0, 1.0);
+vec3 lc = mix(vec3(outerField, outerWood, 0.0), coreLc, inCore);
+vec3 tint = mix(vec3(0.96, 1.0, 0.95), coreTint, inCore);
+
+float n1 = pFbm(w / 55.0);
+float n2 = pFbm(w / 8.0 + 13.0);
+float n3 = pFbm(w / 1.1 + 71.0);
+float fFine = pFade(fp, 0.04);
+float fMid = pFade(fp, 0.6);
+
+// ---- meadow ----
+vec3 grass = mix(${C('#3f6c2d')}, ${C('#6a9a3f')}, clamp(0.5 * n1 + 0.5 * n2, 0.0, 1.0));
+grass = mix(grass, ${C('#93a04d')}, smoothstep(0.55, 0.85, pFbm(w / 23.0 + 40.0)) * 0.4);   // drier sward
+grass = mix(grass, ${C('#2f5c33')}, smoothstep(0.58, 0.8, pFbm(w / 3.0 + 90.0)) * 0.35 * fMid);  // clover
+// Tussocks: soft clumps a hand-span across
+grass *= 1.0 + (pFbm(w * 2.3 + 7.0) - 0.5) * 0.5 * fMid;
+// Blades: fine streaks that swirl with the lie of the grass
+// Blades: short streaks lying three ways, so the sward has no grain direction
+float blades = max(
+  pNoise(vec2(w.x * 150.0, w.y * 26.0)),
+  max(
+    pNoise(vec2(dot(w, vec2(0.5, 0.866)) * 150.0, dot(w, vec2(-0.866, 0.5)) * 26.0) + 37.0),
+    pNoise(vec2(dot(w, vec2(-0.5, 0.866)) * 150.0, dot(w, vec2(0.866, 0.5)) * 26.0) + 91.0)
+  )
+);
+grass *= 1.0 + (blades - 0.72) * 0.38 * fFine;
+grass = mix(grass, ${C('#5b4a33')}, smoothstep(0.3, 0.16, n3) * 0.4 * fMid);                 // bare earth
+grass *= tint;
+
+// ---- strip fields: each parcel has its own crop and ploughing direction ----
+vec3 parcel = pVoronoi(w / 85.0 + 3.0);
+float pa = floor(parcel.z * 5.0) * 0.62 + 0.3;
+float crop = fract(parcel.z * 7.31);
+float rows = dot(w, vec2(cos(pa), sin(pa)));
+float rowW = 0.72;
+float fRow = pFade(fp, rowW * 0.5);
+float fur = 0.5 + 0.5 * cos(6.2832 * rows / rowW);
+fur = mix(0.5, fur, fRow);
+float clod = pNoise(w * 9.0);
+vec3 field;
+if (crop < 0.4) {
+  field = mix(${C('#8a6c40')}, ${C('#d6bd7e')}, fur);                                       // stubble
+  field *= 1.0 + (pNoise(vec2(rows * 60.0, dot(w, vec2(-sin(pa), cos(pa))) * 9.0)) - 0.5) * 0.4 * fFine;
+} else if (crop < 0.7) {
+  field = mix(${C('#3f3122')}, ${C('#77604a')}, fur) * (0.8 + 0.4 * clod);                   // ploughed
+} else {
+  vec3 soil = ${C('#5b4833')} * (0.85 + 0.3 * clod);
+  float leafy = smoothstep(0.35, 0.7, fur + (pNoise(w * 5.0) - 0.5) * 0.5 * fRow);
+  field = mix(soil, mix(${C('#3f7a30')}, ${C('#73a548')}, n3), mix(0.6, leafy, fRow));    // row crop
+}
+// Tractor tramlines and headland wear
+float tram = abs(abs(fract(rows / 13.0) - 0.5) * 13.0 - 5.6);
+field *= 1.0 - 0.22 * (1.0 - smoothstep(0.12, 0.3 + fp, tram));
+field *= 0.82 + 0.36 * n2;
+field = mix(field, ${C('#7d6a4a')}, (1.0 - smoothstep(0.0, 0.03, parcel.y)) * 0.5);
+float furH = fur * 0.07 * fRow;
+
+// ---- woodland floor ----
+vec3 litter = pVoronoi(w * 15.0);
+float fLit = pFade(fp, 0.07);
+vec3 forest = mix(${C('#2a2a1c')}, ${C('#57452a')}, mix(0.45, litter.z, fLit));
+forest = mix(forest, ${C('#6b5a34')}, step(0.82, litter.z) * fLit * 0.7);
+forest *= 1.0 - 0.3 * smoothstep(0.1, 0.0, litter.y) * fLit;
+forest = mix(forest, ${C('#3c5a2b')}, smoothstep(0.5, 0.72, n2) * 0.7);                     // moss
+forest *= 0.75 + 0.5 * n3;
+
+// ---- shore sand ----
+vec3 sand = ${C('#d4c197')} * (0.86 + 0.26 * pFbm(w / 2.4));
+sand *= 1.0 + (pNoise(w * 260.0) - 0.5) * 0.3 * pFade(fp, 0.008);
+float ripple = sin(w.y * 26.0 + 5.0 * pNoise(w * 0.9));
+sand *= 1.0 + 0.05 * ripple * pFade(fp, 0.12);
+sand = mix(sand, ${C('#8f8468')}, smoothstep(0.55, 0.75, pNoise(w * 6.0)) * 0.25);           // shingle
+sand = mix(sand, sand * 0.6, smoothstep(0.0, 0.35, vColor.g));                               // wet at the waterline
+
+// Ragged borders between cover types instead of a blurred gradient
+float edge = n3 - 0.5;
+float fieldM = smoothstep(0.42, 0.58, lc.r + edge * 0.3);
+float forestM = smoothstep(0.35, 0.65, lc.g + edge * 0.4);
+vec3 ground = mix(grass, field, fieldM);
+ground = mix(ground, forest, forestM);
+
+ground *= 1.0 - 0.3 * vColor.b;
+ground = mix(ground, sand, vColor.r);
+ground = mix(ground, vec3(0.045, 0.11, 0.13), vColor.g);
+pCol = ground;
+pH = furH * fieldM * (1.0 - forestM) * (1.0 - vColor.r);
+`;
+
+// ---------------------------------------------------------------------------
+// Lake
+// ---------------------------------------------------------------------------
+
+/**
+ * Wind ripples as a travelling height field (so the sun glints off them), with the surface
+ * turning from deep water colour underfoot to reflected sky towards the horizon.
+ */
+const WATER_BODY = /* glsl */ `
+vec2 w = vProcW.xz;
+float fp = pFoot(w);
+float t = uProcTime;
+float swell = pNoise(w * 0.22 + vec2(t * 0.12, t * 0.07));
+float r1 = pNoise(w * 0.9 + vec2(t * 0.42, t * 0.23));
+float r2 = pNoise(w * 2.6 + vec2(-t * 0.5, t * 0.34));
+float r3 = pNoise(w * 7.5 + vec2(t * 0.7, -t * 0.6));
+// Gusts: patches of ruffled water drifting across calmer ones
+float gust = smoothstep(0.3, 0.75, pFbm(w * 0.035 + vec2(t * 0.02, 0.0)));
+float fR2 = pFade(fp, 0.38);
+float fR3 = pFade(fp, 0.13);
+pH = (swell * 0.1 + r1 * 0.05 * pFade(fp, 1.1) + (r2 * 0.018 * fR2 + r3 * 0.006 * fR3) * (0.35 + 0.65 * gust));
+
+vec3 V = normalize(vViewPosition);
+float ndv = clamp(abs(dot(V, normalize(vNormal))), 0.0, 1.0);
+float fres = pow(1.0 - ndv, 3.0);
+pCol = vec3(0.72 + 0.4 * swell + 0.12 * (r1 - 0.5)) * (0.9 + 0.2 * gust) * (1.0 - 0.6 * fres);
+// Mirror of the sky at grazing angles, broken up by the ripples
+pEmis = uProcSky * fres * (0.5 + 0.2 * (r1 - 0.5) * pFade(fp, 1.1) + 0.12 * (r2 - 0.5) * fR2);
+pRough = 1.0 + 0.9 * gust * (1.0 - fR3 * 0.5);
+`;
+
+export function createWaterMaterial(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+  const uniforms = {
+    uProcTime: { value: 0 },
+    uProcSky: { value: new THREE.Color(0x7cc4f5) },
+  };
+  const mat = proceduralize(new THREE.MeshStandardMaterial(params), {
+    key: 'water',
+    pars: /* glsl */ `
+      uniform float uProcTime;
+      uniform vec3 uProcSky;`,
+    body: WATER_BODY,
+    uniforms,
+    emissive: 'add',
+  });
+  mat.onBeforeRender = (_renderer, scene) => {
+    uniforms.uProcTime.value = (performance.now() / 1000) % 3600;
+    if (scene.background instanceof THREE.Color) uniforms.uProcSky.value.copy(scene.background);
+  };
+  return mat;
+}
