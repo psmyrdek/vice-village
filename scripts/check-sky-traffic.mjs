@@ -13,10 +13,16 @@ const { outputText } = ts.transpileModule(source, {
 });
 const { SkyTrafficSystem } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
+// The helicopter root stays in the scene (its searchlight must not drop out of the light count);
+// only its body parts are hidden between flights, so "shown" means any non-searchlight part is visible.
+const helicopterShown = helicopter =>
+  helicopter.root.visible && helicopter.root.children.some(part => part !== helicopter.searchlight && part.visible);
+const isShown = (system, root) => root === system.helicopter.root ? helicopterShown(system.helicopter) : root.visible;
+
 const visibleAircraft = system => [
   ...system.airliners.map(plane => plane.root),
   system.helicopter.root, system.glider.root, system.propPlane.root,
-].filter(root => root.visible);
+].filter(root => isShown(system, root));
 
 const random = Math.random;
 try {
@@ -100,7 +106,7 @@ try {
     assert(Math.hypot(root.position.x, root.position.z) > 800, 'departs into the distance');
     system.update(.1, duration, false);
     system.update(.1, duration + .1, false); // tolerate one frame of floating-point drift
-    assert.equal(root.visible, false);
+    assert.equal(isShown(system, root), false);
   }
   Math.random = () => .9;
   const nightHelicopter = new SkyTrafficSystem();
