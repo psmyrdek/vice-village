@@ -4,6 +4,7 @@ Three.js + TypeScript driving/exploration game set in real-world **Zarzecze** al
 
 ## UI & Copy Rules
 - **No administrative / explanatory geography labels**: never add `powiat`, `województwo`, `gmina`, or similar bureaucratic qualifiers to UI badges, titles, loading screens, HUD text, or in-game signs (e.g. town entry signs should simply read `ZARZECZE`, never `POWIAT ŻYWIECKI` or `WOJ. ŚLĄSKIE`). Keep labels clean, local, and authentic.
+- **Desktop & Mobile Compatibility (Dedicated UX, Never Cloned)**: the game supports both desktop and mobile (portrait & landscape) — always account for both platforms whenever adding or changing any UI, HUD, map, control, or gameplay element, and verify both with `npm run shot` (desktop + `--mobile`). **Do not clone desktop UX features onto mobile (or vice versa)**: design dedicated UX tailored to each device's characteristics (e.g., thumb-zone ergonomics, touch gestures like double-tap instead of mouse `dblclick`, compact uncluttered HUD without desktop panels/minimap/rev-bar clutter on phones, scrollable pills so controls never collide on 390 px screens, and no `backdrop-filter` over live WebGL on WebKit).
 
 ## World Consistency (read before adding or changing any feature)
 

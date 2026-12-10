@@ -1,0 +1,11 @@
+[
+  {
+    "name": "mobile-map-paints-doubletap",
+    "vehicle": "car",
+    "pos": [-250, 200, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { __vv.map(true, 0.45, -250, 200); await new Promise((r) => setTimeout(r, 300)); await __vv.frames(6); const canvas = document.querySelector('.map-canvas'); const rect = canvas.getBoundingClientRect(); const x = rect.left + rect.width * 0.45; const y = rect.top + rect.height * 0.42; const tap = () => { canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })); canvas.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })); }; tap(); await new Promise((r) => setTimeout(r, 120)); tap(); await __vv.frames(6); const paints = document.querySelector('.map-paints').getBoundingClientRect(); const locate = document.querySelector('.map-locate').getBoundingClientRect(); const confirm = document.querySelector('.map-teleport, .map-confirm'); const confirmVisible = !!confirm && !confirm.classList.contains('hidden'); return { paintsRight: Math.round(paints.right), locateLeft: Math.round(locate.left), noOverlap: paints.right < locate.left, confirmVisible }; })()"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "mobile-car-portrait",
+    "vehicle": "car",
+    "pos": [-250, 200, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear"
+  },
+  {
+    "name": "mobile-mtb-portrait",
+    "vehicle": "mtb",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear"
+  }
+]

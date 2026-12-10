@@ -17,38 +17,30 @@
 .touch-ui .sp-row { padding: 0 2px; gap: 6px; }
 .touch-ui .sp-detail { font-size: 10px; }
 .touch-ui .sub-info { font-size: 10px; }
-/* A small live minimap under the speed read-out on the right (redrawn ~20 times a second at
-   most, see HudManager.drawRadar); a tap opens the full map, like the toolbar's map button. */
-.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 148px); bottom: auto; left: auto; right: var(--touch-right); width: 132px; height: 132px; border-width: 2px; border-radius: 16px; }
-.touch-ui .radar-wrap:hover { transform: none; }
-/* Speed read-out as in an arcade racer: a segmented rev bar across the whole screen, the
-   speed in big slanted digits under it. No panel: the world stays visible behind it.
-   The bar is two layers cut into segments by one mask: dark slots, and over them the lit
-   colours clipped to --rev (set by HudManager in whole segments, so it steps like LEDs). */
-.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'bar bar bar bar' 'speed unit name gear'; column-gap: 7px; row-gap: 7px; align-items: end; pointer-events: none; }
+/* Minimap is hidden on mobile (the toolbar map icon opens the full map). */
+.touch-ui .radar-wrap { display: none; }
+/* Clean inline speed read-out without a rev bar or panel chrome on mobile. */
+.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode, .touch-ui .hud-bottom-right.bike-computer-mode { top: calc(max(14px, env(safe-area-inset-top)) + 56px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'speed unit name gear'; column-gap: 7px; row-gap: 0; align-items: end; pointer-events: none; }
+.touch-ui .hud-bottom-right.bike-computer-mode::before { display: none; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
-.touch-ui .rev-bar { --rev: 0%; --segments: 32; --slot: calc(100% / var(--segments)); grid-area: bar; display: block; position: relative; height: 16px; transform: skewX(-18deg); margin: 0 3px; background: #06101cb8; -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); filter: drop-shadow(0 2px 3px #0007); }
-.touch-ui .rev-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #5dfc8a 0 56.25%, #ffe45c 56.25% 81.25%, #ff4d5e 81.25%); clip-path: inset(0 calc(100% - var(--rev)) 0 0); }
-.touch-ui[data-vehicle='foot'] .rev-bar { display: none; }
+.touch-ui .rev-bar { display: none; }
 .touch-ui[data-vehicle='foot'] .hud-bottom-right { display: none; }
-.touch-ui .hud-bottom-right.bike-computer-mode { left: auto; width: 112px; padding: 7px 8px 8px; border-radius: 16px; background: linear-gradient(160deg, #2a303a 0%, #151920 55%, #0b0e12 100%); border: 1.5px solid #3a424e; display: block; }
-.touch-ui .hud-bottom-right.bike-computer-mode .rev-bar,
 .touch-ui .hud-bottom-right.bike-computer-mode .vehicle-name,
 .touch-ui .hud-bottom-right.bike-computer-mode .gear-pill { display: none; }
-.touch-ui .hud-bottom-right.bike-computer-mode .speed-row { display: flex; padding: 7px 6px 6px; border-radius: 8px; }
-.touch-ui .hud-bottom-right.bike-computer-mode #hud-speed { font-size: 36px; padding-left: 0; font-style: normal; }
-.touch-ui .hud-bottom-right.bike-computer-mode .speed-unit { font-size: 9px; font-style: normal; margin: 0; text-shadow: none; }
+.touch-ui .hud-bottom-right.bike-computer-mode .speed-row { display: contents; background: none; border: none; box-shadow: none; padding: 0; }
+.touch-ui .hud-bottom-right.bike-computer-mode #hud-speed { font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; color: #ffffff; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
+.touch-ui .hud-bottom-right.bike-computer-mode .speed-unit { font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { grid-area: name; display: flex; justify-content: flex-end; margin: 0 0 4px; font-size: 8px; letter-spacing: .09em; text-shadow: 0 1px 3px #000c; min-width: 0; white-space: nowrap; overflow: hidden; }
 .touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: contents; }
 .touch-ui #hud-speed { grid-area: speed; font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
 .touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .gear-pill { grid-area: gear; padding: 5px 8px; font-size: 12px; font-style: italic; border-radius: 6px; margin: 0; min-width: 28px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
 .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 290px); right: var(--touch-right); }
-/* Odkrycia under the speed read-out, opposite the drift badge; the card below it */
-.touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 148px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right) - 144px); gap: 8px; padding: 5px 10px 5px 8px; font-size: 11px; background: #0a1828d9; }
+/* Odkrycia under the speed read-out with full width now that the minimap is hidden */
+.touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 102px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right)); gap: 8px; padding: 5px 10px 5px 8px; font-size: 11px; background: #0a1828d9; }
 .touch-ui .dc-target { gap: 6px; padding-left: 8px; }
 .touch-ui .dc-arrow { width: 12px; height: 12px; }
-.touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 292px); min-width: 0; width: max-content; max-width: min(340px, 86vw); padding: 10px 18px 12px; }
+.touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 150px); min-width: 0; width: max-content; max-width: min(340px, 86vw); padding: 10px 18px 12px; }
 .touch-ui .dcard-name { font-size: 17px; }
 .touch-ui .dcard-progress { font-size: 11px; }
 .touch-ui .map-discoveries { font-size: 11px; bottom: 62px; max-width: calc(100% - 80px); }
@@ -65,20 +57,19 @@
 .mobile-steering { position: absolute; left: var(--touch-edge); bottom: calc(var(--touch-bottom) + 15px); }
 /* Two full-deflection steering keys held like the pedals, no analog stick. */
 .mobile-steer-keys { display: flex; gap: 10px; }
-.mobile-steer-keys button { width: 70px; height: 92px; border-radius: 22px; display: grid; place-items: center; }
-.mobile-steer-keys svg { width: 25px; height: 25px; opacity: .85; }
+.mobile-steer-keys button { width: 68px; height: 84px; border-radius: 20px; display: grid; place-items: center; }
+.mobile-steer-keys svg { width: 25px; height: 25px; opacity: .88; }
 .mobile-pedals { position: absolute; right: var(--touch-right); bottom: calc(var(--touch-bottom) + 15px); display: flex; align-items: flex-end; gap: 10px; }
-.mobile-pedal { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border-radius: 21px; }
-#mobile-brake { width: 64px; height: 78px; color: #ffc3b5; border-color: #ffb59e50; }
-#mobile-brake svg { width: 25px; height: 19px; }
-#mobile-throttle { width: 76px; height: 114px; color: #d7ffab; border-color: #b8ef7370; background: #172a26c7; }
+.mobile-pedal { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; }
+#mobile-brake { width: 66px; height: 84px; color: #ffc3b5; border-color: #ffb59e50; }
+#mobile-brake svg { width: 26px; height: 22px; }
+#mobile-throttle { width: 72px; height: 92px; color: #d7ffab; border-color: #b8ef7370; background: #172a26c7; }
 #mobile-throttle::before { content: ''; position: absolute; inset: auto 0 0; height: var(--pedal-fill, 0%); background: #a0ef5d2b; }
 #mobile-throttle.pressed { border-color: #c9ff8d; box-shadow: 0 0 25px #a4ff541c; }
-#mobile-throttle svg { width: 24px; height: 37px; }
-/* Icon only, like every other control held while driving: a parking-brake sign in the car,
-   a bolt for "faster" (sprint, run, swim faster) everywhere else. */
-#mobile-aux { position: absolute; left: calc(50% - 28px); bottom: calc(var(--touch-bottom) + 30px); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #ffe9a8; border-color: #ffd97a50; }
-#mobile-aux svg { display: none; width: 26px; height: 26px; }
+#mobile-throttle svg { width: 24px; height: 32px; }
+/* Icon only, matching the rounded-rectangle language of the steering & pedal controls. */
+#mobile-aux { position: absolute; left: calc(50% - 27px); bottom: calc(var(--touch-bottom) + 28px); width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; color: #ffe9a8; border-color: #ffd97a50; }
+#mobile-aux svg { display: none; width: 24px; height: 24px; }
 #mobile-aux[data-icon='handbrake'] .icon-handbrake, #mobile-aux[data-icon='boost'] .icon-boost { display: block; }
 #mobile-aux.pressed { border-color: #ffe9a8; }
 .mobile-interact { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--touch-bottom) + 130px); min-height: 44px; max-width: min(230px, 75vw); padding: 12px 20px; border-radius: 24px; background: #d4ff91; border: 1px solid #e8ffc5; color: #18251a; font-size: 12px; font-weight: 800; }
@@ -114,10 +105,9 @@
   .touch-ui .rev-bar { height: 13px; }
   .touch-ui #hud-speed { font-size: 34px; }
   .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 120px); max-width: 330px; }
-  .touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 118px); max-width: 46vw; }
-  .touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 112px); width: 104px; height: 104px; }
-  .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 118px); right: calc(var(--touch-right) + 116px); }
-  .touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 150px); }
+  .touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 98px); max-width: 60vw; }
+  .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 98px); right: var(--touch-right); }
+  .touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 136px); }
   .touch-ui .mobile-interact { bottom: calc(var(--touch-bottom) + 20px); left: calc(var(--touch-edge) + 174px); transform: none; max-width: 160px; }
   .touch-ui .mobile-steer-keys button { width: 62px; height: 72px; }
   .touch-ui .mobile-steer-keys svg { width: 21px; height: 21px; }
@@ -142,7 +132,7 @@
   .touch-ui .mobile-pedals { gap: 8px; }
 }
 /* Odcinki panel under the Odkrycia chip; paints on the map get finger-sized swatches */
-.touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 186px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right) - 144px); gap: 8px; padding: 5px 10px 5px 7px; font-size: 11px; background: #0a1828d9; }
+.touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 142px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right)); gap: 8px; padding: 5px 10px 5px 7px; font-size: 11px; background: #0a1828d9; }
 .touch-ui .rp-icon { width: 24px; height: 24px; }
 .touch-ui .rp-turn { min-width: 46px; }
 .touch-ui .rp-glyph { width: 34px; height: 34px; }
@@ -150,8 +140,11 @@
 .touch-ui .rp-time { font-size: 17px; }
 .touch-ui .rp-body { gap: 7px; }
 .touch-ui .rp-ladder { gap: 6px; font-size: 10px; }
-.touch-ui .map-paints { bottom: 100px; gap: 7px; }
-.touch-ui .mp-swatch { width: 34px; height: 34px; font-size: 11px; }
+.touch-ui .map-paints { bottom: 100px; gap: 7px; max-width: calc(100% - 76px); }
+.touch-ui .map-paints::-webkit-scrollbar { display: none; }
+.touch-ui .mp-pts { flex-shrink: 0; }
+.touch-ui .mp-swatch { flex-shrink: 0; width: 34px; height: 34px; font-size: 11px; }
+.touch-ui .map-teleport-confirm { z-index: 8; left: 10px; right: 10px; bottom: 10px; transform: none; width: auto; max-width: none; flex-wrap: wrap; gap: 10px; }
 @media (orientation: landscape) and (max-height: 550px) {
   .touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 152px); max-width: 46vw; }
 }

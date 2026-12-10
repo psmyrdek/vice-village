@@ -1399,9 +1399,12 @@ export class HudManager {
       this.mapDirty = true;
     });
 
-    // Drag to pan
+    // Drag to pan; on touch screens also recognise double-tap (iOS Safari does not fire dblclick
+    // reliably on a canvas with touch-action: none and pointer capture).
     let drag: { id: number; x: number; y: number; dist: number } | null = null;
     let lastDragDist = 0;
+    let lastTouchTap = { t: 0, x: 0, y: 0 };
+    let handledTouchDoubleTapAt = 0;
     this.mapCanvas.addEventListener('pointerdown', (e) => {
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
       this.mapCanvas.setPointerCapture(e.pointerId);
@@ -1419,9 +1422,27 @@ export class HudManager {
       this.mapFollow = false;
       this.mapDirty = true;
     });
-    const endDrag = () => {
-      if (drag) lastDragDist = drag.dist;
-      drag = null;
+    const endDrag = (e: PointerEvent) => {
+      if (drag && drag.id === e.pointerId) {
+        lastDragDist = drag.dist;
+        if (e.type === 'pointerup' && e.pointerType !== 'mouse' && drag.dist < 10) {
+          const now = performance.now();
+          if (
+            now - lastTouchTap.t < 360 &&
+            Math.hypot(e.clientX - lastTouchTap.x, e.clientY - lastTouchTap.y) < 42
+          ) {
+            lastTouchTap.t = 0;
+            handledTouchDoubleTapAt = now;
+            const rect = this.mapCanvas.getBoundingClientRect();
+            const rawX = this.mapCx + (e.clientX - rect.left - rect.width / 2) / this.mapZoom;
+            const rawZ = this.mapCz + (e.clientY - rect.top - rect.height / 2) / this.mapZoom;
+            selectTeleportPoint(rawX, rawZ);
+          } else {
+            lastTouchTap = { t: now, x: e.clientX, y: e.clientY };
+          }
+        }
+        drag = null;
+      }
       this.mapCanvas.classList.remove('dragging');
     };
     this.mapCanvas.addEventListener('pointerup', endDrag);
@@ -1471,9 +1492,9 @@ export class HudManager {
       })
     );
 
-    // Double-click to snap a target pin to the nearest road and ask for confirmation
+    // Double-click (desktop mouse) to snap a target pin to the nearest road and ask for confirmation
     this.mapCanvas.addEventListener('dblclick', (e) => {
-      if (lastDragDist > 6) return;
+      if (lastDragDist > 6 || performance.now() - handledTouchDoubleTapAt < 450) return;
       const rect = this.mapCanvas.getBoundingClientRect();
       const rawX = this.mapCx + (e.clientX - rect.left - rect.width / 2) / this.mapZoom;
       const rawZ = this.mapCz + (e.clientY - rect.top - rect.height / 2) / this.mapZoom;
@@ -1674,8 +1695,9 @@ export class HudManager {
    */
   private drawRadar(car: CarState): void {
     const touch = document.documentElement.classList.contains('touch-ui');
-    const size = touch ? RADAR_SIZE_TOUCH : RADAR_SIZE;
-    const scale = RADAR_SCALE[this.vehicleMode] * (touch ? 0.85 : 1);
+    if (touch) return; // minimap is hidden on mobile (toolbar map icon opens the full map)
+    const size = RADAR_SIZE;
+    const scale = RADAR_SCALE[this.vehicleMode];
     if (size !== this.radarSize) {
       this.radarSize = size;
       this.radarCanvas.width = this.radarCanvas.height = Math.round(size * this.radarDpr);
