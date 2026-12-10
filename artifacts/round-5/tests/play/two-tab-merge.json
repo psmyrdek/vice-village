@@ -1,0 +1,149 @@
+{
+  "scene": {},
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -3277.82,
+      327.67,
+      -8257.61
+    ],
+    "headingDeg": 168,
+    "speedKmh": 21,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 327.57,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek"
+    },
+    "time": 22.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -3276.75,
+        329.87,
+        -8262.63
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 6,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "jezioro",
+        "zapora",
+        "most",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 4172.6,
+      "nextCp": 17,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 106.7,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "turkus",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.7,
+      "jsMsMax": 5,
+      "frame": 18524,
+      "calls": 384,
+      "triangles": 1866343,
+      "geometries": 1336,
+      "textures": 82
+    }
+  },
+  "eval": {
+    "merges": 1,
+    "found": [
+      "osp",
+      "stacja",
+      "jezioro",
+      "zapora",
+      "most",
+      "przegibek"
+    ],
+    "oszMover": {
+      "mover": "foot",
+      "at": 1
+    },
+    "bestZywiec": 96.7,
+    "bestPomost": 999,
+    "ach": [
+      "km-boat",
+      "odk-1",
+      "medal-1",
+      "gold-1",
+      "pass",
+      "lake",
+      "dam",
+      "fog",
+      "vmax"
+    ],
+    "removedKept": 4,
+    "vmax": 215,
+    "counter": {
+      "base": 4531.752238038911,
+      "pending": 0,
+      "storedByOther": 9531.752238038911,
+      "final": 9531.752238038911,
+      "expected": 9531.752238038911
+    }
+  }
+}

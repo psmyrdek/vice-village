@@ -38,13 +38,18 @@ Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
                         scene keys as above (pos, cam, look as arrays; ui: false); the first
                         argument is then the output directory. A scene inherits the state
-                        left by the one before it.
-  --viewport WxH        default 1440x810
+                        left by the one before it. "reload": true reloads the page first
+                        (same browser profile: saved progress, e.g. Odkrycia and Odcinki,
+                        is read back). "eval": "<js>" runs after that scene is applied (before
+                        its capture; awaited when it returns a promise), like --eval.
+  --viewport WxH       default 1440x810
   --dpr <n>             device pixel ratio, default 1
   --mobile              phone: 390x844, DPR 2, touch (combine with --viewport 844x390 for landscape)
   --tier <t>            force the render quality tier: mobile | desktop (default: what the
                         emulated device gets, so --mobile renders the mobile tier)
   --eval <js>           expression run in the page after the scene; result goes into the state output
+                        (a promise is awaited, without a time limit: long scripted drives work);
+                        --eval @file.js reads it from a file
   --wait <ms>           extra wait before the capture (animations, toasts)
   --state               also write the state as <out>.json (always printed)
   --live                shoot the deployed game (main on GitHub Pages) instead of the local code:
@@ -86,7 +91,7 @@ function parseArgs(argv) {
     else if (a === '--viewport') opts.viewport = next();
     else if (a === '--dpr') opts.dpr = Number(next());
     else if (a === '--mobile') opts.mobile = true;
-    else if (a === '--eval') opts.eval = next();
+    else if (a === '--eval') { const v = next(); opts.eval = v.startsWith('@') ? readFileSync(v.slice(1), 'utf8') : v; }
     else if (a === '--wait') opts.wait = Number(next());
     else if (a === '--state') opts.state = true;
     else if (a === '--url') opts.url = next();
@@ -201,6 +206,8 @@ async function main() {
 
     browser = await puppeteer.launch({
       executablePath: findChrome(),
+      // An --eval may drive a whole run through the debug API: no limit on one call
+      protocolTimeout: 0,
       headless: true,
       args: [
         '--no-first-run',
@@ -239,19 +246,28 @@ async function main() {
     if (opts.tier) pageUrl.searchParams.set('tier', opts.tier);
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     // Ready, failed, or the game finished loading without a debug API (a build from before it existed)
-    const boot = await page.waitForFunction(
-      () => (window.__vv?.ready ? 'ready' : window.__vv?.error ? `error: ${window.__vv.error}` : !window.__vv && !document.getElementById('loading-screen') ? 'no-api' : false),
-      { timeout: 180000, polling: 100 }
-    );
-    const bootState = await boot.jsonValue();
-    if (bootState === 'no-api') throw new Error(`${url} runs a build without the debug API (window.__vv); it is deployed with the next push to main`);
-    if (bootState !== 'ready') throw new Error(bootState);
+    const waitReady = async () => {
+      const boot = await page.waitForFunction(
+        () => (window.__vv?.ready ? 'ready' : window.__vv?.error ? `error: ${window.__vv.error}` : !window.__vv && !document.getElementById('loading-screen') ? 'no-api' : false),
+        { timeout: 180000, polling: 100 }
+      );
+      const bootState = await boot.jsonValue();
+      if (bootState === 'no-api') throw new Error(`${url} runs a build without the debug API (window.__vv); it is deployed with the next push to main`);
+      if (bootState !== 'ready') throw new Error(bootState);
+    };
+    await waitReady();
 
     const results = [];
     for (const scene of scenes) {
-      const { name, ...sceneArgs } = scene;
+      const { name, reload, eval: sceneEval, ...sceneArgs } = scene;
+      if (reload) {
+        // Same browser profile, fresh page: what the game saved (localStorage) is loaded again
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+        await waitReady();
+      }
       const state = await page.evaluate((s) => window.__vv.apply(s), sceneArgs);
       const result = { name: name ?? null, state };
+      if (sceneEval) result.sceneEval = await page.evaluate(sceneEval);
       if (opts.eval) result.eval = await page.evaluate(opts.eval);
       if (opts.profile) {
         await cdp.send('Profiler.enable');
@@ -277,7 +293,7 @@ async function main() {
         mkdirSync(dirname(file), { recursive: true });
         await page.screenshot({ path: file, type: 'png' });
         result.file = file;
-        if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval }, null, 2) + '\n');
+        if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval ?? result.sceneEval }, null, 2) + '\n');
       }
       result.url = `${url.split('?')[0]}${sceneQuery(sceneArgs)}`;
       results.push(result);

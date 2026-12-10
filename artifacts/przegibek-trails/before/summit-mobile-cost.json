@@ -1,0 +1,117 @@
+{
+  "scene": {
+    "pos": [
+      -3280,
+      -8232,
+      270
+    ],
+    "vehicle": "mtb",
+    "time": 11,
+    "weather": "clear",
+    "ui": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -3280,
+      327.45,
+      -8232
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 327.35,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "summit",
+      "title": "Przełęcz Przegibek",
+      "detail": "663 m n.p.m."
+    },
+    "time": 11,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -1900,
+        330,
+        -7950
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 53.5,
+      "jsMs": 6.2,
+      "jsMsMax": 45.3,
+      "frame": 163,
+      "calls": 263,
+      "triangles": 1854926,
+      "geometries": 790,
+      "textures": 66
+    }
+  }
+}

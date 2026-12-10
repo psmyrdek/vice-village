@@ -1,0 +1,129 @@
+{
+  "scene": {
+    "vehicle": "boat",
+    "pos": [
+      620,
+      -170,
+      100
+    ],
+    "time": 14,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "boat",
+    "pose": null,
+    "pos": [
+      620,
+      -0.5,
+      -170
+    ],
+    "headingDeg": 100,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": true,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -2.48,
+    "location": "Jezioro Żywieckie",
+    "place": {
+      "kind": "lake",
+      "title": "Jezioro Żywieckie",
+      "detail": "ul. Plażowa • 220 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        629.26,
+        3,
+        -171.63
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 5,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "zapora",
+        "most",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 4172.6,
+      "nextCp": 17,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 106.7,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "mgla",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": true,
+      "routeOnMap": "zapora"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 35.2,
+      "jsMs": 19.4,
+      "jsMsMax": 128.2,
+      "frame": 9492,
+      "calls": 1497,
+      "triangles": 3246086,
+      "geometries": 1260,
+      "textures": 78
+    }
+  },
+  "eval": {
+    "lake": true,
+    "card": {
+      "queued": [],
+      "shown": "Na drugi brzeg"
+    },
+    "paint": "turkus",
+    "boatKm": 2193.5
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "foot",
+    "pos": [
+      -551.9,
+      898.6
+    ],
+    "cam": [
+      -565.4,
+      12.2,
+      853.3
+    ],
+    "look": [
+      -613.3,
+      9.7,
+      811.1
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -551.9,
+      10.02,
+      898.6
+    ],
+    "headingDeg": 205.1,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.02,
+    "location": "Pietrzykowice",
+    "place": {
+      "kind": "offroad",
+      "title": "Pietrzykowice",
+      "detail": "ul. Wesoła • 80 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -565.4,
+        12.2,
+        853.3
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 61.2,
+      "jsMs": 2.4,
+      "jsMsMax": 3.4,
+      "frame": 358,
+      "calls": 732,
+      "triangles": 2714932,
+      "geometries": 822,
+      "textures": 77
+    }
+  }
+}

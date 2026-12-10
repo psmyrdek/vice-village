@@ -20,6 +20,9 @@ export class NissanSkyline {
   public readonly lights: SkylineLights;
 
   private headlightsOn = false;
+  /** Body paint material (set once the model has loaded) and the colour it should have. */
+  private readonly paintMats: THREE.MeshStandardMaterial[] = [];
+  private paintHex = 0x123c8c;
   private interiorViewActive = false;
   private wheelRadius = 0.328;
   private readonly interior = new SkylineInterior();
@@ -222,7 +225,8 @@ export class NissanSkyline {
 
             if (mat.name === 'paint-0') {
               // Grounded satin-metallic Bayside Blue automotive paint (matches scene sun & shadows)
-              mat.color.setHex(0x123c8c);
+              mat.color.setHex(this.paintHex);
+              this.paintMats.push(mat);
               mat.metalness = 0.42;
               mat.roughness = 0.34;
               if (mat instanceof THREE.MeshPhysicalMaterial) {
@@ -354,12 +358,20 @@ export class NissanSkyline {
     this.wheels.push(spinGroup);
   }
 
+  /** Body colour (sRGB hex); applied as soon as the model is in if it is still loading. */
+  public setPaint(hex: number): void {
+    this.paintHex = hex;
+    for (const mat of this.paintMats) mat.color.setHex(hex);
+  }
+
   public setHeadlights(on: boolean): void {
     this.headlightsOn = on;
-    // SpotLight.visible follows the switch: an invisible light drops out of every
-    // fragment shader's light loop (both variants are prewarmed at boot, main.ts).
-    this.lights.headlightLeft.visible = on;
-    this.lights.headlightRight.visible = on;
+    // The SpotLights stay in the scene and are switched by intensity only. Hiding them would
+    // change the scene's light count, and every lit shader would be rebuilt: daytime rain or
+    // fog switches headlights on with the street lamps off, a light setup the boot prewarm
+    // (main.ts) does not cover, so each such change froze the game for seconds.
+    this.lights.headlightLeft.visible = true;
+    this.lights.headlightRight.visible = true;
     const intensity = on ? 68 : 0;
     this.lights.headlightLeft.intensity = intensity;
     this.lights.headlightRight.intensity = intensity;

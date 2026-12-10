@@ -1,0 +1,438 @@
+{
+  "scene": {},
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      14.38,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.28,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13.02,
+    "timePinned": false,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        17.88,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 17.9,
+      "jsMs": 31.6,
+      "jsMsMax": 131,
+      "frame": 23,
+      "calls": 1308,
+      "triangles": 3109156,
+      "geometries": 549,
+      "textures": 68
+    }
+  },
+  "eval": [
+    {
+      "id": "zywiec",
+      "mover": "car",
+      "length": 3516,
+      "medals": [
+        123,
+        142,
+        175
+      ],
+      "best": 129.3,
+      "medal": "silver",
+      "phase": "idle",
+      "panel": "done",
+      "pilot": {
+        "on": true,
+        "s": 3501,
+        "length": 3513.5,
+        "done": false,
+        "unsticks": 1
+      },
+      "lastProgress": 3492.6,
+      "track": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          41,
+          0,
+          0,
+          65
+        ],
+        [
+          6,
+          97,
+          0,
+          0,
+          51
+        ],
+        [
+          9,
+          140,
+          0,
+          0,
+          52
+        ],
+        [
+          12,
+          194,
+          1,
+          0,
+          76
+        ],
+        [
+          15,
+          280,
+          1,
+          0,
+          109
+        ],
+        [
+          18,
+          385,
+          2,
+          0,
+          143
+        ],
+        [
+          21,
+          517,
+          2,
+          0,
+          171
+        ],
+        [
+          24,
+          668,
+          2,
+          0,
+          190
+        ],
+        [
+          27,
+          826,
+          3,
+          0,
+          176
+        ],
+        [
+          30,
+          941,
+          4,
+          0,
+          97
+        ],
+        [
+          33,
+          1001,
+          4,
+          0,
+          57
+        ],
+        [
+          36,
+          1070,
+          5,
+          0,
+          108
+        ],
+        [
+          39,
+          1181,
+          5,
+          0,
+          152
+        ],
+        [
+          42,
+          1316,
+          6,
+          0,
+          175
+        ],
+        [
+          45,
+          1462,
+          7,
+          0,
+          150
+        ],
+        [
+          48,
+          1554,
+          7,
+          0,
+          71
+        ],
+        [
+          51,
+          1597,
+          8,
+          0,
+          55
+        ],
+        [
+          54,
+          1675,
+          8,
+          0,
+          119
+        ],
+        [
+          57,
+          1787,
+          9,
+          0,
+          119
+        ],
+        [
+          60,
+          1855,
+          9,
+          0,
+          50
+        ],
+        [
+          63,
+          1909,
+          10,
+          0,
+          94
+        ],
+        [
+          66,
+          2009,
+          10,
+          0,
+          142
+        ],
+        [
+          69,
+          2140,
+          11,
+          0,
+          169
+        ],
+        [
+          72,
+          2289,
+          12,
+          0,
+          180
+        ],
+        [
+          75,
+          2408,
+          12,
+          0,
+          102
+        ],
+        [
+          78,
+          2468,
+          13,
+          0,
+          62
+        ],
+        [
+          81,
+          2526,
+          14,
+          0,
+          60
+        ],
+        [
+          84,
+          2589,
+          14,
+          0,
+          56
+        ],
+        [
+          87,
+          2628,
+          15,
+          0,
+          66
+        ],
+        [
+          90,
+          2711,
+          15,
+          0,
+          123
+        ],
+        [
+          93,
+          2828,
+          16,
+          0,
+          130
+        ],
+        [
+          96,
+          2912,
+          16,
+          0,
+          77
+        ],
+        [
+          99,
+          2964,
+          17,
+          0,
+          65
+        ],
+        [
+          102,
+          3023,
+          17,
+          0,
+          96
+        ],
+        [
+          105,
+          3088,
+          18,
+          0,
+          56
+        ],
+        [
+          108,
+          3160,
+          18,
+          0,
+          117
+        ],
+        [
+          111,
+          3229,
+          18,
+          0,
+          55
+        ],
+        [
+          114,
+          3284,
+          20,
+          0,
+          43
+        ],
+        [
+          117,
+          3312,
+          20,
+          0,
+          35
+        ],
+        [
+          120,
+          3329,
+          20,
+          1,
+          9
+        ],
+        [
+          123,
+          3345,
+          20,
+          3,
+          78
+        ],
+        [
+          126,
+          3427,
+          20,
+          0,
+          121
+        ]
+      ]
+    }
+  ]
+}

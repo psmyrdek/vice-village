@@ -1,0 +1,117 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "car",
+    "cam": null,
+    "pos": [
+      -790.3,
+      800,
+      205.1
+    ],
+    "snap": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -790.02,
+      13.11,
+      799.87
+    ],
+    "headingDeg": 205.1,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 13.01,
+    "location": "ul. Żywiecka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Żywiecka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -793.49,
+        16.61,
+        792.46
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 2.6,
+      "jsMsMax": 4.9,
+      "frame": 255,
+      "calls": 559,
+      "triangles": 2652576,
+      "geometries": 811,
+      "textures": 77
+    }
+  }
+}

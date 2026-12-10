@@ -1,0 +1,102 @@
+{
+  "scene": {
+    "time": 18.2,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      14.38,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.28,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 18.2,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        17.88,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "best": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 10.3,
+      "jsMs": 71.8,
+      "jsMsMax": 570.8,
+      "frame": 22,
+      "calls": 1542,
+      "triangles": 3144082,
+      "geometries": 739,
+      "textures": 63
+    }
+  },
+  "eval": "[\"kosciol\"]"
+}

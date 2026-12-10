@@ -1,0 +1,9 @@
+[
+  { "name": "persist-1-finish", "vehicle": "foot", "pos": [0, 0], "time": 13, "weather": "clear",
+    "eval": "fetch('/artifacts/round-4/scripts/run-to.js').then((r) => r.text()).then((t) => (0, eval)(t)).then(() => { __vv.runs('reset'); localStorage.removeItem('vv.runs.v1'); }).then(() => runTo('pomost', 700)).then(() => runTo('zapora', 3750)).then(() => new Promise((r) => setTimeout(r, 500))).then(() => ({ runs: __vv.runs(), saved: JSON.parse(localStorage.getItem('vv.runs.v2')) }))" },
+  { "name": "persist-2-reload", "reload": true, "eval": "({ runs: __vv.runs(), saved: JSON.parse(localStorage.getItem('vv.runs.v2')) })" },
+  { "name": "persist-3-route-changed", "eval": "(() => { const d = JSON.parse(localStorage.getItem('vv.runs.v2')); d.rev.pomost = 'old-route'; localStorage.setItem('vv.runs.v2', JSON.stringify(d)); return d; })()" },
+  { "name": "persist-4-reload", "reload": true, "eval": "({ runs: __vv.runs(), saved: JSON.parse(localStorage.getItem('vv.runs.v2')) })" },
+  { "name": "persist-5-legacy", "eval": "(() => { localStorage.removeItem('vv.runs.v2'); localStorage.setItem('vv.runs.v1', JSON.stringify({ best: { zywiec: 140, boisko: 200, pomost: 100 }, paint: 2 })); return localStorage.getItem('vv.runs.v1'); })()" },
+  { "name": "persist-6-reload", "reload": true, "eval": "({ runs: __vv.runs(), saved: JSON.parse(localStorage.getItem('vv.runs.v2')), legacy: localStorage.getItem('vv.runs.v1') })" }
+]

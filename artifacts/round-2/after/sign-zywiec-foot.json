@@ -1,0 +1,84 @@
+{
+  "scene": {
+    "pos": [
+      1903,
+      2252,
+      199
+    ],
+    "vehicle": "foot",
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      1903,
+      16.38,
+      2252
+    ],
+    "headingDeg": 199,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.38,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "offroad",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "10 m • Żywiec"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1901.57,
+        18.66,
+        2247.85
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "lockout": 0,
+      "ids": []
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 46.8,
+      "jsMs": 9.7,
+      "jsMsMax": 35.1,
+      "frame": 136,
+      "calls": 282,
+      "triangles": 1927119,
+      "geometries": 1013,
+      "textures": 74
+    }
+  },
+  "eval": "{\"frozen\":[],\"signMeshes\":9,\"signs\":109}"
+}

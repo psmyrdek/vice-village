@@ -8,9 +8,12 @@ import {
   ZARZECZE_BRIDGES,
   computeTerrainHeight,
   damLineZ,
+  getBridgeDeckProfileY,
   getDamCrestY,
+  getRailBridgeProfileY,
   getTerrainHeight,
-  getWaterFloorY,
+  riverWaterHalfWidth,
+  riverWaterSurfaceY,
 } from './mapData';
 
 export interface RiverBridgeResult {
@@ -117,14 +120,12 @@ function buildRiverWaterRibbon(
     const nz = dx;
 
     // Place water surface cleanly inside the carved channel, guaranteed above the riverbed mesh
+    // (the same height the bridges over it clear, see riverWaterSurfaceY)
     const lx = x - nx * halfWidth;
     const lz = z - nz * halfWidth;
     const rx = x + nx * halfWidth;
     const rz = z + nz * halfWidth;
-    const centerBed = getTerrainHeight(x, z);
-    const leftBed = getTerrainHeight(lx, lz);
-    const rightBed = getTerrainHeight(rx, rz);
-    const y = Math.max(getWaterFloorY(x, z, 0.28), centerBed + 1.25, Math.min(leftBed, rightBed) + 0.35);
+    const y = riverWaterSurfaceY(x, z, nx, nz, halfWidth);
 
     positions.push(lx, y, lz);
     positions.push(rx, y, rz);
@@ -202,6 +203,196 @@ const sharedAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x2f343b, rough
 const sharedSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.38 });
 const sharedRailTrussMat = new THREE.MeshStandardMaterial({ color: 0x3b4d5e, metalness: 0.6, roughness: 0.42 });
 
+/** Rail deck top above the track bed (getRailBedHeight): the ballast (+0.16 m) lies on the slab. */
+const RAIL_DECK_LIFT = 0.1;
+/**
+ * A road deck's own asphalt lies this far under the driving surface (getBridgeDeckHeight): the
+ * road ribbon (RoadBuilder in the core, WorldStreamer outside it) lies on top of it, carrying the
+ * lane markings, so the two never share a plane.
+ */
+const DECK_SKIN = 0.05;
+/** Road deck cross sections at most this far apart, so the deck never strays from the profile. */
+const DECK_STEP = 1.5;
+
+/** Concrete piers & abutments of a bridge, reaching down into the riverbed. */
+function forEachBridgePier(
+  p0: [number, number],
+  dx: number,
+  dz: number,
+  len: number,
+  deckYAt: (t: number) => number,
+  fn: (px: number, pz: number, bedY: number, h: number, thick: number) => void
+): void {
+  const pierCount = Math.max(2, Math.floor(len / 22) + 1);
+  for (let p = 0; p < pierCount; p++) {
+    const t = p / (pierCount - 1);
+    const px = p0[0] + dx * t;
+    const pz = p0[1] + dz * t;
+    const bedY = computeTerrainHeight(px, pz) - 1.5;
+    const h = Math.max(1.5, deckYAt(t) - 0.4 - bedY);
+    fn(px, pz, bedY, h, p === 0 || p === pierCount - 1 ? 2.4 : 1.4);
+  }
+}
+
+/**
+ * Indexed geometry of boxes in a bridge's frame (r = right across the deck, up, u = along it):
+ * swept boxes follow the deck profile section by section with shared vertices, so slab, kerbs
+ * and rails run unbroken from end to end.
+ */
+class DeckGeometry {
+  private readonly pos: number[] = [];
+  private readonly idx: number[] = [];
+  constructor(
+    private readonly rx: number,
+    private readonly rz: number,
+    private readonly ux: number,
+    private readonly uz: number
+  ) {}
+
+  private v(x: number, y: number, z: number): number {
+    this.pos.push(x, y, z);
+    return this.pos.length / 3 - 1;
+  }
+
+  /** Quad a-b-c-d (in loop order) facing (nx, ny, nz). */
+  private quad(a: number, b: number, c: number, d: number, nx: number, ny: number, nz: number): void {
+    const p = this.pos;
+    const e1x = p[b * 3] - p[a * 3];
+    const e1y = p[b * 3 + 1] - p[a * 3 + 1];
+    const e1z = p[b * 3 + 2] - p[a * 3 + 2];
+    const e2x = p[c * 3] - p[a * 3];
+    const e2y = p[c * 3 + 1] - p[a * 3 + 1];
+    const e2z = p[c * 3 + 2] - p[a * 3 + 2];
+    const dot = (e1y * e2z - e1z * e2y) * nx + (e1z * e2x - e1x * e2z) * ny + (e1x * e2y - e1y * e2x) * nz;
+    if (dot >= 0) this.idx.push(a, b, c, a, c, d);
+    else this.idx.push(a, c, b, a, d, c);
+  }
+
+  /**
+   * Box swept along `secs` (centre x, z and deck Y): across [o0, o1] from the axis, from y0 to
+   * y1 above the deck at each section.
+   */
+  sweep(secs: Array<{ x: number; z: number; y: number }>, o0: number, o1: number, y0: number, y1: number): void {
+    const { rx, rz, ux, uz } = this;
+    const at = (s: { x: number; z: number; y: number }, o: number, dy: number) =>
+      this.v(s.x + rx * o, s.y + dy, s.z + rz * o);
+    // Faces: [corner A, corner B, outward normal across (r) and up]
+    const faces: Array<[[number, number], [number, number], number, number]> = [
+      [[o0, y1], [o1, y1], 0, 1],
+      [[o0, y0], [o1, y0], 0, -1],
+      [[o0, y0], [o0, y1], -1, 0],
+      [[o1, y0], [o1, y1], 1, 0],
+    ];
+    for (const [[ao, ay], [bo, by], fr, fy] of faces) {
+      let prev: [number, number] | null = null;
+      for (const s of secs) {
+        const cur: [number, number] = [at(s, ao, ay), at(s, bo, by)];
+        if (prev) this.quad(prev[0], prev[1], cur[1], cur[0], rx * fr, fy, rz * fr);
+        prev = cur;
+      }
+    }
+    for (const [s, dir] of [
+      [secs[0], -1],
+      [secs[secs.length - 1], 1],
+    ] as const) {
+      this.quad(at(s, o0, y0), at(s, o1, y0), at(s, o1, y1), at(s, o0, y1), ux * dir, 0, uz * dir);
+    }
+  }
+
+  /** Upright box centred at (x, z), from y0 to y1, `w` across the deck and `d` along it. */
+  box(x: number, z: number, y0: number, y1: number, w: number, d: number): void {
+    const { rx, rz, ux, uz } = this;
+    const c = (i: number, j: number, y: number) =>
+      this.v(x + rx * (w / 2) * i + ux * (d / 2) * j, y, z + rz * (w / 2) * i + uz * (d / 2) * j);
+    for (const [y, ny] of [
+      [y0, -1],
+      [y1, 1],
+    ]) {
+      this.quad(c(-1, -1, y), c(1, -1, y), c(1, 1, y), c(-1, 1, y), 0, ny, 0);
+    }
+    for (const i of [-1, 1]) {
+      this.quad(c(i, -1, y0), c(i, 1, y0), c(i, 1, y1), c(i, -1, y1), rx * i, 0, rz * i);
+      this.quad(c(-1, i, y0), c(1, i, y0), c(1, i, y1), c(-1, i, y1), ux * i, 0, uz * i);
+    }
+  }
+
+  get isEmpty(): boolean {
+    return this.idx.length === 0;
+  }
+
+  toGeometry(): THREE.BufferGeometry {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geo.setIndex(this.idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+}
+
+/**
+ * Road bridge deck: slab, asphalt, kerbs, railings and piers, swept along the deck profile every
+ * DECK_STEP m (one mesh per material). The asphalt sits DECK_SKIN under the profile, under the
+ * road ribbon that carries the driving surface (see DECK_SKIN).
+ */
+function buildRoadDeck(
+  g: THREE.Group,
+  p0: [number, number],
+  ux: number,
+  uz: number,
+  len: number,
+  hw: number,
+  deckYAt: (t: number) => number
+): void {
+  // Right across the deck (local +X of the old per-segment groups; BRIDGE_BARRIERS use the same)
+  const rx = uz;
+  const rz = -ux;
+  const n = Math.max(8, Math.ceil(len / DECK_STEP));
+  const secs: Array<{ x: number; z: number; y: number }> = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    secs.push({ x: p0[0] + ux * len * t, z: p0[1] + uz * len * t, y: deckYAt(t) });
+  }
+
+  const slab = new DeckGeometry(rx, rz, ux, uz);
+  const asphalt = new DeckGeometry(rx, rz, ux, uz);
+  const dark = new DeckGeometry(rx, rz, ux, uz);
+  const steel = new DeckGeometry(rx, rz, ux, uz);
+  const top = -DECK_SKIN;
+  asphalt.sweep(secs, -hw, hw, top - 0.04, top);
+  slab.sweep(secs, -(hw + 0.55), hw + 0.55, top - 0.56, top - 0.04);
+  for (const side of [-1, 1]) {
+    const kerb = side * (hw + 0.3);
+    dark.sweep(secs, kerb - 0.225, kerb + 0.225, top - 0.04, 0.27);
+    const rail = side * (hw + 0.42);
+    steel.sweep(secs, rail - 0.05, rail + 0.05, 1.0, 1.1);
+    steel.sweep(secs, rail - 0.04, rail + 0.04, 0.61, 0.69);
+    // Posts about every 2 m, standing on the kerb
+    const posts = Math.max(2, Math.round(len / 2) + 1);
+    for (let k = 0; k < posts; k++) {
+      const t = (0.15 + (len - 0.3) * (k / (posts - 1))) / len;
+      const y = deckYAt(t);
+      steel.box(p0[0] + ux * len * t + rx * rail, p0[1] + uz * len * t + rz * rail, y + 0.17, y + 1.07, 0.1, 0.1);
+    }
+  }
+  const dx = ux * len;
+  const dz = uz * len;
+  forEachBridgePier(p0, dx, dz, len, deckYAt, (px, pz, bedY, h, thick) => {
+    dark.box(px, pz, bedY, bedY + h, 2 * hw + 0.4, thick);
+  });
+
+  const add = (geo: DeckGeometry, mat: THREE.Material, cast: boolean) => {
+    if (geo.isEmpty) return;
+    const mesh = new THREE.Mesh(geo.toGeometry(), mat);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  add(slab, sharedConcreteMat, true);
+  add(asphalt, sharedAsphaltMat, false);
+  add(dark, sharedDarkConcreteMat, true);
+  add(steel, sharedSteelMat, false);
+}
+
 /**
  * Builds a 3D road or railroad bridge spanning between bridge.points[0] and bridge.points[last].
  */
@@ -227,11 +418,21 @@ export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
   const segs = Math.max(6, Math.ceil(len / 6));
   const archH = bridge.kind === 'road' ? 0.35 : 0.2;
   const deckYAt = (t: number) => {
+    // Road decks follow getBridgeDeckHeight exactly (river bridges rise to clear the water);
+    // rail decks carry the track bed of getRailBedHeight
+    const profile =
+      bridge.kind === 'road' ? getBridgeDeckProfileY(bridge.id, t) : getRailBridgeProfileY(bridge.id, t);
+    if (profile !== null) return bridge.kind === 'road' ? profile : profile + RAIL_DECK_LIFT;
     const s = Math.sin(t * Math.PI);
     return y0 + (y1 - y0) * t + archH * s * s;
   };
 
-  // Build arched deck segments (exact match with getBridgeDeckHeight in mapData.ts)
+  if (bridge.kind === 'road') {
+    buildRoadDeck(g, p0, ux, uz, len, hw, deckYAt);
+    return g;
+  }
+
+  // Rail bridge: deck segments with steel truss sides
   for (let i = 0; i < segs; i++) {
     const t0 = i / segs;
     const t1 = (i + 1) / segs;
@@ -252,7 +453,7 @@ export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
     segGroup.rotation.y = yaw;
     segGroup.rotation.x = pitch;
 
-    // Concrete structural slab (top flush at local y = -0.02 so roadTop sits flush at y = 0)
+    // Concrete structural slab (top at local y = -0.02, just under the ballast)
     const slab = new THREE.Mesh(
       new THREE.BoxGeometry(bridge.width + 1.1, 0.52, segLen),
       sharedConcreteMat
@@ -262,101 +463,51 @@ export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
     slab.castShadow = true;
     segGroup.add(slab);
 
-    if (bridge.kind === 'road') {
-      // Asphalt driving surface (top exactly at local y = 0 = getBridgeDeckHeight)
-      const roadTop = new THREE.Mesh(
-        new THREE.BoxGeometry(bridge.width, 0.04, segLen),
-        sharedAsphaltMat
+    // Steel truss side girders & diagonal bracing
+    for (const side of [-1, 1]) {
+      const bottomChord = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.32, segLen),
+        sharedRailTrussMat
       );
-      roadTop.position.y = -0.02;
-      roadTop.receiveShadow = true;
-      segGroup.add(roadTop);
+      bottomChord.position.set(side * (hw + 0.25), 0.16, 0);
+      segGroup.add(bottomChord);
 
-      // Side curbs & steel guardrails
-      for (const side of [-1, 1]) {
-        const curb = new THREE.Mesh(
-          new THREE.BoxGeometry(0.45, 0.26, segLen),
-          sharedDarkConcreteMat
-        );
-        curb.position.set(side * (hw + 0.3), 0.14, 0);
-        segGroup.add(curb);
+      const topChord = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.26, segLen),
+        sharedRailTrussMat
+      );
+      topChord.position.set(side * (hw + 0.25), 2.35, 0);
+      segGroup.add(topChord);
 
-        const topRail = new THREE.Mesh(
-          new THREE.BoxGeometry(0.1, 0.1, segLen),
-          sharedSteelMat
-        );
-        topRail.position.set(side * (hw + 0.42), 1.05, 0);
-        segGroup.add(topRail);
+      const vertical = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 2.3, 0.22),
+        sharedRailTrussMat
+      );
+      vertical.position.set(side * (hw + 0.25), 1.25, 0);
+      vertical.castShadow = true;
+      segGroup.add(vertical);
 
-        const midRail = new THREE.Mesh(
-          new THREE.BoxGeometry(0.08, 0.08, segLen),
-          sharedSteelMat
-        );
-        midRail.position.set(side * (hw + 0.42), 0.65, 0);
-        segGroup.add(midRail);
-
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), sharedSteelMat);
-        post.position.set(side * (hw + 0.42), 0.62, 0);
-        segGroup.add(post);
-      }
-    } else {
-      // Railroad bridge: steel truss side girders & diagonal bracing
-      for (const side of [-1, 1]) {
-        const bottomChord = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.32, segLen),
-          sharedRailTrussMat
-        );
-        bottomChord.position.set(side * (hw + 0.25), 0.16, 0);
-        segGroup.add(bottomChord);
-
-        const topChord = new THREE.Mesh(
-          new THREE.BoxGeometry(0.26, 0.26, segLen),
-          sharedRailTrussMat
-        );
-        topChord.position.set(side * (hw + 0.25), 2.35, 0);
-        segGroup.add(topChord);
-
-        const vertical = new THREE.Mesh(
-          new THREE.BoxGeometry(0.22, 2.3, 0.22),
-          sharedRailTrussMat
-        );
-        vertical.position.set(side * (hw + 0.25), 1.25, 0);
-        vertical.castShadow = true;
-        segGroup.add(vertical);
-
-        const diag = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.16, Math.hypot(segLen, 2.2)),
-          sharedRailTrussMat
-        );
-        diag.position.set(side * (hw + 0.25), 1.25, 0);
-        diag.rotation.x = (i % 2 === 0 ? 1 : -1) * Math.atan2(2.2, segLen);
-        segGroup.add(diag);
-      }
+      const diag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.16, Math.hypot(segLen, 2.2)),
+        sharedRailTrussMat
+      );
+      diag.position.set(side * (hw + 0.25), 1.25, 0);
+      diag.rotation.x = (i % 2 === 0 ? 1 : -1) * Math.atan2(2.2, segLen);
+      segGroup.add(diag);
     }
 
     g.add(segGroup);
   }
 
   // Concrete piers & abutments reaching down into the riverbed
-  const pierCount = Math.max(2, Math.floor(len / 22) + 1);
-  for (let p = 0; p < pierCount; p++) {
-    const t = p / (pierCount - 1);
-    const px = p0[0] + dx * t;
-    const pz = p0[1] + dz * t;
-    const deckY = deckYAt(t);
-    const bedY = computeTerrainHeight(px, pz) - 1.5;
-    const h = Math.max(1.5, deckY - 0.4 - bedY);
-
-    const pier = new THREE.Mesh(
-      new THREE.BoxGeometry(bridge.width + 0.4, h, p === 0 || p === pierCount - 1 ? 2.4 : 1.4),
-      sharedDarkConcreteMat
-    );
+  forEachBridgePier(p0, dx, dz, len, deckYAt, (px, pz, bedY, h, thick) => {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(bridge.width + 0.4, h, thick), sharedDarkConcreteMat);
     pier.position.set(px, bedY + h * 0.5, pz);
     pier.rotation.y = yaw;
     pier.castShadow = true;
     pier.receiveShadow = true;
     g.add(pier);
-  }
+  });
 
   return g;
 }
@@ -458,7 +609,7 @@ export function buildRiversAndCoreBridges(): RiverBridgeResult {
       group.add(bedMesh);
 
       // Animated flowing water surface cleanly visible above the riverbed
-      const waterMesh = new THREE.Mesh(buildRiverWaterRibbon(sampled, river.width * 0.52), riverMat);
+      const waterMesh = new THREE.Mesh(buildRiverWaterRibbon(sampled, riverWaterHalfWidth(river)), riverMat);
       waterMesh.receiveShadow = true;
       group.add(waterMesh);
     }

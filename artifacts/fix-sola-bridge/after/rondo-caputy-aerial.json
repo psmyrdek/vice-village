@@ -1,0 +1,128 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      520,
+      3110,
+      180
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      440,
+      110,
+      3040
+    ],
+    "look": [
+      505,
+      0,
+      3130
+    ],
+    "fov": 55,
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      520,
+      16.2,
+      3110
+    ],
+    "headingDeg": 180,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.2,
+    "location": "Żywiec",
+    "place": {
+      "kind": "offroad",
+      "title": "Żywiec",
+      "detail": "Rondo im. Michała Caputy • 20 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        440,
+        110,
+        3040
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "most"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 57.7,
+      "jsMs": 5.5,
+      "jsMsMax": 25.1,
+      "frame": 369,
+      "calls": 495,
+      "triangles": 1831503,
+      "geometries": 1056,
+      "textures": 69
+    }
+  }
+}

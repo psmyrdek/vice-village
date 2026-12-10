@@ -4,6 +4,7 @@ import {
   LEVEL_CROSSINGS,
   OSM_RAILWAYS,
   ROADS,
+  getRailBedHeight,
   getTerrainHeight,
   pointToSegmentDistance,
 } from './mapData';
@@ -328,8 +329,9 @@ export class LevelCrossingTrain {
       const centre = this.trainS - this.trainDir * (k * CAR_PITCH + CAR_LENGTH / 2);
       const [fx, fz] = this.pointAt(centre + this.trainDir * BOGIE_HALF);
       const [rx, rz] = this.pointAt(centre - this.trainDir * BOGIE_HALF);
-      const fy = getTerrainHeight(fx, fz);
-      const ry = getTerrainHeight(rx, rz);
+      // On the track bed: over Most kolejowy that is the deck, not the river channel under it
+      const fy = getRailBedHeight(fx, fz);
+      const ry = getRailBedHeight(rx, rz);
       const car = this.cars[k];
       const cx = (fx + rx) / 2;
       const cz = (fz + rz) / 2;

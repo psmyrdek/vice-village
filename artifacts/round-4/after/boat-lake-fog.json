@@ -1,0 +1,253 @@
+{
+  "scene": {
+    "time": 8,
+    "weather": "fog"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      443.43,
+      0.55,
+      -124
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0,
+    "location": "Przystań KŻ „Flauta”",
+    "place": {
+      "kind": "pier",
+      "title": "Przystań KŻ „Flauta”",
+      "detail": "Jezioro Żywieckie"
+    },
+    "time": 8,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        439.13,
+        2.8,
+        -124
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 6,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "kosciol",
+        "szalas",
+        "stacja",
+        "halny",
+        "most"
+      ]
+    },
+    "runs": {
+      "phase": "running",
+      "id": "pomost",
+      "time": 4.7,
+      "hold": 0,
+      "progress": 624,
+      "nextCp": 7,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 20.1,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "czerwien",
+      "panel": "running",
+      "finishShown": true,
+      "guideShown": true,
+      "routeOnMap": "pomost"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 44.3,
+      "jsMs": 8.8,
+      "jsMsMax": 149.8,
+      "frame": 3628,
+      "calls": 579,
+      "triangles": 2735609,
+      "geometries": 1375,
+      "textures": 86
+    }
+  },
+  "eval": {
+    "phase": "running",
+    "id": "zapora",
+    "time": 6.5,
+    "hold": 0,
+    "progress": 1400,
+    "nextCp": 4,
+    "offRoute": 0,
+    "best": {
+      "zywiec": 20.1,
+      "przegibek": null,
+      "oczkow": null,
+      "pomost": null,
+      "zapora": null
+    },
+    "medals": {
+      "zywiec": "gold",
+      "przegibek": null,
+      "oczkow": null,
+      "pomost": null,
+      "zapora": null
+    },
+    "points": 3,
+    "earned": 3,
+    "dropped": [],
+    "paint": "czerwien",
+    "panel": "running",
+    "finishShown": true,
+    "guideShown": true,
+    "routeOnMap": "zapora",
+    "gates": [
+      {
+        "id": "zywiec",
+        "mover": "car",
+        "x": -262.3,
+        "z": 205.2,
+        "h": 2.1824458064671104,
+        "r": 8,
+        "finish": [
+          870,
+          3036,
+          16
+        ],
+        "length": 4189,
+        "rev": "2032ad3442",
+        "medals": [
+          113,
+          131,
+          161
+        ],
+        "checkpoints": 18
+      },
+      {
+        "id": "przegibek",
+        "mover": "roadbike",
+        "x": -2421.7,
+        "z": -8419.5,
+        "h": 1.4226379020839863,
+        "r": 6,
+        "finish": [
+          -3288,
+          -8214,
+          12
+        ],
+        "length": 2412,
+        "rev": "b63aab0b7d",
+        "medals": [
+          395,
+          458,
+          563
+        ],
+        "checkpoints": 16
+      },
+      {
+        "id": "oczkow",
+        "mover": "mtb",
+        "x": 3703.4,
+        "z": -1594.1,
+        "h": -2.870913151545449,
+        "r": 6,
+        "finish": [
+          3506,
+          -910,
+          12
+        ],
+        "length": 1889,
+        "rev": "6cf1f9ff7c",
+        "medals": [
+          255,
+          296,
+          364
+        ],
+        "checkpoints": 14
+      },
+      {
+        "id": "pomost",
+        "mover": "foot",
+        "x": 80.1,
+        "z": 8.6,
+        "h": -1.4687894305352551,
+        "r": 5,
+        "finish": [
+          512,
+          -124,
+          8
+        ],
+        "length": 693,
+        "rev": "d3e4b7e27b",
+        "medals": [
+          129,
+          150,
+          184
+        ],
+        "checkpoints": 8
+      },
+      {
+        "id": "zapora",
+        "mover": "boat",
+        "x": 620,
+        "z": -125,
+        "h": -0.8882317578858214,
+        "r": 12,
+        "finish": [
+          2423,
+          -2988,
+          40
+        ],
+        "length": 3742,
+        "rev": "2cab93a83c",
+        "medals": [
+          229,
+          266,
+          327
+        ],
+        "checkpoints": 13
+      }
+    ]
+  }
+}

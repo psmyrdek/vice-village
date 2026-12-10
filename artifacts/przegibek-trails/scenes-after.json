@@ -1,0 +1,202 @@
+[
+ {
+  "name": "trailhead-day",
+  "pos": [
+   -3276.7,
+   -8216.5,
+   270
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": true
+ },
+ {
+  "name": "listonosz-table",
+  "pos": [
+   -3241.6,
+   -8280.8,
+   335.2
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "listonosz-berm",
+  "pos": [
+   -2844.4,
+   -8301.4,
+   238.9
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "szus-table",
+  "pos": [
+   -3216.9,
+   -8222.2,
+   261.7
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "szus-roller",
+  "pos": [
+   -2862,
+   -8220,
+   270
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "agrafki-berm",
+  "pos": [
+   -2347,
+   -8119.7,
+   269.4
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "agrafki-drop",
+  "pos": [
+   -2974.4,
+   -8086.7,
+   261.1
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "maslo-berm",
+  "pos": [
+   -2435.3,
+   -8060.2,
+   278.9
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "maslo-table",
+  "pos": [
+   -3189.1,
+   -8157.7,
+   241.6
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "night-maslo",
+  "pos": [
+   -2596,
+   -8039.6,
+   295.2
+  ],
+  "vehicle": "mtb",
+  "time": 22.5,
+  "weather": "clear",
+  "ui": true
+ },
+ {
+  "name": "fog-maslo",
+  "pos": [
+   -2596,
+   -8039.6,
+   295.2
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "fog",
+  "ui": true
+ },
+ {
+  "name": "rain-maslo",
+  "pos": [
+   -2596,
+   -8039.6,
+   295.2
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "storm",
+  "ui": true
+ },
+ {
+  "name": "listonosz-road-crossing",
+  "pos": [
+   -3161.7,
+   -8399.6,
+   309.1
+  ],
+  "vehicle": "mtb",
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "aerial-network",
+  "pos": [
+   -2700,
+   -8250,
+   270
+  ],
+  "cam": [
+   -2700,
+   520,
+   -8720
+  ],
+  "look": [
+   -2620,
+   170,
+   -8180
+  ],
+  "fov": 72,
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "aerial-summit-start",
+  "pos": [
+   -3150,
+   -8230,
+   270
+  ],
+  "cam": [
+   -3330,
+   380,
+   -8300
+  ],
+  "look": [
+   -3100,
+   290,
+   -8215
+  ],
+  "fov": 60,
+  "time": 11,
+  "weather": "clear",
+  "ui": false
+ }
+]

@@ -1,0 +1,87 @@
+{
+  "scene": {
+    "pos": [
+      -1306,
+      -7549
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -1306,
+      93.04,
+      -7549
+    ],
+    "headingDeg": 44.4,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 92.94,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": ""
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -1300.26,
+        96.54,
+        -7543.14
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "osp",
+        "boisko"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.6,
+      "jsMs": 4.6,
+      "jsMsMax": 13.6,
+      "frame": 171,
+      "calls": 199,
+      "triangles": 1917200,
+      "geometries": 1011,
+      "textures": 72
+    }
+  },
+  "eval": "{\"frozen\":[],\"signMeshes\":1,\"signs\":77}"
+}

@@ -5,6 +5,7 @@ import {
   LEVEL_CROSSINGS,
   OSM_RAILWAYS,
   ROADS,
+  getRailBedHeight,
   getTerrainHeight,
   getTerrainNormal,
   pointToSegmentDistance,
@@ -122,7 +123,10 @@ function buildBallastGeometry(pts: Array<[number, number]>): THREE.BufferGeometr
     for (let k = 0; k < 4; k++) {
       const px = x + nx * offsets[k];
       const pz = z + nz * offsets[k];
-      const py = getTerrainHeight(px, pz) + lifts[k];
+      // Shoulders on the track bed (a bridge deck or its approach); the toes reach down to the
+      // ground on an approach embankment, but no lower than the deck slab over a river
+      const bed = getRailBedHeight(px, pz);
+      const py = (lifts[k] > 0 ? bed : Math.max(getTerrainHeight(px, pz), bed - 0.45)) + lifts[k];
       positions.push(px, py, pz);
       uvs.push(uCoords[k], accDist * 0.25);
     }
@@ -171,7 +175,7 @@ function buildRailGeometry(pts: Array<[number, number]>, latOffset: number): THR
 
     const cx = x + nx * latOffset;
     const cz = z + nz * latOffset;
-    const baseY = getTerrainHeight(cx, cz);
+    const baseY = getRailBedHeight(cx, cz);
 
     for (let k = 0; k < 4; k++) {
       positions.push(cx + nx * pOff[k], baseY + pLift[k], cz + nz * pOff[k]);
@@ -400,8 +404,10 @@ export function buildRailroadNetwork(): RailroadBuildResult {
         const t = (s + 0.5) / steps;
         const sx = x1 + dx * t;
         const sz = z1 + dz * t;
-        const sy = getTerrainHeight(sx, sz) + BALLAST_H + 0.03;
-        const n = getTerrainNormal(sx, sz);
+        const bed = getRailBedHeight(sx, sz);
+        const sy = bed + BALLAST_H + 0.03;
+        // Level on a bridge's track bed, along the ground elsewhere
+        const n = Math.abs(bed - getTerrainHeight(sx, sz)) > 0.01 ? { nx: 0, ny: 1, nz: 0 } : getTerrainNormal(sx, sz);
         sleeperTransforms.push({ x: sx, y: sy, z: sz, yaw, nx: n.nx, ny: n.ny, nz: n.nz });
       }
     }

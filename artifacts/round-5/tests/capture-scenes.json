@@ -1,0 +1,28 @@
+[
+  {
+    "name": "map-achievements",
+    "vehicle": "car",
+    "pos": [
+      -418,
+      700,
+      0
+    ],
+    "snap": true,
+    "time": 15.3,
+    "weather": "clear",
+    "eval": "(async () => { await ((async () => {\n  __vv.progress('reset'); __vv.achievements('reset');\n  const doc = __vv.progress().doc;\n  const now = Date.now();\n  for (const id of ['osp', 'kosciol', 'szkola', 'halny', 'boisko']) doc.discoveries[id] = { mover: 'car', at: now };\n  doc.stats = { 'dist.car': 23400, 'dist.roadbike': 25600, 'dist.foot': 2100, 'dist.boat': 6200, 'dist.swim': 80, 'dist.fog': 3100, 'max.drift': 64, 'max.carKmh': 203, 'max.roadbikeKmh': 41, 'max.bumpKmh': 52, 'dist.nightBike': 1300 };\n  doc.achievements = {};\n  __vv.progress({ merge: JSON.stringify(doc) });\n  await __vv.frames(10);\n  return __vv.achievements().ids;\n})()); __vv.achievementsPanel(true); await __vv.frames(20); return __vv.achievements(); })()"
+  },
+  {
+    "name": "unlock-card-night",
+    "vehicle": "roadbike",
+    "pos": [
+      -240,
+      260,
+      0
+    ],
+    "snap": true,
+    "time": 22.5,
+    "weather": "clear",
+    "eval": "(async () => { __vv.map(false); __vv.achievements({ earn: 'night' }); await __vv.frames(40); return __vv.achievements().card; })()"
+  }
+]

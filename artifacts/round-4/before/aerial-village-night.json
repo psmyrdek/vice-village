@@ -1,0 +1,100 @@
+{
+  "scene": {
+    "time": 21.5
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -74.83,
+      11.8,
+      317.21
+    ],
+    "headingDeg": 325.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 11.7,
+    "location": "ul. Boczna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Boczna",
+      "detail": "Zarzecze"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -500,
+        120,
+        600
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "best": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 3.7,
+      "jsMsMax": 15.7,
+      "frame": 125,
+      "calls": 924,
+      "triangles": 3070575,
+      "geometries": 989,
+      "textures": 74
+    }
+  }
+}

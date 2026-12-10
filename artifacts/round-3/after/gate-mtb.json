@@ -1,0 +1,102 @@
+{
+  "scene": {
+    "time": 12,
+    "weather": "cloudy"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      14.38,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.28,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 12,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "cloudy",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        17.88,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "best": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 9.9,
+      "jsMs": 75.2,
+      "jsMsMax": 599.9,
+      "frame": 22,
+      "calls": 1497,
+      "triangles": 3101076,
+      "geometries": 727,
+      "textures": 62
+    }
+  },
+  "eval": "[\"armed\",\"armed\"]"
+}

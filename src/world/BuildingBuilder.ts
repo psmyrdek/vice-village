@@ -8,6 +8,7 @@ import {
   isPointInLake,
   signedLakeDistance,
   pointToSegmentDistance,
+  VENUES,
 } from './mapData';
 import {
   createBrickMaterial,
@@ -1049,8 +1050,8 @@ function buildHalnyClubHero(
   rail.position.set(0, 1.55, d / 2 + 2.8);
   g.add(rail);
 
-  // "KŻ HALNY • ZARZECZE" nautical signboard
-  const signTex = createSignTexture('#0c4a6e', '#ffffff', 'KŻ HALNY • ZARZECZE', 'KLUB ŻEGLARSKI • JEZIORO ŻYWIECKIE', '#38bdf8');
+  // Club signboard (name from VENUES)
+  const signTex = createSignTexture('#0c4a6e', '#ffffff', VENUES.marina.sign, 'KLUB ŻEGLARSKI • ZARZECZE', '#38bdf8');
   const signMat = new THREE.MeshStandardMaterial({
     map: signTex,
     emissive: 0xffffff,
@@ -1064,7 +1065,7 @@ function buildHalnyClubHero(
 
   // Clubhouse roof ridge at baseY+7.7
   addRotatedCollider(
-    colliders, x, z, w + 1.4, d + 3.0, faceAngle, 'Klub Żeglarski Halny', baseY + 7.7
+    colliders, x, z, w + 1.4, d + 3.0, faceAngle, VENUES.marina.name, baseY + 7.7
   );
   return g;
 }
@@ -1511,7 +1512,7 @@ export function buildZarzeczeBuildings(
     heroExclusionPoints.push({ x: miniMarketLm.x, z: miniMarketLm.z }, { x: pos.x, z: pos.z });
   }
 
-  const halnyLm = findLandmark('way-1165572779', 'halny');
+  const halnyLm = findLandmark(VENUES.marina.id, VENUES.marina.short);
   if (halnyLm) {
     const pos = ensureHeroRoadClearance(halnyLm.x, halnyLm.z, 7.6, roads);
     // Face lakeside (+X) or toward pier

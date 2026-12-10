@@ -1,0 +1,85 @@
+{
+  "scene": {
+    "pos": [
+      2229.5,
+      -2160,
+      340
+    ],
+    "vehicle": "car",
+    "time": 13,
+    "weather": "clear",
+    "settle": 30
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2229.5,
+      41.95,
+      -2160
+    ],
+    "headingDeg": 340,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 41.85,
+    "location": "ul. Nad Jeziorem",
+    "place": {
+      "kind": "street",
+      "title": "ul. Nad Jeziorem",
+      "detail": "Tresna"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2226.7,
+        45.45,
+        -2152.29
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 50.8,
+      "jsMs": 11,
+      "jsMsMax": 26.6,
+      "frame": 191,
+      "calls": 413,
+      "triangles": 1965960,
+      "geometries": 1147,
+      "textures": 72
+    }
+  },
+  "eval": "{\"r\":{\"fps\":50.8,\"jsMs\":11,\"jsMsMax\":26.6,\"frame\":191,\"calls\":413,\"triangles\":1965960,\"geometries\":1147,\"textures\":72},\"frozen\":0}"
+}

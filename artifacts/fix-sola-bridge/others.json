@@ -1,0 +1,140 @@
+[
+ {
+  "name": "rondo-jeziorskiego-aerial",
+  "vehicle": "foot",
+  "pos": [
+   1890,
+   2060,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   1860,
+   90,
+   2010
+  ],
+  "look": [
+   1902,
+   0,
+   2090
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "rondo-brasse-aerial",
+  "vehicle": "foot",
+  "pos": [
+   4040,
+   -330,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   4020,
+   80,
+   -380
+  ],
+  "look": [
+   4057,
+   0,
+   -305
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "lekawka-krakowska-side",
+  "vehicle": "foot",
+  "pos": [
+   4372,
+   1000,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   4320,
+   40,
+   980
+  ],
+  "look": [
+   4372,
+   16,
+   1036
+  ],
+  "fov": 60,
+  "ui": false
+ },
+ {
+  "name": "zylica-beskidzka-side",
+  "vehicle": "foot",
+  "pos": [
+   -700,
+   600,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   -680,
+   22,
+   650
+  ],
+  "look": [
+   -722,
+   9,
+   591
+  ],
+  "fov": 60,
+  "ui": false
+ },
+ {
+  "name": "kalonka-zywiecka-side",
+  "vehicle": "foot",
+  "pos": [
+   -750,
+   845,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   -725,
+   22,
+   870
+  ],
+  "look": [
+   -770,
+   10,
+   844
+  ],
+  "fov": 60,
+  "ui": false
+ },
+ {
+  "name": "sola-mouth-aerial",
+  "vehicle": "foot",
+  "pos": [
+   780,
+   2600,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   650,
+   140,
+   2700
+  ],
+  "look": [
+   780,
+   0,
+   2520
+  ],
+  "fov": 60,
+  "ui": false
+ }
+]

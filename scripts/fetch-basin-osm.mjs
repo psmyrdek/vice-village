@@ -814,3 +814,6 @@ const meta = {
 writeFileSync(join(root, 'src/world/lakeBasinMeta.json'), JSON.stringify(meta));
 writeFileSync(join(chunksDir, 'manifest.json'), JSON.stringify({ chunkSize: CHUNK_SIZE, chunks: chunkKeys.sort() }));
 console.log(`Wrote ${chunkKeys.length} chunks + ${compactBuildings.length} map buildings to public/chunks/ and src/world/lakeBasinMeta.json`);
+
+// Every chunk road in one index (street sign posts must clear roads of neighbouring chunks too)
+await import('./build-road-index.mjs');

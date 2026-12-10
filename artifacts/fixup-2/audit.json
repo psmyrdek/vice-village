@@ -1,0 +1,107 @@
+{
+  "scene": {
+    "pos": [
+      2238,
+      -2160
+    ]
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2238,
+      41.82,
+      -2160
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 41.82,
+    "location": "Tresna",
+    "place": {
+      "kind": "offroad",
+      "title": "Tresna",
+      "detail": "ul. Nad Jeziorem • 10 m"
+    },
+    "time": 13.03,
+    "timePinned": false,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2232.23,
+        45.32,
+        -2154.18
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "best": {
+        "zywiec": null,
+        "oczkow": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null,
+        "zadziele": null
+      },
+      "medals": {
+        "zywiec": null,
+        "oczkow": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null,
+        "zadziele": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 10.6,
+      "jsMs": 71.6,
+      "jsMsMax": 627.2,
+      "frame": 34,
+      "calls": 420,
+      "triangles": 1974420,
+      "geometries": 901,
+      "textures": 66
+    }
+  },
+  "eval": "{\"posts\":331,\"core\":63,\"chunksWithPosts\":43,\"inCarriageway\":0,\"under1m\":0,\"minGap\":1.11,\"onPavement\":0,\"inWater\":0,\"onBridge\":0,\"platesPerPost\":{\"1\":33,\"2\":237,\"3\":53,\"4\":6,\"5\":2},\"postsWithin25m\":[\"ul. Mikołaja Kopernika/ul. Spokojna/ul. Jaworowa @-214.3,-759.6 ↔ ul. Szkolna/ul. Mikołaja Kopernika 20 m\",\"ul. Spadowa/ul. Jana Pawła II/ul. Słowicza/ul. Chałpnicza @-766.3,2379.5 ↔ ul. Jana Pawła II/ul. Stolarska 21 m\",\"ul. Nad Kotliną/ul. Jana Pawła II/ul. Juliusza Słowackiego/ul. Szara/ul. Księdza Stanisława Stojałowskiego @-635.6,2347.9 ↔ ul. Wincentego Witosa 13 m\",\"ul. Słowicza/ul. Turystyczna @-872.3,2204.3 ↔ ul. Słowicza/ul. Stolarska 23 m\",\"ul. Kamienna/ul. Prochocka @1487,-3356.1 ↔ ul. Roztoki/ul. Prochocka/ul. Nad Potokiem 20 m\",\"ul. Objazdowa @1905.7,-3423 ↔ ul. Roztoki 20 m\",\"ul. Krakowska @4422.5,350.4 ↔ ul. Krakowska/ul. Władysława Andersa 22 m\",\"ul. Moszczanicka/ul. Piastowska @4208.6,1313.7 ↔ ul. Władysława Łokietka/ul. Moszczanicka/ul. Przyjaciół 15 m\"],\"closest\":[{\"x\":1525.8,\"z\":-1258,\"chunk\":\"1_-2\",\"names\":[\"ul. Nad Jeziorem\",\"ul. Barabaszów\"],\"gap\":1.11,\"nearest\":\"road:ul. Barabaszów\"},{\"x\":480.7,\"z\":3110.2,\"chunk\":\"0_3\",\"names\":[\"Rondo im. Michała Caputy\",\"ul. Wesoła\"],\"gap\":1.13,\"nearest\":\"road:ul. Wesoła\"},{\"x\":-437.1,\"z\":-197.2,\"chunk\":\"core\",\"names\":[\"ul. Jana Pawła II\",\"ul. Spokojna\"],\"gap\":1.14,\"nearest\":\"road:ul. Jana Pawła II\"},{\"x\":-38.6,\"z\":266.5,\"chunk\":\"core\",\"names\":[\"ul. Boczna\"],\"gap\":1.22,\"nearest\":\"road:ul. Boczna\"},{\"x\":4048.4,\"z\":-303,\"chunk\":\"5_-1\",\"names\":[\"ul. Bławatkowa\",\"Rondo Wilhelma Brasse\",\"ul. Krakowska\",\"ul. Suska\"],\"gap\":1.23,\"nearest\":\"road:ul. Rondo Wilhelma Brasse\"}]}"
+}

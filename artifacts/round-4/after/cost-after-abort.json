@@ -1,0 +1,132 @@
+{
+  "scene": {},
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -800.62,
+      14.25,
+      667.64
+    ],
+    "headingDeg": 135.4,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.15,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -794.86,
+        17.75,
+        661.8
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "running",
+      "id": "zywiec",
+      "time": 4.5,
+      "hold": 0,
+      "progress": 712,
+      "nextCp": 3,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "running",
+      "finishShown": true,
+      "guideShown": true,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "render": {
+      "fps": 34,
+      "jsMs": 2.9,
+      "jsMsMax": 4.2,
+      "frame": 639,
+      "calls": 286,
+      "triangles": 1137818,
+      "geometries": 808,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "render": {
+      "fps": 59.9,
+      "jsMs": 2.8,
+      "jsMsMax": 3.3,
+      "frame": 790,
+      "calls": 284,
+      "triangles": 1137590,
+      "geometries": 808,
+      "textures": 64
+    },
+    "runs": "idle",
+    "guide": false,
+    "frozen": {
+      "count": 1688,
+      "drift": []
+    },
+    "signAudit": {
+      "posts": 331,
+      "inCarriageway": 0,
+      "under1m": 0,
+      "inWater": 0,
+      "minGap": 1.11
+    }
+  }
+}

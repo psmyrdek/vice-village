@@ -1,0 +1,6 @@
+[
+  { "name": "mobile-car-turn", "vehicle": "car", "pos": [-160, 120, 130], "snap": true, "time": 13, "weather": "clear",
+    "eval": "fetch('/artifacts/round-4/scripts/run-to.js').then((r) => r.text()).then((t) => (0, eval)(t)).then(() => __vv.runs('reset')).then(() => runTo('zywiec', 735))" },
+  { "name": "mobile-bike-night", "time": 21.8, "eval": "runTo('przegibek', 1215)" },
+  { "name": "mobile-countdown", "time": 17, "vehicle": "boat", "pos": [620, -125, 328], "eval": "new Promise((r) => setTimeout(r, 2600)).then(() => __vv.runs())" }
+]

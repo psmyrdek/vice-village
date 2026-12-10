@@ -1,0 +1,118 @@
+{
+  "scene": {
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -98.56,
+      18.66,
+      90.36
+    ],
+    "headingDeg": 125,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 18.56,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 9,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -98.56,
+        21.56,
+        90.36
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.8,
+      "jsMs": 4.1,
+      "jsMsMax": 4.7,
+      "frame": 224,
+      "calls": 1507,
+      "triangles": 2953932,
+      "geometries": 968,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "id": "pomost",
+    "gate": [
+      80.1,
+      8.6
+    ],
+    "from": [
+      -119,
+      29
+    ]
+  }
+}

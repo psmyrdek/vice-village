@@ -1,0 +1,83 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "foot",
+    "pos": [
+      -754.1,
+      936.4
+    ],
+    "cam": [
+      -738.6,
+      16.9,
+      830.2
+    ],
+    "look": [
+      -769.4,
+      12.4,
+      844.6
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -754.1,
+      12.71,
+      936.4
+    ],
+    "headingDeg": 314.7,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 12.71,
+    "location": "Zarzecze (okolica)",
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -738.6,
+        16.9,
+        830.2
+      ],
+      "fov": 60
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 4.9,
+      "jsMsMax": 13.5,
+      "frame": 188,
+      "calls": 444,
+      "triangles": 2373753,
+      "geometries": 1023,
+      "textures": 64
+    }
+  }
+}

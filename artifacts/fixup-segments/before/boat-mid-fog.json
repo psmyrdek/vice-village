@@ -1,0 +1,115 @@
+{
+  "scene": {
+    "ui": true,
+    "cam": null,
+    "time": 9,
+    "weather": "fog"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      834.07,
+      9.39,
+      3044.96
+    ],
+    "headingDeg": 284.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 6.02,
+    "location": "DW 945 / 946",
+    "place": {
+      "kind": "route",
+      "title": "DW 945 / 946",
+      "detail": "Żywiec • Most na Sole"
+    },
+    "time": 9,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        826.13,
+        12.89,
+        3047.02
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 3,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "most"
+      ]
+    },
+    "runs": {
+      "phase": "running",
+      "id": "zywiec",
+      "time": 18.9,
+      "hold": 0,
+      "progress": 4152,
+      "nextCp": 17,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "running",
+      "finishShown": true,
+      "guideShown": true,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 3.2,
+      "jsMsMax": 3.7,
+      "frame": 3519,
+      "calls": 760,
+      "triangles": 2150786,
+      "geometries": 2471,
+      "textures": 90
+    }
+  },
+  "eval": 3742.3225921687854
+}

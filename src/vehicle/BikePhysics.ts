@@ -11,9 +11,12 @@ import {
   getPierDeckHeight,
   getRaisedSurfaceLift,
   getStreamedRoadSegments,
+  getTrailSurface,
+  isOnPavement,
   getStreamedRoadsRevision,
   getTerrainHeight,
   getTerrainNormal,
+  getTrailNormal,
   getWaterFloorY,
   isPointInLake,
   isPointInPlaza,
@@ -40,6 +43,10 @@ interface BikeTuning {
   baseDragPedal: number;
   offRoadDrag: number;
   offRoadGrip: number;
+  /** On the MTB trails' dirt (mtbTrails.ts): rolling drag (1/s), lateral grip factor, top speed (m/s). */
+  trailDrag: number;
+  trailGrip: number;
+  trailMaxSpeed: number;
   maxSteerAngle: number;
   yawRateScale: number;
   maxLean: number;
@@ -66,6 +73,10 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     baseDragPedal: 0.16,
     offRoadDrag: 0.92,
     offRoadGrip: 0.66,
+    // 25 mm slicks and no suspension on a dug singletrack: slow, skittish, rattled
+    trailDrag: 0.55,
+    trailGrip: 0.55,
+    trailMaxSpeed: 5.2,
     maxSteerAngle: 0.52,
     yawRateScale: 2.95,
     maxLean: 0.48,
@@ -90,6 +101,10 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     baseDragPedal: 0.22,
     offRoadDrag: 0.08,
     offRoadGrip: 0.96,
+    // What it is built for: knobbly tyres bite in the packed dirt and berms
+    trailDrag: 0.03,
+    trailGrip: 1.04,
+    trailMaxSpeed: Infinity,
     maxSteerAngle: 0.6,
     yawRateScale: 3.25,
     maxLean: 0.44,
@@ -103,6 +118,17 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     gears: 12,
   },
 };
+
+/**
+ * Climbing: the speed a rider holds on a gradient g (rise over run) is the flat speed divided by
+ * (1 + CLIMB_K * g), about 19 km/h for the road bike on 8 %. Downhill the bike rolls on to the flat
+ * speed times (1 - DOWNHILL_K * g), at most DOWNHILL_CAP times it. GRAVITY_SHARE of g pulls along
+ * the slope (rolling back when nobody pedals on a climb).
+ */
+const CLIMB_K = 7;
+const DOWNHILL_K = 6;
+const DOWNHILL_CAP = 1.75;
+const GRAVITY_SHARE = 0.5;
 
 /**
  * Dual-profile Bicycle physics (Road Bike & Full-Suspension MTB) producing the same
@@ -151,6 +177,12 @@ export class BikePhysics {
   /** Weather grip multiplier (1 dry, ~0.75 wet). */
   public surfaceGrip = 1;
 
+  /** Smoothed gradient along the direction of travel (+ uphill), for the climb and roll-out. */
+  public grade = 0;
+
+  /** The MTB trail surface under the bike ('dirt', 'wood' on a trail bridge), null elsewhere. */
+  public trailSurface: 'dirt' | 'wood' | null = null;
+
   private prevForwardSpeed = 0;
   private collisionCooldown = 0;
   private surfaceOffset = 0;
@@ -195,7 +227,7 @@ export class BikePhysics {
 
   private computeOnRoad(x: number, z: number): boolean {
     // Kostka pavements are a hard paved surface too (rolling drag, grip)
-    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || getRaisedSurfaceLift(x, z) > 0) {
+    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || isOnPavement(x, z)) {
       return true;
     }
     for (const r of ROADS) {
@@ -239,7 +271,8 @@ export class BikePhysics {
       if (bn !== null) {
         out.set(bn.nx, bn.ny, bn.nz);
       } else {
-        const n = getTerrainNormal(x, z);
+        // On an MTB trail: the bench's own surface, not the hillside under it
+        const n = getTrailNormal(x, z) ?? getTerrainNormal(x, z);
         out.set(n.nx, n.ny, n.nz);
       }
     }
@@ -251,6 +284,8 @@ export class BikePhysics {
     this.surfaceOffset = this.surfaceTargetY(x, z, onPier, onRoad) - getTerrainHeight(x, z);
     const groundY = getTerrainHeight(x, z) + this.surfaceOffset;
     this.computeSurfaceNormal(x, z, onPier, false, this.state.groundNormal);
+    this.grade = 0;
+    this.trailSurface = getTrailSurface(x, z);
 
     this.bounceOffset = 0;
     this.bounceVelocity = 0;
@@ -298,6 +333,10 @@ export class BikePhysics {
 
     const onRoadNow = this.checkOnRoad(s.position.x, s.position.z);
     s.isOnRoad = onRoadNow;
+    // Trail dirt: its own drag and grip, and in the rain it turns to mud (slower, slippier); a
+    // timber bridge rolls like a hard surface
+    const trail = onRoadNow ? null : getTrailSurface(s.position.x, s.position.z);
+    const wet = THREE.MathUtils.clamp((1 - this.surfaceGrip) * 4, 0, 1);
 
     // Local forward (-Z when heading=0) and right (+X when heading=0)
     const fwdX = -Math.sin(s.heading);
@@ -310,7 +349,14 @@ export class BikePhysics {
 
     const isSprinting = Boolean(input.sprint) && input.throttle > 0;
     this.isSprinting = isSprinting;
-    const maxSpeed = isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed;
+    // Gradient along the direction of travel (rise over run, + uphill), from the smoothed ground
+    // normal: a climb lowers the speed the rider can hold, a descent rolls the bike faster
+    const n = s.groundNormal;
+    const rawGrade = s.inWater || n.y < 0.3 ? 0 : -(n.x * fwdX + n.z * fwdZ) / n.y;
+    this.grade += (THREE.MathUtils.clamp(rawGrade, -0.35, 0.35) - this.grade) * Math.min(1, dt * 4);
+    const grade = this.grade;
+    const climbFactor = grade > 0 ? 1 / (1 + CLIMB_K * grade) : 1;
+    const maxSpeed = (isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed) * climbFactor;
     const accel = isSprinting ? t.sprintAccel : t.pedalAccel;
 
     let braking = false;
@@ -369,19 +415,32 @@ export class BikePhysics {
 
     // Coasting & rolling resistance (road bike flies on tarmac, MTB shreds grass & dirt)
     const baseDrag = input.throttle === 0 && input.brake === 0 ? t.baseDragCoast : t.baseDragPedal;
-    const offRoadDrag = onRoadNow ? 0 : t.offRoadDrag;
-    vFwd *= Math.max(0, 1 - (baseDrag + offRoadDrag) * dt);
+    const offRoadDrag = onRoadNow || trail === 'wood' ? 0 : trail === 'dirt' ? t.trailDrag + 0.06 * wet : t.offRoadDrag;
+    // Downhill the slope carries the bike: rolling resistance fades out by a 10 % descent, so it
+    // rolls on (and faster) without pedalling, up to the terminal speed eased to below
+    const descentDrag = this.grade < 0 ? Math.max(0, 1 + this.grade * 10) : 1;
+    vFwd *= Math.max(0, 1 - (baseDrag * descentDrag + offRoadDrag) * dt);
 
-    // Smoothly ease back down to cruise speed if releasing Shift while above cruiseMaxSpeed
-    if (!isSprinting && vFwd > t.cruiseMaxSpeed) {
-      vFwd = THREE.MathUtils.lerp(vFwd, t.cruiseMaxSpeed, Math.min(1, dt * 2.0));
+    // Gravity along the slope: rolls the bike back on a climb when nobody pedals, pushes it
+    // on downhill
+    vFwd -= GRAVITY_SHARE * 9.81 * grade * dt;
+
+    // Smoothly ease back down to cruise speed if releasing Shift while above cruiseMaxSpeed (on
+    // a climb, down to what the rider holds there; downhill the bike may roll faster, up to a
+    // terminal speed that grows with the descent)
+    const downhillMax = grade < 0 ? Math.min(DOWNHILL_CAP, 1 - DOWNHILL_K * grade) : 1;
+    let holdSpeed = (isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed) * climbFactor * downhillMax;
+    if (trail === 'dirt') holdSpeed = Math.min(t.trailMaxSpeed, holdSpeed * (1 - 0.18 * wet));
+    else if (trail === 'wood') holdSpeed = Math.min(t.trailMaxSpeed * 1.2, holdSpeed);
+    if (vFwd > holdSpeed && (!isSprinting || grade > 0.005 || downhillMax > 1)) {
+      vFwd = THREE.MathUtils.lerp(vFwd, holdSpeed, Math.min(1, dt * (grade > 0 ? 1.2 : 2.0)));
     }
 
     if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0) {
       vFwd = 0;
     }
 
-    vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.sprintMaxSpeed);
+    vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.sprintMaxSpeed * DOWNHILL_CAP);
 
     // Nimble tight steering (responsive even at low weaving speeds)
     const speedFactor = THREE.MathUtils.clamp(Math.abs(vFwd) / 2.6, 0, 1);
@@ -404,7 +463,7 @@ export class BikePhysics {
 
     // High lateral grip normally; rear-wheel skid with Space
     const baseLateralGrip = input.handbrake ? 2.1 : 12.8;
-    const surfaceGripFactor = onRoadNow ? 1.0 : t.offRoadGrip;
+    const surfaceGripFactor = onRoadNow ? 1.0 : trail === 'wood' ? 0.95 : trail === 'dirt' ? t.trailGrip * (1 - 0.3 * wet) : t.offRoadGrip;
     const lateralGrip = baseLateralGrip * surfaceGripFactor * this.surfaceGrip;
     vLat *= Math.max(0, 1 - lateralGrip * dt);
 
@@ -514,6 +573,7 @@ export class BikePhysics {
     }
 
     s.isOnRoad = this.checkOnRoad(s.position.x, s.position.z);
+    this.trailSurface = s.isOnRoad ? null : getTrailSurface(s.position.x, s.position.z);
     const totalSpeed = Math.hypot(s.vx, s.vz);
 
     // Speed bump hop

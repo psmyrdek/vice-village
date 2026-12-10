@@ -1,0 +1,9 @@
+[
+  { "name": "car-40m", "pos": [-295.9, 228.7, 125], "vehicle": "car", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "car-25m", "pos": [-308.2, 237.3, 125], "vehicle": "car", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "car-15m", "pos": [-316.4, 243.1, 125], "vehicle": "car", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "foot-8m", "pos": [-321.0, 246.3, 125], "vehicle": "foot", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "night-25m", "pos": [-308.2, 237.3, 125], "vehicle": "car", "time": 22, "weather": "clear", "settle": 30 },
+  { "name": "fog-25m", "pos": [-308.2, 237.3, 125], "vehicle": "car", "time": 13, "weather": "fog", "settle": 30 },
+  { "name": "tresna-25m", "pos": [2229.5, -2160, 340], "vehicle": "car", "time": 13, "weather": "clear", "settle": 30 }
+]

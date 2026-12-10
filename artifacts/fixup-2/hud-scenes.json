@@ -1,0 +1,6 @@
+[
+  { "name": "hud-long", "pos": [40, 6.5, 270], "vehicle": "car", "time": 13, "weather": "clear" },
+  { "name": "hud-lake", "pos": [900, 200, 90], "vehicle": "boat", "time": 13, "weather": "clear" },
+  { "name": "hud-field", "pos": [-900, -300, 90], "vehicle": "foot", "time": 13, "weather": "clear" },
+  { "name": "hud-tresna", "pos": [2680, -2650, 0], "vehicle": "car", "time": 13, "weather": "clear" }
+]

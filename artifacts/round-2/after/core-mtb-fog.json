@@ -1,0 +1,87 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "mtb",
+    "time": 9,
+    "weather": "fog"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -416.41,
+      9.23,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 9.13,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 9,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -421.71,
+        11.69,
+        684.92
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "osp",
+        "boisko"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 58.8,
+      "jsMs": 4.5,
+      "jsMsMax": 39.5,
+      "frame": 100,
+      "calls": 868,
+      "triangles": 2760128,
+      "geometries": 1030,
+      "textures": 74
+    }
+  },
+  "eval": "{\"frozen\":[],\"signMeshes\":3,\"signs\":80}"
+}

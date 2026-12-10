@@ -1898,9 +1898,11 @@ export class Bicycle {
 
   public setHeadlights(on: boolean): void {
     this.headlightsOn = on;
-    // Invisible at intensity 0 would still cost every fragment's light loop; a hidden
-    // SpotLight drops out entirely (both variants are prewarmed at boot, main.ts).
-    this.lights.headlight.visible = on;
+    // The SpotLight stays in the scene and is switched by intensity only. Hiding it would
+    // change the scene's light count, and every lit shader would be rebuilt: daytime rain or
+    // fog switches headlights on with the street lamps off, a light setup the boot prewarm
+    // (main.ts) does not cover, so each such change froze the game for seconds.
+    this.lights.headlight.visible = true;
     this.lights.headlight.intensity = on ? 46 : 0;
     this.lights.headlightMat.emissiveIntensity = on ? 2.8 : 0.18;
   }

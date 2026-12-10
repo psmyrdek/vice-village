@@ -1,0 +1,175 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -418,
+      700,
+      0
+    ],
+    "snap": true,
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      9.23,
+      685.5
+    ],
+    "headingDeg": 0,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 9.13,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -416.41,
+        12.73,
+        693.7
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 6,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "jezioro",
+        "zapora",
+        "most",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 96.7,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": 999,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "turkus",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 8.1,
+      "jsMs": 88,
+      "jsMsMax": 467.2,
+      "frame": 34,
+      "calls": 1319,
+      "triangles": 3386352,
+      "geometries": 798,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "earned": [
+      "km-boat",
+      "odk-1",
+      "medal-1",
+      "gold-1",
+      "pass",
+      "lake",
+      "dam",
+      "fog",
+      "vmax"
+    ],
+    "stats": {
+      "max.carKmh": 215,
+      "max.drift": 2.5,
+      "dist.car": 9531.8,
+      "dist.fog": 4209.7,
+      "dist.boat": 2202.9,
+      "max.roadbikeKmh": 34,
+      "dist.roadbike": 215,
+      "dist.nightBike": 215
+    },
+    "found": [
+      "osp",
+      "stacja",
+      "jezioro",
+      "zapora",
+      "most",
+      "przegibek"
+    ],
+    "best": {
+      "zywiec": 96.7,
+      "przegibek": null,
+      "oczkow": null,
+      "pomost": 999,
+      "zapora": null
+    },
+    "paint": "turkus",
+    "frozen": {
+      "count": 1693,
+      "drift": []
+    },
+    "render": {
+      "fps": 55.8,
+      "jsMs": 8,
+      "jsMsMax": 10.5,
+      "frame": 94,
+      "calls": 1317,
+      "triangles": 3386060,
+      "geometries": 798,
+      "textures": 67
+    }
+  }
+}

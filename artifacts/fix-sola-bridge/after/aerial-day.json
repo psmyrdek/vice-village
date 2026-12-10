@@ -1,0 +1,127 @@
+{
+  "scene": {
+    "pos": [
+      858,
+      2990,
+      180
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      740,
+      160,
+      2880
+    ],
+    "look": [
+      860,
+      0,
+      3040
+    ],
+    "fov": 55,
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      858,
+      3.1,
+      2990
+    ],
+    "headingDeg": 180,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.1,
+    "location": "Żywiec",
+    "place": {
+      "kind": "offroad",
+      "title": "Żywiec",
+      "detail": "al. Jana Pawła II • 220 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        740,
+        160,
+        2880
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "most"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 5.1,
+      "jsMsMax": 7.2,
+      "frame": 75,
+      "calls": 967,
+      "triangles": 1969753,
+      "geometries": 1428,
+      "textures": 67
+    }
+  }
+}

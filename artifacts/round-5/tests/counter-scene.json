@@ -1,0 +1,9 @@
+[
+  {
+    "name": "counter-merge",
+    "vehicle": "car",
+    "time": 14,
+    "weather": "clear",
+    "eval": "(async () => {\n    const r = __vv.runRoute('zywiec', 4);\n    const pts = r.points.slice(20, 120).map((p) => [p[0], p[2]]);\n    const p0 = r.points[20];\n    await __vv.apply({ pos: [p0[0], p0[2], (p0[3] * 180) / Math.PI] });\n    __vv.progress('flush');\n    const base = __vv.progress().doc.stats['dist.car'] ?? 0;\n    __vv.autopilot({ points: pts, maxKmh: 60 });\n    await __vv.frames(240);\n    __vv.autopilot(null);\n    const pending = __vv.progress().pending['dist.car'] ?? 0;\n    // The other tab wrote (its storage event not yet here): base + 5000\n    const stored = JSON.parse(localStorage.getItem('vv.save'));\n    stored.stats['dist.car'] = base + 5000;\n    localStorage.setItem('vv.save', JSON.stringify(stored));\n    __vv.progress('flush');\n    const fin = __vv.progress().doc.stats['dist.car'];\n    const inStorage = JSON.parse(localStorage.getItem('vv.save')).stats['dist.car'];\n    return { base, pending, otherTab: base + 5000, final: fin, inStorage, ok: Math.abs(fin - (base + 5000 + pending)) < 1e-6 && pending > 10 };\n  })()"
+  }
+]

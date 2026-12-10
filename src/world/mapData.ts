@@ -26,6 +26,8 @@ export {
   getSummitBedY,
   isBelowDam,
 } from './przegibekCorridor';
+import { TRAIL_PLAY_HALF, initTrailSurfaces, nearestTrail, trailLiftAt, trailSurfaceAt } from './mtbTrails';
+export { TRAIL_PLAY_HALF } from './mtbTrails';
 export const sampleDemHeightSafe = sampleDemHeight;
 
 export interface RoadSegment {
@@ -165,16 +167,34 @@ export function clampToPlayableArea(
     out.z = z;
     return out;
   }
+  // The MTB trails from the pass (mtbTrails.ts): a strip TRAIL_PLAY_HALF either side of each
+  const trail = nearestTrail(x, z, TRAIL_PLAY_HALF + 2);
+  if (trail.trail && trail.d <= TRAIL_PLAY_HALF) {
+    out.x = x;
+    out.z = z;
+    return out;
+  }
   const k = CORRIDOR_HALF_WIDTH / near.d;
   const cx = near.x + (x - near.x) * k;
   const cz = near.z + (z - near.z) * k;
+  let bx = rx;
+  let bz = rz;
   if (Math.hypot(cx - x, cz - z) < Math.hypot(rx - x, rz - z)) {
-    out.x = cx;
-    out.z = cz;
-  } else {
-    out.x = rx;
-    out.z = rz;
+    bx = cx;
+    bz = cz;
   }
+  // Just past a trail's strip: back onto its edge, when that is the nearest way in
+  if (trail.trail) {
+    const kt = TRAIL_PLAY_HALF / trail.d;
+    const tx = trail.x + (x - trail.x) * kt;
+    const tz = trail.z + (z - trail.z) * kt;
+    if (Math.hypot(tx - x, tz - z) < Math.hypot(bx - x, bz - z)) {
+      bx = tx;
+      bz = tz;
+    }
+  }
+  out.x = bx;
+  out.z = bz;
   return out;
 }
 
@@ -428,16 +448,46 @@ const LANDMARK_STYLE: Record<string, { color: string; icon: string }> = {
   pass: { color: '#84cc16', icon: '⛰' },
 };
 
+/**
+ * In-game names of the businesses and clubs in the map data (keyed by landmark id; the data
+ * keeps the OSM names). Every player-visible mention reads from here: map pins, the HUD
+ * location line, Odkrycia, signboards, the boat's plate. `short` is the bare name for phrases
+ * ("przystań „Flauta”"), `sign` the signboard / plate lettering.
+ */
+export const VENUES = {
+  marina: { id: 'way-1165572779', name: 'Przystań KŻ „Flauta”', short: 'Flauta', sign: 'KŻ FLAUTA' },
+  lakeHotel: { id: 'way-198142437', name: 'Hotel Malediwy Beskidzkie', short: 'Malediwy Beskidzkie', sign: 'MALEDIWY BESKIDZKIE' },
+  hillHotel: { id: 'way-101854042', name: 'Hotel Panorama Podbeskidzia', short: 'Panorama Podbeskidzia', sign: 'PANORAMA PODBESKIDZIA' },
+  danceHall: { id: 'way-198143300', name: 'Klub „Sztama”', short: 'Sztama', sign: 'SZTAMA' },
+  lakeBar: { id: 'node-5485080783', name: 'Bar „Pod Wiosłem”', short: 'Pod Wiosłem', sign: 'POD WIOSŁEM' },
+  fishFry: { id: 'node-5485080784', name: 'Smażalnia „U Szwagra”', short: 'U Szwagra', sign: 'U SZWAGRA' },
+} as const;
+
+const VENUE_NAME_BY_ID = new Map<string, string>(Object.values(VENUES).map((v) => [v.id, v.name]));
+
+/**
+ * Pins of the hand-placed basin landmarks moved onto the place itself (the generated
+ * positions put the dam pin on the Soła below it, Oczków and Zadziele inland, and the Soła
+ * bridge 700 m off the river). Odkrycia use the same points.
+ */
+export const LANDMARK_POSITION_FIX: Record<string, readonly [number, number]> = {
+  'lm-zapora-tresna': [2454, -3014],
+  'lm-oczkow': [3490, -822],
+  'lm-zadziele': [2925, 595],
+  'lm-zywiec-sola': [870, 3036],
+};
+
 export const LANDMARKS: Landmark[] = [
   ...(osmData.landmarks as RawOsmLandmark[]),
   ...(lakeBasinMeta.landmarks as RawOsmLandmark[]),
 ].map((lm) => {
   const style = LANDMARK_STYLE[lm.type] ?? { color: '#e2e8f0', icon: '📍' };
+  const fix = LANDMARK_POSITION_FIX[lm.id];
   return {
     id: lm.id,
-    name: lm.name,
-    x: lm.x,
-    z: lm.z,
+    name: VENUE_NAME_BY_ID.get(lm.id) ?? lm.name,
+    x: fix ? fix[0] : lm.x,
+    z: fix ? fix[1] : lm.z,
     color: style.color,
     icon: style.icon,
   };
@@ -646,6 +696,192 @@ function riverCarveDepth(x: number, z: number): number {
   return maxDepth;
 }
 
+/**
+ * Vertex height for a coarse (mid / far LOD) terrain tile with `cell`-metre cells. A river
+ * channel is narrower than such a cell, so plain samples bridge over it and the water ribbon
+ * disappears under the ground; every vertex within a cell of a river is pulled down to the
+ * riverbed beside it instead, so each triangle the river runs through lies under its water.
+ */
+export function coarseTerrainHeight(x: number, z: number, cell: number): number {
+  const h = computeTerrainHeight(x, z);
+  let bed = Infinity;
+  for (const rm of RIVER_METAS) {
+    const reach = cell + rm.river.width * 0.5;
+    if (x < rm.minX - reach || x > rm.maxX + reach || z < rm.minZ - reach || z > rm.maxZ + reach) continue;
+    const pts = rm.river.points;
+    let best = reach;
+    let bx = 0;
+    let bz = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i];
+      const dx = pts[i + 1][0] - ax;
+      const dz = pts[i + 1][1] - az;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (d < best) {
+        best = d;
+        bx = ax + dx * t;
+        bz = az + dz * t;
+      }
+    }
+    if (best < reach) bed = Math.min(bed, computeTerrainHeight(bx, bz) - 0.3);
+  }
+  return Math.min(h, bed);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Road bridges over the rivers. OSM splits one bridge into several bridge ways (the Soła bridge
+// in Żywiec is three, 91 m + 65 m + 309 m, with a joint 12 m from the river's centreline), so
+// contiguous road bridges are chained and every chain that crosses a river gets one deck profile:
+// flush with the road at both chain ends, level over the water with real clearance, eased ramps
+// in between (see getBridgeDeckHeight). The loop road bed is not graded under such a chain, so
+// the river keeps its carved channel and banks there (see computeTerrainHeight).
+// ---------------------------------------------------------------------------------------------
+interface RiverBridgeHump {
+  lift: number;
+  flatA: number;
+  flatB: number;
+  rampA: number;
+  rampB: number;
+}
+interface RiverBridgeChain {
+  /** Chain vertices (bridge ends, in order) and the arc length at each. */
+  pts: Array<[number, number]>;
+  s: number[];
+  len: number;
+  crossings: Array<{ s: number; river: OsmRiver; x: number; z: number; nx: number; nz: number }>;
+  /** One per crossing; filled in once the terrain exists (see ROAD_BRIDGE_SPANS). */
+  humps: RiverBridgeHump[];
+  /**
+   * Base line of the deck: road surface Y at the two chain ends, interpolated by arc length (the
+   * joints between the OSM pieces lie over the valley, so their ground says nothing about the deck).
+   */
+  yA: number;
+  yB: number;
+  /** Loop road bed Y at the two chain ends (NaN when no loop road runs over the chain). */
+  bedA: number;
+  bedB: number;
+}
+/** Road bridge id -> its river chain and the chain arc length at its points[0] / points[last]. */
+const riverBridgeOf = new Map<string, { chain: RiverBridgeChain; s0: number; s1: number }>();
+const RIVER_BRIDGE_CHAINS: RiverBridgeChain[] = (() => {
+  const roadBridges = BASIN_BRIDGES.filter((b) => b.kind === 'road' && b.points.length >= 2);
+  const ends = roadBridges.map((b) => [b.points[0], b.points[b.points.length - 1]] as const);
+  const same = (a: readonly [number, number], b: readonly [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  const used = new Set<number>();
+  const chains: RiverBridgeChain[] = [];
+  for (let i = 0; i < roadBridges.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    // Grow the chain at both ends with bridges that share an end point
+    const order: Array<{ i: number; rev: boolean }> = [{ i, rev: false }];
+    for (let grew = true; grew; ) {
+      grew = false;
+      const head = order[0].rev ? ends[order[0].i][1] : ends[order[0].i][0];
+      const tail = order[order.length - 1].rev ? ends[order[order.length - 1].i][0] : ends[order[order.length - 1].i][1];
+      for (let j = 0; j < roadBridges.length; j++) {
+        if (used.has(j)) continue;
+        const [a, b] = ends[j];
+        if (same(a, tail) || same(b, tail)) order.push({ i: j, rev: same(b, tail) });
+        else if (same(a, head) || same(b, head)) order.unshift({ i: j, rev: same(a, head) });
+        else continue;
+        used.add(j);
+        grew = true;
+      }
+    }
+    const pts: Array<[number, number]> = [];
+    const s: number[] = [];
+    const first = order[0];
+    pts.push(first.rev ? ends[first.i][1] : ends[first.i][0]);
+    s.push(0);
+    for (const o of order) {
+      const p = o.rev ? ends[o.i][0] : ends[o.i][1];
+      const q = pts[pts.length - 1];
+      s.push(s[s.length - 1] + Math.hypot(p[0] - q[0], p[1] - q[1]));
+      pts.push(p);
+    }
+    const chain: RiverBridgeChain = { pts, s, len: s[s.length - 1], crossings: [], humps: [], yA: 0, yB: 0, bedA: NaN, bedB: NaN };
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, az] = pts[k];
+      const [bx, bz] = pts[k + 1];
+      for (const river of BASIN_RIVERS) {
+        const rp = river.points;
+        for (let r = 0; r < rp.length - 1; r++) {
+          const [cx, cz] = rp[r];
+          const ex = rp[r + 1][0] - cx;
+          const ez = rp[r + 1][1] - cz;
+          const dx = bx - ax;
+          const dz = bz - az;
+          const den = dx * ez - dz * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((cx - ax) * ez - (cz - az) * ex) / den;
+          const u = ((cx - ax) * dz - (cz - az) * dx) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const el = Math.hypot(ex, ez) || 1;
+          chain.crossings.push({
+            s: s[k] + t * (s[k + 1] - s[k]),
+            river,
+            x: ax + dx * t,
+            z: az + dz * t,
+            nx: -ez / el,
+            nz: ex / el,
+          });
+        }
+      }
+    }
+    if (chain.crossings.length === 0) continue;
+    chains.push(chain);
+    for (let k = 0; k < order.length; k++) {
+      const o = order[k];
+      riverBridgeOf.set(roadBridges[o.i].id, {
+        chain,
+        s0: o.rev ? s[k + 1] : s[k],
+        s1: o.rev ? s[k] : s[k + 1],
+      });
+    }
+  }
+  return chains;
+})();
+
+/** Where (x, z) lies on a river bridge chain's centreline (within `tol` m): chain and arc length. */
+function riverBridgeChainAt(x: number, z: number, tol: number): { chain: RiverBridgeChain; s: number } | null {
+  for (const chain of RIVER_BRIDGE_CHAINS) {
+    for (let k = 0; k < chain.pts.length - 1; k++) {
+      const [ax, az] = chain.pts[k];
+      const [bx, bz] = chain.pts[k + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) <= tol) {
+        return { chain, s: chain.s[k] + t * (chain.s[k + 1] - chain.s[k]) };
+      }
+    }
+  }
+  return null;
+}
+
+/** Ground under a river bridge stays at least this far below the deck's base line. */
+const UNDER_BRIDGE_GROUND_DROP = 1.5;
+
+/**
+ * Surface height of a river's water ribbon at centreline point (x, z), with (nx, nz) the unit
+ * normal across the river and `halfWidth` the ribbon half width. Shared by the river mesh and
+ * the bridge clearance so the two always agree.
+ */
+export function riverWaterSurfaceY(x: number, z: number, nx: number, nz: number, halfWidth: number): number {
+  const centerBed = getTerrainHeight(x, z);
+  const leftBed = getTerrainHeight(x - nx * halfWidth, z - nz * halfWidth);
+  const rightBed = getTerrainHeight(x + nx * halfWidth, z + nz * halfWidth);
+  return Math.max(getWaterFloorY(x, z, 0.28), centerBed + 1.25, Math.min(leftBed, rightBed) + 0.35);
+}
+
+/** Half width of a river's water ribbon (RiverAndBridgeBuilder draws it at this width). */
+export function riverWaterHalfWidth(river: OsmRiver): number {
+  return river.width * 0.52;
+}
+
 /** Asphalt is drawn this far above the terrain (secondary roads / main roads). */
 export const ROAD_SURFACE_LIFT = { secondary: 0.1, main: 0.1 };
 
@@ -688,8 +924,40 @@ export function registerRaisedStrip(
   }
 }
 
-/** Height above the terrain of the kerb / pavement surface at (x, z), or 0 where there is none. */
+/**
+ * Height above the terrain of whatever is built on it at (x, z), or 0 where there is nothing:
+ * kerbs and kostka pavements (hard, see isOnPavement()) and the MTB trails' surface (benches,
+ * berms, jumps, timber bridges and fill slopes, soft: see getTrailSurface()).
+ */
 export function getRaisedSurfaceLift(x: number, z: number): number {
+  return Math.max(pavementLift(x, z), trailLiftAt(x, z, getTerrainHeight));
+}
+
+/** True on a kerb or a kostka pavement: a hard surface raised above the terrain. */
+export function isOnPavement(x: number, z: number): boolean {
+  return pavementLift(x, z) > 0;
+}
+
+/** The MTB trail surface at (x, z): 'dirt' or 'wood' (a trail bridge), null off the trails. */
+export function getTrailSurface(x: number, z: number): 'dirt' | 'wood' | null {
+  return trailSurfaceAt(x, z);
+}
+
+/**
+ * Unit normal of the MTB trail surface at (x, z) (level across its bench, tipped by its berms,
+ * rollers and jumps), or null off the trails: what a wheel or a foot on it is aligned to.
+ */
+export function getTrailNormal(x: number, z: number): { nx: number; ny: number; nz: number } | null {
+  if (!trailSurfaceAt(x, z)) return null;
+  const e = 0.6;
+  const h = (px: number, pz: number): number => getTerrainHeight(px, pz) + getRaisedSurfaceLift(px, pz);
+  const sx = (h(x + e, z) - h(x - e, z)) / (2 * e);
+  const sz = (h(x, z + e) - h(x, z - e)) / (2 * e);
+  const inv = 1 / Math.sqrt(sx * sx + 1 + sz * sz);
+  return { nx: -sx * inv, ny: inv, nz: -sz * inv };
+}
+
+function pavementLift(x: number, z: number): number {
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
   if (!list) return 0;
   let lift = 0;
@@ -764,7 +1032,12 @@ export function computeTerrainHeight(x: number, z: number): number {
   const fw = footballPitchPadWeight(x, z);
   if (fw > 0) h += (FOOTBALL_PITCH.padY - h) * fw;
   const lw = loopRoadBedWeight(x, z);
-  if (lw > 0) h += (lastLoopBedY - h) * lw;
+  if (lw > 0) {
+    // Under a river bridge the bed only keeps the ground below the deck: the channel stays carved
+    const u = lastLoopUnderBridge;
+    const bed = u > 0 ? lastLoopBedY + (Math.min(h, lastLoopBedY - UNDER_BRIDGE_GROUND_DROP) - lastLoopBedY) * u : lastLoopBedY;
+    h += (bed - h) * lw;
+  }
   const pw = roadBedWeight(x, z);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
   return h;
@@ -820,6 +1093,10 @@ interface LoopSeg {
   bz: number;
   ay: number;
   by: number;
+  /** On a river bridge chain: the chain and its arc length at a / b (see RIVER_BRIDGE_CHAINS). */
+  chain: RiverBridgeChain | null;
+  sa: number;
+  sb: number;
 }
 
 const loopSegs: LoopSeg[] = [];
@@ -830,6 +1107,8 @@ let loopMaxX = -Infinity;
 let loopMinZ = Infinity;
 let loopMaxZ = -Infinity;
 let lastLoopBedY = 0;
+/** 0..1: how far the last loopRoadBedWeight hit lies inside a river bridge (0 at its ends). */
+let lastLoopUnderBridge = 0;
 
 function initLoopRoadBed(): void {
   // 1. Deduplicate vertices on a 0.5 m grid so connected polylines share exact heights
@@ -863,6 +1142,7 @@ function initLoopRoadBed(): void {
   };
 
   const rawEdges: Array<[number, number]> = [];
+  const vName: string[] = [];
   for (const r of RADAR_LOOP_ROADS) {
     for (let i = 0; i < r.points.length - 1; i++) {
       const [x0, z0] = r.points[i];
@@ -876,6 +1156,69 @@ function initLoopRoadBed(): void {
       edges.push([u, v, len]);
       adj[u].push(v);
       adj[v].push(u);
+      vName[u] ??= r.name;
+      vName[v] ??= r.name;
+    }
+  }
+
+  // 1b. Join ways that meet without sharing a vertex. The loop data is thinned and rounded to
+  //     whole metres, so an arm that ends on a roundabout ring (or a side road on a main road)
+  //     often ends beside the other way's segment rather than on one of its vertices; each then
+  //     gets its own bed height and the ground steps where the nearest way switches (up to 4 m
+  //     on the rondo im. Michała Jeziorskiego, terrain poking through the ring). Split the
+  //     segment at the dead end so both share one height.
+  const link = (a: number, b: number) => {
+    const len = Math.hypot(vx[a] - vx[b], vz[a] - vz[b]);
+    rawEdges.push([a, b]);
+    edges.push([a, b, Math.max(0.2, len)]);
+    adj[a].push(b);
+    adj[b].push(a);
+  };
+  for (let v = 0; v < vx.length; v++) {
+    if (adj[v].length !== 1) continue;
+    let best = -1;
+    let bestD = 6; // the thinned ring polygons sit up to ~4 m off the arms' end points
+    let bestT = 0;
+    for (let i = 0; i < rawEdges.length; i++) {
+      const [a, b] = rawEdges[i];
+      if (a === v || b === v || a === adj[v][0] || b === adj[v][0]) continue;
+      const dx = vx[b] - vx[a];
+      const dz = vz[b] - vz[a];
+      const l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((vx[v] - vx[a]) * dx + (vz[v] - vz[a]) * dz) / l2));
+      const d = Math.hypot(vx[v] - vx[a] - dx * t, vz[v] - vz[a] - dz * t);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+        bestT = t;
+      }
+    }
+    if (best < 0) continue;
+    const [a, b] = rawEdges[best];
+    const segLen = edges[best][2];
+    if (bestT * segLen < 1) link(v, a);
+    else if ((1 - bestT) * segLen < 1) link(v, b);
+    else {
+      // a — v — b replaces a — b
+      rawEdges[best] = [a, v];
+      edges[best] = [a, v, Math.max(0.2, Math.hypot(vx[a] - vx[v], vz[a] - vz[v]))];
+      adj[a].splice(adj[a].indexOf(b), 1, v);
+      adj[b].splice(adj[b].indexOf(a), 1, v);
+      adj[v].push(a);
+      rawEdges.push([v, b]);
+      edges.push([v, b, Math.max(0.2, Math.hypot(vx[b] - vx[v], vz[b] - vz[v]))]);
+      adj[v].push(b);
+    }
+  }
+  // A roundabout ring cut open by the edge of the fetched basin data (ul. Rondo im. Michała
+  // Caputy at z = 3150): close it across the gap so both cut ends share one bed
+  for (let v = 0; v < vx.length; v++) {
+    if (adj[v].length !== 1 || !/^(ul\.\s*)?rondo\b/i.test(vName[v] ?? '')) continue;
+    for (let w = v + 1; w < vx.length; w++) {
+      if (adj[w].length === 1 && vName[w] === vName[v] && Math.hypot(vx[w] - vx[v], vz[w] - vz[v]) < 40) {
+        link(v, w);
+        break;
+      }
     }
   }
 
@@ -924,6 +1267,29 @@ function initLoopRoadBed(): void {
     for (let i = 0; i < vy.length; i++) vy[i] = tmp[i];
   }
 
+  // Bed under a river bridge chain runs straight between the chain's ends (see RIVER_BRIDGE_CHAINS)
+  for (const chain of RIVER_BRIDGE_CHAINS) {
+    // Loop road vertices are rounded to whole metres in the data: take the nearest within 1.5 m
+    const at = (p: [number, number]): number | undefined => {
+      let best: number | undefined;
+      let bestD = 1.5;
+      for (let i = 0; i < vx.length; i++) {
+        const d = Math.hypot(vx[i] - p[0], vz[i] - p[1]);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      return best;
+    };
+    const a = at(chain.pts[0]);
+    const b = at(chain.pts[chain.pts.length - 1]);
+    if (a !== undefined && b !== undefined) {
+      chain.bedA = vy[a];
+      chain.bedB = vy[b];
+    }
+  }
+
   // 4. Populate spatial hash for O(1) terrain height lookups
   for (const [u, v] of rawEdges) {
     const idx = loopSegs.length;
@@ -931,7 +1297,21 @@ function initLoopRoadBed(): void {
     const az = vz[u];
     const bx = vx[v];
     const bz = vz[v];
-    loopSegs.push({ ax, az, bx, bz, ay: vy[u], by: vy[v] });
+    const ca = riverBridgeChainAt(ax, az, 1);
+    const cb = ca ? riverBridgeChainAt(bx, bz, 1) : null;
+    const onBridge = ca !== null && cb !== null && ca.chain === cb.chain && !Number.isNaN(ca.chain.bedA);
+    const bedAt = (s: number) => ca!.chain.bedA + ((ca!.chain.bedB - ca!.chain.bedA) * s) / ca!.chain.len;
+    loopSegs.push({
+      ax,
+      az,
+      bx,
+      bz,
+      ay: onBridge ? bedAt(ca.s) : vy[u],
+      by: onBridge ? bedAt(cb.s) : vy[v],
+      chain: onBridge ? ca.chain : null,
+      sa: onBridge ? ca.s : 0,
+      sb: onBridge ? cb.s : 0,
+    });
 
     const x0 = Math.min(ax, bx) - LOOP_REACH;
     const x1 = Math.max(ax, bx) + LOOP_REACH;
@@ -957,8 +1337,14 @@ function loopRoadBedWeight(x: number, z: number): number {
   if (x < loopMinX || x > loopMaxX || z < loopMinZ || z > loopMaxZ) return 0;
   const list = loopHash.get(loopHashKey(Math.floor(x / LOOP_HASH_CELL), Math.floor(z / LOOP_HASH_CELL)));
   if (!list) return 0;
-  let bestD2 = LOOP_REACH * LOOP_REACH;
-  let bestY = 0;
+  // Every way within reach pulls the ground toward its own bed, the nearest by far the most.
+  // Taking only the nearest way made the ground step by metres wherever two ways at different
+  // heights are equally near (inside and around roundabouts, beside junctions).
+  const reach2 = LOOP_REACH * LOOP_REACH;
+  let maxW = 0;
+  let sumW = 0;
+  let sumY = 0;
+  let sumUnder = 0;
   for (let i = 0; i < list.length; i++) {
     const seg = loopSegs[list[i]];
     const dx = seg.bx - seg.ax;
@@ -968,17 +1354,28 @@ function loopRoadBedWeight(x: number, z: number): number {
     const px = x - (seg.ax + t * dx);
     const pz = z - (seg.az + t * dz);
     const d2 = px * px + pz * pz;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bestY = seg.ay + (seg.by - seg.ay) * t;
+    if (d2 >= reach2) continue;
+    const d = Math.sqrt(d2);
+    let f = 1;
+    if (d > LOOP_FLAT_HALF) {
+      const u = (d - LOOP_FLAT_HALF) / LOOP_BLEND;
+      f = 1 - u * u * (3 - 2 * u);
+    }
+    if (f > maxW) maxW = f;
+    const w = f / ((d2 + 1) * (d2 + 1));
+    sumW += w;
+    sumY += w * (seg.ay + (seg.by - seg.ay) * t);
+    if (seg.chain) {
+      // Eases in over the first 14 m from either end of the whole chain (abutments stay flush)
+      const s = seg.sa + (seg.sb - seg.sa) * t;
+      const k = Math.min(1, Math.min(s, seg.chain.len - s) / 14);
+      sumUnder += w * k * k * (3 - 2 * k);
     }
   }
-  if (bestD2 >= LOOP_REACH * LOOP_REACH) return 0;
-  lastLoopBedY = bestY;
-  const d = Math.sqrt(bestD2);
-  if (d <= LOOP_FLAT_HALF) return 1;
-  const u = (d - LOOP_FLAT_HALF) / LOOP_BLEND;
-  return 1 - u * u * (3 - 2 * u);
+  if (maxW <= 0 || sumW <= 0) return 0;
+  lastLoopBedY = sumY / sumW;
+  lastLoopUnderBridge = sumUnder / sumW;
+  return maxW;
 }
 
 // The wał of Zarzecze stands on the finished ground (see zarzeczeEmbankment.ts); its crest
@@ -1115,6 +1512,7 @@ export function getPierDeckHeight(x: number): number {
 
 // Precomputed road bridge spans for fast drivable bridge deck queries
 interface BridgeSpan {
+  id: string;
   x0: number;
   z0: number;
   x1: number;
@@ -1144,6 +1542,7 @@ const ROAD_BRIDGE_SPANS: BridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind === '
     const y0 = getTerrainHeight(p0[0], p0[1]) + ROAD_SURFACE_LIFT.main;
     const y1 = getTerrainHeight(p1[0], p1[1]) + ROAD_SURFACE_LIFT.main;
     return {
+      id: b.id,
       x0: p0[0],
       z0: p0[1],
       x1: p1[0],
@@ -1223,6 +1622,222 @@ export const BRIDGE_BARRIERS: BridgeBarrierSegment[] = (() => {
   return out;
 })();
 
+const ROAD_BRIDGE_SPAN_BY_ID = new Map(ROAD_BRIDGE_SPANS.map((s) => [s.id, s]));
+
+/** Deck rise needed over a river: the deck top clears the water ribbon by this much. */
+function riverDeckClearance(river: OsmRiver): number {
+  return 1.6 + 0.12 * river.width; // Kalonka 2.8 m, Żylica 3.3 m, Soła 4.5 m
+}
+
+/**
+ * Steepest grade a river bridge ramp may reach (mid-ramp; smoothstep, so 1.5x the average). A
+ * short chain (ul. Żywiecka over the Kalonka is 41 m) has little room to climb: its hump is
+ * lowered rather than turned into a kerb-like jump at the joints, but never below
+ * MIN_BRIDGE_CLEARANCE over the water (the deck's soffit then still clears it by about 1 m).
+ */
+const MAX_BRIDGE_RAMP_GRADE = 0.1;
+const MIN_BRIDGE_CLEARANCE = 1.6;
+
+/** Sizes the humps of `chain` (yA / yB set) so its line clears each river it crosses by `clearance`. */
+function sizeRiverBridgeHumps(chain: RiverBridgeChain, clearance: (river: OsmRiver) => number): void {
+  const baseAt = (s: number): number => chain.yA + ((chain.yB - chain.yA) * s) / chain.len;
+  for (const c of chain.crossings) {
+    const need = riverWaterSurfaceY(c.x, c.z, c.nx, c.nz, riverWaterHalfWidth(c.river)) + clearance(c.river);
+    // Level over the water and both banks, never closer than 4 m to a chain end
+    const half = c.river.width * 0.5 + 6;
+    const edge = Math.min(4, chain.len / 4);
+    const flatA = Math.max(edge, Math.min(c.s - half, chain.len - edge));
+    const flatB = Math.min(chain.len - edge, Math.max(c.s + half, flatA));
+    let lift = 0;
+    for (let s = flatA; s <= flatB + 0.01; s += 1) lift = Math.max(lift, need - baseAt(s));
+    // About 4.5 % average grade on the ramps (smoothstep: 1.5x that at its steepest)
+    const ramp = Math.max(20, lift * 22);
+    const rampA = Math.min(ramp, flatA);
+    const rampB = Math.min(ramp, chain.len - flatB);
+    const gradeLift = (MAX_BRIDGE_RAMP_GRADE / 1.5) * Math.min(rampA, rampB);
+    const minLift = lift - Math.max(0, clearance(c.river) - MIN_BRIDGE_CLEARANCE);
+    lift = Math.min(lift, Math.max(gradeLift, minLift));
+    if (lift < 0.15) continue;
+    chain.humps.push({ lift, flatA, flatB, rampA, rampB });
+  }
+}
+
+// Size each river bridge chain's hump now that the terrain (and so the road heights at the
+// chain's ends and the river's water surface) exists
+for (const chain of RIVER_BRIDGE_CHAINS) {
+  const end = chain.pts[chain.pts.length - 1];
+  chain.yA = getTerrainHeight(chain.pts[0][0], chain.pts[0][1]) + ROAD_SURFACE_LIFT.main;
+  chain.yB = getTerrainHeight(end[0], end[1]) + ROAD_SURFACE_LIFT.main;
+  sizeRiverBridgeHumps(chain, riverDeckClearance);
+}
+
+/** Rise of a river bridge chain's deck above its base line at arc length s. */
+function riverBridgeHumpAt(chain: RiverBridgeChain, s: number): number {
+  let out = 0;
+  for (const h of chain.humps) {
+    let w: number;
+    if (s >= h.flatA && s <= h.flatB) w = 1;
+    else if (s < h.flatA) w = h.rampA > 0 ? Math.max(0, 1 - (h.flatA - s) / h.rampA) : 0;
+    else w = h.rampB > 0 ? Math.max(0, 1 - (s - h.flatB) / h.rampB) : 0;
+    const y = h.lift * w * w * (3 - 2 * w);
+    if (y > out) out = y;
+  }
+  return out;
+}
+
+/** Deck top Y of road bridge span `span` at t (0..1 from points[0] to points[last]). */
+function spanDeckY(span: BridgeSpan, t: number): number {
+  const rb = riverBridgeOf.get(span.id);
+  if (rb) {
+    const s = rb.s0 + (rb.s1 - rb.s0) * t;
+    const c = rb.chain;
+    return c.yA + ((c.yB - c.yA) * s) / c.len + riverBridgeHumpAt(c, s);
+  }
+  const sn = Math.sin(t * Math.PI);
+  return span.y0 + (span.y1 - span.y0) * t + span.archH * sn * sn;
+}
+
+/**
+ * Deck top Y of a road bridge at t (0..1 from its points[0] to points[last]): what
+ * getBridgeDeckHeight reports along its axis. Null for rail bridges and unknown ids.
+ */
+export function getBridgeDeckProfileY(bridgeId: string, t: number): number | null {
+  const span = ROAD_BRIDGE_SPAN_BY_ID.get(bridgeId);
+  return span ? spanDeckY(span, t) : null;
+}
+
+/** True for a road bridge that is part of a chain over a river (its deck clears the water). */
+export function isRiverBridgeSpan(bridgeId: string): boolean {
+  return riverBridgeOf.has(bridgeId);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rail bridges. The OSM bridge ends lie on the carved river banks (Most kolejowy over the Kalonka
+// starts 1.4 m down the channel side), so a track draped on the ground would dip into the channel
+// under its own deck. The track bed instead runs straight from the uncarved ground on one bank to
+// the other (the axis is extended past each bridge end until the river carve stops, at most 30 m)
+// and rises over a river like a road chain does (sizeRiverBridgeHumps). Ballast, rails, sleepers,
+// the deck and the train all read it through getRailBedHeight / getRailBridgeProfileY.
+// ---------------------------------------------------------------------------------------------
+/** Track bed (ballast foot) above the water of a river a rail bridge crosses. */
+const RAIL_BED_CLEARANCE = 1.0;
+/** Half width of a rail bridge's track bed beyond the deck's own half width (ballast toes). */
+const RAIL_BED_SIDE = 0.6;
+interface RailBridgeSpan {
+  id: string;
+  x0: number;
+  z0: number;
+  ux: number;
+  uz: number;
+  len: number;
+  /** Approach lengths before points[0] and after points[last] that the track bed also covers. */
+  eA: number;
+  eB: number;
+  halfW: number;
+  chain: RiverBridgeChain;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+const RAIL_BRIDGE_SPANS: RailBridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind === 'rail' && b.points.length >= 2).map(
+  (b) => {
+    const p0 = b.points[0];
+    const p1 = b.points[b.points.length - 1];
+    const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    const ux = (p1[0] - p0[0]) / len;
+    const uz = (p1[1] - p0[1]) / len;
+    const reach = (x: number, z: number, dir: number): number => {
+      let e = 0;
+      while (e < 30 && riverCarveDepth(x + ux * dir * e, z + uz * dir * e) > 0) e += 1;
+      return e;
+    };
+    const eA = reach(p0[0], p0[1], -1);
+    const eB = reach(p1[0], p1[1], 1);
+    const A: [number, number] = [p0[0] - ux * eA, p0[1] - uz * eA];
+    const B: [number, number] = [p1[0] + ux * eB, p1[1] + uz * eB];
+    const L = len + eA + eB;
+    const chain: RiverBridgeChain = {
+      pts: [A, B],
+      s: [0, L],
+      len: L,
+      crossings: [],
+      humps: [],
+      yA: getTerrainHeight(A[0], A[1]),
+      yB: getTerrainHeight(B[0], B[1]),
+      bedA: NaN,
+      bedB: NaN,
+    };
+    for (const river of BASIN_RIVERS) {
+      const rp = river.points;
+      for (let r = 0; r < rp.length - 1; r++) {
+        const [cx, cz] = rp[r];
+        const ex = rp[r + 1][0] - cx;
+        const ez = rp[r + 1][1] - cz;
+        const dx = B[0] - A[0];
+        const dz = B[1] - A[1];
+        const den = dx * ez - dz * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((cx - A[0]) * ez - (cz - A[1]) * ex) / den;
+        const u = ((cx - A[0]) * dz - (cz - A[1]) * dx) / den;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const el = Math.hypot(ex, ez) || 1;
+        chain.crossings.push({ s: t * L, river, x: A[0] + dx * t, z: A[1] + dz * t, nx: -ez / el, nz: ex / el });
+      }
+    }
+    sizeRiverBridgeHumps(chain, () => RAIL_BED_CLEARANCE);
+    const halfW = b.width / 2 + RAIL_BED_SIDE;
+    return {
+      id: b.id,
+      x0: p0[0],
+      z0: p0[1],
+      ux,
+      uz,
+      len,
+      eA,
+      eB,
+      halfW,
+      chain,
+      minX: Math.min(A[0], B[0]) - halfW - 1,
+      maxX: Math.max(A[0], B[0]) + halfW + 1,
+      minZ: Math.min(A[1], B[1]) - halfW - 1,
+      maxZ: Math.max(A[1], B[1]) + halfW + 1,
+    };
+  }
+);
+const RAIL_BRIDGE_SPAN_BY_ID = new Map(RAIL_BRIDGE_SPANS.map((s) => [s.id, s]));
+
+/** Track bed Y of rail span `span` at arc length s from its points[0] (negative on the approach). */
+function railSpanBedY(span: RailBridgeSpan, s: number): number {
+  const c = span.chain;
+  const u = Math.max(0, Math.min(c.len, s + span.eA));
+  return c.yA + ((c.yB - c.yA) * u) / c.len + riverBridgeHumpAt(c, u);
+}
+
+/**
+ * Track bed Y (the ground the ballast stands on) of rail bridge `bridgeId` at t (0..1 from its
+ * points[0] to points[last]): what getRailBedHeight reports along its axis. Null for road bridges.
+ */
+export function getRailBridgeProfileY(bridgeId: string, t: number): number | null {
+  const span = RAIL_BRIDGE_SPAN_BY_ID.get(bridgeId);
+  return span ? railSpanBedY(span, t * span.len) : null;
+}
+
+/**
+ * Ground under a railway's ballast at (x, z): the terrain, except on a rail bridge and its
+ * approaches, where the track bed runs bank to bank over the river (see RAIL_BRIDGE_SPANS).
+ */
+export function getRailBedHeight(x: number, z: number): number {
+  for (const sp of RAIL_BRIDGE_SPANS) {
+    if (x < sp.minX || x > sp.maxX || z < sp.minZ || z > sp.maxZ) continue;
+    const s = (x - sp.x0) * sp.ux + (z - sp.z0) * sp.uz;
+    if (s < -sp.eA || s > sp.len + sp.eB) continue;
+    const lat = Math.abs((x - sp.x0) * sp.uz - (z - sp.z0) * sp.ux);
+    if (lat <= sp.halfW) return railSpanBedY(sp, s);
+  }
+  return getTerrainHeight(x, z);
+}
+
 function findBridgeSpanAt(x: number, z: number): { span: BridgeSpan; t: number } | null {
   for (const s of ROAD_BRIDGE_SPANS) {
     if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue;
@@ -1244,9 +1859,7 @@ function findBridgeSpanAt(x: number, z: number): { span: BridgeSpan; t: number }
 export function getBridgeDeckHeight(x: number, z: number): number | null {
   const hit = findBridgeSpanAt(x, z);
   if (!hit) return null;
-  const { span, t } = hit;
-  const s = Math.sin(t * Math.PI);
-  return span.y0 + (span.y1 - span.y0) * t + span.archH * s * s;
+  return spanDeckY(hit.span, hit.t);
 }
 
 /** Analytic unit surface normal of the bridge deck at (x, z), or null if not on a bridge. */
@@ -1255,7 +1868,13 @@ export function getBridgeDeckNormal(x: number, z: number): { nx: number; ny: num
   if (!hit) return null;
   const { span, t } = hit;
   // dY/ds along bridge axis (ux, uz): linear grade + derivative of archH * sin²(pi * t)
-  const dYdt = (span.y1 - span.y0) + span.archH * Math.PI * Math.sin(2 * Math.PI * t);
+  let dYdt = (span.y1 - span.y0) + span.archH * Math.PI * Math.sin(2 * Math.PI * t);
+  if (riverBridgeOf.has(span.id)) {
+    const e = Math.min(0.5 / span.len, 0.01);
+    const ta = Math.max(0, t - e);
+    const tb = Math.min(1, t + e);
+    dYdt = (spanDeckY(span, tb) - spanDeckY(span, ta)) / (tb - ta || 1);
+  }
   const slope = dYdt / span.len;
   const sx = slope * span.ux;
   const sz = slope * span.uz;
@@ -1406,79 +2025,6 @@ export function findNearestRoadPoint(
   };
 }
 
-/**
- * Finds the nearest street or landmark name for HUD display.
- */
-export function getLocationName(x: number, z: number): string {
-  if (isPointInFootballPitch(x, z, 8)) {
-    return 'Boisko • ul. Sportowa';
-  }
-  if (z >= -128 && z <= -120 && x >= 426 && x <= 518) {
-    return 'Przystań KŻ „Halny” • Jezioro Żywieckie';
-  }
-  if (isPointInLake(x, z)) {
-    return isBelowDam(x, z) ? 'Jezioro Międzybrodzkie' : 'Jezioro Żywieckie';
-  }
-
-  let bestRoad: string | null = null;
-  let bestRoadDist = 24;
-
-  for (const r of ROADS) {
-    const dist = pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2);
-    if (dist < bestRoadDist) {
-      bestRoadDist = dist;
-      bestRoad = r.name;
-    }
-  }
-  for (const segs of streamedRoadMap.values()) {
-    for (const r of segs) {
-      const dist = pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2);
-      if (dist < bestRoadDist) {
-        bestRoadDist = dist;
-        bestRoad = r.name;
-      }
-    }
-  }
-
-  let bestLandmark: string | null = null;
-  let bestLandmarkDist = 35;
-
-  for (const lm of LANDMARKS) {
-    const d = Math.hypot(x - lm.x, z - lm.z);
-    if (d < bestLandmarkDist) {
-      bestLandmarkDist = d;
-      bestLandmark = lm.name;
-    }
-  }
-
-  for (const lc of LEVEL_CROSSINGS) {
-    if (Math.hypot(x - lc.x, z - lc.z) < 22) {
-      return bestRoad ? `Przejazd kolejowy • ${bestRoad}` : 'Przejazd kolejowy • Linia nr 139';
-    }
-  }
-
-  if (bestLandmark && bestRoad) {
-    return `${bestLandmark} • ${bestRoad}`;
-  }
-  if (bestLandmark) {
-    return bestLandmark;
-  }
-  if (bestRoad) {
-    return bestRoad;
-  }
-
-  for (const rail of OSM_RAILWAYS) {
-    for (let i = 0; i < rail.points.length - 1; i++) {
-      const [x1, z1] = rail.points[i];
-      const [x2, z2] = rail.points[i + 1];
-      if (pointToSegmentDistance(x, z, x1, z1, x2, z2) < 20) {
-        return 'Linia kolejowa nr 139 • Zarzecze';
-      }
-    }
-  }
-  return 'Zarzecze (okolica)';
-}
-
 export function pointToSegmentDistance(
   px: number,
   pz: number,
@@ -1497,3 +2043,6 @@ export function pointToSegmentDistance(
   const projZ = z1 + t * dz;
   return Math.hypot(px - projX, pz - projZ);
 }
+
+// The MTB trails' surface is built from the finished terrain (see mtbTrails.ts)
+initTrailSurfaces(getTerrainHeight);

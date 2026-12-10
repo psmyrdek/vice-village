@@ -1,0 +1,253 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -160,
+      120,
+      130
+    ],
+    "snap": true,
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -155.99,
+      17.22,
+      125.22
+    ],
+    "headingDeg": 130,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 17.12,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -149.71,
+        20.72,
+        119.95
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 10,
+      "jsMs": 72.5,
+      "jsMsMax": 631.1,
+      "frame": 25,
+      "calls": 1695,
+      "triangles": 3109712,
+      "geometries": 966,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "phase": "idle",
+    "id": null,
+    "time": 0,
+    "hold": 0,
+    "progress": 0,
+    "nextCp": 0,
+    "offRoute": 0,
+    "best": {
+      "zywiec": null,
+      "przegibek": null,
+      "oczkow": null,
+      "pomost": null,
+      "zapora": null
+    },
+    "medals": {
+      "zywiec": null,
+      "przegibek": null,
+      "oczkow": null,
+      "pomost": null,
+      "zapora": null
+    },
+    "points": 0,
+    "earned": 0,
+    "dropped": [],
+    "paint": "bayside",
+    "panel": "hidden",
+    "finishShown": false,
+    "guideShown": false,
+    "routeOnMap": null,
+    "gates": [
+      {
+        "id": "zywiec",
+        "mover": "car",
+        "x": -262.3,
+        "z": 205.2,
+        "h": 2.1824458064671104,
+        "r": 8,
+        "finish": [
+          870,
+          3036,
+          16
+        ],
+        "length": 4189,
+        "rev": "2032ad3442",
+        "medals": [
+          113,
+          131,
+          161
+        ],
+        "checkpoints": 18
+      },
+      {
+        "id": "przegibek",
+        "mover": "roadbike",
+        "x": -2421.7,
+        "z": -8419.5,
+        "h": 1.4226379020839863,
+        "r": 6,
+        "finish": [
+          -3288,
+          -8214,
+          12
+        ],
+        "length": 2412,
+        "rev": "b63aab0b7d",
+        "medals": [
+          395,
+          458,
+          563
+        ],
+        "checkpoints": 16
+      },
+      {
+        "id": "oczkow",
+        "mover": "mtb",
+        "x": 3703.4,
+        "z": -1594.1,
+        "h": -2.870913151545449,
+        "r": 6,
+        "finish": [
+          3506,
+          -910,
+          12
+        ],
+        "length": 1889,
+        "rev": "6cf1f9ff7c",
+        "medals": [
+          255,
+          296,
+          364
+        ],
+        "checkpoints": 14
+      },
+      {
+        "id": "pomost",
+        "mover": "foot",
+        "x": 80.1,
+        "z": 8.6,
+        "h": -1.4687894305352551,
+        "r": 5,
+        "finish": [
+          512,
+          -124,
+          8
+        ],
+        "length": 693,
+        "rev": "d3e4b7e27b",
+        "medals": [
+          129,
+          150,
+          184
+        ],
+        "checkpoints": 8
+      },
+      {
+        "id": "zapora",
+        "mover": "boat",
+        "x": 620,
+        "z": -125,
+        "h": -0.8882317578858214,
+        "r": 12,
+        "finish": [
+          2423,
+          -2988,
+          40
+        ],
+        "length": 3742,
+        "rev": "2cab93a83c",
+        "medals": [
+          229,
+          266,
+          327
+        ],
+        "checkpoints": 13
+      }
+    ]
+  }
+}

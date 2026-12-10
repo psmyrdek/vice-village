@@ -1,0 +1,10 @@
+[
+  { "name": "core-car-day", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "core-foot-junction", "pos": [-250, 200, 45], "vehicle": "foot", "time": 15.3, "weather": "clear" },
+  { "name": "core-car-night", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 22, "weather": "clear" },
+  { "name": "core-mtb-fog", "pos": [-418, 700], "snap": true, "vehicle": "mtb", "time": 9, "weather": "fog" },
+  { "name": "outer-zywiec-car", "pos": [1925, 2060], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "przegibek-car", "pos": [-1306, -7549], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "lake-boat", "pos": [900, 200, 270], "vehicle": "boat", "time": 15.3, "weather": "clear" },
+  { "name": "field-foot", "pos": [-700, -200, 0], "vehicle": "foot", "time": 15.3, "weather": "clear" }
+]

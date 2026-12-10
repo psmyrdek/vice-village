@@ -1,0 +1,121 @@
+{
+  "scene": {},
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -262.3,
+      14.14,
+      205.2
+    ],
+    "headingDeg": 125,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.04,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "T-REX • Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -255.59,
+        17.64,
+        200.49
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "armed",
+      "id": "zywiec",
+      "time": 0,
+      "hold": 0.7,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "armed",
+      "finishShown": false,
+      "guideShown": true,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 23.7,
+      "jsMs": 17.9,
+      "jsMsMax": 171.8,
+      "frame": 59,
+      "calls": 1201,
+      "triangles": 2852958,
+      "geometries": 977,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "fogEarned": true,
+    "phase": "running",
+    "card": {
+      "queued": [
+        "odk-1",
+        "vmax",
+        "fog"
+      ],
+      "shown": null
+    },
+    "panel": "running",
+    "fogKm": 3022.9
+  }
+}

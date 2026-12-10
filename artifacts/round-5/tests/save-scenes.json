@@ -1,0 +1,17 @@
+[
+  { "name": "seed-legacy", "pos": [-235, 260, 0], "snap": true, "time": 14, "weather": "clear",
+    "eval": "(() => { const g = __vv.runs().gates; const zy = g.find(x => x.id === 'zywiec'); const po = g.find(x => x.id === 'pomost'); return __vv.progress({ seed: { 'vv.discoveries.v1': JSON.stringify({ osp: { mover: 'car', at: 1 }, kosciol: { mover: 'foot', at: 2 }, removedPlace: { mover: 'boat', at: 3 } }), 'vv.runs.v2': JSON.stringify({ best: { zywiec: zy.medals[0] - 1, pomost: po.medals[2] - 1, ghostRun: 42 }, rev: { zywiec: zy.rev, pomost: po.rev, ghostRun: 'x' }, earned: 5, paint: 2 }) } }); })()" },
+  { "name": "after-migration", "reload": true, "pos": [-235, 260, 0], "snap": true,
+    "eval": "(async () => { await __vv.frames(5); const r = __vv.runs(); return { progress: __vv.progress(), found: __vv.discoveries(), best: r.best, medals: r.medals, paint: r.paint, earned: r.earned, ach: __vv.achievements().ids, card: __vv.achievements().card }; })()" },
+  { "name": "after-migration-reload2", "reload": true, "pos": [-235, 260, 0], "snap": true,
+    "eval": "(() => { const r = __vv.runs(); return { found: __vv.discoveries().ids, best: r.best, paint: r.paint, ach: __vv.achievements().ids, legacy: __vv.progress().legacy, migratedFrom: __vv.progress().status.migratedFrom }; })()" },
+  { "name": "seed-corrupt", "eval": "(() => __vv.progress({ seed: { 'vv.save': '{\"v\":1,\"discoveries\":{\"osp\":' } }))()" },
+  { "name": "after-corrupt", "reload": true, "pos": [-235, 260, 0], "snap": true,
+    "eval": "(async () => { await __vv.frames(30); const p = __vv.progress(); return { status: p.status, corrupt: p.corrupt, storedOk: !!p.stored && JSON.parse(p.stored).v, fps: __vv.state().render.fps, found: __vv.discoveries().ids }; })()" },
+  { "name": "seed-newer", "eval": "(() => __vv.progress({ seed: { 'vv.save': JSON.stringify({ v: 99, discoveries: { osp: { mover: 'car', at: 1 }, futurePlace: { mover: 'jetpack', at: 2 } }, runs: { best: {}, rev: {}, earned: 9 }, paint: { id: 'czern', at: 5 }, achievements: { 'future-ach': 7 }, stats: { 'dist.car': 1234 }, hoverboards: [1, 2] }) } }))()" },
+  { "name": "after-newer", "reload": true, "pos": [-235, 260, 0], "snap": true,
+    "eval": "(async () => { const before = __vv.progress().stored; await __vv.frames(20); __vv.progress('flush'); const p = __vv.progress(); return { status: p.status, unchanged: p.stored === before, found: __vv.discoveries().ids, paint: __vv.runs().paint, earned: __vv.runs().earned, carKm: __vv.achievements().stats }; })()" },
+  { "name": "seed-clean", "eval": "(() => __vv.progress({ seed: {} }))()" },
+  { "name": "throwing-storage", "reload": true, "pos": [-235, 260, 0], "snap": true,
+    "eval": "(async () => { __vv.progress({ throwStorage: true }); __vv.progress('reload'); __vv.discoveries(); await __vv.apply({ pos: [-240, 236, 0] }); await __vv.frames(20); __vv.progress('flush'); const p = __vv.progress(); return { status: p.status, found: __vv.discoveries().ids, ach: __vv.achievements().ids, fps: __vv.state().render.fps }; })()" }
+]

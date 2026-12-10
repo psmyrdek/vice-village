@@ -1,0 +1,156 @@
+[
+ {
+  "scene": "persist-1-finish",
+  "best": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": 3,
+   "zapora": 15.9
+  },
+  "medals": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": "gold",
+   "zapora": "gold"
+  },
+  "points": 6,
+  "earned": 6,
+  "dropped": [],
+  "paint": "biel",
+  "saved": {
+   "best": {
+    "pomost": 3,
+    "zapora": 15.9
+   },
+   "rev": {
+    "pomost": "d3e4b7e27b",
+    "zapora": "2cab93a83c"
+   },
+   "earned": 6,
+   "paint": 2
+  },
+  "legacy": null
+ },
+ {
+  "scene": "persist-2-reload",
+  "best": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": 3,
+   "zapora": 15.9
+  },
+  "medals": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": "gold",
+   "zapora": "gold"
+  },
+  "points": 6,
+  "earned": 6,
+  "dropped": [],
+  "paint": "biel",
+  "saved": {
+   "best": {
+    "pomost": 3,
+    "zapora": 15.9
+   },
+   "rev": {
+    "pomost": "d3e4b7e27b",
+    "zapora": "2cab93a83c"
+   },
+   "earned": 6,
+   "paint": 2
+  },
+  "legacy": null
+ },
+ {
+  "scene": "persist-3-route-changed",
+  "eval": {
+   "best": {
+    "pomost": 3,
+    "zapora": 15.9
+   },
+   "rev": {
+    "pomost": "old-route",
+    "zapora": "2cab93a83c"
+   },
+   "earned": 6,
+   "paint": 2
+  }
+ },
+ {
+  "scene": "persist-4-reload",
+  "best": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": null,
+   "zapora": 15.9
+  },
+  "medals": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": null,
+   "zapora": "gold"
+  },
+  "points": 3,
+  "earned": 6,
+  "dropped": [
+   "pomost"
+  ],
+  "paint": "biel",
+  "saved": {
+   "best": {
+    "pomost": 3,
+    "zapora": 15.9
+   },
+   "rev": {
+    "pomost": "old-route",
+    "zapora": "2cab93a83c"
+   },
+   "earned": 6,
+   "paint": 2
+  },
+  "legacy": null
+ },
+ {
+  "scene": "persist-5-legacy",
+  "eval": "{\"best\":{\"zywiec\":140,\"boisko\":200,\"pomost\":100},\"paint\":2}"
+ },
+ {
+  "scene": "persist-6-reload",
+  "best": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": null,
+   "zapora": null
+  },
+  "medals": {
+   "zywiec": null,
+   "przegibek": null,
+   "oczkow": null,
+   "pomost": null,
+   "zapora": null
+  },
+  "points": 0,
+  "earned": 6,
+  "dropped": [
+   "zywiec",
+   "pomost"
+  ],
+  "paint": "biel",
+  "saved": {
+   "best": {},
+   "rev": {},
+   "earned": 6,
+   "paint": 2
+  },
+  "legacy": null
+ }
+]

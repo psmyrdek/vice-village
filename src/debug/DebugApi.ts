@@ -12,8 +12,17 @@
 import type * as THREE_NS from 'three';
 import type { CarState } from '../vehicle/CarPhysics';
 import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
-import { getLocationName, getTerrainHeight, getWaterFloorY, isPointInLake } from '../world/mapData';
+import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isPointInLake } from '../world/mapData';
+import { clearanceAt } from '../world/roadClearance';
+import type { PlayerLocation } from '../world/StreetLocator';
+import type { StreetSignInfo } from '../world/StreetSigns';
 import { countFrozen, findFrozenDrift } from '../world/sceneGraph';
+import { CORRUPT_KEY, SAVE_KEY, progress } from '../save/ProgressStore';
+import { ACHIEVEMENTS, type AchievementTracker } from '../world/Achievements';
+import type { AchievementsHud } from '../hud/AchievementsHud';
+import type { MtbTrailsScenery } from '../world/MtbTrailsBuilder';
+import { MTB_TRAILS, TRAIL_HALF, pointOnTrail } from '../world/mtbTrails';
+import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
@@ -26,6 +35,18 @@ export interface DebugOverrides {
   onFrame: (() => void) | null;
   /** Called first thing in the frame loop, so the API can time the frame's JavaScript. */
   onFrameStart: (() => void) | null;
+  /** Replaces the player's controls while set (the autopilot); null hands them back. */
+  input: ((dt: number) => DebugInput | null) | null;
+}
+
+/** Controls as the movers read them (BikeInput in src/vehicle/BikePhysics.ts). */
+export interface DebugInput {
+  throttle: number;
+  brake: number;
+  steer: number;
+  handbrake: boolean;
+  sprint: boolean;
+  pitch?: number;
 }
 
 /** What the game lets the debug API touch (built by ViceVillageGame.createDebugHost()). */
@@ -52,6 +73,70 @@ export interface DebugHost {
   setWeather(state: WeatherState): void;
   setVehicle(mode: string): boolean;
   teleport(x: number, z: number, heading: number | null, snapToRoad: boolean): void;
+  /** Odkrycia: how many places are found, which, and the places a jump dropped the player into (`waiting`: they count after leaving and coming back). */
+  getDiscoveries(): { found: number; total: number; waiting: string[]; ids: string[] };
+  /** Odkrycia: forget every found place (also the saved copy). */
+  resetDiscoveries(): void;
+  /** Odcinki (src/world/Runs.ts): phase, run, clock, progress, best times, medals, paint, panel, gates. */
+  getRuns(): {
+    phase: string;
+    id: string | null;
+    time: number;
+    hold: number;
+    progress: number;
+    nextCp: number;
+    offRoute: number;
+    best: Record<string, number | null>;
+    medals: Record<string, string | null>;
+    points: number;
+    earned: number;
+    dropped: string[];
+    paint: string;
+    panel: string;
+    finishShown: boolean;
+    guideShown: boolean;
+    routeOnMap: string | null;
+    gates: Array<{ id: string; mover: string; x: number; z: number; h: number; r: number; finish: number[]; length: number; rev: string; medals: number[]; checkpoints: number }>;
+  };
+  /** The full map's jump: flies the car to (x, z) as a double-click and confirm on the map does. */
+  mapJump(x: number, z: number): void;
+  /** Opens (or closes) the full map, optionally at a zoom (CSS px per metre) and a centre (world x, z). */
+  setMapView(open: boolean, zoom?: number, cx?: number, cz?: number): void;
+  /** Static solid boxes (buildings, posts, fences...) the movers collide with within `radius` m of (x, z). */
+  getColliders(x: number, z: number, radius: number): Array<{ minX: number; maxX: number; minZ: number; maxZ: number; label: string }>;
+  /** A run's route sampled every `step` m: points `[x, surfaceY, z, heading]`, checkpoints `[x, z, s]`, turns `[s, degrees]`. */
+  getRunRoute(id: string, step: number): {
+    id: string;
+    mover: string;
+    length: number;
+    cpRadius: number;
+    gate: number[];
+    points: Array<[number, number, number, number]>;
+    /** Per point: 'water' | 'lowerWater' | 'pier' | 'bridge' | 'road' | 'off:<m to the nearest road>'. */
+    surface: string[];
+    checkpoints: number[][];
+    turns: number[][];
+  } | null;
+  /** Odcinki: forget every time and paint (also the saved copy). */
+  resetRuns(): void;
+  /** Odcinki: add seconds to the clock of the run being timed. */
+  advanceRun(seconds: number): void;
+  /** Odcinki: put paint `index` on the car (only an unlocked one); returns whether it changed. */
+  setPaint(index: number): boolean;
+  /** Where the active mover is, as the HUD shows it (src/world/StreetLocator.ts). */
+  getLocation(): PlayerLocation;
+  /** The same answer for any point. */
+  locate(x: number, z: number): PlayerLocation;
+  /** Every street name post that exists now (core and loaded chunks). */
+  getStreetSigns(): StreetSignInfo[];
+  /** The posts of the core and of every chunk, loaded or not (unloaded chunks are built and dropped). */
+  auditStreetSigns(): Promise<Array<StreetSignInfo & { chunk: string }>>;
+  /** Osiągnięcia (src/world/Achievements.ts): the tracker and its HUD. */
+  achievements?: { tracker: AchievementTracker; hud: AchievementsHud };
+  /** MTB trails: the full map's jump to the trailhead (arrives on the MTB), whether a map jump is still flying, the trails' scenery. */
+  trailJump?(): void;
+  isJumping?(): boolean;
+  getTrailScenery?(): MtbTrailsScenery;
 }
 
 /**
@@ -131,6 +216,104 @@ export function installDebugApi(host: DebugHost) {
     frameStart = performance.now();
   };
 
+  // ---- autopilot (see api.autopilot)
+  interface Pilot {
+    xs: number[];
+    zs: number[];
+    cum: number[];
+    length: number;
+    s: number;
+    stuckFor: number;
+    done: boolean;
+    lat: number;
+    vmax: number;
+    sprint: boolean;
+    offset: number;
+    vehicle: string;
+    /** Scales how far ahead on the line it steers at (below 1: cuts corners less). */
+    lookScale: number;
+    /** Getting free of something it ran into: seconds of backing off left, then a detour. */
+    backOff: number;
+    detourUntil: number;
+    detour: number;
+    unsticks: number;
+  }
+  let pilot: Pilot | null = null;
+  const pilotAt = (p: Pilot, s: number): [number, number, number] => {
+    const t0 = Math.max(0, Math.min(p.length, s));
+    let i = 0;
+    while (i < p.cum.length - 2 && p.cum[i + 1] < t0) i++;
+    const l = p.cum[i + 1] - p.cum[i] || 1;
+    const t = (t0 - p.cum[i]) / l;
+    const dx = p.xs[i + 1] - p.xs[i];
+    const dz = p.zs[i + 1] - p.zs[i];
+    const h = Math.atan2(-dx, -dz);
+    // Offset sideways (+ = right of the route) to test running wide
+    const off = p.offset + (s < p.detourUntil ? p.detour : 0);
+    return [p.xs[i] + dx * t + Math.cos(h) * off, p.zs[i] + dz * t - Math.sin(h) * off, h];
+  };
+  const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+  const pilotStatus = () => (pilot ? { on: true, s: round(pilot.s, 1), length: round(pilot.length, 1), done: pilot.done, unsticks: pilot.unsticks } : { on: false });
+  const pilotInput = (dt: number): DebugInput | null => {
+    const p = pilot;
+    if (!p) return null;
+    const st = host.getState();
+    const x = st.position.x;
+    const z = st.position.z;
+    const speed = Math.abs(st.forwardSpeed);
+    // Progress: nearest point of the line a little behind to well ahead of the last one
+    let bestD = Infinity;
+    let bestS = p.s;
+    for (let d = -10; d <= 60; d += 1) {
+      const [px, pz] = pilotAt(p, p.s + d);
+      const dd = Math.hypot(px - x, pz - z);
+      if (dd < bestD) {
+        bestD = dd;
+        bestS = p.s + d;
+      }
+    }
+    p.s = Math.max(p.s, Math.min(p.length, bestS));
+    if (p.s >= p.length - 0.5) p.done = true;
+    const foot = p.vehicle === 'foot';
+    const look = (foot ? Math.max(2.5, speed * 0.6) : p.vehicle === 'boat' ? Math.max(14, speed * 1.6) : Math.max(5, speed * 0.75)) * p.lookScale;
+    const [tx, tz] = pilotAt(p, p.s + look);
+    const want = Math.atan2(-(tx - x), -(tz - z));
+    const err = wrapAngle(want - st.heading);
+    // Speed for the bends ahead: v^2 <= v_bend^2 + 2 * brake * distance
+    const brake = p.vehicle === 'boat' ? 2.5 : foot ? 5 : p.vehicle === 'car' ? 7 : 5;
+    let vT = p.vmax;
+    // Curvature over 30 m (the polyline's corners are kinks; the road between them is a curve)
+    for (let d = 0; d <= 200; d += 6) {
+      const h1 = pilotAt(p, p.s + d - 15)[2];
+      const h2 = pilotAt(p, p.s + d + 15)[2];
+      const k = Math.abs(wrapAngle(h2 - h1)) / 30;
+      const vBend = k > 1e-4 ? Math.sqrt(p.lat / k) : p.vmax;
+      vT = Math.min(vT, Math.sqrt(vBend * vBend + 2 * brake * d));
+    }
+    if (p.done) vT = 0;
+    p.stuckFor = !p.done && speed < 0.8 && p.backOff <= 0 ? p.stuckFor + dt : 0;
+    if (p.stuckFor > 1.5) {
+      // Ran into something (a post, a parked car): back off, then pass it on the other side
+      p.stuckFor = 0;
+      p.unsticks++;
+      p.backOff = 0.9;
+      p.detour = (p.unsticks % 2 === 1 ? 1 : -1) * (p.vehicle === 'boat' ? 8 : 2.5);
+      p.detourUntil = p.s + 25;
+    }
+    if (p.backOff > 0) {
+      p.backOff -= dt;
+      return { throttle: 0, brake: 1, steer: 0, handbrake: false, sprint: false };
+    }
+    const steer = Math.max(-1, Math.min(1, err * (foot ? 3 : 2.4)));
+    return {
+      throttle: speed < vT ? 1 : 0,
+      brake: speed > vT + 1.2 ? Math.min(1, (speed - vT) / 4) : 0,
+      steer,
+      handbrake: false,
+      sprint: p.sprint,
+    };
+  };
+
   host.overrides.onFrame = () => {
     const spent = performance.now() - frameStart;
     jsMsSum += spent;
@@ -162,8 +345,12 @@ export function installDebugApi(host: DebugHost) {
   const frames = (n = 1): Promise<void> =>
     new Promise((resolve) => frameWaiters.push({ left: Math.max(1, Math.round(n)), resolve }));
 
-  /** Feet / wheel height of the ground at (x, z): terrain, or the water surface over a lake. */
-  const ground = (x: number, z: number): number => (isPointInLake(x, z) ? getWaterFloorY(x, z, 0) : getTerrainHeight(x, z));
+  /**
+   * Feet / wheel height of the ground at (x, z): terrain with whatever is built on it (kerbs,
+   * kostka, the MTB trails' benches and jumps: getRaisedSurfaceLift), or the water surface over a lake.
+   */
+  const ground = (x: number, z: number): number =>
+    isPointInLake(x, z) ? getWaterFloorY(x, z, 0) : getTerrainHeight(x, z) + getRaisedSurfaceLift(x, z);
 
   /** Everything worth asserting on, as plain JSON. */
   const state = () => {
@@ -185,7 +372,8 @@ export function installDebugApi(host: DebugHost) {
       drifting: s.isDrifting,
       reversing: s.isReversing,
       terrainY: round(getTerrainHeight(s.position.x, s.position.z)),
-      location: getLocationName(s.position.x, s.position.z),
+      location: host.getLocation().title,
+      place: (({ kind, title, detail }) => ({ kind, title, detail }))(host.getLocation()),
       time: round(host.getTime()),
       timePinned: host.overrides.time !== null,
       dark: host.isDark(),
@@ -201,6 +389,8 @@ export function installDebugApi(host: DebugHost) {
         pos: [round(cam.position.x), round(cam.position.y), round(cam.position.z)],
         fov: round(cam.fov, 1),
       },
+      discoveries: host.getDiscoveries(),
+      runs: (({ gates: _gates, ...rest }) => rest)(host.getRuns()),
       streaming: host.isStreaming(),
       ui: !document.body.classList.contains('vv-no-ui'),
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
@@ -430,9 +620,159 @@ export function installDebugApi(host: DebugHost) {
       count: countFrozen(host.scene),
       drift: findFrozenDrift(host.scene),
     }),
+    /**
+     * Street name posts (src/world/StreetSigns.ts) within `r` metres of (x, z), default: of the
+     * active mover, 150 m. `{ total, near: [{ x, z, names, d }] }`, nearest first.
+     */
+    signs: (x?: number, z?: number, r = 150) => {
+      const s = host.getState();
+      const px = x ?? s.position.x;
+      const pz = z ?? s.position.z;
+      const all = host.getStreetSigns();
+      const near = all
+        .map((g) => ({ ...g, d: Math.round(Math.hypot(g.x - px, g.z - pz)) }))
+        .filter((g) => g.d <= r)
+        .sort((a, b) => a.d - b.d);
+      return { total: all.length, near };
+    },
+    /**
+     * Audit of every street name post in the game: the core's and every streamed chunk's,
+     * loaded or not. For each post, the gap (m) to the nearest edge of any carriageway, track
+     * or river (core streets, every chunk road, the Przegibek road, the railway: negative =
+     * inside it), and whether it stands on a pavement, in water or on a bridge deck; plus
+     * posts closer than 25 m to another. `await __vv.signAudit()`.
+     */
+    signAudit: async () => {
+      const posts = await host.auditStreetSigns();
+      const rows = posts.map((p) => {
+        const c = clearanceAt(p.x, p.z, 40);
+        return {
+          ...p,
+          gap: Math.round(c.gap * 100) / 100,
+          nearest: c.seg ? `${c.seg.kind}:${c.seg.name}` : '',
+          pavement: getRaisedSurfaceLift(p.x, p.z) > 0,
+          water: isPointInLake(p.x, p.z),
+          bridge: getBridgeDeckHeight(p.x, p.z) !== null,
+        };
+      });
+      const close: string[] = [];
+      for (let i = 0; i < rows.length; i++) {
+        for (let j = i + 1; j < rows.length; j++) {
+          const d = Math.hypot(rows[i].x - rows[j].x, rows[i].z - rows[j].z);
+          if (d < 25) close.push(`${rows[i].names.join('/')} @${rows[i].x},${rows[i].z} ↔ ${rows[j].names.join('/')} ${Math.round(d)} m`);
+        }
+      }
+      const plates: Record<number, number> = {};
+      for (const r of rows) plates[r.names.length] = (plates[r.names.length] ?? 0) + 1;
+      const sorted = [...rows].sort((a, b) => a.gap - b.gap);
+      return {
+        posts: rows.length,
+        core: rows.filter((r) => r.chunk === 'core').length,
+        chunksWithPosts: new Set(rows.filter((r) => r.chunk !== 'core').map((r) => r.chunk)).size,
+        inCarriageway: rows.filter((r) => r.gap < 0).length,
+        under1m: rows.filter((r) => r.gap < 1).length,
+        minGap: sorted[0]?.gap ?? null,
+        onPavement: rows.filter((r) => r.pavement).length,
+        inWater: rows.filter((r) => r.water).length,
+        onBridge: rows.filter((r) => r.bridge).length,
+        platesPerPost: plates,
+        postsWithin25m: close,
+        closest: sorted.slice(0, 5).map((r) => ({ x: r.x, z: r.z, chunk: r.chunk, names: r.names, gap: r.gap, nearest: r.nearest })),
+      };
+    },
+    /** Where a point is, as the HUD would name it: `{ kind, title, detail, ... }`. */
+    locate: (x: number, z: number) => host.locate(x, z),
     /** Every NPC traffic car: body type, position, heading, speed. */
     traffic: () => host.getTraffic(),
+    /**
+     * Odkrycia (src/world/Discoveries.ts): found / total / ids / waiting, as in `state().discoveries`.
+     * `discoveries(true)` forgets them all first. A `pos` jump is a debug relocation: it clears `waiting`
+     * (places a map jump or Backspace dropped the player into), and standing inside a place's radius
+     * after it records it on the next frame.
+     */
+    discoveries: (reset = false) => {
+      if (reset) host.resetDiscoveries();
+      return host.getDiscoveries();
+    },
+    /**
+     * Odcinki (src/world/Runs.ts): `{ phase, id, time, best, medals, points, paint, panel, finishShown, gates }`.
+     * `runs('reset')` forgets every time and paint first; `runs({ advance: s })` adds s seconds to the
+     * running clock; `runs({ paint: i })` puts an unlocked paint on the car. `hold` is the start countdown
+     * (seconds stood still in the gate). A `pos` jump keeps a run that is being timed (so a test can step
+     * it along); the map jump and Backspace stop it.
+     */
+    /**
+     * Odcinki: a run's route sampled every `step` m (default 5): `points` `[x, y, z, heading]`
+     * (y from the same height query the guidance uses), `checkpoints` `[x, z, s]`, `turns` `[s, deg]`.
+     */
+    /** The map jump (double-click and confirm on the full map): the car flies to (x, z). Unlike a `pos` jump it ends a run. */
+    mapJump: (x: number, z: number) => host.mapJump(num(x, 'x'), num(z, 'z')),
+    /** Full map: `map(true)` opens it (following the player), `map(true, zoom, x, z)` at a zoom (CSS px per metre, default 0.45) centred on (x, z); `map(false)` closes it. */
+    map: (open = true, zoom?: number, x?: number, z?: number) => {
+      host.setMapView(open, zoom, x, z);
+      return open;
+    },
+    /** Solid boxes the movers collide with within `radius` m (default 10) of (x, z): `{ minX, maxX, minZ, maxZ, label }`. */
+    colliders: (x: number, z: number, radius = 10) => host.getColliders(num(x, 'x'), num(z, 'z'), num(radius, 'radius')),
+    /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
+    pilot: () => pilotStatus(),
+    runRoute: (id: string, step = 5) => host.getRunRoute(id, Math.max(0.5, num(step, 'step'))),
+    /**
+     * Drives the active mover along a run's route (or any `points` polyline) with the real controls
+     * and physics: steers at a point ahead on the line, brakes for the bends it sees coming
+     * (`lat`: lateral grip it trusts, m/s², or `latScale` times the mover's default), holds Shift on a bike or on foot (`sprint`, default on);
+     * `lookScale` (default 1) shortens or lengthens how far ahead it aims (below 1 it cuts tight village corners less).
+     * `autopilot(null)` hands the controls back. Returns `{ on, s, length, done, stuck }`; poll it.
+     */
+    autopilot: (opts: { run?: string; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
+      if (!opts) {
+        pilot = null;
+        host.overrides.input = null;
+        return { on: false };
+      }
+      let pts: number[][];
+      if (opts.run) {
+        const r = host.getRunRoute(opts.run, 2);
+        if (!r) throw new Error(`no run ${opts.run}`);
+        pts = r.points.map((p) => [p[0], p[2]]);
+      } else if (opts.points && opts.points.length > 1) {
+        pts = opts.points;
+      } else {
+        throw new Error('autopilot needs { run } or { points }');
+      }
+      const xs = pts.map((p) => p[0]);
+      const zs = pts.map((p) => p[1]);
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]));
+      const vehicle = host.getVehicle();
+      const defaults: Record<string, [number, number]> = { car: [7, 230], roadbike: [4.5, 60], mtb: [4.5, 60], foot: [9, 30], boat: [2.4, 70] };
+      const [lat, maxKmh] = defaults[vehicle] ?? [5, 100];
+      pilot = {
+        xs, zs, cum, length: cum[cum.length - 1], s: 0, stuckFor: 0, done: false,
+        lat: (opts.lat ?? lat) * (opts.latScale ?? 1), vmax: (opts.maxKmh ?? maxKmh) / 3.6, sprint: opts.sprint ?? true, offset: opts.offset ?? 0, vehicle, lookScale: opts.lookScale ?? 1,
+        backOff: 0, detourUntil: -1, detour: 0, unsticks: 0,
+      };
+      host.overrides.input = pilotInput;
+      return pilotStatus();
+    },
+    runs: (arg?: 'reset' | { advance?: number; paint?: number }) => {
+      if (arg === 'reset') host.resetRuns();
+      else if (arg && typeof arg === 'object') {
+        if (arg.advance !== undefined) host.advanceRun(num(arg.advance, 'advance'));
+        if (arg.paint !== undefined) host.setPaint(num(arg.paint, 'paint'));
+      }
+      return host.getRuns();
+    },
     memory,
+    /**
+     * Starts a weather transition through the same timed blend as the automatic weather
+     * (`next` null: its own weighted pick for the hour), `blendSec` long, then holds for `holdSec`
+     * before it may change again by itself. Returns the state it is heading to.
+     */
+    weatherTransition: (next: WeatherState | null = null, blendSec = 12, holdSec = 60): WeatherState => {
+      if (next !== null && !WEATHERS.includes(next)) throw new Error(`__vv: unknown weather "${next}" (${WEATHERS.join(', ')})`);
+      return host.weather.debugTransition(next, num(blendSec, 'blendSec'), num(holdSec, 'holdSec'), host.getTime());
+    },
     vehicles: VEHICLES,
     weathers: WEATHERS,
     /** Raw handles for one-off scene-graph checks: `__vv.scene.getObjectByName(…)`. */
@@ -458,6 +798,217 @@ export function installDebugApi(host: DebugHost) {
       );
     },
   };
+  Object.assign(api, {
+    /**
+     * The save (src/save/ProgressStore.ts): `progress()` is `{ key, status, doc, pending, stored }`
+     * (`stored`: the raw text in localStorage now). `progress('flush')` writes now; `progress('reload')`
+     * runs the boot load again (migration, corrupt and newer-version handling) on what is stored;
+     * `progress('reset')` forgets everything. `progress({ seed: { key: text | null } })` holds every
+     * write until the page reloads, removes the game's keys and stores the given ones (a following
+     * scene with `"reload": true` boots from them). `progress({ merge: text })` merges a document
+     * as another tab's `storage` event would. `progress({ throwStorage: true })` makes localStorage
+     * throw on every call for the rest of this page.
+     */
+    progress: (arg?: 'flush' | 'reload' | 'reset' | { seed?: Record<string, string | null>; merge?: string; throwStorage?: boolean }) => {
+      if (arg === 'flush') progress.flush();
+      else if (arg === 'reload') progress.debugReload();
+      else if (arg === 'reset') progress.debugReset();
+      else if (arg && typeof arg === 'object') {
+        if (arg.seed) {
+          progress.debugSuspend();
+          for (const k of Object.keys(localStorage)) if (k.startsWith('vv.')) localStorage.removeItem(k);
+          for (const [k, v] of Object.entries(arg.seed)) if (v !== null) localStorage.setItem(k, v);
+        }
+        if (arg.merge !== undefined) progress.debugMerge(arg.merge);
+        if (arg.throwStorage) {
+          const fail = (): never => {
+            throw new DOMException('blocked (debug)', 'SecurityError');
+          };
+          Storage.prototype.getItem = fail;
+          Storage.prototype.setItem = fail;
+          Storage.prototype.removeItem = fail;
+        }
+      }
+      let stored: string | null = null;
+      try {
+        stored = localStorage.getItem(SAVE_KEY);
+      } catch {
+        stored = null;
+      }
+      let corrupt: string | null = null;
+      try {
+        corrupt = localStorage.getItem(CORRUPT_KEY);
+      } catch {
+        corrupt = null;
+      }
+      const legacy: Record<string, string | null> = {};
+      try {
+        for (const k of ['vv.discoveries.v1', 'vv.runs.v2', 'vv.runs.v1']) legacy[k] = localStorage.getItem(k);
+      } catch {
+        // storage throws
+      }
+      return { key: SAVE_KEY, status: { ...progress.status }, doc: JSON.parse(JSON.stringify(progress.doc)), pending: progress.pendingStats, stored, corrupt, legacy };
+    },
+    /**
+     * Osiągnięcia: `{ earned, total, ids, list: [{ id, name, earned, value, target }], stats, card }`
+     * (`card`: notices waiting and the one on show). `achievements('reset')` forgets every
+     * achievement and stat; `achievements({ earn: id })` earns one through the play path.
+     */
+    achievements: (arg?: 'reset' | { earn?: string }) => {
+      const a = host.achievements;
+      if (!a) return null;
+      if (arg === 'reset') {
+        a.tracker.reset();
+        a.hud.refresh();
+      } else if (arg && typeof arg === 'object' && arg.earn) a.tracker.debugEarn(arg.earn);
+      return {
+        earned: a.tracker.earnedCount,
+        total: a.tracker.total,
+        ids: ACHIEVEMENTS.filter((d) => a.tracker.isEarned(d.id)).map((d) => d.id),
+        list: ACHIEVEMENTS.map((d) => ({ id: d.id, name: d.name, earned: a.tracker.isEarned(d.id), value: Math.round(a.tracker.value(d) * 100) / 100, target: d.target })),
+        stats: Object.fromEntries(Object.keys({ ...progress.doc.stats, ...progress.pendingStats }).map((k) => [k, Math.round(progress.stat(k) * 10) / 10])),
+        card: a.hud.debugState,
+        panelOpen: a.hud.isOpen,
+      };
+    },
+    /** Opens or closes the achievements list on the full map (opens the map first). */
+    achievementsPanel: (open = true) => {
+      if (open) host.setMapView(true);
+      host.achievements?.hud.setOpen(open);
+      return open;
+    },
+  });
+  Object.assign(api, {
+    /**
+     * MTB trails from Przełęcz Przegibek (src/world/mtbTrails.ts, MtbTrailsBuilder.ts): per trail
+     * `{ id, name, level, length, drop, grade: [steepest, most uphill] over 10 m of the surface,
+     * climb, features }` and the scenery `{ trees, colliders, pieces, treeMeshes }`.
+     */
+    trails: () => {
+      const p = { x: 0, z: 0, nx: 0, nz: 0 };
+      const list = MTB_TRAILS.map((t) => {
+        const ys: number[] = [];
+        for (let s = 0; s <= t.length; s += 2) {
+          pointOnTrail(t, s, p);
+          ys.push(ground(p.x, p.z));
+        }
+        let lo = 0;
+        let hi = -1;
+        let climb = 0;
+        for (let i = 5; i < ys.length; i++) {
+          const g = (ys[i] - ys[i - 5]) / 10;
+          lo = Math.min(lo, g);
+          hi = Math.max(hi, g);
+        }
+        for (let i = 1; i < ys.length; i++) if (ys[i] > ys[i - 1]) climb += ys[i] - ys[i - 1];
+        const count: Record<string, number> = {};
+        for (const f of t.features) count[f.kind] = (count[f.kind] ?? 0) + 1;
+        return {
+          id: t.id, name: t.name, level: t.level, length: round(t.length, 0), drop: round(ys[0] - ys[ys.length - 1], 1),
+          grade: [round(lo * 100, 1), round(hi * 100, 1)], climb: round(climb, 1), features: count,
+          start: [round(t.xs[0], 1), round(t.zs[0], 1)], end: [round(t.xs[t.xs.length - 1], 1), round(t.zs[t.zs.length - 1], 1)],
+        };
+      });
+      return { trails: list, scenery: host.getTrailScenery?.().stats ?? null };
+    },
+    /**
+     * Checks one trail every `step` m (default 2): the surface across its width is the trail's
+     * ('dirt' / 'wood') where it is not on the road; the nearest solid box to the line (its own
+     * start arch and the bollards at the road are reported apart); the drawn ribbon (raycast) and
+     * the drawn terrain tile under it against `ground()` (ribbon - ground: + floats, - sunk;
+     * ribbon - tile < 0: the tile covers it), at whatever level of detail the tiles are now.
+     */
+    trailCheck: (id: string, step = 2) => {
+      const t = MTB_TRAILS.find((x) => x.id === id);
+      const scenery = host.getTrailScenery?.();
+      if (!t || !scenery) return null;
+      const T = host.THREE;
+      const ray = new T.Raycaster();
+      const down = new T.Vector3(0, -1, 0);
+      const ribbons = scenery.pieces.filter((pc) => pc.mesh.userData.trail === id && pc.mesh.visible).map((pc) => pc.mesh);
+      const tiles: THREE_NS.Object3D[] = [];
+      host.scene.traverse((o) => {
+        if (o.name.startsWith('terrain-tile-') && o.visible) tiles.push(o);
+      });
+      const colliders = scenery.allColliders();
+      const p = { x: 0, z: 0, nx: 0, nz: 0 };
+      let offSurface = 0;
+      const offAt: number[][] = [];
+      let minClear = Infinity;
+      let minClearAt: unknown = null;
+      let minBollard = Infinity;
+      let ribbonVsGround = [Infinity, -Infinity];
+      let ribbonVsTile = Infinity;
+      let worstFloat: unknown = null;
+      let worstSink: unknown = null;
+      let ribbonMissing = 0;
+      let samples = 0;
+      const lods: Record<string, number> = {};
+      const onRoad = (s: number): boolean => t.road.some(([a, b]) => s > a - 1 && s < b + 1);
+      for (let s = 0.5; s < t.length - 0.5; s += step) {
+        pointOnTrail(t, s, p);
+        samples++;
+        if (!onRoad(s)) {
+          for (const lat of [-TRAIL_HALF + 0.15, 0, TRAIL_HALF - 0.15]) {
+            if (!getTrailSurface(p.x + p.nx * lat, p.z + p.nz * lat)) {
+              offSurface++;
+              if (offAt.length < 10) offAt.push([round(s, 1), lat]);
+            }
+          }
+        }
+        for (const c of colliders) {
+          if (c.maxX < p.x - 6 || c.minX > p.x + 6 || c.maxZ < p.z - 6 || c.minZ > p.z + 6) continue;
+          const dx = Math.max(c.minX - p.x, 0, p.x - c.maxX);
+          const dz = Math.max(c.minZ - p.z, 0, p.z - c.maxZ);
+          const d = Math.hypot(dx, dz);
+          if (c.label === 'Słupek' || (c.label === t.name && s < 8)) minBollard = Math.min(minBollard, d);
+          else if (d < minClear) {
+            minClear = d;
+            minClearAt = { s: round(s, 1), label: c.label, x: round(p.x, 1), z: round(p.z, 1) };
+          }
+        }
+        if (onRoad(s)) continue;
+        ray.set(new T.Vector3(p.x, 2000, p.z), down);
+        const hr = ray.intersectObjects(ribbons, false)[0];
+        const ht = ray.intersectObjects(tiles, false)[0];
+        if (!hr) {
+          ribbonMissing++;
+          continue;
+        }
+        const gy = ground(p.x, p.z);
+        const d = hr.point.y - gy;
+        if (d < ribbonVsGround[0]) {
+          ribbonVsGround[0] = d;
+          worstSink = { s: round(s, 1), d: round(d, 3) };
+        }
+        if (d > ribbonVsGround[1]) {
+          ribbonVsGround[1] = d;
+          worstFloat = { s: round(s, 1), d: round(d, 3) };
+        }
+        if (ht) {
+          ribbonVsTile = Math.min(ribbonVsTile, hr.point.y - ht.point.y);
+          lods[ht.object.name] = (lods[ht.object.name] ?? 0) + 1;
+        }
+      }
+      ribbonVsGround = ribbonVsGround.map((v) => round(v, 3));
+      return {
+        id, samples, offSurface, offAt, minClear: round(minClear, 2), minClearAt, bollardGap: round(minBollard, 2),
+        ribbonVsGround, worstFloat, worstSink, ribbonVsTile: round(ribbonVsTile, 3), ribbonMissing, tileLods: lods,
+      };
+    },
+    /** The map jump to the MTB trailhead (as its button on the full map); resolves when the player has control again. */
+    trailJump: async () => {
+      host.trailJump?.();
+      const t0 = performance.now();
+      while (host.isJumping?.() && performance.now() - t0 < 15000) await frames(5);
+      return { vehicle: host.getVehicle(), pos: [round(host.getState().position.x), round(host.getState().position.y), round(host.getState().position.z)], headingDeg: round(radToDeg(host.getState().heading), 1) };
+    },
+    /** Where clampToPlayableArea() puts (x, z) (with its default margin). */
+    clamp: (x: number, z: number) => {
+      const o = clampToPlayableArea(num(x, 'x'), num(z, 'z'), { x: 0, z: 0 });
+      return [round(o.x, 2), round(o.z, 2)];
+    },
+  });
   (window as unknown as { __vv?: unknown }).__vv = api;
   return api;
 }

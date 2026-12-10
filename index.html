@@ -35,11 +35,29 @@
     <div id="hud" class="hidden">
       <!-- Above the minimap: street name & clock -->
       <div class="hud-top-left">
-        <div class="location-pill">
-          <span class="loc-dot"></span>
-          <span id="hud-street">ul. Beskidzka</span>
+        <div id="hud-place" class="street-plate" data-kind="street">
+          <span id="hud-street-prefix" class="sp-prefix">ul.</span>
+          <span id="hud-street" class="sp-name">Beskidzka</span>
         </div>
-        <span id="hud-time" class="sub-info">12:30</span>
+        <div class="sp-row">
+          <span id="hud-place-detail" class="sp-detail"></span>
+          <span id="hud-time" class="sub-info">12:30</span>
+        </div>
+      </div>
+
+      <!-- Odkrycia: places found so far and the nearest one still to find -->
+      <div id="hud-discovery" class="discovery-chip">
+        <span class="dc-count"><span class="dc-star" aria-hidden="true">★</span><b id="dc-found">0</b><span class="dc-of">/<span id="dc-total">0</span></span></span>
+        <span id="dc-target" class="dc-target">
+          <span id="dc-arrow" class="dc-arrow" aria-hidden="true"></span>
+          <span id="dc-name" class="dc-name"></span>
+          <span id="dc-dist" class="dc-dist"></span>
+        </span>
+      </div>
+      <div id="hud-discovery-card" class="discovery-card hidden" role="status" aria-live="polite">
+        <div class="dcard-kicker" aria-hidden="true">★</div>
+        <div id="dcard-name" class="dcard-name"></div>
+        <div id="dcard-progress" class="dcard-progress"></div>
       </div>
 
       <!-- Top Center: 90s Japanese single-DIN head unit tuned to Radio Bielsko -->
@@ -79,8 +97,7 @@
 
       <!-- Bottom Left: street-map minimap; on touch screens it becomes a map-open button -->
       <div class="radar-wrap">
-        <canvas id="radar-canvas" width="210" height="210"></canvas>
-        <div class="radar-compass"><div id="radar-compass" class="radar-needle"></div></div>
+        <canvas id="radar-canvas" width="240" height="240"></canvas>
         <button id="map-open-btn" class="map-open-btn" type="button" aria-label="Otwórz mapę"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16 M15 5v16"/><circle cx="12" cy="13" r="2.4"/></svg></button>
       </div>
 
@@ -129,7 +146,7 @@
             <div><kbd>H</kbd></div>
             <div>Dzwonek rowerowy</div>
             <div><kbd>Backspace</kbd></div>
-            <div>Powrót (auto na drogę, łódź do przystani)</div>
+            <div>Powrót (auto na drogę, łódź do przystani, MTB z tras na Przegibek)</div>
           </div>
           <div class="mobile-help">
             <p><strong>Lewy kciuk — skręt.</strong> Przytrzymaj strzałkę w lewo lub w prawo. Na piechotę idziesz do przodu i do tyłu pedałami po prawej.</p>

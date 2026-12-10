@@ -1,0 +1,100 @@
+===== before
+Most kolejowy (rail) bridge-83912713 {"river":"Kalonka","t":0.25,"x":-594.18,"z":827.96,"channelFloor":7.45,"water":8.7,"deck":null,"clearance":null,"top":["8.91:BoxGeometry","8.70:BufferGeometry/water","7.61:BufferGeometry"]}
+  s -12 terr 9.6 deck null road 9.7 9.76:BufferGeometry 9.60:PlaneGeometry
+  s -7.77 terr 9.6 deck null road 9.7 9.74:BufferGeometry 9.60:PlaneGeometry
+  s -3.53 terr 9.29 deck null road 9.39 9.45:BufferGeometry 9.29:PlaneGeometry
+  s 0.7 terr 8.04 deck null road 8.14 8.45:BoxGeometry 8.24:BufferGeometry 8.23:BoxGeometry
+  s 4.93 terr 7.44 deck null road 7.54 8.69:BoxGeometry 8.69:BufferGeometry/water 7.64:BufferGeometry
+  s 9.17 terr 7.46 deck null road 7.56 8.97:BoxGeometry 8.70:BufferGeometry/water 7.62:BufferGeometry
+  s 13.4 terr 7.58 deck null road 7.68 9.23:BoxGeometry 8.72:BufferGeometry/water 7.77:BufferGeometry
+  s 17.63 terr 8.62 deck null road 8.72 9.46:BoxGeometry 8.76:BufferGeometry 8.62:PlaneGeometry
+  s 21.87 terr 9.7 deck null road 9.8 9.77:BufferGeometry 9.70:PlaneGeometry 9.62:BoxGeometry
+  s 26.1 terr 9.78 deck null road 9.88 9.94:BufferGeometry 9.78:PlaneGeometry 9.76:BoxGeometry
+  s 30.33 terr 9.83 deck null road 9.93 9.99:BufferGeometry 9.91:BoxGeometry 9.83:PlaneGeometry
+  s 34.57 terr 9.87 deck null road 9.97 10.03:BufferGeometry 9.87:PlaneGeometry 9.86:BoxGeometry
+  s 38.8 terr 9.93 deck null road 10.03 10.09:BufferGeometry 9.93:PlaneGeometry
+  s 43.03 terr 9.98 deck null road 10.08 10.14:BufferGeometry 9.98:PlaneGeometry
+ul. Żywiecka (road) bridge-83912715 {"river":"Kalonka","t":0.48,"x":-769.44,"z":844.57,"channelFloor":10.11,"water":11.36,"deck":14.27,"clearance":2.91,"top":["14.27:BoxGeometry","14.25:BoxGeometry","11.36:BufferGeometry/water"]}
+  s -12 terr 12.15 deck null road 12.25 12.25:BufferGeometry 12.15:PlaneGeometry
+  s -6.89 terr 12.15 deck null road 12.25 12.25:BufferGeometry 12.15:PlaneGeometry
+  s -1.79 terr 12.16 deck null road 12.26 12.26:BufferGeometry 12.16:PlaneGeometry
+  s 3.32 terr 12.05 deck 12.89 road 12.89 13.07:BoxGeometry 13.05:BoxGeometry 12.15:BufferGeometry
+  s 8.42 terr 11.31 deck 14.15 road 14.15 13.90:BoxGeometry 13.88:BoxGeometry 11.38:BufferGeometry
+  s 13.53 terr 10.12 deck 14.21 road 14.21 14.21:BoxGeometry 14.19:BoxGeometry 11.33:BufferGeometry/water
+  s 18.63 terr 10.1 deck 14.26 road 14.26 14.26:BoxGeometry 14.24:BoxGeometry 11.35:BufferGeometry/water
+  s 23.74 terr 10.15 deck 14.31 road 14.31 14.31:BoxGeometry 14.29:BoxGeometry 11.38:BufferGeometry/water
+  s 28.84 terr 11.04 deck 14.36 road 14.36 14.36:BoxGeometry 14.34:BoxGeometry 11.14:BufferGeometry
+  s 33.95 terr 12.06 deck 13.97 road 13.97 13.83:BoxGeometry 13.81:BoxGeometry 12.17:BufferGeometry
+  s 39.06 terr 12.54 deck 12.8 road 12.8 12.99:BoxGeometry 12.97:BoxGeometry 12.64:BufferGeometry
+  s 44.16 terr 12.62 deck null road 12.72 12.72:BufferGeometry 12.62:PlaneGeometry
+  s 49.27 terr 12.69 deck null road 12.79 12.79:BufferGeometry 12.69:PlaneGeometry
+ul. Beskidzka (road) bridge-87377675 {"river":"Żylica","t":0.51,"x":-722.8,"z":591.89,"channelFloor":9.4,"water":10.65,"deck":14.02,"clearance":3.38,"top":["14.02:BoxGeometry","14.00:BoxGeometry","10.65:BufferGeometry/water"]}
+  s -12 terr 12.16 deck null road 12.26 12.26:BufferGeometry 12.16:PlaneGeometry
+  s 0.23 terr 11.95 deck 12.06 road 12.06 12.06:BoxGeometry 12.05:BufferGeometry 12.04:BoxGeometry
+  s 12.47 terr 11.77 deck 12.49 road 12.49 12.49:BoxGeometry 12.47:BoxGeometry 11.87:BufferGeometry
+  s 24.7 terr 11.62 deck 13.37 road 13.37 13.36:BoxGeometry 13.34:BoxGeometry 12.96:BoxGeometry
+  s 36.93 terr 10.68 deck 13.92 road 13.92 13.91:BoxGeometry 13.89:BoxGeometry 10.78:BufferGeometry
+  s 49.17 terr 9.39 deck 14.01 road 14.01 14.01:BoxGeometry 13.99:BoxGeometry 13.61:BoxGeometry
+  s 61.4 terr 10.43 deck 14.1 road 14.1 14.10:BoxGeometry 14.08:BoxGeometry 10.52:BufferGeometry
+  s 73.63 terr 11.97 deck 13.85 road 13.85 13.84:BoxGeometry 13.82:BoxGeometry 13.46:BoxGeometry
+  s 85.87 terr 12.31 deck 13.13 road 13.13 13.13:BoxGeometry 13.11:BoxGeometry 12.41:BufferGeometry
+  s 98.1 terr 12.68 deck null road 12.78 12.78:BufferGeometry 12.68:PlaneGeometry 12.67:BoxGeometry
+car @ ul. Żywiecka 13.13/13.13 14.28/14.27 13.27/13.27
+car @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+roadbike @ ul. Żywiecka 13.13/13.13 14.28/14.27 13.27/13.27
+roadbike @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+mtb @ ul. Żywiecka 13.13/13.13 14.28/14.27 13.27/13.27
+mtb @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+foot @ ul. Żywiecka 13.13/13.13 14.27/14.27 13.27/13.27
+foot @ ul. Beskidzka 12.33/12.33 14.01/14.01 13.01/13.01
+frozen [] sign {"posts":331,"core":63,"chunksWithPosts":43,"inCarriageway":0,"under1m":0,"minGap":1.11,"onPavement":0,"inWater":0,"onBridge":0} render {"fps":20.1,"jsMs":28.6,"jsMsMax":126.9,"frame":27,"calls":1337,"triangles":3108997,"geometries":769,"textures":63}
+===== after
+Most kolejowy (rail) bridge-83912713 {"river":"Kalonka","t":0.25,"x":-594.18,"z":827.96,"channelFloor":7.45,"water":8.7,"deck":null,"clearance":null,"top":["9.81:BufferGeometry","9.73:BoxGeometry","8.70:BufferGeometry/water"]}
+  s -12 terr 9.6 deck null road 9.7 9.76:BufferGeometry 9.60:PlaneGeometry
+  s -7.77 terr 9.6 deck null road 9.7 9.72:BufferGeometry 9.60:PlaneGeometry
+  s -3.53 terr 9.29 deck null road 9.39 9.71:BufferGeometry 9.29:PlaneGeometry
+  s 0.7 terr 8.04 deck null road 8.14 9.75:BufferGeometry 9.67:BoxGeometry 9.28:BoxGeometry
+  s 4.93 terr 7.44 deck null road 7.54 9.78:BufferGeometry 9.70:BoxGeometry 8.69:BufferGeometry/water
+  s 9.17 terr 7.46 deck null road 7.56 9.82:BufferGeometry 9.74:BoxGeometry 8.70:BufferGeometry/water
+  s 13.4 terr 7.58 deck null road 7.68 9.85:BufferGeometry 9.77:BoxGeometry 8.72:BufferGeometry/water
+  s 17.63 terr 8.62 deck null road 8.72 9.89:BufferGeometry 9.81:BoxGeometry 8.62:PlaneGeometry
+  s 21.87 terr 9.7 deck null road 9.8 9.93:BufferGeometry 9.85:BoxGeometry 9.70:PlaneGeometry
+  s 26.1 terr 9.78 deck null road 9.88 9.96:BufferGeometry 9.88:BoxGeometry 9.78:PlaneGeometry
+  s 30.33 terr 9.83 deck null road 9.93 10.00:BufferGeometry 9.92:BoxGeometry 9.83:PlaneGeometry
+  s 34.57 terr 9.87 deck null road 9.97 10.04:BufferGeometry 9.87:PlaneGeometry 9.86:BoxGeometry
+  s 38.8 terr 9.93 deck null road 10.03 10.09:BufferGeometry 9.93:PlaneGeometry
+  s 43.03 terr 9.98 deck null road 10.08 10.14:BufferGeometry 9.98:PlaneGeometry
+ul. Żywiecka (road) bridge-83912715 {"river":"Kalonka","t":0.48,"x":-769.44,"z":844.57,"channelFloor":10.11,"water":11.36,"deck":13.04,"clearance":1.68,"top":["13.04:BufferGeometry","12.99:BufferGeometry","12.95:BufferGeometry"]}
+  s -12 terr 12.15 deck null road 12.25 12.25:BufferGeometry 12.15:PlaneGeometry
+  s -6.89 terr 12.15 deck null road 12.25 12.25:BufferGeometry 12.15:PlaneGeometry
+  s -1.79 terr 12.16 deck null road 12.26 12.26:BufferGeometry 12.16:PlaneGeometry
+  s 3.32 terr 12.05 deck 12.49 road 12.49 12.49:BufferGeometry 12.44:BufferGeometry 12.40:BufferGeometry
+  s 8.42 terr 11.31 deck 12.93 road 12.93 12.92:BufferGeometry 12.87:BufferGeometry 12.83:BufferGeometry
+  s 13.53 terr 10.12 deck 12.98 road 12.98 12.98:BufferGeometry 12.93:BufferGeometry 12.89:BufferGeometry
+  s 18.63 terr 10.1 deck 13.03 road 13.03 13.03:BufferGeometry 12.98:BufferGeometry 12.94:BufferGeometry
+  s 23.74 terr 10.15 deck 13.08 road 13.08 13.08:BufferGeometry 13.03:BufferGeometry 12.99:BufferGeometry
+  s 28.84 terr 11.04 deck 13.13 road 13.13 13.13:BufferGeometry 13.08:BufferGeometry 13.04:BufferGeometry
+  s 33.95 terr 12.06 deck 13.04 road 13.04 13.03:BufferGeometry 12.99:BufferGeometry 12.95:BufferGeometry
+  s 39.06 terr 12.54 deck 12.7 road 12.7 12.72:BufferGeometry 12.65:BufferGeometry 12.61:BufferGeometry
+  s 44.16 terr 12.62 deck null road 12.72 12.72:BufferGeometry 12.62:PlaneGeometry
+  s 49.27 terr 12.69 deck null road 12.79 12.79:BufferGeometry 12.69:PlaneGeometry
+ul. Beskidzka (road) bridge-87377675 {"river":"Żylica","t":0.51,"x":-722.8,"z":591.89,"channelFloor":9.4,"water":10.65,"deck":14.02,"clearance":3.38,"top":["14.02:BufferGeometry","13.97:BufferGeometry","13.93:BufferGeometry"]}
+  s -12 terr 12.16 deck null road 12.26 12.26:BufferGeometry 12.16:PlaneGeometry
+  s 0.23 terr 11.95 deck 12.06 road 12.06 12.06:BufferGeometry 12.01:BufferGeometry 11.97:BufferGeometry
+  s 12.47 terr 11.77 deck 12.49 road 12.49 12.49:BufferGeometry 12.44:BufferGeometry 12.40:BufferGeometry
+  s 24.7 terr 11.62 deck 13.37 road 13.37 13.37:BufferGeometry 13.32:BufferGeometry 13.28:BufferGeometry
+  s 36.93 terr 10.68 deck 13.92 road 13.92 13.92:BufferGeometry 13.87:BufferGeometry 13.83:BufferGeometry
+  s 49.17 terr 9.39 deck 14.01 road 14.01 14.01:BufferGeometry 13.96:BufferGeometry 13.92:BufferGeometry
+  s 61.4 terr 10.43 deck 14.1 road 14.1 14.10:BufferGeometry 14.05:BufferGeometry 14.01:BufferGeometry
+  s 73.63 terr 11.97 deck 13.85 road 13.85 13.84:BufferGeometry 13.80:BufferGeometry 13.76:BufferGeometry
+  s 85.87 terr 12.31 deck 13.13 road 13.13 13.13:BufferGeometry 13.08:BufferGeometry 13.04:BufferGeometry
+  s 98.1 terr 12.68 deck null road 12.78 12.78:BufferGeometry 12.68:PlaneGeometry 12.67:BufferGeometry
+car @ ul. Żywiecka 12.57/12.57 13.05/13.05 12.84/12.84
+car @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+roadbike @ ul. Żywiecka 12.57/12.57 13.05/13.05 12.84/12.84
+roadbike @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+mtb @ ul. Żywiecka 12.57/12.57 13.05/13.05 12.84/12.84
+mtb @ ul. Beskidzka 12.33/12.33 14.02/14.01 13.01/13.01
+foot @ ul. Żywiecka 12.57/12.57 13.05/13.05 12.84/12.84
+foot @ ul. Beskidzka 12.33/12.33 14.01/14.01 13.01/13.01
+frozen [] sign {"posts":331,"core":63,"chunksWithPosts":43,"inCarriageway":0,"under1m":0,"minGap":1.11,"onPavement":0,"inWater":0,"onBridge":0} render {"fps":18.4,"jsMs":30.6,"jsMsMax":116.1,"frame":25,"calls":1208,"triangles":3111109,"geometries":592,"textures":63}

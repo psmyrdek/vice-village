@@ -1,0 +1,75 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "car",
+    "cam": null,
+    "pos": [
+      -749.2,
+      887.8,
+      25.1
+    ],
+    "snap": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -746.89,
+      12.25,
+      886.11
+    ],
+    "headingDeg": 25.1,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 12.15,
+    "location": "ul. Żywiecka",
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -743.75,
+        15.5,
+        892.81
+      ],
+      "fov": 60
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 2.6,
+      "jsMsMax": 4.2,
+      "frame": 236,
+      "calls": 960,
+      "triangles": 2814758,
+      "geometries": 1028,
+      "textures": 64
+    }
+  }
+}

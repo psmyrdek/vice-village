@@ -54,6 +54,7 @@ export class MudSpray {
    * @param dirX,dirZ direction the tyre throws the mud (unit, horizontal)
    * @param carVx,carVz velocity of the car, partly inherited by the clods
    * @param intensity 0..1
+   * @param dry pale dry grit (trail dirt in the dry) instead of wet mud and turf
    */
   public emit(
     x: number,
@@ -64,7 +65,8 @@ export class MudSpray {
     carVx: number,
     carVz: number,
     intensity: number,
-    dt: number
+    dt: number,
+    dry = false
   ): void {
     if (intensity <= 0.02) return;
     this.carry += (25 + 95 * intensity) * dt;
@@ -92,8 +94,12 @@ export class MudSpray {
       this.groundY[i] = y;
       this.age[i] = 0;
       this.landed[i] = 0;
-      // Wet brown earth, with some bits of torn grass
-      if (r() < 0.22) this.color.setRGB(0.16 + r() * 0.06, 0.3 + r() * 0.1, 0.1);
+      // Wet brown earth, with some bits of torn grass; dry trail dirt is pale grit (`dry`)
+      if (dry) {
+        const v = 0.8 + r() * 0.4;
+        this.color.setRGB(0.5 * v, 0.4 * v, 0.29 * v);
+        this.scale[i] *= 0.55;
+      } else if (r() < 0.22) this.color.setRGB(0.16 + r() * 0.06, 0.3 + r() * 0.1, 0.1);
       else {
         const v = 0.75 + r() * 0.5;
         this.color.setRGB(0.25 * v, 0.17 * v, 0.1 * v);

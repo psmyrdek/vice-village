@@ -1,0 +1,31 @@
+ul. Żywiecka A->B car {"frames":574,"onDeckFrames":147,"done":null,"maxKmh":60,"maxAboveSurface":0.07,"maxBelowSurface":0.13}
+ul. Żywiecka A->B roadbike {"frames":1540,"onDeckFrames":290,"done":null,"maxKmh":34,"maxAboveSurface":0.07,"maxBelowSurface":0.13}
+ul. Żywiecka A->B mtb {"frames":1842,"onDeckFrames":397,"done":null,"maxKmh":25,"maxAboveSurface":0.07,"maxBelowSurface":0.12}
+ul. Żywiecka A->B foot {"frames":1845,"onDeckFrames":444,"done":null,"maxKmh":20,"maxAboveSurface":0.02,"maxBelowSurface":0.1}
+ul. Żywiecka B->A car {"frames":565,"onDeckFrames":147,"done":null,"maxKmh":60,"maxAboveSurface":0.07,"maxBelowSurface":0.14}
+ul. Żywiecka B->A roadbike {"frames":1465,"onDeckFrames":275,"done":null,"maxKmh":34,"maxAboveSurface":0.07,"maxBelowSurface":0.13}
+ul. Żywiecka B->A mtb {"frames":1787,"onDeckFrames":377,"done":null,"maxKmh":26,"maxAboveSurface":0.07,"maxBelowSurface":0.12}
+ul. Żywiecka B->A foot {"frames":1843,"onDeckFrames":444,"done":null,"maxKmh":20,"maxAboveSurface":0.03,"maxBelowSurface":0.11}
+ul. Beskidzka A->B car {"frames":769,"onDeckFrames":352,"done":null,"maxKmh":60,"maxAboveSurface":0.07,"maxBelowSurface":0.08}
+ul. Beskidzka A->B roadbike {"frames":1731,"onDeckFrames":709,"done":null,"maxKmh":34,"maxAboveSurface":0.07,"maxBelowSurface":0.07}
+ul. Beskidzka A->B mtb {"frames":2251,"onDeckFrames":971,"done":null,"maxKmh":25,"maxAboveSurface":0.07,"maxBelowSurface":0.07}
+ul. Beskidzka A->B foot {"frames":2401,"onDeckFrames":1063,"done":null,"maxKmh":20,"maxAboveSurface":0.02,"maxBelowSurface":0.02}
+ul. Beskidzka B->A car {"frames":769,"onDeckFrames":352,"done":null,"maxKmh":60,"maxAboveSurface":0.08,"maxBelowSurface":0.08}
+ul. Beskidzka B->A roadbike {"frames":1687,"onDeckFrames":677,"done":null,"maxKmh":34,"maxAboveSurface":0.08,"maxBelowSurface":0.07}
+ul. Beskidzka B->A mtb {"frames":2180,"onDeckFrames":927,"done":null,"maxKmh":25,"maxAboveSurface":0.08,"maxBelowSurface":0.07}
+ul. Beskidzka B->A foot {"frames":2401,"onDeckFrames":1063,"done":null,"maxKmh":20,"maxAboveSurface":0.02,"maxBelowSurface":0.02}
+Most kolejowy / Kalonka car {"asked":[-582.98,819.56],"got":[-582.98,819.56],"y":7.23,"bed":7.23,"water":8.48,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"car"}
+Most kolejowy / Kalonka roadbike {"asked":[-582.98,819.56],"got":[-582.98,819.56],"y":7.23,"bed":7.23,"water":8.48,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"roadbike"}
+Most kolejowy / Kalonka mtb {"asked":[-582.98,819.56],"got":[-582.98,819.56],"y":7.23,"bed":7.23,"water":8.48,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"mtb"}
+Most kolejowy / Kalonka foot {"asked":[-582.98,819.56],"got":[-581.7,819.56],"y":7.22,"bed":7.23,"water":8.48,"inWater":false,"inLake":false,"pose":"walk","onRoad":false,"vehicleNow":"foot"}
+Most kolejowy / Kalonka boat {"refused":"__vv: the boat cannot be placed on land at -582.9810615199035, 819.5607961399277"}
+ul. Żywiecka / Kalonka car {"asked":[-755.57,846.48],"got":[-755.57,846.48],"y":9.97,"bed":9.97,"water":11.22,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"car"}
+ul. Żywiecka / Kalonka roadbike {"asked":[-755.57,846.48],"got":[-755.57,846.48],"y":9.97,"bed":9.97,"water":11.22,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"roadbike"}
+ul. Żywiecka / Kalonka mtb {"asked":[-755.57,846.48],"got":[-755.57,846.48],"y":9.97,"bed":9.97,"water":11.22,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"mtb"}
+ul. Żywiecka / Kalonka foot {"asked":[-755.57,846.48],"got":[-754.29,846.48],"y":9.96,"bed":9.97,"water":11.22,"inWater":false,"inLake":false,"pose":"walk","onRoad":false,"vehicleNow":"foot"}
+ul. Żywiecka / Kalonka boat {"refused":"__vv: the boat cannot be placed on land at -755.5693595801112, 846.4800883337779"}
+ul. Beskidzka / Żylica car {"asked":[-717.55,604.87],"got":[-717.55,604.87],"y":9.44,"bed":9.44,"water":10.69,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"car"}
+ul. Beskidzka / Żylica roadbike {"asked":[-717.55,604.87],"got":[-717.55,604.87],"y":9.44,"bed":9.44,"water":10.69,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"roadbike"}
+ul. Beskidzka / Żylica mtb {"asked":[-717.55,604.87],"got":[-717.55,604.87],"y":9.44,"bed":9.44,"water":10.69,"inWater":false,"inLake":false,"pose":null,"onRoad":false,"vehicleNow":"mtb"}
+ul. Beskidzka / Żylica foot {"asked":[-717.55,604.87],"got":[-716.27,604.87],"y":9.43,"bed":9.44,"water":10.69,"inWater":false,"inLake":false,"pose":"walk","onRoad":false,"vehicleNow":"foot"}
+ul. Beskidzka / Żylica boat {"refused":"__vv: the boat cannot be placed on land at -717.5516915682468, 604.8670005260333"}

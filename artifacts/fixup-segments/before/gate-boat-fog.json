@@ -1,0 +1,118 @@
+{
+  "scene": {
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      464.81,
+      0.35,
+      1.16
+    ],
+    "headingDeg": 309.1,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0.35,
+    "location": "Smażalnia „U Szwagra”",
+    "place": {
+      "kind": "offroad",
+      "title": "Smażalnia „U Szwagra”",
+      "detail": "Zarzecze • ul. Plażowa • 20 m"
+    },
+    "time": 22,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        464.81,
+        3.35,
+        1.16
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 2.6,
+      "jsMsMax": 3,
+      "frame": 517,
+      "calls": 491,
+      "triangles": 2751230,
+      "geometries": 1180,
+      "textures": 74
+    }
+  },
+  "eval": {
+    "id": "zapora",
+    "gate": [
+      620,
+      -125
+    ],
+    "from": [
+      465,
+      1
+    ]
+  }
+}

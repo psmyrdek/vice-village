@@ -1,0 +1,5 @@
+[
+  { "name": "tresna-approach-25m", "pos": [2229.5, -2159.6, 200], "vehicle": "car", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "foot-14m", "pos": [-315.5, 237.0, 125], "vehicle": "foot", "time": 13, "weather": "clear", "settle": 30 },
+  { "name": "night-15m", "pos": [-316.4, 243.1, 125], "vehicle": "car", "time": 22, "weather": "clear", "settle": 30 }
+]

@@ -1,0 +1,85 @@
+{
+  "scene": {
+    "pos": [
+      -321,
+      246.3,
+      125
+    ],
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear",
+    "settle": 30
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -321,
+      13.88,
+      246.3
+    ],
+    "headingDeg": 125,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 13.78,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -316.82,
+        16.39,
+        243.37
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 4.9,
+      "jsMsMax": 7.8,
+      "frame": 102,
+      "calls": 1133,
+      "triangles": 2749380,
+      "geometries": 986,
+      "textures": 67
+    }
+  },
+  "eval": "{\"r\":{\"fps\":60,\"jsMs\":4.9,\"jsMsMax\":7.8,\"frame\":102,\"calls\":1133,\"triangles\":2749380,\"geometries\":986,\"textures\":67},\"frozen\":0}"
+}

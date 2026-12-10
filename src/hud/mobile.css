@@ -9,20 +9,18 @@
 .touch-ui .cinema-bars { z-index: 19; }
 .intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
 .touch-ui #radio-banner, .touch-ui #help-btn, .touch-ui #hud-gauge, .touch-ui #hud-plate { display: none; }
-.touch-ui .hud-top-left { top: max(14px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 164px); height: 44px; padding: 0; align-items: center; gap: 8px; }
-.touch-ui .location-pill { font-size: 12px; overflow: hidden; }
-.touch-ui #hud-street { overflow: hidden; text-overflow: ellipsis; }
-.touch-ui .loc-dot { flex-shrink: 0; width: 5px; height: 5px; }
+.touch-ui .hud-top-left { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 164px); padding: 0; gap: 3px; }
+.touch-ui .street-plate { padding: 3px 9px 4px 6px; gap: 3px; }
+.touch-ui .sp-prefix { font-size: 8px; }
+.touch-ui .sp-name { font-size: 16px; }
+.touch-ui .street-plate:not([data-kind='street']):not([data-kind='route']) .sp-name { font-size: 14px; }
+.touch-ui .sp-row { padding: 0 2px; gap: 6px; }
+.touch-ui .sp-detail { font-size: 10px; }
 .touch-ui .sub-info { font-size: 10px; }
-/* The live minimap repaints the map canvas every frame; on touch screens that render work
-   is wasted, so the tile becomes a plain map button. Its last render stays on the hidden
-   canvas (drawRadar returns early while .touch-ui is on — see HudManager). */
-.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 58px); bottom: auto; left: var(--touch-edge); width: 44px; height: 44px; border: 1px solid #ffffff30; border-radius: 15px; background: #0a1828cc; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; backdrop-filter: none; }
+/* A small live minimap under the speed read-out on the right (redrawn ~20 times a second at
+   most, see HudManager.drawRadar); a tap opens the full map, like the toolbar's map button. */
+.touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 148px); bottom: auto; left: auto; right: var(--touch-right); width: 132px; height: 132px; border-width: 2px; border-radius: 16px; }
 .touch-ui .radar-wrap:hover { transform: none; }
-.touch-ui .radar-wrap canvas, .touch-ui .radar-compass { display: none; }
-.touch-ui .map-open-btn { display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: inherit; background: none; color: #f4f8ff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.touch-ui .map-open-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.touch-ui .map-open-btn:active { background: #224b62df; }
 /* Speed read-out as in an arcade racer: a segmented rev bar across the whole screen, the
    speed in big slanted digits under it. No panel: the world stays visible behind it.
    The bar is two layers cut into segments by one mask: dark slots, and over them the lit
@@ -37,10 +35,16 @@
 .touch-ui #hud-speed { grid-area: speed; font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
 .touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .gear-pill { grid-area: gear; padding: 5px 8px; font-size: 12px; font-style: italic; border-radius: 6px; margin: 0; min-width: 28px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
-/* The map opens from the toolbar; the second map tile stood where the rev bar now runs */
-.touch-ui .radar-wrap { display: none; }
-.touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 148px); right: var(--touch-right); }
+.touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 290px); right: var(--touch-right); }
 .touch-ui .drift-badge { font-size: 10px; padding: 5px 10px; }
+/* Odkrycia under the speed read-out, opposite the drift badge; the card below it */
+.touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 148px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right) - 144px); gap: 8px; padding: 5px 10px 5px 8px; font-size: 11px; background: #0a1828d9; }
+.touch-ui .dc-target { gap: 6px; padding-left: 8px; }
+.touch-ui .dc-arrow { width: 12px; height: 12px; }
+.touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 292px); min-width: 0; width: max-content; max-width: min(340px, 86vw); padding: 10px 18px 12px; }
+.touch-ui .dcard-name { font-size: 17px; }
+.touch-ui .dcard-progress { font-size: 11px; }
+.touch-ui .map-discoveries { font-size: 11px; bottom: 62px; max-width: calc(100% - 80px); }
 .touch-ui .hud-prompt { display: none; }
 .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 188px); max-width: min(320px, 85vw); width: max-content; text-align: center; font-size: 11px; line-height: 1.5; padding: 10px 14px; }
 .mobile-toolbar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: var(--touch-right); display: flex; gap: 8px; }
@@ -103,6 +107,10 @@
   .touch-ui .rev-bar { height: 13px; }
   .touch-ui #hud-speed { font-size: 34px; }
   .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 120px); max-width: 330px; }
+  .touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 118px); max-width: 46vw; }
+  .touch-ui .radar-wrap { top: calc(max(14px, env(safe-area-inset-top)) + 112px); width: 104px; height: 104px; }
+  .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 118px); right: calc(var(--touch-right) + 116px); }
+  .touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 150px); }
   .touch-ui .mobile-interact { bottom: calc(var(--touch-bottom) + 20px); left: calc(var(--touch-edge) + 174px); transform: none; max-width: 160px; }
   .touch-ui .mobile-steer-keys button { width: 62px; height: 72px; }
   .touch-ui .mobile-steer-keys svg { width: 21px; height: 21px; }
@@ -125,4 +133,28 @@
   .touch-ui #mobile-throttle { width: 60px; }
   .touch-ui #mobile-brake { width: 50px; }
   .touch-ui .mobile-pedals { gap: 8px; }
+}
+/* Odcinki panel under the Odkrycia chip; paints on the map get finger-sized swatches */
+.touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 186px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right) - 144px); gap: 8px; padding: 5px 10px 5px 7px; font-size: 11px; background: #0a1828d9; }
+.touch-ui .rp-icon { width: 24px; height: 24px; }
+.touch-ui .rp-turn { min-width: 46px; }
+.touch-ui .rp-glyph { width: 34px; height: 34px; }
+.touch-ui .rp-tdist { font-size: 12px; }
+.touch-ui .rp-time { font-size: 17px; }
+.touch-ui .rp-body { gap: 7px; }
+.touch-ui .rp-ladder { gap: 6px; font-size: 10px; }
+.touch-ui .map-paints { bottom: 100px; gap: 7px; }
+.touch-ui .mp-swatch { width: 34px; height: 34px; font-size: 11px; }
+@media (orientation: landscape) and (max-height: 550px) {
+  .touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 152px); max-width: 46vw; }
+}
+.touch-ui .rp-body { flex-wrap: wrap; row-gap: 2px; }
+.touch-ui .run-panel[data-state='done'] .rp-ladder { display: none; }
+/* Osiągnięcia: the map counter above the paints; the list as a sheet over the map */
+.touch-ui .map-ach { bottom: 146px; font-size: 12px; padding: 8px 14px; }
+.touch-ui .ach-card-icon { width: 32px; height: 32px; }
+.touch-ui .ach-panel { right: 8px; left: 8px; top: 64px; bottom: 8px; width: auto; }
+.touch-ui .ach-head .map-btn { width: 44px; height: 44px; }
+@media (orientation: landscape) and (max-height: 550px) {
+  .touch-ui .ach-panel { top: 8px; left: auto; right: 64px; width: min(400px, calc(100% - 80px)); }
 }

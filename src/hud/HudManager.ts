@@ -8,6 +8,7 @@ import {
   HALNY_PIER,
   LAKE_POLYGON,
   LANDMARKS,
+  VENUES,
   LOWER_LAKE_POLYGON,
   OSM_BUILDINGS,
   OSM_POLYLINES,
@@ -18,30 +19,42 @@ import {
   SHORELINE,
   clampToPlayableArea,
   findNearestRoadPoint,
-  getLocationName,
+  getStreamedRoadsRevision,
   isPointInLake,
 } from '../world/mapData';
+import type { PlayerLocation, StreetLocator } from '../world/StreetLocator';
+import { streetNameForms } from '../world/streetNames';
+import { PlateNameFitter } from './plateNameFit';
+import { drawMoverIcon, moverCss, moverIconSvg, type MoverKind } from './moverIcons';
+import { MEDAL_CSS } from './RunsHud';
+import { formatRunTime, type Medal } from '../world/Runs';
 
 // Minimap geometry, in CSS pixels
 /** Touch rev bar: segments (matches --segments in mobile.css) and the bikes' full-bar speed. */
 const REV_STEPS = 32;
 const ROAD_BIKE_BAR_KMH = 40; // a flat-out sprint (~34 km/h) sits in the red, a descent fills it
 const MTB_BAR_KMH = 30; // sprint ~25 km/h
-const RADAR_SIZE = 210;
-const RADAR_SCALE = 0.26; // world metres -> minimap pixels
-const RADAR_VIEW_RADIUS = Math.ceil((RADAR_SIZE / 2) * Math.SQRT2); // the view rotates
+/** Minimap tile, CSS px: the desktop square and the smaller tile on touch screens. */
+const RADAR_SIZE = 240;
+const RADAR_SIZE_TOUCH = 132;
+/** Minimap zoom (CSS px per metre) per mover: closer on foot, wide on the lake. */
+const RADAR_SCALE: Record<HudVehicleMode, number> = { foot: 0.62, roadbike: 0.46, mtb: 0.46, car: 0.34, boat: 0.17 };
 const CACHE_SIZE = 640;
+/** Street names on the minimap at most (desktop, touch). */
+const RADAR_LABELS = 6;
+const RADAR_LABELS_TOUCH = 3;
 
 /** Street-map palette. */
 const MAP = {
-  land: '#eef0e9',
-  water: '#9cc9f0',
-  building: '#dcdcd4',
+  land: '#e7ebe0',
+  water: '#8fc4ef',
+  shore: '#5b9bd5',
+  building: '#d2d2c8',
   pier: '#c9b79a',
   street: '#ffffff',
-  streetEdge: '#c9cdd2',
-  mainRoad: '#fde293',
-  mainRoadEdge: '#e9b949',
+  streetEdge: '#a3abb5',
+  mainRoad: '#fdd87a',
+  mainRoadEdge: '#d9a22c',
   rail: '#9aa0a6',
 };
 
@@ -63,9 +76,70 @@ const LISTENER_GREETINGS = [
 
 export type HudVehicleMode = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 
+/** A place to discover as the maps draw it (see src/world/Discoveries.ts). */
+export interface HudDiscoveryMark {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+  /** LANDMARKS id of the map pin that already names this place, or null. */
+  landmark: string | null;
+  found: boolean;
+}
+
+/** The nearest place still to find, relative to where the camera looks. */
+export interface HudDiscoveryTarget {
+  id: string;
+  name: string;
+  /** Metres to the edge of the place. */
+  distance: number;
+  /** Screen-relative direction: 0 = straight ahead, positive = to the left (radians). */
+  relAngle: number;
+}
+
+const DISCOVERY_GOLD = '#f5b700';
+
+/** A run's start gate as the maps draw it (see src/world/Runs.ts); only open gates are passed. */
+export interface HudRunMark {
+  id: string;
+  x: number;
+  z: number;
+  mover: MoverKind;
+  best: number | null;
+  medal: Medal | null;
+}
+
+/** The finish of the run being timed. */
+export interface HudRunFinish {
+  x: number;
+  z: number;
+  radius: number;
+  mover: MoverKind;
+}
+
+/** A run's route as the maps draw it (see RunRoute in src/world/Runs.ts). */
+export interface HudRunRoute {
+  id: string;
+  xs: Float32Array;
+  zs: Float32Array;
+  /** Arc length at each point (m). */
+  cum: Float32Array;
+  mover: MoverKind;
+}
+
+/** "420 m" below a kilometre (in steps of 10 m), "3.4 km" above. */
+function formatDistance(m: number): string {
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`;
+}
+
 export class HudManager {
   private hudEl = document.getElementById('hud')!;
+  private placeEl = document.getElementById('hud-place')!;
+  private streetPrefixEl = document.getElementById('hud-street-prefix')!;
   private streetEl = document.getElementById('hud-street')!;
+  private streetFit = new PlateNameFitter(this.streetEl);
+  private placeDetailEl = document.getElementById('hud-place-detail')!;
   private timeEl = document.getElementById('hud-time')!;
   private speedEl = document.getElementById('hud-speed')!;
   private gearEl = document.getElementById('hud-gear')!;
@@ -85,8 +159,18 @@ export class HudManager {
 
   private radarCanvas = document.getElementById('radar-canvas') as HTMLCanvasElement;
   private radarCtx = this.radarCanvas.getContext('2d')!;
-  private compassEl = document.getElementById('radar-compass') as HTMLElement;
   private readonly radarDpr = Math.min(window.devicePixelRatio || 1, 2);
+  private radarSize = RADAR_SIZE;
+  private radarScale = RADAR_SCALE.car;
+  private cacheScale = 0;
+  private lastRadarDraw = 0;
+  // Street names and the highlighted road around the player, refreshed every ~15 m
+  private radarLabels: Array<{ text: string; x: number; z: number }> = [];
+  private radarPieces: number[] = [];
+  private radarLabelsX = NaN;
+  private radarLabelsZ = NaN;
+  private radarLabelsKey = '';
+  private radarLabelsRevision = -1;
   // Static map painted once for a window around the player (see renderMapCache)
   private mapCache = document.createElement('canvas');
   private mapCacheCtx = this.mapCache.getContext('2d', { alpha: false })!;
@@ -102,22 +186,19 @@ export class HudManager {
   private mapPlaceEl!: HTMLElement;
   private mapScaleBar!: HTMLElement;
   private mapScaleText!: HTMLElement;
-  private mapHintEl!: HTMLElement;
   private mapConfirmEl!: HTMLElement;
   private mapConfirmTitleEl!: HTMLElement;
   private mapConfirmSubEl!: HTMLElement;
   private mapOpen = false;
-  private teleportTarget: { x: number; z: number } | null = null;
+  private teleportTarget: { x: number; z: number; mtb?: boolean } | null = null;
   private mapFollow = true;
   private mapZoom = 0.45; // CSS pixels per world metre
   private mapCx = 0;
   private mapCz = 0;
   private mapDirty = false;
   // Last HUD text values, so the DOM is only touched when something actually changed
-  // (getLocationName in particular walks every road segment in the basin).
-  private lastLocX = Infinity;
-  private lastLocZ = Infinity;
-  private lastLocName = '';
+  private location: PlayerLocation | null = null;
+  private lastPlaceKey = '';
   private lastClockText = '';
   private lastSpeedText = '';
   // Offscreen sheet the full map is painted into and then panned from (see drawFullMap)
@@ -142,13 +223,44 @@ export class HudManager {
   private radioStatus: RadioStatus | null = null;
   private radioBulletin: string | null = null;
   private vehicleMode: HudVehicleMode = 'car';
+  // Odkrycia: progress chip, discovery card and the markers on both maps
+  private discoveryChipEl = document.getElementById('hud-discovery')!;
+  private dcFoundEl = document.getElementById('dc-found')!;
+  private dcTotalEl = document.getElementById('dc-total')!;
+  private dcTargetEl = document.getElementById('dc-target')!;
+  private dcArrowEl = document.getElementById('dc-arrow')!;
+  private dcNameEl = document.getElementById('dc-name')!;
+  private dcDistEl = document.getElementById('dc-dist')!;
+  private dCardEl = document.getElementById('hud-discovery-card')!;
+  private dCardNameEl = document.getElementById('dcard-name')!;
+  private dCardProgressEl = document.getElementById('dcard-progress')!;
+  private dCardTimer: number | null = null;
+  private mapDiscoveriesEl!: HTMLElement;
+  private discoveryMarks: readonly HudDiscoveryMark[] = [];
+  private discoveryTargetId: string | null = null;
+  private readonly discoveryLandmarkPin = new Map<string, { x: number; z: number } | null>();
+  private lastTargetName = '';
+  private lastTargetDist = '';
+  private lastTargetAngle = NaN;
+  // Odcinki: open start gates and the finish of the run being timed, on both maps
+  private runMarks: readonly HudRunMark[] = [];
+  private runFinish: HudRunFinish | null = null;
+  /** Every route (faint on the full map), and the one being run or previewed with its progress. */
+  private runRoutes: readonly HudRunRoute[] = [];
+  private activeRoute: HudRunRoute | null = null;
+  private activeProgress = 0;
+  private activeCp: { x: number; z: number } | null = null;
 
   /** Mouse clicks on the head unit: a preset 1-6 or the power button. */
   public onRadioButton?: (button: number | 'power') => void;
   /** Confirmed teleport destination from double-clicking on the full-size map. */
   public onTeleportCar?: (x: number, z: number) => void;
+  /** Confirmed jump to the MTB trailhead at Przełęcz Przegibek (arrives on the MTB). */
+  public onTeleportTrails?: () => void;
+  /** Where that jump lands, and the name on its button (set by main.ts). */
+  public trailheadJump: { x: number; z: number; label: string; title: string } | null = null;
 
-  constructor() {
+  constructor(private readonly locator: StreetLocator) {
     // Minimap canvases at device resolution so roads stay crisp on HiDPI screens
     this.radarCanvas.width = this.radarCanvas.height = Math.round(RADAR_SIZE * this.radarDpr);
     this.mapCache.width = this.mapCache.height = Math.round(CACHE_SIZE * this.radarDpr);
@@ -202,6 +314,19 @@ export class HudManager {
 
   public toggleMap(): void { this.setMapOpen(!this.mapOpen); }
 
+  /** Debug / captures: opens or closes the full map, optionally at a zoom (CSS px per metre) and centre. */
+  public setMapView(open: boolean, zoom?: number, cx?: number, cz?: number): void {
+    this.setMapOpen(open);
+    if (!open) return;
+    if (zoom !== undefined) this.mapZoom = zoom;
+    if (cx !== undefined && cz !== undefined) {
+      this.mapFollow = false;
+      this.mapCx = cx;
+      this.mapCz = cz;
+    }
+    this.mapDirty = true;
+  }
+
   public setIntroActive(active: boolean): void {
     this.hudEl.classList.toggle('intro-active', active);
   }
@@ -213,6 +338,7 @@ export class HudManager {
 
   public setVehicleMode(mode: HudVehicleMode): void {
     this.vehicleMode = mode;
+    this.lastRadarX = NaN; // the minimap zooms for the new mover
     // The analog GT-R dial belongs to the car; everything else keeps the digital readout
     this.speedPanelEl.classList.toggle('gauge-mode', mode === 'car');
     this.gauge.resetClock();
@@ -221,7 +347,7 @@ export class HudManager {
       roadbike: ['ROWER SZOSOWY', '#fb7185', 'AERO CARBON'],
       mtb: ['MTB FULL SUSPENSION', '#2dd4bf', 'ENDURO 29"'],
       foot: ['PIESZO', '#facc15', ''],
-      boat: ['ŁÓDŹ MOTOROWA', '#7dd3fc', 'KŻ HALNY'],
+      boat: ['ŁÓDŹ MOTOROWA', '#7dd3fc', VENUES.marina.sign],
     };
     const [name, color, plate] = labels[mode];
     this.vehicleNameEl.textContent = name;
@@ -375,22 +501,407 @@ export class HudManager {
     }, durationMs);
   }
 
+  /** Places to discover and which are found: the counter and both maps redraw from this. */
+  public setDiscoveries(marks: readonly HudDiscoveryMark[]): void {
+    this.discoveryMarks = marks;
+    const found = marks.filter((m) => m.found).length;
+    this.dcFoundEl.textContent = String(found);
+    this.dcTotalEl.textContent = String(marks.length);
+    const complete = marks.length > 0 && found === marks.length;
+    this.discoveryChipEl.classList.toggle('complete', complete);
+    this.mapDiscoveriesEl.textContent = `★ ${found} / ${marks.length}`;
+    this.mapDiscoveriesEl.classList.toggle('complete', complete);
+    // Both maps paint markers over their cached street map: make them draw again
+    this.lastRadarX = NaN;
+    this.mapDirty = true;
+  }
+
+  /**
+   * The nearest place still to find, or null (all found, or none this mover can reach).
+   * DOM writes happen only when the shown text or the arrow's step changes.
+   */
+  public setDiscoveryTarget(target: HudDiscoveryTarget | null): void {
+    const id = target?.id ?? null;
+    if (id !== this.discoveryTargetId) {
+      this.discoveryTargetId = id;
+      this.lastRadarX = NaN;
+      this.mapDirty = true;
+    }
+    this.dcTargetEl.classList.toggle('hidden', !target);
+    if (!target) return;
+    if (target.name !== this.lastTargetName) {
+      this.lastTargetName = target.name;
+      this.dcNameEl.textContent = target.name;
+    }
+    const dist = target.distance <= 0 ? 'tutaj' : formatDistance(target.distance);
+    if (dist !== this.lastTargetDist) {
+      this.lastTargetDist = dist;
+      this.dcDistEl.textContent = dist;
+    }
+    // In 4-degree steps: smooth enough to steer by, one style write every few frames at most.
+    // The CSS transition eases between writes, so the written angle keeps winding past ±180°
+    // instead of jumping back a full turn (which the arrow would visibly spin through).
+    const step = Math.round((-target.relAngle * 180) / Math.PI / 4) * 4;
+    const prev = Number.isFinite(this.lastTargetAngle) ? this.lastTargetAngle : step;
+    const turn = ((((step - prev) % 360) + 540) % 360) - 180;
+    if (turn !== 0 || !Number.isFinite(this.lastTargetAngle)) {
+      this.lastTargetAngle = prev + turn;
+      this.dcArrowEl.style.transform = `rotate(${this.lastTargetAngle}deg)`;
+    }
+  }
+
+  /** The card for a newly found place; it fades itself out. */
+  public showDiscovery(name: string, found: number, total: number, complete: boolean): void {
+    this.dCardNameEl.textContent = name;
+    this.dCardProgressEl.textContent = `${found} / ${total}`;
+    this.dCardEl.classList.toggle('complete', complete);
+    // Restart the entrance animation when one card follows another
+    this.dCardEl.classList.add('hidden');
+    void this.dCardEl.offsetWidth;
+    this.dCardEl.classList.remove('hidden');
+    if (this.dCardTimer !== null) window.clearTimeout(this.dCardTimer);
+    this.dCardTimer = window.setTimeout(() => {
+      this.dCardEl.classList.add('hidden');
+      this.dCardTimer = null;
+    }, complete ? 6500 : 4200);
+  }
+
+  /** Shows the full map's jump to the MTB trailhead (an MTB pictogram and `label` on its button). */
+  public setTrailheadJump(jump: { x: number; z: number; label: string; title: string }): void {
+    this.trailheadJump = jump;
+    const btn = this.mapModal?.querySelector<HTMLElement>('[data-loc="trails"]');
+    if (!btn) return;
+    btn.innerHTML = `${moverIconSvg('mtb')}<span></span>`;
+    btn.querySelector('span')!.textContent = jump.label;
+    btn.classList.remove('hidden');
+  }
+
+  /** Open run gates (and their best times); the maps redraw from this. */
+  public setRunMarks(marks: readonly HudRunMark[]): void {
+    this.runMarks = marks;
+    this.lastRadarX = NaN;
+    this.mapDirty = true;
+  }
+
+  /** The finish of the run being timed, or null. */
+  public setRunFinish(finish: HudRunFinish | null): void {
+    if (finish === this.runFinish) return;
+    this.runFinish = finish;
+    this.lastRadarX = NaN;
+    this.mapDirty = true;
+  }
+
+  /** Id of the route the maps draw as the active one, or null (debug state). */
+  public get activeRouteId(): string | null {
+    return this.activeRoute?.id ?? null;
+  }
+
+  /** Every run's route (the full map draws them faintly, so the starts and where they lead show). */
+  public setRunRoutes(routes: readonly HudRunRoute[]): void {
+    this.runRoutes = routes;
+    this.mapDirty = true;
+  }
+
+  /**
+   * The route being run (or previewed at its gate), how far along it the player is (m), and the
+   * next checkpoint; null clears it. Cheap to call every frame: the maps redraw only on change.
+   */
+  public setActiveRoute(route: HudRunRoute | null, progress = 0, cpX = 0, cpZ = 0): void {
+    const cpMoved = !!route && (!this.activeCp || this.activeCp.x !== cpX || this.activeCp.z !== cpZ);
+    if (route === this.activeRoute && Math.abs(progress - this.activeProgress) < 2 && !cpMoved) return;
+    this.activeRoute = route;
+    this.activeProgress = progress;
+    if (route) {
+      if (!this.activeCp) this.activeCp = { x: cpX, z: cpZ };
+      this.activeCp.x = cpX;
+      this.activeCp.z = cpZ;
+    } else {
+      this.activeCp = null;
+    }
+    this.lastRadarX = NaN;
+    this.mapDirty = true;
+  }
+
+  /**
+   * Strokes the part of a route between arc lengths s0 and s1, through `map` (world to canvas).
+   * Uses ctx's current path state; the caller sets the style and strokes.
+   */
+  private traceRoute(ctx: CanvasRenderingContext2D, r: HudRunRoute, s0: number, s1: number, map: (x: number, z: number) => [number, number]): void {
+    const n = r.xs.length;
+    let started = false;
+    for (let i = 0; i < n - 1; i++) {
+      const a = r.cum[i];
+      const b = r.cum[i + 1];
+      if (b < s0 || a > s1) continue;
+      const l = b - a || 1;
+      const t0 = Math.max(0, (s0 - a) / l);
+      const t1 = Math.min(1, (s1 - a) / l);
+      const dx = r.xs[i + 1] - r.xs[i];
+      const dz = r.zs[i + 1] - r.zs[i];
+      if (!started) {
+        const [px, py] = map(r.xs[i] + dx * t0, r.zs[i] + dz * t0);
+        ctx.moveTo(px, py);
+        started = true;
+      }
+      const [qx, qy] = map(r.xs[i] + dx * t1, r.zs[i] + dz * t1);
+      ctx.lineTo(qx, qy);
+    }
+  }
+
+  /** The active route: the part behind grey, the part ahead in the mover's colour on a white casing. */
+  private drawActiveRoute(ctx: CanvasRenderingContext2D, map: (x: number, z: number) => [number, number], width: number): void {
+    const r = this.activeRoute;
+    if (!r) return;
+    const end = r.cum[r.cum.length - 1];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (this.activeProgress > 0.5) {
+      ctx.beginPath();
+      this.traceRoute(ctx, r, 0, this.activeProgress, map);
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.75)';
+      ctx.lineWidth = width * 0.6;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    this.traceRoute(ctx, r, this.activeProgress, end, map);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = width + 3;
+    ctx.stroke();
+    ctx.strokeStyle = moverCss(r.mover);
+    ctx.lineWidth = width;
+    ctx.stroke();
+    if (this.activeCp) {
+      const [cx, cy] = map(this.activeCp.x, this.activeCp.z);
+      ctx.beginPath();
+      ctx.arc(cx, cy, width * 0.95, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = width * 0.55;
+      ctx.strokeStyle = moverCss(r.mover);
+      ctx.stroke();
+    }
+  }
+
+  /** A gate: a white disc in the mover's colour with its pictogram. `size` is the radius in CSS px. */
+  private drawRunMark(ctx: CanvasRenderingContext2D, px: number, py: number, mover: MoverKind, size: number): void {
+    const color = moverCss(mover);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 3;
+    ctx.beginPath();
+    ctx.arc(px, py, size, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    drawMoverIcon(ctx, mover, px, py + size * 0.05, size * 1.45, color);
+  }
+
+  /** The finish: a chequered disc ringed in the mover's colour. */
+  private drawRunFinish(ctx: CanvasRenderingContext2D, px: number, py: number, mover: MoverKind, size: number): void {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, size, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    const cell = size / 2;
+    ctx.fillStyle = '#111827';
+    for (let i = -2; i < 2; i++) {
+      for (let j = -2; j < 2; j++) if ((i + j) % 2 === 0) ctx.fillRect(i * cell, j * cell, cell, cell);
+    }
+    ctx.restore();
+    ctx.strokeStyle = moverCss(mover);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Gates (with best times) and the finish on the full map. */
+  private drawRunsOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = `800 ${12}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.lineJoin = 'round';
+    ctx.textBaseline = 'middle';
+    // Gates close together (the trailheads at the pass) keep their best times apart: each label
+    // moves down or up a line until it clears the ones already written
+    const labels: Array<[number, number, number]> = [];
+    for (const mark of this.runMarks) {
+      const px = (w / 2 + (mark.x - this.mapCx) * k) / dpr;
+      const py = (h / 2 + (mark.z - this.mapCz) * k) / dpr;
+      if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
+      this.drawRunMark(ctx, px, py, mark.mover, 10);
+      if (mark.best !== null) {
+        const text = formatRunTime(mark.best);
+        const tw = ctx.measureText(text).width;
+        let ly = py;
+        for (let step = 1; step < 12; step++) {
+          if (!labels.some(([lx, lyy, lw]) => Math.abs(lyy - ly) < 14 && px + 14 < lx + lw && lx < px + 14 + tw)) break;
+          ly = py + Math.ceil(step / 2) * 14 * (step % 2 ? 1 : -1);
+        }
+        labels.push([px + 14, ly, tw]);
+        ctx.textAlign = 'left';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = 3.2;
+        ctx.strokeText(text, px + 14, ly);
+        ctx.fillStyle = mark.medal ? (mark.medal === 'silver' ? '#64748b' : MEDAL_CSS[mark.medal]) : '#3c4043';
+        ctx.fillText(text, px + 14, ly);
+      }
+    }
+    const f = this.runFinish;
+    if (f) {
+      const px = (w / 2 + (f.x - this.mapCx) * k) / dpr;
+      const py = (h / 2 + (f.z - this.mapCz) * k) / dpr;
+      const reach = f.radius * (k / dpr);
+      if (reach > 12) {
+        ctx.beginPath();
+        ctx.arc(px, py, reach, 0, Math.PI * 2);
+        ctx.strokeStyle = moverCss(f.mover);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      this.drawRunFinish(ctx, px, py, f.mover, 8);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Discovery markers in canvas pixels: a gold ring with "?" for a place still to find, a
+   * filled gold star for a found one, and an extra halo around the suggested next target.
+   * `size` is the marker radius in CSS px; the context is set up in CSS px.
+   */
+  private drawDiscoveryMark(ctx: CanvasRenderingContext2D, px: number, py: number, mark: HudDiscoveryMark, size: number): void {
+    ctx.save();
+    ctx.translate(px, py);
+    if (mark.id === this.discoveryTargetId) {
+      ctx.fillStyle = 'rgba(245, 183, 0, 0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 3;
+    ctx.beginPath();
+    if (mark.found) {
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? size * 1.15 : size * 0.5;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = DISCOVERY_GOLD;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else {
+      ctx.arc(0, 0, size, 0, Math.PI * 2);
+      ctx.fillStyle = '#1f2937';
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = DISCOVERY_GOLD;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = DISCOVERY_GOLD;
+      ctx.font = `800 ${Math.round(size * 1.25)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', 0, size * 0.08);
+    }
+    ctx.restore();
+  }
+
+  /** Discovery markers on the full map (north-up, k canvas px per metre, centred on mapCx / mapCz). */
+  private drawDiscoveriesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = `700 ${12}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.lineJoin = 'round';
+    for (const mark of this.discoveryMarks) {
+      const px = (w / 2 + (mark.x - this.mapCx) * k) / dpr;
+      const py = (h / 2 + (mark.z - this.mapCz) * k) / dpr;
+      if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
+      // A landmark pin with its own label already names most of these places: the marker
+      // then sits on that pin (the label starts just right of it) and adds no second label
+      let pin = this.discoveryLandmarkPin.get(mark.id);
+      if (pin === undefined) {
+        const l = mark.landmark ? LANDMARKS.find((lm) => lm.id === mark.landmark) : undefined;
+        pin = l ? { x: l.x, z: l.z } : null;
+        this.discoveryLandmarkPin.set(mark.id, pin);
+      }
+      // The place's reach, to scale, once the map is zoomed in far enough to show it
+      const reach = mark.radius * (k / dpr);
+      if (reach > 12) {
+        ctx.beginPath();
+        ctx.arc(px, py, reach, 0, Math.PI * 2);
+        ctx.fillStyle = mark.found ? 'rgba(245, 183, 0, 0.10)' : 'rgba(245, 183, 0, 0.16)';
+        ctx.fill();
+        ctx.setLineDash(mark.found ? [] : [5, 4]);
+        ctx.strokeStyle = 'rgba(214, 158, 0, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (pin) {
+        this.drawDiscoveryMark(ctx, (w / 2 + (pin.x - this.mapCx) * k) / dpr, (h / 2 + (pin.z - this.mapCz) * k) / dpr, mark, 6.5);
+        continue;
+      }
+      this.drawDiscoveryMark(ctx, px, py, mark, 8);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 3.2;
+      ctx.strokeText(mark.name, px + 13, py);
+      ctx.fillStyle = mark.found ? '#8a6500' : '#3c4043';
+      ctx.fillText(mark.name, px + 13, py);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Where the player is (StreetLocator, computed once a frame in main.ts): the street plate
+   * above the minimap and the road the minimap highlights. The DOM is touched only when
+   * the text changes; a new street plays a short flash on the plate.
+   */
+  public setLocation(loc: PlayerLocation): void {
+    this.location = loc;
+    const key = `${loc.kind}|${loc.title}|${loc.detail}`;
+    if (key === this.lastPlaceKey) return;
+    const titleChanged = !this.lastPlaceKey.startsWith(`${loc.kind}|${loc.title}|`);
+    this.lastPlaceKey = key;
+    const street = loc.kind === 'street' ? loc.street : null;
+    this.placeEl.dataset.kind = loc.kind;
+    this.streetPrefixEl.textContent = street?.prefix ?? '';
+    this.streetPrefixEl.hidden = !street?.prefix;
+    this.streetFit.set(street ? streetNameForms(street.main) : [loc.title]);
+    this.placeDetailEl.textContent = loc.detail;
+    if (titleChanged) {
+      this.placeEl.classList.remove('sp-changed');
+      void this.placeEl.offsetWidth;
+      this.placeEl.classList.add('sp-changed');
+    }
+    if (loc.roadName !== this.radarLabelsKey) this.radarLabelsX = NaN;
+  }
+
   public update(
     car: CarState,
     timeOfDayHours: number,
     headlightsOn: boolean
   ): void {
-    // getLocationName scans every road segment in the basin, so only ask it again once the
-    // car has actually moved (street names never change inside a metre of travel).
-    const lx = car.position.x;
-    const lz = car.position.z;
-    if (Math.abs(lx - this.lastLocX) + Math.abs(lz - this.lastLocZ) > 1) {
-      this.lastLocX = lx;
-      this.lastLocZ = lz;
-      this.lastLocName = getLocationName(lx, lz);
-    }
-    if (this.streetEl.textContent !== this.lastLocName) this.streetEl.textContent = this.lastLocName;
-
     // Format HH:MM clock
     const hours = Math.floor(timeOfDayHours) % 24;
     const mins = Math.floor((timeOfDayHours - Math.floor(timeOfDayHours)) * 60);
@@ -415,6 +926,7 @@ export class HudManager {
     // Drift indicator
     this.driftEl.classList.toggle('hidden', !car.isDrifting);
 
+    this.streetFit.tick();
     this.drawRadar(car);
     if (this.mapOpen) this.drawFullMap(car);
   }
@@ -432,7 +944,8 @@ export class HudManager {
     cz: number,
     k: number,
     lp: number,
-    labels: boolean
+    labels: boolean,
+    minRoadPx = 3.2
   ): void {
     const halfX = w / 2 / k; // half the window, in metres
     const halfZ = h / 2 / k;
@@ -470,6 +983,10 @@ export class HudManager {
       LAKE_POLYGON.forEach(([lx, lz], i) => (i === 0 ? ctx.moveTo(lx, lz) : ctx.lineTo(lx, lz)));
       ctx.closePath();
       ctx.fill();
+      // A darker shoreline, so the water's edge reads at a glance on the small minimap
+      ctx.strokeStyle = MAP.shore;
+      ctx.lineWidth = 1.4 * u;
+      ctx.stroke();
     } else if (SHORELINE.length >= 2) {
       const firstZ = Math.min(-1300, SHORELINE[0][1]);
       const lastZ = Math.max(1300, SHORELINE[SHORELINE.length - 1][1]);
@@ -581,7 +1098,7 @@ export class HudManager {
 
     // Roads: one path per class, a casing pass under a fill pass. Local streets are white,
     // main roads yellow, as on a street map.
-    const minW = 3.2 * u;
+    const minW = minRoadPx * u;
     const casing = 1.6 * u;
     const strokeRoads = (addPath: () => void, width: number, fill: string, edge: string) => {
       ctx.beginPath();
@@ -693,9 +1210,10 @@ export class HudManager {
   /** The minimap's window is the expensive part: repainted only when the player nears its edge. */
   private renderMapCache(cx: number, cz: number): void {
     const size = this.mapCache.width;
-    this.paintMap(this.mapCacheCtx, size, size, cx, cz, RADAR_SCALE * this.radarDpr, this.radarDpr, false);
+    this.paintMap(this.mapCacheCtx, size, size, cx, cz, this.radarScale * this.radarDpr, this.radarDpr, false, 4.4);
     this.cacheX = cx;
     this.cacheZ = cz;
+    this.cacheScale = this.radarScale;
   }
 
   /** Blue "you are here" dot with a view cone, drawn at the origin of the current transform. */
@@ -743,6 +1261,7 @@ export class HudManager {
           <button class="map-shortcut" type="button" data-loc="osp">OSP Zarzecze</button>
           <button class="map-shortcut" type="button" data-loc="pitch">Boisko</button>
           <button class="map-shortcut" type="button" data-loc="przegibek">Passo di Przegibek</button>
+          <button class="map-shortcut map-shortcut-mtb hidden" type="button" data-loc="trails"></button>
         </div>
         <button class="map-btn map-close" type="button" aria-label="Zamknij mapę" title="Zamknij (Esc)">✕</button>
         <div class="map-zoom">
@@ -752,7 +1271,6 @@ export class HudManager {
         <button class="map-btn map-locate" type="button" aria-label="Moja pozycja" title="Moja pozycja">
           <span class="map-locate-icon"></span>
         </button>
-        <div class="map-hint">Podwójne kliknięcie: przeskocz tutaj</div>
         <div class="map-teleport-confirm hidden" role="alertdialog" aria-label="Potwierdź przeskok">
           <div class="map-teleport-info">
             <div class="map-teleport-title"></div>
@@ -763,6 +1281,7 @@ export class HudManager {
             <button class="map-teleport-btn primary" type="button" data-tp="confirm">Przeskocz tutaj</button>
           </div>
         </div>
+        <div class="map-discoveries"></div>
         <div class="map-scale"><span class="map-scale-bar"></span><span class="map-scale-text"></span></div>
       </div>`;
     document.body.appendChild(modal);
@@ -772,25 +1291,25 @@ export class HudManager {
     this.mapPlaceEl = modal.querySelector('.map-place-name') as HTMLElement;
     this.mapScaleBar = modal.querySelector('.map-scale-bar') as HTMLElement;
     this.mapScaleText = modal.querySelector('.map-scale-text') as HTMLElement;
-    this.mapHintEl = modal.querySelector('.map-hint') as HTMLElement;
     this.mapConfirmEl = modal.querySelector('.map-teleport-confirm') as HTMLElement;
     this.mapConfirmTitleEl = modal.querySelector('.map-teleport-title') as HTMLElement;
     this.mapConfirmSubEl = modal.querySelector('.map-teleport-sub') as HTMLElement;
+    this.mapDiscoveriesEl = modal.querySelector('.map-discoveries') as HTMLElement;
     const locateBtn = modal.querySelector('.map-locate') as HTMLElement;
 
     const clearTeleport = () => {
       if (!this.teleportTarget) return;
       this.teleportTarget = null;
       this.mapConfirmEl.classList.add('hidden');
-      this.mapHintEl.classList.remove('hidden');
       this.mapDirty = true;
     };
     const confirmTeleport = () => {
       if (!this.teleportTarget) return;
-      const { x, z } = this.teleportTarget;
+      const { x, z, mtb } = this.teleportTarget;
       clearTeleport();
       this.setMapOpen(false);
-      this.onTeleportCar?.(x, z);
+      if (mtb) this.onTeleportTrails?.();
+      else this.onTeleportCar?.(x, z);
     };
     modal.querySelector('[data-tp="cancel"]')!.addEventListener('click', clearTeleport);
     modal.querySelector('[data-tp="confirm"]')!.addEventListener('click', confirmTeleport);
@@ -898,15 +1417,10 @@ export class HudManager {
         ? Math.hypot(road.x - this.mapCarX, road.z - this.mapCarZ)
         : 0;
       const distText = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} m`;
-      const locName = getLocationName(road.x, road.z);
-      this.mapConfirmTitleEl.textContent =
-        label ??
-        (road.name && !locName.includes(road.name) && road.name !== 'Droga lokalna'
-          ? `${road.name} • ${locName}`
-          : locName);
+      const loc = this.locator.locate(road.x, road.z);
+      this.mapConfirmTitleEl.textContent = label ?? (loc.detail ? `${loc.title} • ${loc.detail}` : loc.title);
       this.mapConfirmSubEl.textContent = `Odległość: ${distText}`;
       this.mapConfirmEl.classList.remove('hidden');
-      this.mapHintEl.classList.add('hidden');
       this.mapDirty = true;
     };
 
@@ -917,6 +1431,14 @@ export class HudManager {
     };
     modal.querySelectorAll<HTMLElement>('[data-loc]').forEach((btn) =>
       btn.addEventListener('click', () => {
+        if (btn.dataset.loc === 'trails') {
+          // The MTB trailhead: no road snap, the jump brings the MTB (see main.ts)
+          const j = this.trailheadJump;
+          if (!j) return;
+          selectTeleportPoint(j.x, j.z, j.title, true);
+          if (this.teleportTarget) this.teleportTarget = { x: j.x, z: j.z, mtb: true };
+          return;
+        }
         const s = shortcuts[btn.dataset.loc ?? ''];
         if (s) selectTeleportPoint(s.x, s.z, s.label, true);
       })
@@ -956,7 +1478,6 @@ export class HudManager {
     } else {
       this.teleportTarget = null;
       this.mapConfirmEl.classList.add('hidden');
-      this.mapHintEl.classList.remove('hidden');
     }
   }
 
@@ -1035,6 +1556,31 @@ export class HudManager {
       sheet.height * r
     );
 
+    // Routes of the runs: all faint, the one being run bold with how far along it the player is
+    {
+      const map = (wx: number, wz: number): [number, number] => [w / 2 + (wx - this.mapCx) * k, h / 2 + (wz - this.mapCz) * k];
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const r of this.runRoutes) {
+        if (r.id === this.activeRoute?.id) continue;
+        ctx.beginPath();
+        this.traceRoute(ctx, r, 0, Infinity, map);
+        ctx.strokeStyle = moverCss(r.mover);
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 3 * dpr;
+        ctx.setLineDash([2 * dpr, 5 * dpr]);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      this.drawActiveRoute(ctx, map, 5 * dpr);
+      ctx.restore();
+    }
+    this.drawDiscoveriesOnMap(ctx, w, h, k, dpr);
+    this.drawRunsOnMap(ctx, w, h, k, dpr);
+
     // Pending teleport route line & destination pin
     if (this.teleportTarget) {
       const px = w / 2 + (x - this.mapCx) * k;
@@ -1082,7 +1628,8 @@ export class HudManager {
     this.drawPlayerDot(ctx, -car.heading); // north-up map: the cone shows which way you face
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    this.mapPlaceEl.textContent = getLocationName(x, z);
+    const here = this.location;
+    this.mapPlaceEl.textContent = here ? (here.detail ? `${here.title} • ${here.detail}` : here.title) : '';
     // Scale bar: a round distance close to 90 px wide
     const target = 90 / this.mapZoom;
     const pow = Math.pow(10, Math.floor(Math.log10(target)));
@@ -1092,56 +1639,199 @@ export class HudManager {
   }
 
   /**
-   * Street-map style minimap, heading-up, showing only the player. The map itself is painted
-   * once into an offscreen window and reused: a frame costs one image blit, and frames where
-   * the vehicle has not moved cost nothing. On touch screens the tile is just a map button
-   * (see mobile.css), so nothing is painted at all and the canvas keeps its last render.
+   * Street-map style minimap, heading-up. The map itself is painted once into an offscreen
+   * window and reused: a frame costs one image blit plus the overlay (the road being
+   * followed in blue, a few street names, north, places to discover), and frames where the
+   * mover has not moved cost nothing. Touch screens get a smaller tile, redrawn at most
+   * ~20 times a second.
    */
   private drawRadar(car: CarState): void {
-    if (document.documentElement.classList.contains('touch-ui')) return;
+    const touch = document.documentElement.classList.contains('touch-ui');
+    const size = touch ? RADAR_SIZE_TOUCH : RADAR_SIZE;
+    const scale = RADAR_SCALE[this.vehicleMode] * (touch ? 0.85 : 1);
+    if (size !== this.radarSize) {
+      this.radarSize = size;
+      this.radarCanvas.width = this.radarCanvas.height = Math.round(size * this.radarDpr);
+      this.lastRadarX = NaN;
+    }
+    if (scale !== this.radarScale) {
+      this.radarScale = scale;
+      this.lastRadarX = NaN;
+      this.radarLabelsX = NaN;
+    }
     const x = car.position.x;
     const z = car.position.z;
     const heading = car.heading;
     if (
       Math.abs(x - this.lastRadarX) < 0.15 &&
       Math.abs(z - this.lastRadarZ) < 0.15 &&
-      Math.abs(heading - this.lastRadarHeading) < 0.002
+      Math.abs(heading - this.lastRadarHeading) < 0.002 &&
+      getStreamedRoadsRevision() === this.radarLabelsRevision
     ) {
       return;
     }
+    const now = performance.now();
+    if (touch && Number.isFinite(this.lastRadarX) && now - this.lastRadarDraw < 50) return;
+    this.lastRadarDraw = now;
     this.lastRadarX = x;
     this.lastRadarZ = z;
     this.lastRadarHeading = heading;
 
     // Repaint the cached window only when the view would reach past its edge
-    const reach = (CACHE_SIZE / 2 - RADAR_VIEW_RADIUS) / RADAR_SCALE;
-    if (!(Math.abs(x - this.cacheX) < reach && Math.abs(z - this.cacheZ) < reach)) {
+    const viewRadius = Math.ceil((size / 2) * Math.SQRT2); // the view rotates
+    const reach = (CACHE_SIZE / 2 - viewRadius) / scale;
+    if (this.cacheScale !== scale || !(Math.abs(x - this.cacheX) < reach && Math.abs(z - this.cacheZ) < reach)) {
       this.renderMapCache(x, z);
+    }
+
+    // Street names and the followed road around here, refreshed every ~15 m of travel
+    const road = this.location?.roadName ?? null;
+    const viewMetres = viewRadius / scale;
+    const revision = getStreamedRoadsRevision(); // chunks streaming in bring their streets
+    if (
+      !(Math.abs(x - this.radarLabelsX) + Math.abs(z - this.radarLabelsZ) < 15) ||
+      road !== this.radarLabelsKey ||
+      revision !== this.radarLabelsRevision
+    ) {
+      this.radarLabelsRevision = revision;
+      this.radarLabelsX = x;
+      this.radarLabelsZ = z;
+      this.radarLabelsKey = road ?? '';
+      const around = this.locator.streetsAround(x, z, viewMetres + 40, road && this.location?.kind !== 'lake' ? road : null);
+      this.radarLabels = around.labels.filter((l) => l.raw !== road).map((l) => ({ text: l.name.main, x: l.x, z: l.z }));
+      this.radarPieces = around.pieces;
     }
 
     const ctx = this.radarCtx;
     const dpr = this.radarDpr;
-    const c = RADAR_SIZE / 2;
+    const c = size / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
     ctx.translate(c, c);
     ctx.rotate(heading);
     ctx.drawImage(
       this.mapCache,
-      (this.cacheX - x) * RADAR_SCALE - CACHE_SIZE / 2,
-      (this.cacheZ - z) * RADAR_SCALE - CACHE_SIZE / 2,
+      (this.cacheX - x) * scale - CACHE_SIZE / 2,
+      (this.cacheZ - z) * scale - CACHE_SIZE / 2,
       CACHE_SIZE,
       CACHE_SIZE
     );
+    // The route of the run (it replaces the followed road), else the road being followed, in
+    // blue as on a navigation app
+    if (this.activeRoute) {
+      this.drawActiveRoute(ctx, (wx, wz) => [(wx - x) * scale, (wz - z) * scale], touch ? 4 : 5);
+    } else if (this.radarPieces.length > 0) {
+      ctx.beginPath();
+      const p = this.radarPieces;
+      for (let i = 0; i < p.length; i += 4) {
+        ctx.moveTo((p[i] - x) * scale, (p[i + 1] - z) * scale);
+        ctx.lineTo((p[i + 2] - x) * scale, (p[i + 3] - z) * scale);
+      }
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(26, 115, 232, 0.85)';
+      ctx.lineWidth = touch ? 3.5 : 4.5;
+      ctx.stroke();
+    }
     ctx.restore();
+
+    const cosH = Math.cos(heading);
+    const sinH = Math.sin(heading);
+    const toScreen = (wx: number, wz: number): [number, number] => {
+      const dx = (wx - x) * scale;
+      const dz = (wz - z) * scale;
+      return [c + dx * cosH - dz * sinH, c + dx * sinH + dz * cosH];
+    };
+
+    // Street names, upright, nearest first, none over another or over the player
+    ctx.font = `700 ${touch ? 10 : 11.5}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    // North on the rim (drawn last, kept clear of labels): the N stays on true north
+    const nr = c - (touch ? 10 : 12);
+    const nx = c + sinH * nr;
+    const ny = c - cosH * nr;
+    const taken: Array<[number, number, number, number]> = [
+      [c - 10, c - 10, c + 10, c + 10],
+      [nx - 11, ny - 11, nx + 11, ny + 11],
+    ];
+    let placed = 0;
+    const maxLabels = touch ? RADAR_LABELS_TOUCH : RADAR_LABELS;
+    for (const l of this.radarLabels) {
+      if (placed >= maxLabels) break;
+      const [ax, ay] = toScreen(l.x, l.z);
+      const w = ctx.measureText(l.text).width + 6;
+      const h = touch ? 13 : 15;
+      if (w > size - 8 || ay < 4 || ay > size - 4) continue;
+      // Slid inside the tile, then nudged up or down a line if something is already there
+      const sx = Math.min(size - 4 - w / 2, Math.max(4 + w / 2, ax));
+      let box: [number, number, number, number] | null = null;
+      for (const dy of [0, -h, h]) {
+        const sy = ay + dy;
+        const b: [number, number, number, number] = [sx - w / 2, sy - h / 2, sx + w / 2, sy + h / 2];
+        if (b[1] < 4 || b[3] > size - 4) continue;
+        if (taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) continue;
+        box = b;
+        break;
+      }
+      if (!box) continue;
+      const sy = (box[1] + box[3]) / 2;
+      taken.push(box);
+      placed++;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(l.text, sx, sy);
+      ctx.fillStyle = '#26303b';
+      ctx.fillText(l.text, sx, sy);
+    }
+
+    // Places to discover, turned with the map; the suggested one stays pinned to the rim
+    // in its direction when it lies beyond the minimap's edge
+    const rim = c - 14;
+    for (const mark of this.discoveryMarks) {
+      let [sx, sy] = toScreen(mark.x, mark.z);
+      sx -= c;
+      sy -= c;
+      const d = Math.hypot(sx, sy);
+      const isTarget = mark.id === this.discoveryTargetId;
+      if (d > rim) {
+        if (!isTarget) continue;
+        sx *= rim / d;
+        sy *= rim / d;
+      }
+      this.drawDiscoveryMark(ctx, c + sx, c + sy, mark, touch ? (isTarget ? 6 : 5) : isTarget ? 7 : 6);
+    }
+    // Run gates in view, and the finish of the run being timed (pinned to the rim when beyond it)
+    for (const mark of this.runMarks) {
+      const [sx, sy] = toScreen(mark.x, mark.z);
+      if (Math.hypot(sx - c, sy - c) > rim) continue;
+      this.drawRunMark(ctx, sx, sy, mark.mover, touch ? 6.5 : 8);
+    }
+    if (this.runFinish) {
+      let [sx, sy] = toScreen(this.runFinish.x, this.runFinish.z);
+      sx -= c;
+      sy -= c;
+      const d = Math.hypot(sx, sy);
+      if (d > rim) {
+        sx *= rim / d;
+        sy *= rim / d;
+      }
+      this.drawRunFinish(ctx, c + sx, c + sy, this.runFinish.mover, touch ? 6 : 7);
+    }
+
+    ctx.beginPath();
+    ctx.arc(nx, ny, touch ? 7.5 : 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#1f2937';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${touch ? 9 : 11}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.fillText('N', nx, ny + 0.5);
 
     // "You are here": heading-up, so the view cone always points up
     ctx.save();
     ctx.translate(c, c);
+    if (touch) ctx.scale(0.8, 0.8);
     this.drawPlayerDot(ctx, 0);
     ctx.restore();
-
-    // Compass needle keeps pointing at true north as the map turns
-    this.compassEl.style.transform = `rotate(${heading.toFixed(3)}rad)`;
   }
 }

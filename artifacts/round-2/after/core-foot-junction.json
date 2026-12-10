@@ -1,0 +1,86 @@
+{
+  "scene": {
+    "pos": [
+      -250,
+      200,
+      45
+    ],
+    "vehicle": "foot",
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -250,
+      14.24,
+      200
+    ],
+    "headingDeg": 45,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.14,
+    "location": "ul. Szkolna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Szkolna",
+      "detail": "T-REX • Zarzecze"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -246.37,
+        16.76,
+        203.63
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "osp"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 56.2,
+      "jsMs": 6.8,
+      "jsMsMax": 36,
+      "frame": 49,
+      "calls": 787,
+      "triangles": 2892099,
+      "geometries": 938,
+      "textures": 70
+    }
+  },
+  "eval": "{\"frozen\":[],\"signMeshes\":3,\"signs\":80}"
+}

@@ -1,0 +1,226 @@
+[
+ {
+  "name": "side-day",
+  "vehicle": "foot",
+  "pos": [
+   858,
+   2990,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   850,
+   14,
+   2935
+  ],
+  "look": [
+   862,
+   0,
+   3040
+  ],
+  "fov": 60,
+  "ui": false
+ },
+ {
+  "name": "aerial-day",
+  "pos": [
+   858,
+   2990,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   740,
+   160,
+   2880
+  ],
+  "look": [
+   860,
+   0,
+   3040
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "bank-day",
+  "pos": [
+   845,
+   3000,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   844,
+   8.5,
+   3078
+  ],
+  "look": [
+   872,
+   6,
+   3030
+  ],
+  "fov": 70,
+  "ui": false
+ },
+ {
+  "name": "deck-westbound",
+  "vehicle": "car",
+  "pos": [
+   985,
+   3006,
+   104.5
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null
+ },
+ {
+  "name": "deck-eastbound",
+  "vehicle": "car",
+  "pos": [
+   760,
+   3064,
+   284.5
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null
+ },
+ {
+  "name": "night-westbound",
+  "vehicle": "car",
+  "pos": [
+   985,
+   3006,
+   104.5
+  ],
+  "time": 22,
+  "weather": "clear",
+  "ui": false,
+  "cam": null
+ },
+ {
+  "name": "aerial-mid-lod",
+  "vehicle": "foot",
+  "pos": [
+   858,
+   1500,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   740,
+   160,
+   2880
+  ],
+  "look": [
+   860,
+   0,
+   3040
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "aerial-far-lod",
+  "vehicle": "foot",
+  "pos": [
+   858,
+   600,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   740,
+   160,
+   2880
+  ],
+  "look": [
+   860,
+   0,
+   3040
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "rondo-caputy-aerial",
+  "vehicle": "foot",
+  "pos": [
+   520,
+   3110,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   440,
+   110,
+   3040
+  ],
+  "look": [
+   505,
+   0,
+   3130
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "rondo-caputy-driver",
+  "vehicle": "car",
+  "pos": [
+   560,
+   3115,
+   284.5
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null
+ },
+ {
+  "name": "rondo-janicha-aerial",
+  "vehicle": "foot",
+  "pos": [
+   1300,
+   2980,
+   180
+  ],
+  "time": 13,
+  "weather": "clear",
+  "cam": [
+   1290,
+   120,
+   2900
+  ],
+  "look": [
+   1355,
+   0,
+   2995
+  ],
+  "fov": 55,
+  "ui": false
+ },
+ {
+  "name": "rondo-janicha-driver",
+  "vehicle": "car",
+  "pos": [
+   1250,
+   2990
+  ],
+  "snap": true,
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null
+ }
+]

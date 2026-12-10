@@ -1,0 +1,85 @@
+{
+  "scene": {
+    "pos": [
+      900,
+      200,
+      270
+    ],
+    "vehicle": "boat",
+    "time": 15.3,
+    "weather": "clear",
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "boat",
+    "pose": null,
+    "pos": [
+      900,
+      -0.29,
+      200
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": true,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -2.48,
+    "location": "Jezioro Żywieckie",
+    "place": {
+      "kind": "lake",
+      "title": "Jezioro Żywieckie",
+      "detail": "Wał w Zarzeczu • 450 m"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        890.68,
+        3.21,
+        200
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.8,
+      "jsMs": 6.9,
+      "jsMsMax": 19.7,
+      "frame": 163,
+      "calls": 285,
+      "triangles": 2250380,
+      "geometries": 1012,
+      "textures": 73
+    }
+  },
+  "eval": "{\"r\":{\"fps\":59.8,\"jsMs\":6.9,\"jsMsMax\":19.7,\"frame\":163,\"calls\":285,\"triangles\":2250380,\"geometries\":1012,\"textures\":73},\"f\":[]}"
+}

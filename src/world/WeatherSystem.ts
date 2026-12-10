@@ -374,6 +374,16 @@ export class WeatherSystem {
     this.wetness = STATE_PARAMS[next].rain > 0.05 ? STATE_PARAMS[next].rain : 0;
   }
 
+  /**
+   * Debug: start a timed transition the way the automatic weather does (`next` null: the
+   * weighted pick for this hour), with a chosen blend and hold, so a test can run many in a row.
+   */
+  public debugTransition(next: WeatherState | null, blendSec: number, holdSec: number, hour: number): WeatherState {
+    const state = next ?? this.pickNext(hour);
+    this.beginTransition(state, Math.max(0.01, blendSec), holdSec);
+    return state;
+  }
+
   public update(dt: number, elapsed: number, camera: THREE.Camera, timeOfDayHours: number): void {
     this.clockTime = elapsed;
     this.updateStateMachine(dt, timeOfDayHours);

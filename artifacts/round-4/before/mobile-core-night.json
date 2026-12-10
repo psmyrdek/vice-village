@@ -1,0 +1,107 @@
+{
+  "scene": {
+    "pos": [
+      -300,
+      240
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 22,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -303.95,
+      13.79,
+      234.35
+    ],
+    "headingDeg": 305,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 13.69,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 22,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -310.67,
+        17.29,
+        239.05
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "best": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "render": {
+      "fps": 39.8,
+      "jsMs": 8.1,
+      "jsMsMax": 31.9,
+      "frame": 42,
+      "calls": 705,
+      "triangles": 1555800,
+      "geometries": 858,
+      "textures": 71
+    }
+  }
+}

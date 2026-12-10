@@ -13,13 +13,14 @@ import {
   OSM_POLYLINES,
   ROAD_SURFACE_LIFT,
   findNearestRoadPoint,
-  getLocationName,
   getRaisedSurfaceLift,
   getRoadSurfaceHeight,
   getTerrainHeight,
   getTerrainNormal,
+  getBridgeDeckHeight,
   getWaterFloorY,
   isBelowDam,
+  isPointInLake,
 } from './world/mapData';
 import { AudioManager } from './audio/AudioManager';
 import { HudManager } from './hud/HudManager';
@@ -28,7 +29,9 @@ import { WeatherState, WeatherSystem } from './world/WeatherSystem';
 import { MoodFilter } from './world/MoodFilter';
 import { EnvironmentIBL } from './world/EnvironmentIBL';
 import { Vegetation } from './world/Vegetation';
-import { HALNY_PIER, isOnHalnyPier, signedLakeDistance } from './world/mapData';
+import { setStreetSignGlow, setStreetSignTextureInit } from './world/StreetSigns';
+import { StreetLocator } from './world/StreetLocator';
+import { HALNY_PIER, VENUES, isOnHalnyPier, signedLakeDistance } from './world/mapData';
 import { BikeSlot, buildOspBikeRack } from './world/BikeRack';
 import { LakeLife } from './world/LakeLife';
 import { CircleObstacle, OrientedBoxObstacle, WalkerPhysics } from './vehicle/WalkerPhysics';
@@ -42,6 +45,18 @@ import { ChaseCameraCollision } from './camera/CameraCollision';
 import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
+import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
+import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute } from './hud/HudManager';
+import { CAR_PAINTS, RUN_SITES, RunTracker, START_HOLD_S, markerBaseY, type RunSite } from './world/Runs';
+import { BEACON_GOLD, PlaceBeacons } from './world/PlaceBeacons';
+import { RunGuide } from './world/RunGuide';
+import { RunsHud, type TurnCue } from './hud/RunsHud';
+import { MOVER_COLOR } from './hud/moverIcons';
+import { AchievementTracker } from './world/Achievements';
+import { AchievementsHud } from './hud/AchievementsHud';
+import { progress } from './save/ProgressStore';
+import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
+import { isInTrailArea } from './world/mtbTrails';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -52,6 +67,8 @@ type BikeMode = 'roadbike' | 'mtb';
 type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
 
 interface TeleportAnim {
+  /** What arrives: the car (any map jump) or the MTB (the jump to the trailhead). */
+  mover: 'car' | 'mtb';
   t: number;
   duration: number;
   moved: boolean;
@@ -199,6 +216,35 @@ class ViceVillageGame {
   private wasInWater = false;
   private audio: AudioManager;
   private hud: HudManager;
+  /** Odkrycia: places found so far (saved), and the same list as the maps draw it. */
+  private readonly discoveries = new DiscoveryTracker();
+  /** "Where am I": computed once a frame for the active mover, read by the HUD and the debug state. */
+  private readonly locator = new StreetLocator();
+  private readonly discoveryMarks: HudDiscoveryMark[] = DISCOVERIES.map((d) => ({
+    id: d.id, name: d.name, x: d.x, z: d.z, radius: d.radius, landmark: d.landmark ?? null, found: false,
+  }));
+  /** The arrow's target, rewritten in place every frame. */
+  /** Odcinki: timed runs on fixed routes, their gates, guidance and clock, car paints. */
+  private readonly runs = new RunTracker();
+  private runsHud!: RunsHud;
+  /** Osiągnięcia: counted from the active mover's real state, kept in the save with everything else. */
+  private readonly achievements = new AchievementTracker({
+    foundPlaces: () => this.discoveries.foundCount,
+    medalOf: (id) => this.runs.medalOf(id),
+  });
+  private achHud!: AchievementsHud;
+  private beacons!: PlaceBeacons;
+  private runGuide!: RunGuide;
+  /** The routes as the maps draw them (one per run, index as RUN_SITES). */
+  private readonly hudRoutes: HudRunRoute[] = RUN_SITES.map((g) => ({ id: g.run.id, xs: g.run.route.xs, zs: g.run.route.zs, cum: g.run.route.cum, mover: g.run.mover }));
+  /** Reused by the turn indicator every frame. */
+  private readonly turnCue = { kind: 'straight', angle: 0, travel: 0, dist: 0 } as { kind: TurnCue['kind']; angle: number; travel: number; dist: number };
+  private lastHoldTick = 0;
+  private readonly runMarks: HudRunMark[] = [];
+  private readonly runFinishMark: HudRunFinish = { x: 0, z: 0, radius: 0, mover: 'car' };
+  private runMarksRev = -1;
+  private shownFinish: RunSite | null = null;
+  private readonly discoveryTarget: HudDiscoveryTarget = { id: '', name: '', distance: 0, relAngle: 0 };
   private weather: WeatherSystem;
   private envIbl: EnvironmentIBL;
   private mood: MoodFilter;
@@ -296,9 +342,13 @@ class ViceVillageGame {
       1100
     );
 
+    // Street name plates upload their atlas as they are built (core now, chunks as they stream)
+    setStreetSignTextureInit((tex) => this.renderer.initTexture(tex));
     // Build Zarzecze world, AI traffic & Nissan Skyline GT-R R34
     this.world = new ZarzeczeWorld(this.scene);
     this.scene.add(this.world.group);
+    // The trails' dirt, boards and plates upload now, not on the frame they first come into view
+    for (const tex of this.world.trails.textures) this.renderer.initTexture(tex);
 
     this.traffic = new TrafficSystem();
     this.scene.add(this.traffic.group);
@@ -378,11 +428,16 @@ class ViceVillageGame {
     });
 
     this.audio = new AudioManager();
-    this.hud = new HudManager();
+    this.hud = new HudManager(this.locator);
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
+    this.hud.onTeleportTrails = () => this.startTrailheadJump();
+    this.hud.setTrailheadJump({ x: TRAILHEAD_SPAWN.x, z: TRAILHEAD_SPAWN.z, label: 'Gibki Park', title: 'Gibki Park • Przełęcz Przegibek' });
     this.audio.onRadioStatusChange = (status) => {
       this.hud.setRadioStatus(status);
     };
+    this.bindDiscoveries();
+    this.bindRuns();
+    this.bindAchievements();
 
     // Expanding ground ring shown when the car lands after a map teleport
     const ringGeo = new THREE.RingGeometry(1.8, 2.35, 48);
@@ -420,6 +475,207 @@ class ViceVillageGame {
     this.animate();
   }
 
+  /** Odkrycia: card, chime and map markers when a place is found. */
+  private bindDiscoveries(): void {
+    const syncMarks = (): void => {
+      for (const mark of this.discoveryMarks) mark.found = this.discoveries.isFound(mark.id);
+      this.hud.setDiscoveries(this.discoveryMarks);
+    };
+    syncMarks();
+    this.discoveries.onDiscover = (e) => {
+      syncMarks();
+      this.hud.showDiscovery(e.place.name, e.found, e.total, e.complete);
+      this.audio.playDiscoveryChime(e.complete);
+      this.achievements.check(false);
+      // In the world: the column over the place flares up and goes (a run's gate rises if it has one)
+      this.beacons.burst(e.place.x, markerBaseY(e.place.x, e.place.z), e.place.z, BEACON_GOLD);
+    };
+  }
+
+  /**
+   * Odcinki: light columns over the places still to find, the gates of the runs, the guidance
+   * along the route being run, the clock panel, the paints. The columns, gates and guidance
+   * meshes are added before the shader prewarm in markReady(), so they compile with everything
+   * else (the guidance is hidden right after it).
+   */
+  private bindRuns(): void {
+    this.beacons = new PlaceBeacons(
+      DISCOVERIES.map((d) => ({ x: d.x, y: markerBaseY(d.x, d.z), z: d.z })),
+      RUN_SITES.map((s) => ({ x: s.gx, y: s.gy, z: s.gz, radius: s.run.gateRadius, color: MOVER_COLOR[s.run.mover] }))
+    );
+    this.scene.add(this.beacons.mesh);
+    this.runGuide = new RunGuide();
+    this.scene.add(this.runGuide.lane, this.runGuide.markers);
+    this.runsHud = new RunsHud();
+    this.hud.setRunRoutes(this.hudRoutes);
+    const syncPaint = (): void => this.syncPaint();
+    syncPaint();
+    this.runsHud.onPaint = (i) => {
+      if (this.runs.setPaint(i)) syncPaint();
+    };
+    this.runs.onStart = () => this.audio.playRunTone('start');
+    this.runs.onCheckpoint = () => this.audio.playRunTone('checkpoint');
+    this.runs.onFinish = (r) => {
+      this.audio.playRunTone(r.record ? 'record' : 'finish');
+      this.runsHud.showResult(r.run, r.seconds, r.previousBest, r.record, r.medal, r.newPaints.length > 0 ? CAR_PAINTS[r.newPaints[r.newPaints.length - 1]].css : null);
+      const site = RUN_SITES.find((s) => s.run === r.run)!;
+      this.beacons.burst(site.fx, site.fy, site.fz, MOVER_COLOR[r.run.mover]);
+      if (r.newPaints.length > 0 || r.record) syncPaint();
+      this.achievements.check(false);
+    };
+    this.runs.onAbort = (site) => {
+      this.audio.playRunTone('abort');
+      this.runsHud.showAborted(site.run);
+    };
+  }
+
+  /** The car's paint and the swatches on the map, from the save. */
+  private syncPaint(): void {
+    this.carModel.setPaint(CAR_PAINTS[this.runs.paint].hex);
+    this.runsHud.setPaints(this.runs.earnedPoints, this.runs.paint, (i) => this.runs.isPaintUnlocked(i));
+  }
+
+  /**
+   * Osiągnięcia: a card and the chime when one is earned (a paint it opens goes on the car, as
+   * a run's new paint does), the list on the full map. Whatever the save already satisfies
+   * (places and medals from before) is earned quietly at boot. Another tab's progress merged
+   * into the save refreshes every view of it.
+   */
+  private bindAchievements(): void {
+    this.achHud = new AchievementsHud(this.achievements);
+    // The paint an achievement opens goes on the car when its card comes up (not in the middle of a run)
+    this.achHud.onShow = (def) => {
+      this.audio.playAchievementChime();
+      const paint = CAR_PAINTS.findIndex((p) => p.achievement === def.id);
+      if (paint > 0 && this.runs.setPaint(paint)) this.syncPaint();
+    };
+    this.achievements.onEarn = (def) => {
+      this.achHud.push(def);
+      if (CAR_PAINTS.some((p) => p.achievement === def.id)) this.syncPaint();
+    };
+    this.achievements.check(true);
+    this.achHud.refresh();
+    progress.onExternalChange(() => {
+      this.discoveries.noteExternalChange();
+      this.runs.noteExternalChange();
+      for (const mark of this.discoveryMarks) mark.found = this.discoveries.isFound(mark.id);
+      this.hud.setDiscoveries(this.discoveryMarks);
+      this.achievements.check(true);
+      this.syncPaint();
+      this.achHud.refresh();
+    });
+  }
+
+  /**
+   * Once a frame after the movers: runs, the columns, gates and route guidance in the world,
+   * the run panel and the maps' gates and route. While a run is timed the Odkrycia arrow gives
+   * way to the route.
+   */
+  private updateRuns(dt: number, elapsed: number, s: CarState, live: boolean): void {
+    const mover = this.activeVehicle;
+    const drowned = (mover === 'car' || this.isOnBike()) && s.inWater;
+    this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);
+
+    const phase = this.runs.currentPhase;
+    const site = this.runs.currentSite;
+    DISCOVERIES.forEach((d, i) => this.beacons.setBeacon(i, !this.discoveries.isFound(d.id)));
+    // Every gate stands from the beginning; during a run only the run's own route is shown
+    RUN_SITES.forEach((g, i) => {
+      const state = phase === 'running' ? 'hidden' : phase === 'armed' && site === g ? 'armed' : 'idle';
+      this.beacons.setGate(i, state, state === 'armed' ? this.runs.holdTime / START_HOLD_S : 0);
+    });
+    // Countdown in the gate: a tick on each whole second
+    const holdTick = phase === 'armed' ? Math.floor(this.runs.holdTime) : 0;
+    if (holdTick > this.lastHoldTick) this.audio.playRunTone('tick');
+    this.lastHoldTick = holdTick;
+    const finish = phase === 'running' ? site : null;
+    if (finish !== this.shownFinish) {
+      this.shownFinish = finish;
+      if (finish) {
+        this.beacons.setFinish(finish.fx, finish.fy, finish.fz, finish.fr, MOVER_COLOR[finish.run.mover]);
+        const f = this.runFinishMark;
+        f.x = finish.fx;
+        f.z = finish.fz;
+        f.radius = finish.fr;
+        f.mover = finish.run.mover;
+        this.hud.setRunFinish(f);
+      } else {
+        this.beacons.setFinish(null);
+        this.hud.setRunFinish(null);
+      }
+    }
+    const sunY = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2);
+    const fogFar = this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620;
+    const night = THREE.MathUtils.clamp((0.25 - sunY) / 0.4, 0, 1);
+    this.beacons.update(dt, elapsed, fogFar, night);
+
+    // Route guidance: the running route, or a preview out of the gate the player is at
+    const near = phase === 'armed' && site ? site : live && phase === 'idle' ? this.runs.nearGate(s.position.x, s.position.z, mover) : null;
+    if (phase === 'running' && site) {
+      const r = site.run.route;
+      const cp = this.runs.nextCheckpoint;
+      const off = this.runs.isOffRoute ? 1 : 0;
+      this.runGuide.showRun(r, site.run.mover, MOVER_COLOR[site.run.mover], this.runs.progress, cp, off);
+      this.hud.setActiveRoute(this.hudRoutes[RUN_SITES.indexOf(site)], this.runs.progress, r.cpXZ[cp * 2], r.cpXZ[cp * 2 + 1]);
+    } else if (near && near.run.mover === mover) {
+      this.runGuide.showPreview(near.run.route, near.run.mover, MOVER_COLOR[near.run.mover], 1);
+      this.hud.setActiveRoute(this.hudRoutes[RUN_SITES.indexOf(near)], 0, near.run.route.cpXZ[0], near.run.route.cpXZ[1]);
+    } else {
+      this.runGuide.clear();
+      this.hud.setActiveRoute(null);
+    }
+    this.runGuide.update(dt, elapsed, fogFar, night);
+
+    // Gate markers on the maps: rebuilt only when what they show changes
+    if (this.runs.changeRevision !== this.runMarksRev) {
+      this.runMarksRev = this.runs.changeRevision;
+      this.runMarks.length = 0;
+      for (const g of RUN_SITES) {
+        this.runMarks.push({ id: g.run.id, x: g.gx, z: g.gz, mover: g.run.mover, best: this.runs.bestOf(g.run.id), medal: this.runs.medalOf(g.run.id) });
+      }
+      this.hud.setRunMarks(this.runMarks);
+    }
+
+    if (!this.started) return;
+    if (phase === 'running' && site) {
+      const r = site.run.route;
+      const progress = this.runs.progress;
+      const remaining = Math.max(0, r.length - progress);
+      // The next bend, or the finish when it comes first (or nothing turns for a kilometre)
+      const turn = r.nextTurn(progress - 4);
+      const cue = this.turnCue;
+      if (turn && turn.s - progress < remaining - 15) {
+        cue.dist = Math.max(0, turn.s - progress);
+        cue.kind = cue.dist > 1000 ? 'straight' : turn.rb ? 'roundabout' : 'turn';
+        cue.angle = turn.angle;
+        cue.travel = turn.rb ? turn.rb.travel : 0;
+      } else {
+        cue.kind = remaining > 1000 ? 'straight' : 'finish';
+        cue.dist = remaining;
+      }
+      this.runsHud.showRunning(site.run, this.runs.time, remaining, cue as TurnCue, this.runs.isOffRoute);
+      return;
+    }
+    if (near) this.runsHud.showNear(near.run, this.runs.bestOf(near.run.id), this.runs.medalOf(near.run.id), phase === 'armed', this.runs.holdTime);
+    else this.runsHud.hide();
+  }
+
+  /** Once a frame: stats from the active mover's real state, and a waiting achievement card. */
+  private updateAchievements(dt: number, s: CarState, live: boolean): void {
+    const mover = this.activeVehicle;
+    const w = this.weather;
+    const sunY = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2);
+    this.achievements.update(
+      dt, mover, s.position.x, s.position.z, s.speedKmh,
+      s.isDrifting, s.isOnRoad, (mover === 'car' || this.isOnBike()) && s.inWater,
+      mover === 'foot' && this.walker.pose === 'swim',
+      sunY < 0, w.state === 'storm' && w.rainIntensity > 0.5, w.fogDensity > 0.5,
+      this.carPhysics.bumpHops, this.carPhysics.bumpHopKmh, live
+    );
+    const phase = this.runs.currentPhase;
+    this.achHud.tick(phase === 'running');
+  }
+
   /** Loudness (0..1, halved at `halfDist` metres) and stereo position of a sound at (x, z). */
   private soundAt(x: number, z: number, halfDist: number): { gain: number; pan: number } {
     const dx = x - this.camera.position.x;
@@ -437,6 +693,8 @@ class ViceVillageGame {
     this.ready = true;
     this.started = true;
     this.prewarmLightShaderVariants();
+    // The route guidance was visible only so the prewarm compiled it
+    this.runGuide.hideAll();
     // Keep touch driving available throughout the opening; other HUD elements wait.
     this.crossing.begin(this.spawnPose.heading);
     if (LEVEL_CROSSINGS[0]) {
@@ -470,7 +728,7 @@ class ViceVillageGame {
    * the HUD end up exactly as they do for a player.
    */
   public createDebugHost(): DebugHost {
-    const overrides: DebugOverrides = { time: null, camera: null, onFrame: null, onFrameStart: null };
+    const overrides: DebugOverrides = { time: null, camera: null, onFrame: null, onFrameStart: null, input: null };
     this.debug = overrides;
     return {
       THREE,
@@ -519,6 +777,93 @@ class ViceVillageGame {
         this.mobile.reset();
         this.camHeading = h;
         this.camCollision.reset();
+        this.discoveries.noteRelocate();
+        this.achievements.noteRelocate();
+      },
+      getDiscoveries: () => ({
+        found: this.discoveries.foundCount,
+        total: this.discoveries.total,
+        waiting: this.discoveries.waitingIds,
+        ids: DISCOVERIES.filter((d) => this.discoveries.isFound(d.id)).map((d) => d.id),
+      }),
+      getLocation: () => this.locator.current,
+      locate: (x: number, z: number) => this.locator.locate(x, z),
+      getStreetSigns: () => this.world.getStreetSigns(),
+      auditStreetSigns: () => this.world.auditStreetSigns(),
+      getRuns: () => {
+        const site = this.runs.currentSite;
+        return {
+          phase: this.runs.currentPhase,
+          id: site?.run.id ?? null,
+          time: Math.round(this.runs.time * 10) / 10,
+          hold: Math.round(this.runs.holdTime * 10) / 10,
+          progress: Math.round(this.runs.progress * 10) / 10,
+          nextCp: this.runs.nextCheckpoint,
+          offRoute: Math.round(this.runs.distanceFromRoute * 10) / 10,
+          best: Object.fromEntries(RUN_SITES.map((g) => [g.run.id, this.runs.bestOf(g.run.id)])),
+          medals: Object.fromEntries(RUN_SITES.map((g) => [g.run.id, this.runs.medalOf(g.run.id)])),
+          points: this.runs.points,
+          earned: this.runs.earnedPoints,
+          dropped: [...this.runs.droppedOnLoad],
+          paint: CAR_PAINTS[this.runs.paint].id,
+          panel: this.runsHud.panelState,
+          finishShown: this.beacons.isFinishShown,
+          guideShown: this.runGuide.isShown,
+          routeOnMap: this.hud.activeRouteId,
+          gates: RUN_SITES.map((g) => ({
+            id: g.run.id, mover: g.run.mover, x: Math.round(g.gx * 10) / 10, z: Math.round(g.gz * 10) / 10, h: g.gh, r: g.run.gateRadius,
+            finish: [Math.round(g.fx), Math.round(g.fz), g.fr], length: Math.round(g.run.route.length), rev: g.run.route.rev,
+            medals: [...g.run.medals], checkpoints: g.run.route.checkpoints.length,
+          })),
+        };
+      },
+      mapJump: (x: number, z: number) => this.startCarTeleport(x, z),
+      trailJump: () => this.startTrailheadJump(),
+      isJumping: () => this.teleportAnim !== null,
+      getTrailScenery: () => this.world.trails,
+      setMapView: (open: boolean, zoom?: number, cx?: number, cz?: number) => this.hud.setMapView(open, zoom, cx, cz),
+      getColliders: (x: number, z: number, radius: number) =>
+        this.world.getActiveColliders(x, z, []).filter((c) => x >= c.minX - radius && x <= c.maxX + radius && z >= c.minZ - radius && z <= c.maxZ + radius)
+          .map((c) => ({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, label: c.label ?? '' })),
+      getRunRoute: (id: string, step: number) => {
+        const g = RUN_SITES.find((x) => x.run.id === id);
+        if (!g) return null;
+        const r = g.run.route;
+        const p = { x: 0, z: 0, h: 0 };
+        const pts: Array<[number, number, number, number]> = [];
+        const surface: string[] = [];
+        for (let d = 0; d <= r.length + 1e-3; d += step) {
+          r.pointAt(d, p);
+          pts.push([p.x, r.surfaceY(p.x, p.z), p.z, p.h]);
+          // What is under the route there (for checks): water, pier, bridge deck, road, or nothing
+          const road = findNearestRoadPoint(p.x, p.z);
+          surface.push(
+            isPointInLake(p.x, p.z) ? (isBelowDam(p.x, p.z) ? 'lowerWater' : 'water')
+            : isOnHalnyPier(p.x, p.z) ? 'pier'
+            : getBridgeDeckHeight(p.x, p.z) !== null ? 'bridge'
+            : getRaisedSurfaceLift(p.x, p.z) > 0 ? 'kostka'
+            : road.dist < 4 ? 'road' : `off:${road.dist.toFixed(1)}`
+          );
+        }
+        const cps = Array.from({ length: r.checkpoints.length }, (_, i) => [r.cpXZ[i * 2], r.cpXZ[i * 2 + 1], r.checkpoints[i]]);
+        return { id, mover: g.run.mover, length: r.length, cpRadius: r.cpRadius, gate: [g.gx, g.gz, g.gh], points: pts, surface, checkpoints: cps, turns: r.turns.map((t) => (t.rb ? [t.s, t.angle, t.rb.travel] : [t.s, t.angle])) };
+      },
+      resetRuns: () => {
+        this.runs.reset();
+        this.runsHud.clearHold();
+        this.syncPaint();
+      },
+      advanceRun: (seconds: number) => this.runs.debugAdvance(seconds),
+      setPaint: (index: number) => {
+        const ok = this.runs.setPaint(index);
+        this.syncPaint();
+        return ok;
+      },
+      achievements: { tracker: this.achievements, hud: this.achHud },
+      resetDiscoveries: () => {
+        this.discoveries.reset();
+        for (const mark of this.discoveryMarks) mark.found = false;
+        this.hud.setDiscoveries(this.discoveryMarks);
       },
     };
   }
@@ -746,6 +1091,8 @@ class ViceVillageGame {
   }
 
   private setMode(mode: VehicleMode): void {
+    // A run is timed on one mover: getting out of it (or into another) ends the run
+    if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
     this.keys.clear();
     this.mobile.setMode(mode);
     this.activeVehicle = mode;
@@ -870,7 +1217,7 @@ class ViceVillageGame {
         this.pedestrian.root.rotation.set(0, 0, 0);
         if (this.isDark()) this.boatModel.setNavLights(true);
         this.setMode('boat');
-        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: płyń. Hamulec: zwolnij i cofnij. Strzałki: ster.' : 'Łódź KŻ „Halny”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź', 4200);
+        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: płyń. Hamulec: zwolnij i cofnij. Strzałki: ster.' : `Łódź KŻ „${VENUES.marina.short}”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź`, 4200);
       }
       return;
     }
@@ -1010,6 +1357,10 @@ class ViceVillageGame {
     }
 
     this.stopCar();
+    // Flown in, not driven: places here only count after some real travel, and a run's clock stops
+    this.discoveries.noteJump();
+    this.runs.noteJump('jump');
+    this.achievements.noteRelocate();
     const cs = this.carPhysics.state;
     const pose = this.resolveTeleportPose(tx, tz);
     const destY = getRoadSurfaceHeight(pose.x, pose.z);
@@ -1018,6 +1369,7 @@ class ViceVillageGame {
 
     const startLook = new THREE.Vector3(cs.position.x, cs.position.y + 1.0, cs.position.z);
     this.teleportAnim = {
+      mover: 'car',
       t: 0,
       duration: 1.65,
       moved: false,
@@ -1031,6 +1383,61 @@ class ViceVillageGame {
       destZ: pose.z,
       destHeading: pose.heading,
       cruiseAlt,
+    };
+    this.carModel.setInteriorView(false);
+    this.teleportRing.visible = false;
+  }
+
+  /**
+   * The full map's jump to the MTB trails (Gibki Park at Przełęcz Przegibek), and Backspace on
+   * them: the same swoop as the car's jump, but the player arrives on the MTB at the trailhead,
+   * facing the start arches. Whatever the player was in stays where it was, as a map jump leaves
+   * a bike or the boat (the car is parked, the road bike stands on its stand, the boat drifts),
+   * and the MTB comes along from wherever it was.
+   */
+  private startTrailheadJump(): void {
+    if (!this.started || this.teleportAnim) return;
+    const t = this.clock.elapsedTime;
+    if (this.activeVehicle === 'boat') {
+      const bs = this.boatPhysics.state;
+      this.scene.add(this.pedestrian.root);
+      this.boatPhysics.reset(bs.position.x, bs.position.z, bs.heading, t);
+    } else if (this.activeVehicle === 'car') {
+      this.stopCar();
+    } else if (this.activeVehicle === 'roadbike') {
+      const bs = this.roadBikePhysics.state;
+      this.roadBikePhysics.reset(bs.position.x, bs.position.z, bs.heading);
+      this.placeParkedBike('roadbike', false);
+    }
+    const start = this.getActiveState().position.clone();
+    const { model } = this.bikeParts('mtb');
+    model.setRiderVisible(true);
+    model.bodyGroup.rotation.set(0, 0, 0);
+    if (this.isDark()) model.setHeadlights(true);
+    if (this.activeVehicle !== 'mtb') this.setMode('mtb');
+    this.keys.clear();
+    this.mobile.reset();
+    // Flown in, not ridden: places count after real travel, and a run's clock stops
+    this.discoveries.noteJump();
+    this.runs.noteJump('jump');
+    this.achievements.noteRelocate();
+    const destY = getTerrainHeight(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + getRaisedSurfaceLift(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + ROAD_SURFACE_LIFT.secondary;
+    const hopDist = Math.hypot(TRAILHEAD_SPAWN.x - start.x, TRAILHEAD_SPAWN.z - start.z);
+    this.teleportAnim = {
+      mover: 'mtb',
+      t: 0,
+      duration: 1.65,
+      moved: false,
+      startCam: this.camera.position.clone(),
+      startLook: new THREE.Vector3(start.x, start.y + 1.0, start.z),
+      startX: start.x,
+      startY: start.y,
+      startZ: start.z,
+      destX: TRAILHEAD_SPAWN.x,
+      destY,
+      destZ: TRAILHEAD_SPAWN.z,
+      destHeading: TRAILHEAD_SPAWN.heading,
+      cruiseAlt: Math.max(start.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135),
     };
     this.carModel.setInteriorView(false);
     this.teleportRing.visible = false;
@@ -1083,12 +1490,20 @@ class ViceVillageGame {
       // Phase 2: Teleport car & glide across the valley
       if (!anim.moved) {
         anim.moved = true;
-        this.carPhysics.reset(anim.destX, anim.destZ, anim.destHeading);
-        this.audio.resetDriving();
-        const cs = this.carPhysics.state;
-        this.carModel.root.position.copy(cs.position);
-        this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
-        this.world.update(elapsed, this.timeOfDayHours, cs.position);
+        if (anim.mover === 'mtb') {
+          this.mtbBikePhysics.reset(anim.destX, anim.destZ, anim.destHeading);
+          const bs = this.mtbBikePhysics.state;
+          this.mtbBikeModel.root.position.copy(bs.position);
+          this.setSlopeAlignedRotation(this.mtbBikeModel.root, bs.groundNormal, bs.heading);
+          this.world.update(elapsed, this.timeOfDayHours, bs.position);
+        } else {
+          this.carPhysics.reset(anim.destX, anim.destZ, anim.destHeading);
+          this.audio.resetDriving();
+          const cs = this.carPhysics.state;
+          this.carModel.root.position.copy(cs.position);
+          this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
+          this.world.update(elapsed, this.timeOfDayHours, cs.position);
+        }
       }
       const k = smooth((anim.t - t1) / (t2 - t1));
       const arc = Math.sin(k * Math.PI) * 18;
@@ -1121,7 +1536,7 @@ class ViceVillageGame {
 
       // Gentle car drop onto its suspension + expanding arrival ring
       const drop = Math.max(0, 1 - u * 1.4);
-      this.carModel.bodyGroup.position.y = drop * drop * 0.55;
+      if (anim.mover === 'car') this.carModel.bodyGroup.position.y = drop * drop * 0.55;
       this.teleportRing.visible = true;
       this.teleportRing.position.set(anim.destX, anim.destY + 0.14, anim.destZ);
       const ringScale = 0.7 + u * 2.6;
@@ -1134,33 +1549,41 @@ class ViceVillageGame {
       this.camera.updateProjectionMatrix();
     }
 
-    if (anim.t >= t3) {
-      this.carModel.bodyGroup.position.y = 0;
+    // Control comes back once the ground around the arrival has streamed in (at most 6 s more)
+    if (anim.t >= t3 && !(this.world.isStreaming && anim.t < t3 + 6)) {
+      if (anim.mover === 'car') this.carModel.bodyGroup.position.y = 0;
       this.teleportRing.visible = false;
       this.camHeading = anim.destHeading;
       this.teleportAnim = null;
       this.camCollision.reset();
-      this.hud.showToast(`Przeskoczono: ${getLocationName(anim.destX, anim.destZ)}`, 2200);
+      this.hud.showToast(`Przeskoczono: ${this.locator.locate(anim.destX, anim.destZ).title}`, 2200);
     }
   }
 
-  /** Backspace: send whatever the player is using back home. */
+  /** Backspace: send whatever the player is using back home (on the MTB trails: back up to the trailhead). */
   private resetActive(): void {
+    if (this.activeVehicle === 'mtb') {
+      const p = this.mtbBikePhysics.state.position;
+      if (isInTrailArea(p.x, p.z)) {
+        this.startTrailheadJump();
+        return;
+      }
+    }
     this.keys.clear();
     this.mobile.reset();
     this.camCollision.reset();
+    this.discoveries.noteJump();
+    this.runs.noteJump('reset');
+    this.achievements.noteRelocate();
     const t = this.clock.elapsedTime;
     if (this.activeVehicle === 'car') {
       this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
       this.audio.resetDriving();
-      this.hud.showToast('Powrót na ul. Beskidzką');
     } else if (this.isOnBike()) {
       const slot = this.bikeSlots[this.activeVehicle === 'roadbike' ? 0 : 1];
       if (slot) this.bikePhysics.reset(slot.x, slot.z, slot.heading);
-      this.hud.showToast('Powrót pod remizę OSP');
     } else if (this.activeVehicle === 'boat') {
       this.boatPhysics.reset(this.boatMooring.x, this.boatMooring.z, this.boatMooring.heading, t);
-      this.hud.showToast('Powrót do przystani „Halny”');
     } else {
       const cs = this.carPhysics.state;
       const [x, z] = this.findStepOutSpot(cs.position.x, cs.position.z, cs.heading, [
@@ -1169,7 +1592,6 @@ class ViceVillageGame {
         [0, 3.3],
       ]);
       this.walker.reset(x, z, cs.heading, t);
-      this.hud.showToast('Powrót do auta');
     }
   }
 
@@ -1192,6 +1614,9 @@ class ViceVillageGame {
     if (blocked) {
       return { throttle: 0, brake: 0, steer: 0, handbrake: false, sprint: false };
     }
+    // The debug autopilot (DebugApi.autopilot) drives with the same controls
+    const pilot = this.debug?.input?.(dt);
+    if (pilot) return pilot;
 
     // WSAD drives everything. The arrows double as driving keys except on a bike, where
     // up / down shift the rider's weight instead: down leans back (wheelie), up leans
@@ -1279,6 +1704,45 @@ class ViceVillageGame {
         dt
       );
     }
+  }
+
+  /**
+   * A bike on the MTB trails' dirt: pale grit and dust off the rear wheel in the dry (more when
+   * braking or sliding), mud flung off both wheels when the dirt is wet, nothing on a timber
+   * bridge, in water or anywhere else; the tyres' roll heard on dirt and on timber. Every
+   * effect ends with the condition (off the dirt, off the bike, stopped).
+   */
+  private updateBikeTrailFx(dt: number): void {
+    const onBike = this.isOnBike();
+    const physics = this.bikePhysics;
+    const bs = physics.state;
+    const surface = onBike && !bs.inWater ? physics.trailSurface : null;
+    const speed = Math.hypot(bs.vx, bs.vz);
+    const wet = this.weather.wetness;
+    let dust = 0;
+    let mud = 0;
+    let grit = 0;
+    if (surface === 'dirt' && speed > 2.2) {
+      const hard = bs.isBraking || bs.isDrifting || Math.abs(bs.lateralSpeed) > 1.2 ? 1 : 0;
+      const base = Math.min(1, (speed - 2.2) / 9);
+      if (wet > 0.35) mud = Math.min(1, base * 0.35 + hard * 0.55);
+      else {
+        dust = Math.min(1, base * 0.4 + hard * 0.5) * (1 - wet * 2);
+        grit = hard * base;
+      }
+    }
+    const fwdX = -Math.sin(bs.heading);
+    const fwdZ = -Math.cos(bs.heading);
+    const rx = bs.position.x - fwdX * 0.55;
+    const rz = bs.position.z - fwdZ * 0.55;
+    this.tireSmoke.emitFromTire('bike-rear', rx, bs.position.y, rz, bs.vx * 0.3, bs.vz * 0.3, dust * 0.55, true, dt);
+    if (mud > 0) {
+      this.mudSpray.emit(rx, bs.position.y, rz, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.45, dt);
+      this.mudSpray.emit(bs.position.x + fwdX * 0.55, bs.position.y, bs.position.z + fwdZ * 0.55, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.2, dt);
+    } else if (grit > 0.1) {
+      this.mudSpray.emit(rx, bs.position.y, rz, -fwdX, -fwdZ, bs.vx, bs.vz, grit * 0.35, dt, true);
+    }
+    this.audio.setTrailRoll(surface && speed > 0.8 ? Math.min(1, speed / 12) : 0, surface === 'wood', wet);
   }
 
   private placeDriftSkidMarks(pos: THREE.Vector3, heading: number): void {
@@ -1650,7 +2114,7 @@ class ViceVillageGame {
         const hours = Math.floor(this.timeOfDayHours);
         const mins = Math.floor((this.timeOfDayHours - hours) * 60);
         return [
-          `${this.activeVehicle} • ${getLocationName(s.position.x, s.position.z)} • ${Math.round(s.speedKmh)} km/h`,
+          `${this.activeVehicle} • ${this.locator.current.title} • ${Math.round(s.speedKmh)} km/h`,
           `x ${s.position.x.toFixed(1)}  y ${s.position.y.toFixed(1)}  z ${s.position.z.toFixed(1)} • ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} • ${this.weather.state}`,
           `${QUALITY.name} @${this.renderer.getPixelRatio()}x • ${window.innerWidth}×${window.innerHeight}`,
         ];
@@ -1690,6 +2154,8 @@ class ViceVillageGame {
     // in daylight. Rain, storms and thick fog count as dark too. L still overrides by hand
     // until the next change between dark and light.
     const isNight = this.isDark();
+    // Street plates are retroreflective: readable in headlights at night and in thick weather
+    setStreetSignGlow(isNight ? 0.42 : 0);
     if (isNight !== this.autoLightsDark) {
       this.autoLightsDark = isNight;
       this.carModel.setHeadlights(isNight);
@@ -1851,6 +2317,12 @@ class ViceVillageGame {
 
     const s = this.getActiveState();
 
+    // Odkrycia: wherever the player is, in whatever they move (not during the opening or a map jump)
+    const live = this.started && !this.introCinema && this.teleportAnim === null;
+    this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
+    this.updateRuns(dt, elapsed, s, live);
+    this.updateAchievements(dt, s, live);
+
     // Splash when a car or bike plunges into the lake
     if ((this.activeVehicle === 'car' || this.isOnBike()) && s.inWater && !this.wasInWater) {
       this.waterFx.splash(s.position.x, s.position.z, elapsed, 1.6);
@@ -1888,6 +2360,8 @@ class ViceVillageGame {
     this.waterFx.update(dt, elapsed);
 
     if (this.activeVehicle !== 'car') this.updateTireSmoke(dt, this.carPhysics.state, false);
+    this.updateBikeTrailFx(dt);
+    this.world.trails.setWetness(this.weather.wetness);
     const sunY = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2);
     this.mudSpray.update(dt);
     this.tireSmoke.update(
@@ -1952,11 +2426,28 @@ class ViceVillageGame {
             : this.isOnBike()
               ? this.getActiveBikeModel().areHeadlightsOn()
               : false;
+      this.hud.setLocation(this.locator.update(s.position.x, s.position.z, s.heading, this.activeVehicle));
       this.hud.update(
         s,
         this.timeOfDayHours,
         activeLightsOn
       );
+      // Arrow to the nearest place still to find, relative to where the camera looks
+      const target = this.discoveries.nearest(
+        s.position.x,
+        s.position.z,
+        this.activeVehicle,
+        this.activeVehicle === 'foot' && this.walker.pose === 'swim'
+      );
+      let hudTarget: HudDiscoveryTarget | null = null;
+      if (target && this.runs.currentPhase !== 'running') {
+        hudTarget = this.discoveryTarget;
+        hudTarget.id = target.place.id;
+        hudTarget.name = target.place.name;
+        hudTarget.distance = target.distance;
+        hudTarget.relAngle = target.bearing - this.camHeading;
+      }
+      this.hud.setDiscoveryTarget(hudTarget);
     }
 
     if (this.teleportAnim) {

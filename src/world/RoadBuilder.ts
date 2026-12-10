@@ -6,6 +6,8 @@ import {
   OsmRoadPolyline,
   ROAD_SURFACE_LIFT,
   ROADS,
+  getBridgeDeckHeight,
+  getRoadSurfaceHeight,
   getTerrainHeight,
   getTerrainNormal,
   isPointInPlaza,
@@ -632,8 +634,9 @@ function smoothRoadPiece(
  * No two asphalt triangles overlap in plan view (except roads crossing without a node).
  */
 function buildRoadSurface(polylines: OsmRoadPolyline[]): RoadSurface {
-  const lift = ROAD_SURFACE_LIFT.secondary;
-  const ground = (x: number, z: number) => getTerrainHeight(x, z) + lift;
+  // The surface the movers drive on: terrain + lift, or the deck on a bridge (so the ribbon of a
+  // bridge way lies on its deck instead of dipping into the river channel under it)
+  const ground = getRoadSurfaceHeight;
 
   // Render copy of the centrelines
   let pts = polylines.map((p) => p.points.map(([x, z]) => [x, z] as [number, number]));
@@ -1098,6 +1101,8 @@ function buildCurbsAndSidewalks(
       ];
       const free = (st: Station): boolean => {
         if (blocked.some(([a, b]) => st.s >= a && st.s <= b)) return false;
+        // The pavement stops at a bridge: its deck has kerbs and railings of its own
+        if (getBridgeDeckHeight(st.cx, st.cz) !== null) return false;
         const skip = st.s < endZone ? contStart : st.s > cum[last] - endZone ? contEnd : null;
         for (const off of [offCurbIn, offWalkOut]) {
           const [px, pz] = at(st, off);
@@ -1720,6 +1725,8 @@ function buildDelineatorPosts(group: THREE.Group, polylines: OsmRoadPolyline[]):
 
         // Place mainly on outer stretches away from the village core
         if (Math.hypot(px, pz) < 120) continue;
+        // Not on a bridge: its railing guides the way there
+        if (getBridgeDeckHeight(px, pz) !== null) continue;
 
         const rx = px + nx * off;
         const rz = pz + nz * off;

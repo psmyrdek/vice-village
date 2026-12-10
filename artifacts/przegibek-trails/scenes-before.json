@@ -1,0 +1,6 @@
+[
+  { "name": "summit-day", "pos": [-3280, -8232, 270], "vehicle": "mtb", "time": 11, "weather": "clear", "ui": true },
+  { "name": "summit-aerial", "pos": [-3280, -8232, 270], "cam": [-3560, 520, -8520], "look": [-2600, 180, -8200], "fov": 55, "time": 11, "weather": "clear", "ui": false },
+  { "name": "summit-night", "pos": [-3280, -8232, 270], "time": 22, "weather": "clear", "ui": true },
+  { "name": "map-open", "eval": "(async () => { __vv.map(true); await __vv.frames(10); return 1; })()" }
+]

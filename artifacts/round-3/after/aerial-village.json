@@ -1,0 +1,118 @@
+{
+  "scene": {
+    "pos": [
+      -100,
+      300
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 15.3,
+    "weather": "clear",
+    "cam": [
+      -500,
+      120,
+      600
+    ],
+    "look": [
+      100,
+      0,
+      -50
+    ]
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -74.83,
+      11.8,
+      317.21
+    ],
+    "headingDeg": 325.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 11.7,
+    "location": "ul. Boczna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Boczna",
+      "detail": "Zarzecze"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -500,
+        120,
+        600
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "best": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przystanek": null,
+        "boisko": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.6,
+      "jsMsMax": 15,
+      "frame": 101,
+      "calls": 986,
+      "triangles": 3101657,
+      "geometries": 984,
+      "textures": 74
+    }
+  },
+  "eval": "[]"
+}

@@ -1,0 +1,118 @@
+{
+  "scene": {
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -118.86,
+      22.85,
+      28.97
+    ],
+    "headingDeg": 275.8,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 22.85,
+    "location": "Zarzecze",
+    "place": {
+      "kind": "offroad",
+      "title": "Zarzecze",
+      "detail": "ul. Jana Pawła II • 60 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -118.86,
+        25.85,
+        28.97
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 62.6,
+      "jsMs": 3.3,
+      "jsMsMax": 4.4,
+      "frame": 280,
+      "calls": 810,
+      "triangles": 2863220,
+      "geometries": 1149,
+      "textures": 74
+    }
+  },
+  "eval": {
+    "id": "pomost",
+    "gate": [
+      80.1,
+      8.6
+    ],
+    "from": [
+      -119,
+      29
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "scene": {
+    "pos": [
+      -250,
+      200,
+      45
+    ],
+    "vehicle": "foot",
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -250,
+      14.24,
+      200
+    ],
+    "headingDeg": 45,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.14,
+    "location": "T-REX • ul. Beskidzka",
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -246.4,
+        16.75,
+        203.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "osp"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 56.7,
+      "jsMs": 6.2,
+      "jsMsMax": 35.3,
+      "frame": 49,
+      "calls": 784,
+      "triangles": 2884365,
+      "geometries": 935,
+      "textures": 67
+    }
+  }
+}

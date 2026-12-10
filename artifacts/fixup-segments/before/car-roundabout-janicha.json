@@ -1,0 +1,114 @@
+{
+  "scene": {
+    "ui": true,
+    "cam": null,
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      474.53,
+      17.51,
+      3088.1
+    ],
+    "headingDeg": 198.5,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 17.41,
+    "location": "ul. Wesoła",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wesoła",
+      "detail": "Żywiec"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        471.93,
+        21.01,
+        3080.32
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja"
+      ]
+    },
+    "runs": {
+      "phase": "running",
+      "id": "zywiec",
+      "time": 17.2,
+      "hold": 0,
+      "progress": 3764,
+      "nextCp": 15,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "running",
+      "finishShown": true,
+      "guideShown": true,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 2.1,
+      "jsMsMax": 2.3,
+      "frame": 2090,
+      "calls": 233,
+      "triangles": 1917398,
+      "geometries": 2488,
+      "textures": 89
+    }
+  },
+  "eval": 4188
+}

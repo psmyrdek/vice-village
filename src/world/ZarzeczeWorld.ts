@@ -15,14 +15,18 @@ import {
   damLineZ,
   getPierDeckHeight,
   getShoreXAtZ,
+  getBridgeDeckHeight,
   getTerrainHeight,
   isPointInFootballPitch,
+  isPointInLake,
   pointToSegmentDistance,
   signedLakeDistance,
 } from './mapData';
 import { SpeedBump, buildRoadNetwork, findBeskidzkaThroughCentre } from './RoadBuilder';
 import { buildRailroadNetwork } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
+import { MtbTrailsScenery } from './MtbTrailsBuilder';
+import { TRAIL_LIPS } from './mtbTrails';
 import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
 import { isNearEmbankment } from './zarzeczeEmbankment';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
@@ -36,6 +40,7 @@ import realTrees from './zarzeczeTrees.json';
 /** [x, z, conifer (1) or deciduous (0)] */
 const REAL_TREES = realTrees as Array<[number, number, number]>;
 import { buildZarzeczeBuildings } from './BuildingBuilder';
+import { StreetSignInfo, buildStreetSigns, findJunctionSigns } from './StreetSigns';
 import { buildFootballPitch } from './FootballPitchBuilder';
 import { BeskidySkylineResult, buildBeskidySkyline } from './BeskidySkyline';
 
@@ -59,6 +64,8 @@ export class ZarzeczeWorld {
   public readonly group = new THREE.Group();
   public readonly colliders: ColliderBox[] = [];
   public readonly speedBumps: SpeedBump[] = [];
+  /** Street name posts of the Zarzecze core (debug read-out). */
+  public streetSigns: StreetSignInfo[] = [];
 
   private waterMesh!: THREE.Mesh;
   private lakeWaveUniform: { value: number } | null = null;
@@ -85,6 +92,8 @@ export class ZarzeczeWorld {
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: BeskidySkylineResult;
   private streamer!: WorldStreamer;
+  /** MTB trails from Przełęcz Przegibek: ribbons, forest, trailhead (MtbTrailsBuilder.ts). */
+  public trails!: MtbTrailsScenery;
   private riversAndBridges!: RiverBridgeResult;
   private scene: THREE.Scene;
 
@@ -101,6 +110,13 @@ export class ZarzeczeWorld {
     const przegibek = buildPrzegibekScenery();
     this.group.add(przegibek.group);
     this.colliders.push(...przegibek.colliders);
+    // The MTB trails down from the pass: their ribbons follow the terrain tiles' detail, their
+    // trees and posts are solid (getActiveColliders), their jump lips hop like speed bumps
+    this.trails = new MtbTrailsScenery();
+    this.group.add(this.trails.group);
+    this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
+    this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));
+    for (const lip of TRAIL_LIPS) this.speedBumps.push({ x: lip.x, z: lip.z, radius: lip.radius });
     // The wał between Zarzecze and the lake
     this.group.add(buildZarzeczeEmbankment());
     this.buildRoads();
@@ -113,6 +129,7 @@ export class ZarzeczeWorld {
     this.windowMaterials.push(...pitch.lightMaterials);
     this.buildStreetLamps();
     this.buildTrees();
+    this.buildStreetNameSigns();
     this.buildTownSigns();
     this.freezeStaticScenery();
   }
@@ -147,6 +164,7 @@ export class ZarzeczeWorld {
         out.push(c);
       }
     }
+    this.trails.collect(x, z, pad, out);
     const streamed = this.streamer.getStreamedColliders(x, z);
     for (const c of streamed) {
       if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
@@ -465,7 +483,7 @@ export class ZarzeczeWorld {
       roughness: 0.4,
     });
 
-    const lampCoords: Array<{ x: number; z: number; nx: number; nz: number; light: boolean }> = [];
+    const lampCoords: Array<{ x: number; z: number; nx: number; nz: number; light: boolean; base: number | null }> = [];
     const targetPolys = OSM_POLYLINES.filter(
       (p) => p.name.includes('Beskidzka') || p.name.includes('Wyszyńskiego')
     );
@@ -487,8 +505,11 @@ export class ZarzeczeWorld {
         const nz = -ux;
 
         for (let d = 18; d <= len - 18; d += 52) {
-          const px = x1 + ux * d + nx * off;
-          const pz = z1 + uz * d + nz * off;
+          // On a bridge the lamp stands on the deck's edge behind the railing, not in the river below
+          const deck = getBridgeDeckHeight(x1 + ux * d, z1 + uz * d);
+          const o = deck !== null ? poly.width / 2 + 0.6 : off;
+          const px = x1 + ux * d + nx * o;
+          const pz = z1 + uz * d + nz * o;
 
           // Never place inside another road segment
           if (this.isNearOtherRoad(px, pz, poly.id, 1.2)) continue;
@@ -499,6 +520,7 @@ export class ZarzeczeWorld {
             nx,
             nz,
             light: lampCounter % 3 === 0,
+            base: deck,
           });
           lampCounter++;
         }
@@ -523,7 +545,7 @@ export class ZarzeczeWorld {
 
     for (let li = 0; li < lampCoords.length; li++) {
       const lc = lampCoords[li];
-      const baseY = getTerrainHeight(lc.x, lc.z);
+      const baseY = lc.base ?? getTerrainHeight(lc.x, lc.z);
       lampM.makeTranslation(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
       poleMesh.setMatrixAt(li, lampM);
       lampM.makeTranslation(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
@@ -619,6 +641,27 @@ export class ZarzeczeWorld {
    * Classic Polish "ZARZECZE" entry (E-17a) and crossed-out exit (E-18a) signs positioned
    * dynamically on the north-east and south-west boundaries of real ul. Beskidzka.
    */
+  /**
+   * Street name plates at the junctions of the core. Built after the buildings and trees,
+   * whose colliders a post must not stand in; the posts are solid themselves.
+   */
+  private buildStreetNameSigns(): void {
+    // Carriageways, tracks, rivers and pavements are checked inside (roadClearance.ts)
+    const solids = this.colliders.slice();
+    const spots = findJunctionSigns(OSM_POLYLINES, (x, z) =>
+      isPointInLake(x, z) ||
+      signedLakeDistance(x, z) > -3 ||
+      getBridgeDeckHeight(x, z) !== null ||
+      isPointInFootballPitch(x, z, 2) ||
+      solids.some((c) => x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6)
+    );
+    const built = buildStreetSigns(spots);
+    if (!built) return;
+    this.group.add(built.mesh);
+    this.colliders.push(...built.colliders);
+    this.streetSigns = built.info;
+  }
+
   private buildTownSigns(): void {
     // ul. Beskidzka is several OSM ways: the north-east boundary is the start of the way through
     // the centre, the south-west boundary is the end of whichever way reaches furthest out.
@@ -807,6 +850,16 @@ export class ZarzeczeWorld {
   }
 
   /** True while the streamed world around the player is still loading. */
+  /** Every street name post that exists right now: the core's and the loaded chunks'. */
+  public getStreetSigns(): StreetSignInfo[] {
+    return [...this.streetSigns, ...this.streamer.getStreamedSigns()];
+  }
+
+  /** Debug audit: the core's posts and every chunk's, loaded or not (`chunk` = 'core' or its key). */
+  public async auditStreetSigns(): Promise<Array<StreetSignInfo & { chunk: string }>> {
+    return [...this.streetSigns.map((s) => ({ ...s, chunk: 'core' })), ...(await this.streamer.allChunkSigns())];
+  }
+
   public get isStreaming(): boolean {
     return this.streamer.busy;
   }

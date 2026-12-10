@@ -14,7 +14,9 @@ import {
   getStreamedRoadsRevision,
   getTerrainHeight,
   getTerrainNormal,
+  getTrailNormal,
   getWaterFloorY,
+  isOnPavement,
   isPointInLake,
   isPointInPlaza,
   pointToSegmentDistance,
@@ -137,6 +139,9 @@ export class CarPhysics {
   private bounceOffset = 0;
   private bounceVelocity = 0;
   private bumpCooldown = 0;
+  /** Speed-bump hops so far, and the speed (km/h) of the last one (read by the achievements). */
+  public bumpHops = 0;
+  public bumpHopKmh = 0;
   private rumblePhase = 0;
 
   /** Weather grip multiplier on lateral grip (1 dry, ~0.75 soaked). */
@@ -182,8 +187,9 @@ export class CarPhysics {
   }
 
   private computeOnRoad(x: number, z: number): boolean {
-    // Kostka pavements are a hard paved surface too (grip, tyre smoke rather than mud)
-    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || getRaisedSurfaceLift(x, z) > 0) {
+    // Kostka pavements are a hard paved surface too (grip, tyre smoke rather than mud); the MTB
+    // trails' raised dirt is not (soft ground: mud, no smoke)
+    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || isOnPavement(x, z)) {
       return true;
     }
     for (const r of ROADS) {
@@ -263,7 +269,8 @@ export class CarPhysics {
       if (bn !== null) {
         out.set(bn.nx, bn.ny, bn.nz);
       } else {
-        const n = getTerrainNormal(x, z);
+        // On an MTB trail: the bench's own surface, not the hillside under it
+        const n = getTrailNormal(x, z) ?? getTerrainNormal(x, z);
         out.set(n.nx, n.ny, n.nz);
       }
     }
@@ -617,6 +624,8 @@ export class CarPhysics {
           const hopVelocity = Math.min(4.6, 0.9 + (totalSpeed - 3.5) * 0.14);
           this.bounceVelocity += hopVelocity;
           this.bumpCooldown = 0.42;
+          this.bumpHops++;
+          this.bumpHopKmh = totalSpeed * 3.6;
           break;
         }
       }

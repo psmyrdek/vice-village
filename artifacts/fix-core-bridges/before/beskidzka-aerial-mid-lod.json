@@ -1,0 +1,84 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "foot",
+    "pos": [
+      700,
+      650,
+      90
+    ],
+    "cam": [
+      -690,
+      45,
+      640
+    ],
+    "look": [
+      -722.8,
+      10.6,
+      591.9
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "swim",
+    "pos": [
+      700,
+      -1.72,
+      650
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": true,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -2.48,
+    "location": "Jezioro Żywieckie",
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -690,
+        45,
+        640
+      ],
+      "fov": 55
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 3.2,
+      "jsMsMax": 3.8,
+      "frame": 411,
+      "calls": 509,
+      "triangles": 2391665,
+      "geometries": 1070,
+      "textures": 65
+    }
+  }
+}

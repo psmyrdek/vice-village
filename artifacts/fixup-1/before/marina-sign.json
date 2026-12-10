@@ -1,0 +1,96 @@
+{
+  "scene": {
+    "pos": [
+      440,
+      -110,
+      90
+    ],
+    "vehicle": "foot",
+    "time": 15.3,
+    "weather": "clear",
+    "cam": [
+      462,
+      9,
+      -100
+    ],
+    "look": [
+      426,
+      5,
+      -124
+    ],
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      440,
+      0.06,
+      -110
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0.06,
+    "location": "Klub Żeglarski Halny",
+    "place": {
+      "kind": "offroad",
+      "title": "Klub Żeglarski Halny",
+      "detail": "ul. Plażowa • 30 m"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        462,
+        9,
+        -100
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "halny"
+      ]
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 12,
+      "jsMs": 64.4,
+      "jsMsMax": 551.4,
+      "frame": 29,
+      "calls": 938,
+      "triangles": 3348938,
+      "geometries": 884,
+      "textures": 69
+    }
+  }
+}

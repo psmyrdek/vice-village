@@ -137,6 +137,8 @@ export class SkyTrafficSystem {
 
   private readonly airliners: AirlinerInstance[] = [];
   private readonly helicopter: HelicopterInstance;
+  /** Whether the helicopter's body is shown (its searchlight stays in the scene either way). */
+  private helicopterShown: boolean | null = null;
   private readonly glider: GliderInstance;
   private readonly propPlane: PropPlaneInstance;
   private readonly gullFlock: GullFlockInstance;
@@ -1296,7 +1298,17 @@ export class SkyTrafficSystem {
     this.updateFlightSchedule(safeDt, isNight);
     this.updateAirliners(safeDt, elapsed, isNight);
     const flight = this.activeFlight;
-    this.helicopter.root.visible = flight?.kind === 'helicopter';
+    // The helicopter is hidden part by part, never at its root: the searchlight SpotLight must
+    // stay in the scene (at intensity 0) between flights. A light that drops out changes the
+    // scene's light count and every lit shader is rebuilt, a multi-second freeze on each
+    // arrival and departure.
+    const helicopterShown = flight?.kind === 'helicopter';
+    if (helicopterShown !== this.helicopterShown) {
+      this.helicopterShown = helicopterShown;
+      for (const part of this.helicopter.root.children) {
+        if (part !== this.helicopter.searchlight) part.visible = helicopterShown;
+      }
+    }
     this.glider.root.visible = flight?.kind === 'glider';
     this.propPlane.root.visible = flight?.kind === 'prop';
     if (flight?.kind === 'helicopter') this.updateHelicopter(safeDt, flight.age, isNight);

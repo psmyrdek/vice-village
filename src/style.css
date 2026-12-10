@@ -318,38 +318,93 @@ kbd {
   transform: translateY(0);
 }
 
-/* Street name & clock: one line sitting on top of the minimap (210 px + 2 x 3 px border) */
+/* Where am I: a street plate like the real ones (blue, white frame, small "ul.") on top of
+   the minimap, with the locality / nearest street and the clock under it */
 .hud-top-left {
   position: absolute;
-  bottom: 246px;
+  bottom: 274px;
   left: 20px;
-  width: 216px;
+  width: 246px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.street-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 13px 6px 8px;
+  border-radius: 5px;
+  background: #1f4f9e;
+  box-shadow: inset 0 0 0 2px #1f4f9e, inset 0 0 0 4px #ffffff, 0 3px 12px rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.sp-prefix {
+  flex: none;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  font-stretch: condensed;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.05;
+  /* Room inside the clip for the dot of Ż, the accents of Ś / Ń and the ogonek of Ą / Ę.
+     The top margin gives back only part of it: the accents must stay below the white frame
+     (white on white, they would vanish on the plate's frame line) */
+  padding: 0.3em 0 0.14em;
+  margin: -0.1em 0 -0.14em;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Road numbers as on Polish route signs (voivodeship roads: black on yellow) */
+.street-plate[data-kind='route'] { background: #f6c400; box-shadow: inset 0 0 0 2px #f6c400, inset 0 0 0 4px #111827, 0 3px 12px rgba(0, 0, 0, 0.45); color: #111827; }
+.street-plate[data-kind='lake'], .street-plate[data-kind='pier'] { background: #0b6e8f; box-shadow: inset 0 0 0 2px #0b6e8f, inset 0 0 0 4px #e0f7ff, 0 3px 12px rgba(0, 0, 0, 0.45); }
+/* Off the named roads: the name shown is a place or the nearest street, not the ground underfoot */
+.street-plate[data-kind='offroad'], .street-plate[data-kind='unnamed'], .street-plate[data-kind='rail'],
+.street-plate[data-kind='pitch'], .street-plate[data-kind='summit'] { background: rgba(15, 23, 42, 0.82); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 3px 12px rgba(0, 0, 0, 0.35); }
+.street-plate[data-kind='offroad'] .sp-name, .street-plate[data-kind='unnamed'] .sp-name, .street-plate[data-kind='rail'] .sp-name,
+.street-plate[data-kind='pitch'] .sp-name, .street-plate[data-kind='summit'] .sp-name, .street-plate[data-kind='lake'] .sp-name,
+.street-plate[data-kind='pier'] .sp-name { text-transform: none; font-size: 18px; letter-spacing: 0; }
+
+.street-plate.sp-changed { animation: sp-flash 0.7s ease-out; }
+@keyframes sp-flash {
+  0% { transform: scale(1.08); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: none; }
+}
+
+.sp-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  width: 100%;
   padding: 0 4px;
 }
 
-.location-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.sp-detail {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.88);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
-}
-
-.loc-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #22d3ee;
-  box-shadow: 0 0 8px #22d3ee;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
 }
 
 .sub-info {
@@ -678,6 +733,140 @@ kbd {
   box-shadow: 0 0 18px rgba(249, 115, 22, 0.55);
 }
 
+/* Odkrycia: counter + arrow to the nearest place still to find (top left) */
+.discovery-chip {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(360px, calc(50% - 230px));
+  padding: 6px 12px 6px 10px;
+  border-radius: 10px;
+  background: rgba(10, 18, 28, 0.72);
+  border: 1px solid rgba(245, 183, 0, 0.45);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dc-count {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-star {
+  color: #f5b700;
+  text-shadow: 0 0 8px rgba(245, 183, 0, 0.6);
+}
+
+.dc-of {
+  color: rgba(226, 232, 240, 0.6);
+  font-weight: 600;
+}
+
+.dc-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dc-target.hidden {
+  display: none;
+}
+
+.dc-arrow {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: #f5b700;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+  transition: transform 0.12s linear;
+}
+
+.dc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(248, 250, 252, 0.92);
+}
+
+.dc-dist {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: #fcd34d;
+}
+
+.discovery-chip.complete {
+  border-color: #f5b700;
+  box-shadow: 0 0 14px rgba(245, 183, 0, 0.35);
+}
+
+/* Card for a newly found place: drops in under the head unit, then fades */
+.discovery-card {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 260px;
+  max-width: min(440px, 90vw);
+  padding: 12px 26px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(36, 26, 4, 0.92), rgba(10, 18, 28, 0.92));
+  border: 1px solid rgba(245, 183, 0, 0.8);
+  box-shadow: 0 0 28px rgba(245, 183, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  color: #f8fafc;
+  animation: dcard-life 4.2s ease both;
+}
+
+.discovery-card.complete {
+  animation-duration: 6.5s;
+}
+
+.discovery-card.hidden {
+  display: none;
+}
+
+.dcard-kicker {
+  font-size: 16px;
+  line-height: 1;
+  color: #f5b700;
+  text-shadow: 0 0 8px rgba(245, 183, 0, 0.6);
+}
+
+.dcard-name {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.dcard-progress {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fcd34d;
+}
+
+@keyframes dcard-life {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.94); }
+  8% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  13% { transform: translate(-50%, 0) scale(1); }
+  86% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px) scale(1); }
+}
+
 /* Keyboard shortcuts button + modal */
 .help-btn {
   pointer-events: auto;
@@ -749,8 +938,8 @@ kbd {
   position: absolute;
   bottom: 20px;
   left: 20px;
-  width: 210px;
-  height: 210px;
+  width: 240px;
+  height: 240px;
   border-radius: 18px;
   overflow: hidden;
   border: 3px solid #ffffff;
@@ -762,28 +951,6 @@ kbd {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* Compass button: the needle turns so its red half points at true north */
-.radar-compass {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.radar-needle {
-  width: 8px;
-  height: 18px;
-  background: linear-gradient(to bottom, #ea4335 50%, #c4c7c5 50%);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
 /* The minimap is a button: click it for the full-size map */
@@ -972,6 +1139,26 @@ kbd {
   transform: scale(0.96);
 }
 
+/* Odkrycia progress line on the full map, above the scale bar and the jump hint */
+.map-discoveries {
+  position: absolute;
+  left: 12px;
+  bottom: 54px;
+  max-width: calc(100% - 90px);
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 1px solid #f5b70088;
+  color: #5c4500;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 .map-scale {
   position: absolute;
   left: 14px;
@@ -990,26 +1177,6 @@ kbd {
   height: 6px;
   border: 2px solid #3c4043;
   border-top: 0;
-}
-
-.map-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #3c4043;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.map-hint.hidden {
-  display: none;
 }
 
 .map-teleport-confirm {
@@ -1414,4 +1581,200 @@ kbd {
   font-size: 13px;
   font-weight: 700;
   color: #f8fafc;
+}
+
+/* Odcinki: the run near the player, its clock, its result (under the Odkrycia chip) */
+.run-panel {
+  --mover: #3b82f6;
+  position: absolute;
+  top: 60px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(380px, calc(50% - 230px));
+  padding: 7px 12px 7px 9px;
+  border-radius: 10px;
+  background: rgba(10, 18, 28, 0.74);
+  border: 1px solid color-mix(in srgb, var(--mover) 70%, transparent);
+  border-left: 4px solid var(--mover);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.run-panel.hidden { display: none; }
+.rp-icon { flex: none; width: 30px; height: 30px; color: var(--mover); }
+.rp-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rp-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Running: the next bend (glyph and distance) takes the mover icon's place */
+.rp-turn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 52px; padding: 3px 4px 2px; border-radius: 8px; background: var(--mover); color: #ffffff; }
+.rp-turn[hidden] { display: none; }
+.rp-glyph { display: block; width: 40px; height: 40px; }
+.rp-glyph svg { width: 100%; height: 100%; overflow: visible; }
+.rp-glyph .tg-line { fill: none; stroke: #ffffff; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
+.rp-glyph .tg-head { fill: #ffffff; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: round; }
+.rp-glyph .tg-ring { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 2.4; }
+.rp-glyph .tg-flag { fill: #ffffff; }
+.rp-glyph .tg-chk { fill: #0b1220; }
+.rp-tdist { font-size: 13px; font-weight: 900; font-style: italic; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.run-panel[data-state='running'] .rp-icon { display: none; }
+.run-panel.soon .rp-turn { animation: rp-soon 0.5s ease-in-out infinite alternate; }
+.run-panel.off .rp-turn { background: #dc2626; }
+.run-panel.off { border-color: #dc2626; }
+@keyframes rp-soon { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 3px #ffffff; } }
+.rp-dest { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: rgba(248, 250, 252, 0.92); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; line-height: 1.15; }
+.rp-dist { flex: none; color: color-mix(in srgb, var(--mover) 55%, white); font-variant-numeric: tabular-nums; }
+.rp-body { display: flex; align-items: baseline; gap: 10px; }
+.rp-time { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; min-width: 4.2ch; }
+.rp-tag { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rp-tag:empty { display: none; }
+.rp-ladder { display: inline-flex; gap: 8px; font-size: 11px; font-weight: 700; color: rgba(226, 232, 240, 0.7); font-variant-numeric: tabular-nums; }
+.rp-medal { display: inline-flex; align-items: center; gap: 3px; transition: opacity 0.3s ease; }
+.rp-medal i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; }
+.rp-medal[data-medal='gold'] i { color: #f5b700; }
+.rp-medal[data-medal='silver'] i { color: #cbd5e1; }
+.rp-medal[data-medal='bronze'] i { color: #c8793a; }
+.rp-medal.earned i { background: currentColor; }
+.rp-medal.gone { opacity: 0.28; }
+.run-panel[data-state='armed'] { box-shadow: 0 0 16px color-mix(in srgb, var(--mover) 70%, transparent); animation: rp-armed 0.9s ease-in-out infinite alternate; }
+.run-panel[data-state='running'] .rp-ladder .rp-medal:not(.gone) ~ .rp-medal:not(.gone) { display: none; }
+.run-panel[data-state='running'] .rp-time { color: #ffffff; }
+.run-panel[data-state='aborted'] { opacity: 0.75; animation: rp-out 1.8s ease forwards; }
+.run-panel[data-state='aborted'] .rp-time { text-decoration: line-through; color: #f87171; }
+.run-panel.record { border-color: #f5b700; box-shadow: 0 0 22px rgba(245, 183, 0, 0.45); }
+.run-panel.flash { animation: rp-flash 0.7s ease; }
+@keyframes rp-armed { from { box-shadow: 0 0 6px color-mix(in srgb, var(--mover) 50%, transparent); } to { box-shadow: 0 0 20px var(--mover); } }
+@keyframes rp-out { 0%, 60% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes rp-flash { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* Car paints on the full map: medal points, then the swatches (a locked one shows the points it needs) */
+.map-paints {
+  position: absolute;
+  left: 12px;
+  bottom: 92px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 90px);
+  padding: 5px 8px 5px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3);
+  color: #3c4043;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.mp-points { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; }
+.mp-points i { width: 10px; height: 10px; border-radius: 50%; background: #f5b700; box-shadow: inset 0 0 0 1.5px #b07f00; }
+.mp-points span { color: #80868b; font-weight: 700; }
+.mp-swatch {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--paint);
+  box-shadow: 0 0 0 1px rgba(60, 64, 67, 0.35);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  padding: 0;
+}
+.mp-swatch.current { box-shadow: 0 0 0 2.5px #1a73e8; }
+.mp-swatch.locked { cursor: default; background: #e8eaed; color: #80868b; box-shadow: 0 0 0 1px rgba(60, 64, 67, 0.2); }
+.rp-paint { display: inline-block; width: 14px; height: 14px; margin-left: 6px; border-radius: 50%; border: 2px solid #ffffff; vertical-align: -2px; animation: rp-paint-in 0.6s ease 0.3s both; }
+@keyframes rp-paint-in { from { transform: scale(0); } 60% { transform: scale(1.4); } to { transform: scale(1); } }
+/* Start countdown: a ring round the icon fills while the mover stands still in the gate */
+.rp-icon { position: relative; }
+.run-panel[data-state='armed'] .rp-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--mover) var(--hold, 0deg), rgba(255, 255, 255, 0.14) 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
+.run-panel[data-state='armed'] .rp-time { font-size: 24px; color: var(--mover); }
+.run-panel.holding .rp-time { color: #ffffff; }
+
+/* Osiągnięcia: the card (the discovery card's look) and the list on the full map */
+.ach-icon, .ach-card-icon { position: relative; display: inline-grid; place-items: center; flex: none; }
+.ach-card-icon { width: 40px; height: 40px; margin: 0 auto; }
+.ach-mover { display: block; width: 100%; height: 100%; }
+.ach-mover svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ach-emoji { font-size: 24px; line-height: 1; color: #f5b700; }
+.ach-card-icon .ach-emoji { font-size: 30px; text-shadow: 0 0 10px rgba(245, 183, 0, 0.6); }
+.ach-badge { position: absolute; right: -7px; bottom: -5px; font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.ach-card .dcard-progress { display: flex; align-items: center; justify-content: center; }
+.map-ach {
+  position: absolute;
+  left: 12px;
+  bottom: 130px;
+  padding: 6px 12px;
+  border: 1px solid #f5b70088;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #5c4500;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3);
+  cursor: pointer;
+}
+.map-ach[aria-expanded='true'] { background: #f5b700; color: #2b2000; }
+.ach-panel {
+  position: absolute;
+  top: 12px;
+  right: 64px;
+  bottom: 12px;
+  width: min(380px, calc(100% - 88px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 2px 6px rgba(60, 64, 67, 0.3), 0 12px 40px rgba(0, 0, 0, 0.25);
+  color: #3c4043;
+  overflow: hidden;
+}
+.ach-panel.hidden { display: none; }
+.ach-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 16px; border-bottom: 1px solid #e8eaed; font-size: 15px; font-weight: 900; color: #5c4500; font-variant-numeric: tabular-nums; }
+.ach-head .map-btn { width: 34px; height: 34px; font-size: 16px; box-shadow: none; }
+.ach-list { list-style: none; margin: 0; padding: 6px 8px 10px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; flex: 1; }
+.ach-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; }
+.ach-row + .ach-row { margin-top: 2px; }
+.ach-row .ach-icon { width: 38px; height: 38px; padding: 6px; border-radius: 50%; background: #f1f3f4; box-sizing: border-box; filter: grayscale(1); opacity: 0.55; }
+.ach-row.earned { background: #fffaf0; }
+.ach-row.earned .ach-icon { background: #1e293b; box-shadow: 0 0 0 2px #f5b700; filter: none; opacity: 1; }
+.ach-row .ach-badge { font-size: 13px; right: -4px; bottom: -3px; }
+.ach-row .ach-emoji { font-size: 19px; }
+.ach-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.ach-text b { font-size: 13px; font-weight: 800; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ach-row:not(.earned) .ach-text b { color: #5f6368; }
+.ach-text small { font-size: 11px; font-weight: 700; color: #80868b; font-variant-numeric: tabular-nums; }
+.ach-row.earned .ach-text small { color: #8a6a00; }
+.ach-bar { display: block; height: 5px; border-radius: 3px; background: #e8eaed; overflow: hidden; }
+.ach-bar i { display: block; height: 100%; border-radius: 3px; background: #f5b700; }
+.ach-paint { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #ffffff; background: var(--paint); box-shadow: 0 0 0 1px rgba(60, 64, 67, 0.35); }
+.ach-row:not(.earned) .ach-paint { opacity: 0.45; }
+.mp-swatch.locked.by-achievement { font-size: 13px; }
+
+/* Full map: the jump to the MTB trailhead carries the MTB pictogram */
+.map-shortcut.hidden {
+  display: none;
+}
+.map-shortcut-mtb {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-shortcut-mtb svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-shortcut-mtb:hover svg {
+  stroke: #ffffff;
 }

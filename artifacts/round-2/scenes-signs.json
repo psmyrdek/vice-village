@@ -1,0 +1,8 @@
+[
+  { "name": "sign-core-day", "pos": [-205, 165, 125], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "sign-core-night", "pos": [-205, 165, 125], "snap": true, "vehicle": "car", "time": 22, "weather": "clear" },
+  { "name": "sign-core-fog", "pos": [-205, 165, 125], "snap": true, "vehicle": "car", "time": 12, "weather": "fog" },
+  { "name": "sign-core-storm-dusk", "pos": [-205, 165, 125], "snap": true, "vehicle": "car", "time": 19.5, "weather": "storm" },
+  { "name": "sign-zywiec-foot", "pos": [1903, 2252, 199], "vehicle": "foot", "time": 15.3, "weather": "clear" },
+  { "name": "sign-zywiec-foot-night", "pos": [1903, 2252, 199], "vehicle": "foot", "time": 22, "weather": "clear" }
+]

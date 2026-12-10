@@ -1,0 +1,22 @@
+[
+ {
+  "name": "cost-idle",
+  "vehicle": "car",
+  "pos": [
+   -800.6,
+   667.6,
+   135.4
+  ],
+  "time": 13,
+  "weather": "clear",
+  "eval": "fetch('/artifacts/round-4/scripts/run-to.js').then((r) => r.text()).then((t) => (0, eval)(t)).then(() => __vv.runs('reset')).then(() => __vv.frames(30)).then(() => ({ render: __vv.state().render, runs: __vv.runs().phase, guide: __vv.runs().guideShown }))"
+ },
+ {
+  "name": "cost-running",
+  "eval": "runTo('zywiec', 712).then(() => __vv.frames(30)).then(() => ({ render: __vv.state().render, runs: __vv.runs().phase, guide: __vv.runs().guideShown }))"
+ },
+ {
+  "name": "cost-after-abort",
+  "eval": "Promise.resolve(__vv.runs('reset')).then(() => new Promise((r) => setTimeout(r, 1500))).then(() => __vv.apply({ pos: [-800.6, 667.6, 135.4], settleFrames: 30 })).then(async () => { const a = await __vv.signAudit(); return { render: __vv.state().render, runs: __vv.runs().phase, guide: __vv.runs().guideShown, frozen: __vv.frozen(), signAudit: { posts: a.posts, inCarriageway: a.inCarriageway, under1m: a.under1m, inWater: a.inWater, minGap: a.minGap } }; })"
+ }
+]

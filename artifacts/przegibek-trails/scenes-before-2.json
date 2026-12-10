@@ -1,0 +1,5 @@
+[
+  { "name": "summit-aerial-low", "pos": [-3280, -8232, 270], "cam": [-3380, 400, -8330], "look": [-2750, 230, -8200], "fov": 60, "time": 11, "weather": "clear", "ui": false },
+  { "name": "valley-aerial-east", "pos": [-2600, -8250, 270], "cam": [-1900, 330, -7950], "look": [-2800, 240, -8250], "fov": 60, "time": 11, "weather": "clear", "ui": false },
+  { "name": "summit-mobile-cost", "pos": [-3280, -8232, 270], "vehicle": "mtb", "time": 11, "weather": "clear", "ui": true }
+]

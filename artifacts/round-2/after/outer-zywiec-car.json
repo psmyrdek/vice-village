@@ -1,0 +1,87 @@
+{
+  "scene": {
+    "pos": [
+      1925,
+      2060
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 15.3,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      1919.27,
+      20.24,
+      2060.36
+    ],
+    "headingDeg": 3.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 20.14,
+    "location": "ul. Krakowska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Krakowska",
+      "detail": "Żywiec"
+    },
+    "time": 15.3,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1919.78,
+        23.71,
+        2068.46
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "osp",
+        "boisko"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 46.8,
+      "jsMs": 9.3,
+      "jsMsMax": 35.7,
+      "frame": 136,
+      "calls": 304,
+      "triangles": 2202270,
+      "geometries": 1044,
+      "textures": 80
+    }
+  },
+  "eval": "{\"frozen\":[],\"signMeshes\":9,\"signs\":109}"
+}

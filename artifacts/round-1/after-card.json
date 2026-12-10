@@ -1,0 +1,79 @@
+{
+  "scene": {
+    "pos": [
+      285,
+      -30
+    ],
+    "snap": true,
+    "time": 15,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      305.5,
+      13.51,
+      -31.75
+    ],
+    "headingDeg": 4.9,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 13.41,
+    "location": "Kościół pw. Wszystkich Świętych w Zarzeczu • ul. Kościelna",
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        306.19,
+        17.01,
+        -23.58
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "lockout": 0,
+      "ids": [
+        "kosciol"
+      ]
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 12.6,
+      "jsMs": 62.3,
+      "jsMsMax": 539.7,
+      "frame": 29,
+      "calls": 763,
+      "triangles": 3527947,
+      "geometries": 815,
+      "textures": 61
+    }
+  }
+}

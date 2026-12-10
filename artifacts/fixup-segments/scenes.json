@@ -1,0 +1,99 @@
+[
+ {
+  "name": "_load",
+  "eval": "fetch('/artifacts/fixup-segments/scripts/views.js').then(r=>r.text()).then(t=>(0,eval)(t)).then(()=>fetch('/artifacts/round-4/scripts/run-to.js')).then(r=>r.text()).then(t=>(0,eval)(t))",
+  "ui": false
+ },
+ {
+  "name": "gate-car-day",
+  "ui": false,
+  "eval": "gateView('zywiec',13,'clear')"
+ },
+ {
+  "name": "gate-car-night",
+  "ui": false,
+  "eval": "gateView('zywiec',22,'clear')"
+ },
+ {
+  "name": "gate-car-fog",
+  "ui": false,
+  "eval": "gateView('zywiec',9,'fog')"
+ },
+ {
+  "name": "gate-foot-day",
+  "ui": false,
+  "eval": "gateView('pomost',13,'clear')"
+ },
+ {
+  "name": "gate-foot-night",
+  "ui": false,
+  "eval": "gateView('pomost',22,'clear')"
+ },
+ {
+  "name": "gate-foot-fog",
+  "ui": false,
+  "eval": "gateView('pomost',9,'fog')"
+ },
+ {
+  "name": "gate-boat-day",
+  "ui": false,
+  "eval": "gateView('zapora',13,'clear')"
+ },
+ {
+  "name": "gate-boat-night",
+  "ui": false,
+  "eval": "gateView('zapora',22,'clear')"
+ },
+ {
+  "name": "gate-boat-fog",
+  "ui": false,
+  "eval": "gateView('zapora',9,'fog')"
+ },
+ {
+  "name": "gate-bike-day",
+  "ui": false,
+  "eval": "gateView('przegibek',13,'clear')"
+ },
+ {
+  "name": "gate-bike-night",
+  "ui": false,
+  "eval": "gateView('przegibek',22,'clear')"
+ },
+ {
+  "name": "gate-bike-fog",
+  "ui": false,
+  "eval": "gateView('przegibek',9,'fog')"
+ },
+ {
+  "name": "car-roundabout",
+  "ui": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "eval": "(async()=>{__vv.runs('reset');const s=routeSAt('zywiec',484,3131);await runTo('zywiec',s-35,40);return s})()"
+ },
+ {
+  "name": "car-roundabout-janicha",
+  "ui": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "eval": "(async()=>{__vv.runs('reset');const s=routeSAt('zywiec',1322,2975);await runTo('zywiec',s-35,40);return s})()"
+ },
+ {
+  "name": "boat-mid-fog",
+  "ui": true,
+  "cam": null,
+  "time": 9,
+  "weather": "fog",
+  "eval": "(async()=>{__vv.runs('reset');const L=__vv.runRoute('zapora',5).length;await runTo('zapora',L*0.45,40);return L})()"
+ },
+ {
+  "name": "foot-footway",
+  "ui": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "eval": "(async()=>{__vv.runs('reset');await runTo('pomost',260,40)})()"
+ }
+]

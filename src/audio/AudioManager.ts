@@ -420,6 +420,89 @@ export class AudioManager {
     this.trainPan!.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.15);
   }
 
+  /**
+   * Short rising chime for a newly found place (a four-note fanfare for the last one).
+   * Soft sine notes with a faint octave, so it sits over the engine and the radio.
+   */
+  public playDiscoveryChime(complete: boolean): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime + 0.02;
+    const notes = complete ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 830.61, 987.77];
+    notes.forEach((freq, i) => {
+      const t0 = now + i * 0.11;
+      const decay = i === notes.length - 1 ? 1.1 : 0.42;
+      for (const [mult, amp] of [[1, 0.16], [2, 0.035]] as const) {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * mult, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(amp, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t0 + decay);
+        osc.connect(gain);
+        gain.connect(this.masterGain!);
+        osc.start(t0);
+        osc.stop(t0 + decay + 0.03);
+      }
+    });
+  }
+
+  /** Osiągnięcia: the discovery chime's soft sines, as a quick rising arpeggio ending an octave up. */
+  public playAchievementChime(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime + 0.02;
+    const notes = [783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((freq, i) => {
+      const t0 = now + i * 0.075;
+      const decay = i === notes.length - 1 ? 1.3 : 0.3;
+      for (const [mult, amp] of [[1, 0.14], [2, 0.03]] as const) {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * mult, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(amp, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t0 + decay);
+        osc.connect(gain);
+        gain.connect(this.masterGain!);
+        osc.start(t0);
+        osc.stop(t0 + decay + 0.03);
+      }
+    });
+  }
+
+  /**
+   * Odcinki: a high pip when the clock starts, a rising run of notes at the finish (longer for
+   * a new best time), a low falling pair when a run ends without a time.
+   */
+  public playRunTone(kind: 'start' | 'finish' | 'record' | 'abort' | 'checkpoint' | 'tick'): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime + 0.02;
+    const notes =
+      kind === 'start' ? [1318.5]
+      : kind === 'tick' ? [659.25]
+      : kind === 'checkpoint' ? [987.77, 1318.5]
+      : kind === 'abort' ? [392, 293.66]
+      : kind === 'record' ? [587.33, 739.99, 880, 1174.66]
+      : [587.33, 880];
+    const type: OscillatorType = kind === 'abort' ? 'triangle' : 'square';
+    notes.forEach((freq, i) => {
+      const t0 = now + i * (kind === 'abort' ? 0.16 : kind === 'checkpoint' ? 0.06 : 0.1);
+      const decay = i === notes.length - 1 ? (kind === 'start' ? 0.35 : kind === 'tick' ? 0.12 : kind === 'checkpoint' ? 0.2 : 0.8) : kind === 'checkpoint' ? 0.08 : 0.18;
+      const osc = this.ctx!.createOscillator();
+      const gain = this.ctx!.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(type === 'square' ? 0.05 : 0.12, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0005, t0 + decay);
+      osc.connect(gain);
+      gain.connect(this.masterGain!);
+      osc.start(t0);
+      osc.stop(t0 + decay + 0.03);
+    });
+  }
+
   /** Crisp metallic two-tone "dryń-dryń!" bicycle bell sound. */
   public playBikeBell(): void {
     if (!this.ctx || !this.masterGain) return;
@@ -540,6 +623,43 @@ export class AudioManager {
         this.screechSqueal.frequency.setTargetAtTime(2300 + slip * 900, now, 0.1);
       }
     }
+  }
+
+  // Tyres rolling on the MTB trails: filtered noise, created on first use
+  private rollGain: GainNode | null = null;
+  private rollFilter: BiquadFilterNode | null = null;
+
+  /**
+   * Bike tyres on trail ground: `level` 0..1 with speed (0 silences it), a hollow knock on a
+   * timber bridge (`wood`), a duller squelch in the wet (`wet` 0..1), crunchy grit in the dry.
+   */
+  public setTrailRoll(level: number, wood: boolean, wet: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    if (!this.rollGain) {
+      if (level <= 0) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 600;
+      filter.Q.value = 0.7;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start();
+      this.rollGain = gain;
+      this.rollFilter = filter;
+    }
+    const now = this.ctx.currentTime;
+    const on = level > 0.001;
+    this.rollGain.gain.setTargetAtTime(on ? 0.02 + level * 0.08 : 0, now, on ? 0.06 : 0.12);
+    if (!this.rollFilter) return;
+    const freq = wood ? 170 + level * 110 : wet > 0.35 ? 240 + level * 180 : 480 + level * 950;
+    this.rollFilter.frequency.setTargetAtTime(freq, now, 0.1);
+    this.rollFilter.Q.setTargetAtTime(wood ? 2.4 : wet > 0.35 ? 1.1 : 0.6, now, 0.1);
   }
 
   /** Short filtered-noise splash (jumping in, a swim stroke, a hull slapping the water). */

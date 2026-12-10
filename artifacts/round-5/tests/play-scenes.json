@@ -1,0 +1,76 @@
+[
+  {
+    "name": "fog-run-start",
+    "vehicle": "car",
+    "pos": [
+      -262.3,
+      205.2,
+      0
+    ],
+    "time": 14,
+    "weather": "fog",
+    "ui": true,
+    "eval": "(async () => {\n      __vv.progress('reset'); __vv.discoveries(true); __vv.runs('reset'); __vv.achievements('reset');\n      const g = __vv.runs().gates.find((x) => x.id === 'zywiec');\n      await __vv.apply({ pos: [g.x, g.z, (g.h * 180) / Math.PI] });\n      return { ach: __vv.achievements().ids };\n    })()"
+  },
+  {
+    "name": "fog-run-midway",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      await wait(() => __vv.runs().phase === 'running', 12000);\n      __vv.autopilot({ run: 'zywiec' });\n      const ok = await wait(() => __vv.achievements().ids.includes('fog'), 400000);\n      const r = __vv.runs(); const a = __vv.achievements();\n      return { fogEarned: ok, phase: r.phase, card: a.card, panel: r.panel, fogKm: a.stats['dist.fog'] };\n    })()"
+  },
+  {
+    "name": "unlock-notice-desktop",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      await wait(() => __vv.runs().phase !== 'running', 400000);\n      const r = __vv.runs();\n      await wait(() => __vv.achievements().card.shown !== null, 8000);\n      __vv.autopilot(null);\n      await __vv.frames(30);\n      return { phase: r.phase, best: r.best.zywiec, card: __vv.achievements().card, paint: __vv.runs().paint, ach: __vv.achievements().ids, stats: __vv.achievements().stats };\n    })()"
+  },
+  {
+    "name": "teleports-add-nothing",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      await wait(() => __vv.achievements().card.shown === null && __vv.achievements().card.queued.length === 0, 30000);\n      const before = __vv.achievements().stats;\n      await __vv.apply({ pos: [1500, 2500, 0], snap: true });\n      await __vv.frames(30);\n      __vv.mapJump(-400, 300);\n      await __vv.frames(400);\n      await __vv.apply({ pos: [-3000, -8000, 0], snap: true });\n      await __vv.frames(30);\n      const after = __vv.achievements().stats;\n      const diff = {}; for (const k of Object.keys(after)) if (k.startsWith('dist.')) diff[k] = Math.round(((after[k] ?? 0) - (before[k] ?? 0)) * 10) / 10;\n      return { diff };\n    })()"
+  },
+  {
+    "name": "dam-crest",
+    "vehicle": "car",
+    "pos": [
+      2470,
+      -2975,
+      200
+    ],
+    "time": 14,
+    "weather": "clear",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      __vv.autopilot({ points: [[2470, -2975], [2467.7, -2984.3], [2440.4, -3045.3], [2422.4, -3079.6], [2404.8, -3092.7], [2300, -3110], [2190, -3120], [2150, -3125]], maxKmh: 50 });\n      const ok = await wait(() => __vv.achievements().ids.includes('dam'), 90000);\n      __vv.autopilot(null);\n      return { dam: ok, card: __vv.achievements().card };\n    })()"
+  },
+  {
+    "name": "lake-crossing",
+    "vehicle": "boat",
+    "pos": [
+      620,
+      -170,
+      100
+    ],
+    "time": 14,
+    "weather": "clear",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      __vv.autopilot({ points: [[620, -170], [1200, -350], [2000, -600], [2850, -800]], maxKmh: 70 });\n      const ok = await wait(() => __vv.achievements().ids.includes('lake'), 300000);\n      __vv.autopilot(null);\n      await wait(() => __vv.achievements().card.shown !== null, 8000);\n      return { lake: ok, card: __vv.achievements().card, paint: __vv.runs().paint, boatKm: __vv.achievements().stats['dist.boat'] };\n    })()"
+  },
+  {
+    "name": "pass-at-night",
+    "vehicle": "roadbike",
+    "time": 22.5,
+    "weather": "clear",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      const r = __vv.runRoute('przegibek', 4);\n      const pts = r.points.slice(-60).map((p) => [p[0], p[2]]);\n      const p0 = r.points[r.points.length - 60];\n      await __vv.apply({ pos: [p0[0], p0[2], (p0[3] * 180) / Math.PI] });\n      __vv.autopilot({ points: pts });\n      const ok = await wait(() => __vv.achievements().ids.includes('pass'), 200000);\n      __vv.autopilot(null);\n      await wait(() => __vv.achievements().card.shown === 'Tour de Przegibek', 15000);\n      return { pass: ok, card: __vv.achievements().card, nightKm: __vv.achievements().stats['dist.nightBike'], dark: __vv.state().dark };\n    })()"
+  },
+  {
+    "name": "two-tab-merge",
+    "eval": "(async () => { const wait = async (cond, ms) => { const t = performance.now(); while (!cond() && performance.now() - t < ms) await __vv.frames(10); return cond(); };\n      __vv.progress('flush');\n      const mine = __vv.progress().doc;\n      const g = __vv.runs().gates;\n      const zy = g.find((x) => x.id === 'zywiec');\n      const other = JSON.parse(JSON.stringify(mine));\n      other.discoveries.zapora = { mover: 'boat', at: 5 };\n      other.discoveries.osp = { mover: 'foot', at: 1 };\n      other.runs.best.zywiec = (mine.runs.best.zywiec ?? 999) - 10; other.runs.rev.zywiec = zy.rev;\n      other.runs.best.pomost = 999; other.runs.rev.pomost = g.find((x) => x.id === 'pomost').rev;\n      other.achievements['km-boat'] = 3; other.achievements['removed-ach'] = 4;\n      other.stats['dist.car'] = 1; other.stats['max.carKmh'] = 215;\n      __vv.progress({ merge: JSON.stringify(other) });\n      const after = __vv.progress();\n      // A write by the other tab whose storage event has not arrived: our next write adds our own increments on top\n      __vv.autopilot({ points: [[-400, 300], [-200, 300]] });\n      await __vv.frames(120);\n      __vv.autopilot(null);\n      const pending = __vv.progress().pending['dist.car'] ?? 0;\n      const stored = JSON.parse(localStorage.getItem('vv.save'));\n      stored.stats['dist.car'] = (after.doc.stats['dist.car'] ?? 0) + 5000;\n      localStorage.setItem('vv.save', JSON.stringify(stored));\n      __vv.progress('flush');\n      const final = __vv.progress();\n      return {\n        merges: after.status.merges, found: __vv.discoveries().ids, oszMover: after.doc.discoveries.osp, bestZywiec: __vv.runs().best.zywiec, bestPomost: __vv.runs().best.pomost,\n        ach: __vv.achievements().ids, removedKept: after.doc.achievements['removed-ach'], vmax: after.doc.stats['max.carKmh'],\n        counter: { base: after.doc.stats['dist.car'], pending, storedByOther: stored.stats['dist.car'], final: final.doc.stats['dist.car'], expected: stored.stats['dist.car'] + pending },\n      };\n    })()"
+  },
+  {
+    "name": "persist-after-reload",
+    "reload": true,
+    "vehicle": "car",
+    "pos": [
+      -418,
+      700,
+      0
+    ],
+    "snap": true,
+    "time": 15.3,
+    "weather": "clear",
+    "eval": "(async () => { await __vv.frames(60); const a = __vv.achievements(); return { earned: a.ids, stats: a.stats, found: __vv.discoveries().ids, best: __vv.runs().best, paint: __vv.runs().paint, frozen: __vv.frozen(), render: __vv.state().render }; })()"
+  }
+]

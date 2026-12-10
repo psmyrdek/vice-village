@@ -1,0 +1,77 @@
+{
+  "scene": {
+    "pos": [
+      -650,
+      300
+    ],
+    "snap": true,
+    "time": 15,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -636.18,
+      14.67,
+      291.52
+    ],
+    "headingDeg": 31.5,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.57,
+    "location": "ul. Łęgowa",
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -631.89,
+        18.17,
+        298.51
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "lockout": 0,
+      "ids": []
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 12.8,
+      "jsMs": 60.2,
+      "jsMsMax": 517.3,
+      "frame": 24,
+      "calls": 497,
+      "triangles": 2792086,
+      "geometries": 723,
+      "textures": 58
+    }
+  }
+}

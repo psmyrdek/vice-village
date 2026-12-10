@@ -1,0 +1,23 @@
+[
+ {
+  "name": "_load",
+  "eval": "fetch('/artifacts/fixup-segments/scripts/views.js').then(r=>r.text()).then(t=>(0,eval)(t)).then(()=>fetch('/artifacts/round-4/scripts/run-to.js')).then(r=>r.text()).then(t=>(0,eval)(t))",
+  "ui": false
+ },
+ {
+  "name": "phone-portrait-car",
+  "ui": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "eval": "(async()=>{__vv.runs('reset');await runTo('zywiec',600,40)})()"
+ },
+ {
+  "name": "phone-portrait-car-near",
+  "ui": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "eval": "(async()=>{__vv.runs('reset');const g=__vv.runs().gates.find(x=>x.id==='zywiec');await __vv.apply({vehicle:'car',pos:[g.x+12*Math.sin(g.h),g.z+12*Math.cos(g.h),g.h*180/Math.PI],settleFrames:30})})()"
+ }
+]

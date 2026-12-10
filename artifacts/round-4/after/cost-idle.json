@@ -1,0 +1,128 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -800.6,
+      667.6,
+      135.4
+    ],
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -800.6,
+      14.25,
+      667.6
+    ],
+    "headingDeg": 135.4,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.15,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -794.84,
+        17.75,
+        661.76
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "render": {
+      "fps": 0.3,
+      "jsMs": 3035.7,
+      "jsMsMax": 15163.2,
+      "frame": 24,
+      "calls": 477,
+      "triangles": 1355452,
+      "geometries": 759,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "render": {
+      "fps": 27.3,
+      "jsMs": 6,
+      "jsMsMax": 30.6,
+      "frame": 54,
+      "calls": 288,
+      "triangles": 1137892,
+      "geometries": 759,
+      "textures": 64
+    },
+    "runs": "idle",
+    "guide": false
+  }
+}

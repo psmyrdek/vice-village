@@ -1,0 +1,5 @@
+[
+  { "name": "mobile-core-car", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "mobile-core-night", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 22, "weather": "clear" },
+  { "name": "mobile-zywiec-roadbike", "pos": [1925, 2060], "snap": true, "vehicle": "roadbike", "time": 15.3, "weather": "clear" }
+]

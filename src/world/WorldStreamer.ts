@@ -13,7 +13,9 @@ import {
   ROAD_SURFACE_LIFT,
   RoadSegment,
   TERRAIN_TILE_BOUNDS,
+  coarseTerrainHeight,
   computeTerrainHeight,
+  getBridgeDeckHeight,
   getTerrainMeshHeight,
   getTerrainHeight,
   isPointInLake,
@@ -26,6 +28,9 @@ import {
 import { buildStreamedHouses } from './BuildingBuilder';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
+import { buildRoundabouts } from './RoundaboutBuilder';
+import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
+import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 
 interface ChunkRoadData {
   id: string;
@@ -57,6 +62,9 @@ interface LoadedChunk {
   cz: number;
   group: THREE.Group;
   colliders: ColliderBox[];
+  /** Street name posts of this chunk, and how to free their mesh. */
+  signs: StreetSignInfo[];
+  disposeSigns: (() => void) | null;
 }
 
 // Terrain tiles cover the basin and the mountains around the Przegibek corridor
@@ -152,8 +160,9 @@ function roundCorners(pts: Array<[number, number]>): Array<[number, number]> {
  * Asphalt ribbon draped over the terrain. Cross-sections every 2.5 m with a vertex at least every
  * 2.5 m across, so the 5 m terrain lattice never pokes through between them.
  * UVs match createAsphaltMaterial: u = 0..1 across the road, v = metres along / 22.
+ * `onBridge`: the way is a bridge itself, so it lies on the deck (getBridgeDeckHeight) instead.
  */
-function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number): THREE.BufferGeometry {
+function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number, onBridge = false): THREE.BufferGeometry {
   const pts = roundCorners(rawPts);
   const sampled: Array<[number, number]> = [pts[0]];
   const dist: number[] = [0];
@@ -196,7 +205,8 @@ function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number): THR
       const off = (u - 0.5) * width;
       const px = x + nx * off;
       const pz = z + nz * off;
-      positions.push(px, getTerrainHeight(px, pz) + lift, pz);
+      const deck = onBridge ? getBridgeDeckHeight(px, pz) : null;
+      positions.push(px, deck !== null ? deck + lift - ROAD_SURFACE_LIFT.main : getTerrainHeight(px, pz) + lift, pz);
       uvs.push(u, dist[i] / 22);
     }
     if (i > 0) {
@@ -234,6 +244,13 @@ export class WorldStreamer {
   private lastPlayerCz = Number.NaN;
   /** Terrain tiles still missing this frame; drained on a small time budget (see processTerrainQueue). */
   private tileQueue: Array<{ cx: number; cz: number; lod: 'high' | 'mid' | 'far'; cheb: number }> = [];
+  /** A terrain tile was built at a level of detail, or dropped (null): scenery draped on it follows (MtbTrailsBuilder). */
+  public onTileLod?: (cx: number, cz: number, lod: 'high' | 'mid' | 'far' | null) => void;
+
+  /** Every terrain tile standing now, with its level of detail. */
+  public forEachTile(fn: (cx: number, cz: number, lod: 'high' | 'mid' | 'far') => void): void {
+    for (const t of this.terrainTiles.values()) fn(t.cx, t.cz, t.lod);
+  }
 
   constructor(terrainMat: THREE.MeshStandardMaterial) {
     this.terrainMat = terrainMat;
@@ -255,6 +272,36 @@ export class WorldStreamer {
           for (const c of ch.colliders) out.push(c);
         }
       }
+    }
+    return out;
+  }
+
+  /** Street name posts of the loaded chunks (debug read-out). */
+  public getStreamedSigns(): StreetSignInfo[] {
+    const out: StreetSignInfo[] = [];
+    for (const ch of this.loadedChunks.values()) out.push(...ch.signs);
+    return out;
+  }
+
+  /**
+   * Debug audit: the street name posts of EVERY chunk, loaded or not. A chunk that is not
+   * loaded is built exactly as streaming would build it, its posts read, and thrown away.
+   */
+  public async allChunkSigns(): Promise<Array<StreetSignInfo & { chunk: string }>> {
+    const out: Array<StreetSignInfo & { chunk: string }> = [];
+    for (const key of [...AVAILABLE_CHUNKS].sort()) {
+      const loaded = this.loadedChunks.get(key);
+      if (loaded) {
+        for (const s of loaded.signs) out.push({ ...s, chunk: key });
+        continue;
+      }
+      const data = await fetch(`chunks/c_${key}.json`).then((r) => (r.ok ? (r.json() as Promise<ChunkJson>) : null));
+      if (!data || this.loadedChunks.has(key)) continue;
+      const built = this.buildChunkScene(key, data);
+      for (const s of built.signs) out.push({ ...s, chunk: key });
+      disposeGroup(built.group);
+      built.disposeSigns?.();
+      unregisterStreamedRoads(key);
     }
     return out;
   }
@@ -304,6 +351,7 @@ export class WorldStreamer {
         unfreeze(tile.mesh);
         tile.mesh.geometry.dispose();
         this.terrainTiles.delete(key);
+        this.onTileLod?.(tile.cx, tile.cz, null);
       }
     }
 
@@ -337,6 +385,7 @@ export class WorldStreamer {
       freezeStatic(mesh);
       this.terrainGroup.add(mesh);
       this.terrainTiles.set(key, { cx: spec.cx, cz: spec.cz, lod: spec.lod, mesh });
+      this.onTileLod?.(spec.cx, spec.cz, spec.lod);
     }
   }
 
@@ -359,7 +408,8 @@ export class WorldStreamer {
     for (let i = 0; i < pos.count; i++) {
       const wx = pos.getX(i) + worldCenterX;
       const wz = pos.getZ(i) + worldCenterZ;
-      const h = lod === 'high' ? getTerrainMeshHeight(wx, wz) : computeTerrainHeight(wx, wz);
+      // Coarse tiles keep the river channels below the water (see coarseTerrainHeight)
+      const h = lod === 'high' ? getTerrainMeshHeight(wx, wz) : coarseTerrainHeight(wx, wz, step);
       heights[i] = h;
       pos.setY(i, h);
     }
@@ -399,6 +449,7 @@ export class WorldStreamer {
     geo.computeVertexNormals();
 
     const mesh = new THREE.Mesh(geo, this.terrainMat);
+    mesh.name = `terrain-tile-${lod}`;
     mesh.position.set(worldCenterX, 0, worldCenterZ);
     mesh.receiveShadow = lod === 'high';
     return mesh;
@@ -414,6 +465,7 @@ export class WorldStreamer {
         this.contentGroup.remove(chunk.group);
         unfreeze(chunk.group);
         disposeGroup(chunk.group);
+        chunk.disposeSigns?.();
         unregisterStreamedRoads(key);
         this.loadedChunks.delete(key);
       }
@@ -458,12 +510,33 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
 
-    // 1. Draped roads + center stripes (same drift width bonus as the village core)
+    // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
+    //    is a road bridge itself lies on the bridge deck, not on the ground under it.
+    //    Roundabout rings are drawn whole by RoundaboutBuilder, above the arms that end on them.
+    const bridgeWays = new Set(data.bridges.filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
+    const rondo = buildRoundabouts(data.roads, sharedMainRoadMat, sharedTrunkMat, sharedPineMat);
+    group.add(rondo.group);
+    colliders.push(...rondo.colliders);
     for (const r of data.roads) {
       if (r.points.length < 2) continue;
       const roadW = widenForDrift(r.width);
+      if (rondo.ringRoadIds.has(r.id)) {
+        for (let i = 0; i < r.points.length - 1; i++) {
+          roadSegs.push({
+            id: `${r.id}-${i}`,
+            name: r.name,
+            x1: r.points[i][0],
+            z1: r.points[i][1],
+            x2: r.points[i + 1][0],
+            z2: r.points[i + 1][1],
+            width: roadW,
+            isMain: r.isMain,
+          });
+        }
+        continue;
+      }
       const roadMesh = new THREE.Mesh(
-        buildDrapedRoadGeo(r.points, roadW),
+        buildDrapedRoadGeo(r.points, roadW, bridgeWays.has(/^basin-(\d+)-/.exec(r.id)?.[1] ?? '')),
         r.isMain ? sharedMainRoadMat : sharedLocalRoadMat
       );
       roadMesh.receiveShadow = true;
@@ -534,6 +607,8 @@ export class WorldStreamer {
         addClearSeg(r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1], r.width * 0.5 + 8.0);
       }
     }
+    // The MTB trails' strip has its own forest, every trunk solid (MtbTrailsBuilder)
+    forEachTrailSegment((ax, az, bx, bz) => addClearSeg(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
     for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
       addClearSeg(
         PRZEGIBEK_ROUTE[i][0],
@@ -603,6 +678,25 @@ export class WorldStreamer {
       group.add(trunkInst, crownInst);
     }
 
-    return { key, cx: data.cx, cz: data.cz, group, colliders };
+    // 5. Street name plates at the junctions this chunk owns (the core builds its own: none
+    // here). Junctions come from every basin road, whichever chunk file holds it, and posts
+    // clear every carriageway in the game (roadClearance.ts).
+    const signs = buildStreetSigns(
+      findBasinJunctionSigns(
+        (x, z) =>
+          (Math.abs(x) < 1200 && Math.abs(z) < 1200) ||
+          isPointInLake(x, z) ||
+          signedLakeDistance(x, z) > -3 ||
+          getBridgeDeckHeight(x, z) !== null ||
+          colliders.some((c) => x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6),
+        (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1
+      )
+    );
+    if (signs) {
+      group.add(signs.mesh);
+      colliders.push(...signs.colliders);
+    }
+
+    return { key, cx: data.cx, cz: data.cz, group, colliders, signs: signs?.info ?? [], disposeSigns: signs?.dispose ?? null };
   }
 }

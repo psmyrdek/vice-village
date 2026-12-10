@@ -1,0 +1,52 @@
+{'mode': 'force', 'tier': 'desktop', 'time': 14, 'base': {'heapMB': 154.1, 'geo': 808, 'tex': 62, 'prog': 239, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'}, 'end': {'heapMB': 82.8, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'}, 'worstFrameMs': 50, 'worstFrameFirst6': 34, 'worstFrameLast6': 50, 'medianFrameMs': 17}
+{'i': 0, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 17, 'p50': 17, 'heapMB': 91.4, 'geo': 811, 'tex': 62, 'prog': 239, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 1, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 17, 'p50': 17, 'heapMB': 93.7, 'geo': 811, 'tex': 62, 'prog': 239, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 2, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 17, 'p50': 17, 'heapMB': 105.8, 'geo': 815, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 3, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 105.9, 'geo': 816, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 4, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 99.3, 'geo': 816, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 5, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 85, 'geo': 816, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 6, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 87.4, 'geo': 827, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 7, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 97.7, 'geo': 827, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 8, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 90.2, 'geo': 828, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 9, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 81, 'geo': 844, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 10, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 82.6, 'geo': 844, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 11, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 82.8, 'geo': 844, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 12, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 94.9, 'geo': 844, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 13, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 96, 'geo': 844, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 14, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 98.8, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 15, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 94.7, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 16, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 100.3, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 17, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 94.5, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 18, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 90.5, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 19, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 81.6, 'geo': 845, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 20, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 101.8, 'geo': 846, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 21, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 91.4, 'geo': 854, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 22, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 104.6, 'geo': 854, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 23, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 100.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 24, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 89.1, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 25, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 103.5, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 26, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 85.6, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 27, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 101.7, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 28, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 95.5, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 29, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 87.6, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 30, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 99.2, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 31, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 98.5, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 32, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 100.1, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 33, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 83.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 34, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 85.8, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 35, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 84, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 36, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 99.5, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 37, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 34, 'p50': 17, 'heapMB': 103.1, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 38, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 83.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 39, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 94.7, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 40, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 100.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 41, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 103, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 42, 'from': 'clear', 'to': 'cloudy', 'dark': False, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 89.7, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 43, 'from': 'cloudy', 'to': 'overcast', 'dark': False, 'maxFrameMs': 33, 'p50': 17, 'heapMB': 100.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+{'i': 44, 'from': 'overcast', 'to': 'lightRain', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 86.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 45, 'from': 'lightRain', 'to': 'storm', 'dark': True, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 97.3, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 46, 'from': 'storm', 'to': 'fog', 'dark': True, 'maxFrameMs': 50, 'p50': 33, 'heapMB': 97.4, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S4'} 
+{'i': 47, 'from': 'fog', 'to': 'clear', 'dark': False, 'maxFrameMs': 50, 'p50': 17, 'heapMB': 82.8, 'geo': 856, 'tex': 63, 'prog': 241, 'objs': 3386, 'audio': 0, 'dom': 246, 'lights': 'D2P0S0'} 
+
+1 scene(s) in 248.5 s from https://psmyrdek.github.io/vice-village/
+

@@ -1,0 +1,127 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      2470,
+      -2975,
+      200
+    ],
+    "time": 14,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2470,
+      6.1,
+      -2975
+    ],
+    "headingDeg": 200,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 6,
+    "location": "ul. Żywiecka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Żywiecka",
+      "detail": "Zapora w Tresnej • Tresna"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2467.2,
+        9.6,
+        -2982.71
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 5,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "zapora",
+        "most",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 4172.6,
+      "nextCp": 17,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 106.7,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "mgla",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 43.8,
+      "jsMs": 14.8,
+      "jsMsMax": 36.8,
+      "frame": 8118,
+      "calls": 326,
+      "triangles": 2176890,
+      "geometries": 1224,
+      "textures": 80
+    }
+  },
+  "eval": {
+    "dam": true,
+    "card": {
+      "queued": [],
+      "shown": "Korona zapory"
+    }
+  }
+}

@@ -1,0 +1,105 @@
+[
+ {
+  "name": "start-gate-afar",
+  "vehicle": "car",
+  "pos": [
+   -160,
+   120,
+   130
+  ],
+  "snap": true,
+  "time": 15.3,
+  "weather": "clear",
+  "eval": "fetch('/artifacts/round-4/scripts/run-to.js').then((r) => r.text()).then((t) => (0, eval)(t)).then(() => __vv.runs('reset'))"
+ },
+ {
+  "name": "start-gate-afar-night",
+  "time": 21.5
+ },
+ {
+  "name": "countdown-dusk",
+  "cam": null,
+  "time": 19.2,
+  "vehicle": "car",
+  "pos": [
+   -262.3,
+   205.2,
+   144
+  ],
+  "eval": "new Promise((r) => setTimeout(r, 2600)).then(() => __vv.runs())"
+ },
+ {
+  "name": "car-turn-day",
+  "time": 13,
+  "weather": "clear",
+  "eval": "runTo('zywiec', 712)"
+ },
+ {
+  "name": "car-bridge-night",
+  "time": 22.5,
+  "eval": "runTo('zywiec', 3770)"
+ },
+ {
+  "name": "car-fullmap",
+  "eval": "Promise.resolve(__vv.map(true)).then(() => __vv.frames(10))"
+ },
+ {
+  "name": "car-finish",
+  "time": 17.5,
+  "eval": "Promise.resolve(__vv.map(false)).then(() => runTo('zywiec', 4192, 6)).then(() => new Promise((r) => setTimeout(r, 1200))).then(() => __vv.runs())"
+ },
+ {
+  "name": "bike-hairpin-fog",
+  "time": 9,
+  "weather": "fog",
+  "eval": "runTo('przegibek', 535)"
+ },
+ {
+  "name": "bike-hairpin-day",
+  "time": 14,
+  "weather": "clear",
+  "eval": "runTo('przegibek', 1195)"
+ },
+ {
+  "name": "mtb-turn-rain",
+  "time": 16,
+  "weather": "lightRain",
+  "eval": "runTo('oczkow', 1180)"
+ },
+ {
+  "name": "foot-walkway",
+  "time": 12,
+  "weather": "clear",
+  "eval": "runTo('pomost', 545)"
+ },
+ {
+  "name": "foot-pier-dusk",
+  "time": 20.2,
+  "eval": "runTo('pomost', 625)"
+ },
+ {
+  "name": "boat-lake-fog",
+  "time": 8,
+  "weather": "fog",
+  "eval": "runTo('zapora', 1400)"
+ },
+ {
+  "name": "boat-dam-day",
+  "time": 15,
+  "weather": "clear",
+  "eval": "runTo('zapora', 3560)"
+ },
+ {
+  "name": "routes-map",
+  "vehicle": "car",
+  "pos": [
+   -160,
+   120,
+   130
+  ],
+  "snap": true,
+  "time": 13,
+  "weather": "clear",
+  "eval": "Promise.resolve(__vv.runs('reset')).then(() => __vv.map(true, 0.062, 300, -2600)).then(() => __vv.frames(10))"
+ }
+]

@@ -1,0 +1,115 @@
+{
+  "scene": {},
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      895.26,
+      7.8,
+      3032.5
+    ],
+    "headingDeg": 219.7,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.32,
+    "location": "DW 945 / 946",
+    "place": {
+      "kind": "route",
+      "title": "DW 945 / 946",
+      "detail": "Żywiec • Most na Sole"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        890.02,
+        11.3,
+        3026.19
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 3,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp",
+        "stacja",
+        "most"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 4172.6,
+      "nextCp": 17,
+      "offRoute": 0,
+      "best": {
+        "zywiec": 106.7,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": "gold",
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 3,
+      "earned": 3,
+      "dropped": [],
+      "paint": "czerwien",
+      "panel": "done",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 53.6,
+      "jsMs": 4.7,
+      "jsMsMax": 6.3,
+      "frame": 6370,
+      "calls": 385,
+      "triangles": 2061538,
+      "geometries": 2254,
+      "textures": 76
+    }
+  },
+  "eval": {
+    "diff": {
+      "dist.car": 0,
+      "dist.fog": 0
+    }
+  }
+}

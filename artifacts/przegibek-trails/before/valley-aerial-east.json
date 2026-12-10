@@ -1,0 +1,127 @@
+{
+  "scene": {
+    "pos": [
+      -2600,
+      -8250,
+      270
+    ],
+    "cam": [
+      -1900,
+      330,
+      -7950
+    ],
+    "look": [
+      -2800,
+      240,
+      -8250
+    ],
+    "fov": 60,
+    "time": 11,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -2600,
+      218.2,
+      -8250
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 218.2,
+    "location": "Beskid Mały",
+    "place": {
+      "kind": "offroad",
+      "title": "Beskid Mały",
+      "detail": "ul. Bielska • 130 m"
+    },
+    "time": 11,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -1900,
+        330,
+        -7950
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "oczkow": null,
+        "pomost": null,
+        "zapora": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 49.3,
+      "jsMs": 7.6,
+      "jsMsMax": 57.1,
+      "frame": 99,
+      "calls": 176,
+      "triangles": 2068234,
+      "geometries": 767,
+      "textures": 66
+    }
+  }
+}

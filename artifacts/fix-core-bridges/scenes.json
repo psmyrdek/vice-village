@@ -1,0 +1,369 @@
+[
+ {
+  "name": "beskidzka-side",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -619.7,
+   525.2
+  ],
+  "cam": [
+   -698.9,
+   16.2,
+   616
+  ],
+  "look": [
+   -722.8,
+   11.7,
+   591.9
+  ],
+  "fov": 60
+ },
+ {
+  "name": "beskidzka-side-other",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -619.7,
+   525.2
+  ],
+  "cam": [
+   -746.7,
+   16.2,
+   567.8
+  ],
+  "look": [
+   -722.8,
+   11.7,
+   591.9
+  ],
+  "fov": 60
+ },
+ {
+  "name": "beskidzka-aerial",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -619.7,
+   525.2
+  ],
+  "cam": [
+   -683.9,
+   40.7,
+   595.7
+  ],
+  "look": [
+   -722.8,
+   10.65,
+   591.9
+  ],
+  "fov": 55
+ },
+ {
+  "name": "beskidzka-driver-a",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "cam": null,
+  "pos": [
+   -667.2,
+   536.9,
+   134.7
+  ],
+  "snap": true
+ },
+ {
+  "name": "beskidzka-driver-b",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "cam": null,
+  "pos": [
+   -776.6,
+   645.1,
+   314.7
+  ],
+  "snap": true
+ },
+ {
+  "name": "zywiecka-side",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -754.1,
+   936.4
+  ],
+  "cam": [
+   -800.2,
+   16.9,
+   859
+  ],
+  "look": [
+   -769.4,
+   12.4,
+   844.6
+  ],
+  "fov": 60
+ },
+ {
+  "name": "zywiecka-side-other",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -754.1,
+   936.4
+  ],
+  "cam": [
+   -738.6,
+   16.9,
+   830.2
+  ],
+  "look": [
+   -769.4,
+   12.4,
+   844.6
+  ],
+  "fov": 60
+ },
+ {
+  "name": "zywiecka-aerial",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -754.1,
+   936.4
+  ],
+  "cam": [
+   -786,
+   41.4,
+   880
+  ],
+  "look": [
+   -769.4,
+   11.36,
+   844.6
+  ],
+  "fov": 55
+ },
+ {
+  "name": "zywiecka-driver-a",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "cam": null,
+  "pos": [
+   -749.2,
+   887.8,
+   25.1
+  ],
+  "snap": true
+ },
+ {
+  "name": "zywiecka-driver-b",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "cam": null,
+  "pos": [
+   -790.3,
+   800,
+   205.1
+  ],
+  "snap": true
+ },
+ {
+  "name": "rail-side",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -551.9,
+   898.6
+  ],
+  "cam": [
+   -616.7,
+   14.2,
+   853.5
+  ],
+  "look": [
+   -594.2,
+   9.7,
+   828
+  ],
+  "fov": 60
+ },
+ {
+  "name": "rail-side-other",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -551.9,
+   898.6
+  ],
+  "cam": [
+   -571.7,
+   14.2,
+   802.5
+  ],
+  "look": [
+   -594.2,
+   9.7,
+   828
+  ],
+  "fov": 60
+ },
+ {
+  "name": "rail-aerial",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -551.9,
+   898.6
+  ],
+  "cam": [
+   -595.3,
+   38.7,
+   867
+  ],
+  "look": [
+   -594.2,
+   8.7,
+   828
+  ],
+  "fov": 55
+ },
+ {
+  "name": "rail-track-a",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -551.9,
+   898.6
+  ],
+  "cam": [
+   -565.4,
+   12.2,
+   853.3
+  ],
+  "look": [
+   -613.3,
+   9.7,
+   811.1
+  ],
+  "fov": 60
+ },
+ {
+  "name": "rail-track-b",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   -551.9,
+   898.6
+  ],
+  "cam": [
+   -635.8,
+   12.2,
+   791.3
+  ],
+  "look": [
+   -587.9,
+   9.7,
+   833.5
+  ],
+  "fov": 60
+ },
+ {
+  "name": "beskidzka-aerial-mid-lod",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   700,
+   650,
+   90
+  ],
+  "cam": [
+   -690,
+   45,
+   640
+  ],
+  "look": [
+   -722.8,
+   10.6,
+   591.9
+  ],
+  "fov": 55
+ },
+ {
+  "name": "beskidzka-aerial-far-lod",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   1500,
+   1200,
+   90
+  ],
+  "cam": [
+   -690,
+   45,
+   640
+  ],
+  "look": [
+   -722.8,
+   10.6,
+   591.9
+  ],
+  "fov": 55
+ },
+ {
+  "name": "zywiecka-aerial-far-lod",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   1500,
+   1200,
+   90
+  ],
+  "cam": [
+   -735,
+   45,
+   830
+  ],
+  "look": [
+   -769.4,
+   11.4,
+   844.6
+  ],
+  "fov": 55
+ }
+]

@@ -1,0 +1,8 @@
+[
+  { "name": "core-car-day", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear" },
+  { "name": "core-car-night", "pos": [-300, 240], "snap": true, "vehicle": "car", "time": 22, "weather": "clear" },
+  { "name": "core-mtb-fog", "pos": [-418, 700], "snap": true, "vehicle": "mtb", "time": 9, "weather": "fog" },
+  { "name": "aerial-village", "pos": [-100, 300], "snap": true, "vehicle": "car", "time": 15.3, "weather": "clear", "cam": [-500, 120, 600], "look": [100, 0, -50] },
+  { "name": "aerial-village-night", "time": 21.5 },
+  { "name": "lake-boat", "pos": [900, 200, 270], "vehicle": "boat", "time": 15.3, "weather": "clear", "cam": null }
+]

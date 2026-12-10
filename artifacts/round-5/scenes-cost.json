@@ -1,0 +1,4 @@
+[
+  { "name": "cost-road", "pos": [-418, 700, 0], "snap": true, "time": 15.3, "weather": "clear", "ui": true },
+  { "name": "map-open", "eval": "(async () => { __vv.map(true); await __vv.frames(10); return 1; })()" }
+]

@@ -1,0 +1,75 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "car",
+    "cam": null,
+    "pos": [
+      -776.6,
+      645.1,
+      314.7
+    ],
+    "snap": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -777.01,
+      13.59,
+      644.69
+    ],
+    "headingDeg": 314.7,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 13.49,
+    "location": "Przejazd kolejowy • ul. Beskidzka",
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -782.82,
+        17.09,
+        650.45
+      ],
+      "fov": 60
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.1,
+      "jsMsMax": 6.1,
+      "frame": 138,
+      "calls": 1441,
+      "triangles": 3254132,
+      "geometries": 1012,
+      "textures": 64
+    }
+  }
+}

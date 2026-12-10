@@ -1,0 +1,80 @@
+[
+ {
+  "name": "clear",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "clear",
+  "ui": false,
+  "settleFrames": 30
+ },
+ {
+  "name": "cloudy",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "cloudy",
+  "ui": false,
+  "settleFrames": 30
+ },
+ {
+  "name": "overcast",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "overcast",
+  "ui": false,
+  "settleFrames": 30
+ },
+ {
+  "name": "lightRain",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "lightRain",
+  "ui": false,
+  "settleFrames": 30
+ },
+ {
+  "name": "storm",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "storm",
+  "ui": false,
+  "settleFrames": 30
+ },
+ {
+  "name": "fog",
+  "pos": [
+   -418,
+   700
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15.3,
+  "weather": "fog",
+  "ui": false,
+  "settleFrames": 30
+ }
+]
