@@ -49,7 +49,7 @@
       "pos": [
         -416.41,
         11.43,
-        680.88
+        680.9
       ],
       "fov": 60
     },
@@ -93,7 +93,7 @@
       "paint": "bayside",
       "panel": "hidden",
       "finishShown": false,
-      "guideShown": true,
+      "guideShown": false,
       "routeOnMap": null
     },
     "streaming": false,
@@ -108,18 +108,18 @@
       "pixelRatio": 1
     },
     "render": {
-      "fps": 60,
-      "jsMs": 2.9,
-      "jsMsMax": 3.7,
-      "frame": 391,
-      "calls": 864,
-      "triangles": 2521079,
-      "geometries": 602,
-      "textures": 58
+      "fps": 30.3,
+      "jsMs": 11.9,
+      "jsMsMax": 17.4,
+      "frame": 264,
+      "calls": 863,
+      "triangles": 2520887,
+      "geometries": 788,
+      "textures": 73
     }
   },
   "eval": {
-    "peakAir": 0.52,
+    "peakAir": 0.49,
     "hangMs": 400
   }
 }

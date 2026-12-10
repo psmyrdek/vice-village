@@ -218,16 +218,62 @@ function addRotatedCollider(
 ): void {
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
-  const halfX = (w * c + d * s) * 0.48;
-  const halfZ = (w * s + d * c) * 0.48;
-  colliders.push({
-    minX: cx - halfX,
-    maxX: cx + halfX,
-    minZ: cz - halfZ,
-    maxZ: cz + halfZ,
-    label,
-    topY,
-  });
+  // For axis-aligned or small footprints, a single AABB is already tight.
+  // For larger rotated buildings (e.g. T-REX, OSP Zarzecze), a single AABB creates huge
+  // invisible corner triangles in adjacent parking lots/driveways; decompose into a tight
+  // grid of small AABBs aligned along the building's rotated footprint instead.
+  if (Math.abs(Math.sin(2 * rot)) < 0.2 || (w < 8 && d < 8)) {
+    const halfX = (w * c + d * s) * 0.48;
+    const halfZ = (w * s + d * c) * 0.48;
+    colliders.push({
+      minX: cx - halfX,
+      maxX: cx + halfX,
+      minZ: cz - halfZ,
+      maxZ: cz + halfZ,
+      label,
+      topY,
+    });
+    return;
+  }
+
+  // Always use odd cell counts so the center cell sits at (cx, cz) and is emitted first
+  // (preserving callers like BikeRack.ts that read a hero building's center from its collider).
+  const toOdd = (n: number): number => (n % 2 === 1 ? n : n + 1);
+  const nx = Math.min(7, toOdd(Math.max(1, Math.round(w / 4.5))));
+  const nz = Math.min(5, toOdd(Math.max(1, Math.round(d / 4.5))));
+  const cw = w / nx;
+  const cd = d / nz;
+  const halfX = (cw * c + cd * s) * 0.48;
+  const halfZ = (cw * s + cd * c) * 0.48;
+  const cosR = Math.cos(rot);
+  const sinR = Math.sin(rot);
+  const midX = (nx - 1) / 2;
+  const midZ = (nz - 1) / 2;
+
+  const pushCell = (ix: number, iz: number): void => {
+    const lx = (ix - midX) * cw;
+    const lz = (iz - midZ) * cd;
+    // Local -> world matching Three.js rotation.y = rot: +X = (cos, -sin), +Z = (sin, cos)
+    const wx = cx + lx * cosR + lz * sinR;
+    const wz = cz - lx * sinR + lz * cosR;
+    colliders.push({
+      minX: wx - halfX,
+      maxX: wx + halfX,
+      minZ: wz - halfZ,
+      maxZ: wz + halfZ,
+      label,
+      topY,
+    });
+  };
+
+  // Emit center cell first, then all remaining cells
+  pushCell(midX, midZ);
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iz = 0; iz < nz; iz++) {
+      if (ix === midX && iz === midZ) continue;
+      pushCell(ix, iz);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

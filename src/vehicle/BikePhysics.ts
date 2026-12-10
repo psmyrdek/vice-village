@@ -691,24 +691,25 @@ export class BikePhysics {
 
       if (!this.airborne && !s.inWater) {
         if (this.prevGroundValid && vFwd > 5.0 && dt > 0.001) {
-          // True ballistic lift-off: if the lip/drop curves away faster than gravity pulls
-          // the bike down (v^2 / R > g), inertia launches the MTB off the ramp.
-          const rampDelta = this.prevGroundRise - rawRise;
-          const predictedY = this.prevGroundY + this.prevGroundRise * dt - 0.5 * AIR_GRAVITY * dt * dt;
-          if (predictedY > rawGroundY + 0.002 && rampDelta > AIR_GRAVITY * dt * 1.2) {
-            // Slope-independent kicker pop: works equally well on steep -25% descents and flats
-            const lipBoost = Math.min(3.6, Math.max(0, rampDelta - 1.0) * 0.72);
+          // Compare recent peak upward ramp velocity (held briefly over ~150 ms so a rounded
+          // 0.5 m kicker crest doesn't smear it out) against the current surface slope.
+          const rampDrop = this.prevGroundRise - rawRise;
+          if (rampDrop > 2.1 && this.jumpCooldown <= 0) {
             this.airborne = true;
-            this.airVel = THREE.MathUtils.clamp(this.prevGroundRise + lipBoost, 0.4, 8.2);
-            this.airWorldY = Math.max(rawGroundY + 0.03, predictedY);
-            this.airHeight = Math.max(0.03, this.airWorldY - groundY);
-            if (this.airVel > 0.6) this.pitchVel += Math.min(2.6, this.airVel * 0.42);
+            this.airVel = THREE.MathUtils.clamp(this.prevGroundRise + rampDrop * 0.6, 2.8, 7.6);
+            this.airWorldY = rawGroundY + 0.04;
+            this.airHeight = Math.max(0.04, this.airWorldY - groundY);
+            this.jumpCooldown = 0.25;
+            this.prevGroundRise = rawRise;
+            this.pitchVel += Math.min(2.8, this.airVel * 0.42);
           }
         }
-        // Track upward ramp velocity eagerly so the kicker lip's peak upward speed is preserved
-        this.prevGroundRise = this.prevGroundValid
-          ? (rawRise > this.prevGroundRise ? rawRise : THREE.MathUtils.lerp(this.prevGroundRise, rawRise, Math.min(1, dt * 16)))
-          : 0;
+        if (!this.airborne) {
+          // Capture peak upward ramp velocity immediately; decay gently (~6/s) so crest lips trigger cleanly
+          this.prevGroundRise = this.prevGroundValid
+            ? (rawRise > this.prevGroundRise ? rawRise : THREE.MathUtils.lerp(this.prevGroundRise, rawRise, Math.min(1, dt * 6)))
+            : rawRise;
+        }
       } else if (this.airborne) {
         if (s.inWater) {
           this.airborne = false;

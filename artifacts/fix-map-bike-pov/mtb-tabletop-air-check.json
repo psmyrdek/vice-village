@@ -107,18 +107,20 @@
       "pixelRatio": 1
     },
     "render": {
-      "fps": 32.3,
-      "jsMs": 10.7,
-      "jsMsMax": 30.7,
-      "frame": 28,
+      "fps": 19.6,
+      "jsMs": 27.6,
+      "jsMsMax": 122.1,
+      "frame": 31,
       "calls": 697,
       "triangles": 1891971,
-      "geometries": 449,
-      "textures": 50
+      "geometries": 669,
+      "textures": 65
     }
   },
   "eval": {
-    "peakKmh": 52,
-    "peakAir": 0.22
+    "peakKmh": 39,
+    "peakAir": 0.9,
+    "airAtS": 213,
+    "endS": 219
   }
 }
