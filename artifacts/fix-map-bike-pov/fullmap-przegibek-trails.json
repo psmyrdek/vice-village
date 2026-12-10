@@ -1,0 +1,125 @@
+{
+  "scene": {
+    "vehicle": "mtb",
+    "pos": [
+      -2900,
+      -8200,
+      270
+    ],
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -2900,
+      257.7,
+      -8200
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 257.7,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "offroad",
+      "title": "Przełęcz Przegibek",
+      "detail": "ul. Bielska • 250 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -2904.6,
+        259.9,
+        -8200
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": true,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 59.6,
+      "jsMs": 5.8,
+      "jsMsMax": 18.5,
+      "frame": 63,
+      "calls": 733,
+      "triangles": 2009785,
+      "geometries": 832,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "mapOpen": true
+  }
+}

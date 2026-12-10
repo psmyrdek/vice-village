@@ -79,7 +79,7 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     trailMaxSpeed: 5.2,
     maxSteerAngle: 0.52,
     yawRateScale: 2.95,
-    maxLean: 0.48,
+    maxLean: 0.54,
     springK: 185,
     damping: 17,
     bounceMin: -0.04,
@@ -107,7 +107,7 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     trailMaxSpeed: Infinity,
     maxSteerAngle: 0.6,
     yawRateScale: 3.25,
-    maxLean: 0.44,
+    maxLean: 0.56,
     springK: 76,
     damping: 8.5,
     bounceMin: -0.14,
@@ -126,9 +126,10 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
  * the slope (rolling back when nobody pedals on a climb).
  */
 const CLIMB_K = 7;
-const DOWNHILL_K = 6;
-const DOWNHILL_CAP = 1.75;
+const DOWNHILL_K = 10.5;
+const DOWNHILL_CAP = 2.35;
 const GRAVITY_SHARE = 0.5;
+const DOWNHILL_GRAVITY_SHARE = 0.85;
 
 /**
  * Dual-profile Bicycle physics (Road Bike & Full-Suspension MTB) producing the same
@@ -183,12 +184,24 @@ export class BikePhysics {
   /** The MTB trail surface under the bike ('dirt', 'wood' on a trail bridge), null elsewhere. */
   public trailSurface: 'dirt' | 'wood' | null = null;
 
+  /** True while the MTB is airborne (bunny hop or ramp/tabletop launch). */
+  public airborne = false;
+
   private prevForwardSpeed = 0;
+  private steerInput = 0;
   private collisionCooldown = 0;
   private surfaceOffset = 0;
   private readonly targetNormal = new THREE.Vector3(0, 1, 0);
   private bounceOffset = 0;
   private bounceVelocity = 0;
+  private airHeight = 0;
+  private airVel = 0;
+  private airWorldY = 0;
+  private jumpCooldown = 0;
+  private jumpWasHeld = false;
+  private prevGroundY = 0;
+  private prevGroundRise = 0;
+  private prevGroundValid = false;
   private bumpCooldown = 0;
   private rumblePhase = 0;
 
@@ -289,6 +302,14 @@ export class BikePhysics {
 
     this.bounceOffset = 0;
     this.bounceVelocity = 0;
+    this.airborne = false;
+    this.airHeight = 0;
+    this.airVel = 0;
+    this.jumpCooldown = 0;
+    this.jumpWasHeld = false;
+    this.prevGroundY = groundY;
+    this.prevGroundRise = 0;
+    this.prevGroundValid = false;
     this.bumpCooldown = 0;
     this.rumblePhase = 0;
     this.leanAngle = 0;
@@ -298,6 +319,7 @@ export class BikePhysics {
     this.rearCompression = 0;
     this.isSprinting = false;
     this.prevForwardSpeed = 0;
+    this.steerInput = 0;
 
     this.state.position.set(x, groundY, z);
     this.state.heading = heading;
@@ -330,6 +352,7 @@ export class BikePhysics {
     const t = BIKE_TUNING[this.bikeType];
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     this.bumpCooldown = Math.max(0, this.bumpCooldown - dt);
+    this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
 
     const onRoadNow = this.checkOnRoad(s.position.x, s.position.z);
     s.isOnRoad = onRoadNow;
@@ -360,28 +383,44 @@ export class BikePhysics {
     const accel = isSprinting ? t.sprintAccel : t.pedalAccel;
 
     let braking = false;
-    if (input.throttle > 0) {
-      if (vFwd < -0.3) {
-        vFwd += t.brakeDecel * dt;
-        braking = true;
-      } else if (vFwd < maxSpeed) {
-        const speedRatio = Math.max(0, vFwd / maxSpeed);
-        const torqueCurve = Math.max(0.24, 1.12 - speedRatio * 0.85);
-        vFwd = Math.min(maxSpeed, vFwd + input.throttle * accel * torqueCurve * dt);
+    if (!this.airborne) {
+      if (input.throttle > 0) {
+        if (vFwd < -0.3) {
+          vFwd += t.brakeDecel * dt;
+          braking = true;
+        } else if (vFwd < maxSpeed) {
+          const speedRatio = Math.max(0, vFwd / maxSpeed);
+          const torqueCurve = Math.max(0.24, 1.12 - speedRatio * 0.85);
+          vFwd = Math.min(maxSpeed, vFwd + input.throttle * accel * torqueCurve * dt);
+        }
+      }
+
+      if (input.brake > 0) {
+        if (vFwd > 0.45) {
+          vFwd -= t.brakeDecel * input.brake * dt;
+          braking = true;
+        } else {
+          vFwd -= input.brake * 5.2 * dt;
+        }
       }
     }
 
-    if (input.brake > 0) {
-      if (vFwd > 0.45) {
-        vFwd -= t.brakeDecel * input.brake * dt;
-        braking = true;
-      } else {
-        vFwd -= input.brake * 5.2 * dt;
+    // Space: bunny-hop jump on MTB (when grounded & not in water); rear-wheel skid brake on road bike
+    const isMtb = this.bikeType === 'mtb';
+    if (isMtb) {
+      const jumpPressed = input.handbrake && !this.jumpWasHeld;
+      this.jumpWasHeld = input.handbrake;
+      if (jumpPressed && !this.airborne && !s.inWater && this.jumpCooldown <= 0) {
+        // Crisp, punchy bunny-hop (~0.45-0.55 m on flat, plus any ramp momentum if timed on a lip)
+        const hopSpeed = 3.8 + Math.min(1.0, Math.max(0, vFwd) * 0.06) + Math.max(0, this.prevGroundRise * 0.65);
+        this.airborne = true;
+        this.airVel = Math.min(7.5, hopSpeed);
+        this.airHeight = 0.02;
+        this.airWorldY = this.prevGroundY + 0.02;
+        this.jumpCooldown = 0.32;
+        this.pitchVel += 2.6;
       }
-    }
-
-    // Rear-wheel skid brake (Space)
-    if (input.handbrake) {
+    } else if (input.handbrake) {
       braking = true;
       vFwd *= Math.max(0, 1 - 2.4 * dt);
     }
@@ -421,19 +460,21 @@ export class BikePhysics {
     const descentDrag = this.grade < 0 ? Math.max(0, 1 + this.grade * 10) : 1;
     vFwd *= Math.max(0, 1 - (baseDrag * descentDrag + offRoadDrag) * dt);
 
-    // Gravity along the slope: rolls the bike back on a climb when nobody pedals, pushes it
-    // on downhill
-    vFwd -= GRAVITY_SHARE * 9.81 * grade * dt;
+    // Gravity along the slope: rolls the bike back on a climb when nobody pedals, accelerates
+    // it strongly on descents
+    const gShare = grade < 0 ? DOWNHILL_GRAVITY_SHARE : GRAVITY_SHARE;
+    vFwd -= gShare * 9.81 * grade * dt;
 
     // Smoothly ease back down to cruise speed if releasing Shift while above cruiseMaxSpeed (on
-    // a climb, down to what the rider holds there; downhill the bike may roll faster, up to a
-    // terminal speed that grows with the descent)
+    // a climb, down to what the rider holds there; downhill the bike carries momentum and rolls
+    // faster up to a terminal speed that grows with the descent)
     const downhillMax = grade < 0 ? Math.min(DOWNHILL_CAP, 1 - DOWNHILL_K * grade) : 1;
     let holdSpeed = (isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed) * climbFactor * downhillMax;
     if (trail === 'dirt') holdSpeed = Math.min(t.trailMaxSpeed, holdSpeed * (1 - 0.18 * wet));
     else if (trail === 'wood') holdSpeed = Math.min(t.trailMaxSpeed * 1.2, holdSpeed);
     if (vFwd > holdSpeed && (!isSprinting || grade > 0.005 || downhillMax > 1)) {
-      vFwd = THREE.MathUtils.lerp(vFwd, holdSpeed, Math.min(1, dt * (grade > 0 ? 1.2 : 2.0)));
+      const easeRate = grade > 0.005 ? 1.2 : 0.65;
+      vFwd = THREE.MathUtils.lerp(vFwd, holdSpeed, Math.min(1, dt * easeRate));
     }
 
     if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0) {
@@ -442,17 +483,37 @@ export class BikePhysics {
 
     vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.sprintMaxSpeed * DOWNHILL_CAP);
 
-    // Nimble tight steering (responsive even at low weaving speeds)
-    const speedFactor = THREE.MathUtils.clamp(Math.abs(vFwd) / 2.6, 0, 1);
-    const highSpeedDamp = 1 - THREE.MathUtils.clamp((Math.abs(vFwd) - 7.5) / 16, 0, 0.36);
-    const targetSteerAngle = input.steer * t.maxSteerAngle;
-    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, targetSteerAngle, Math.min(1, dt * 14));
+    // Progressive analog steering + speed-dependent lean-to-turn:
+    // - Low speed (< ~10 km/h): nimble handlebar turning, light lean.
+    // - High speed (> ~18 km/h): smooth body/bike lean (skewing into the corner) drives the
+    //   carve while the front wheel / handlebars deflect only slightly (~4-6 deg).
+    const absSpeed = Math.abs(vFwd);
+    const highSpeedBlend = THREE.MathUtils.smoothstep(absSpeed, 2.5, 11.0);
+    const steerRise = THREE.MathUtils.lerp(5.8, 3.0, THREE.MathUtils.clamp((absSpeed - 3) / 14, 0, 1));
+    const steerRate = Math.abs(input.steer) > Math.abs(this.steerInput) ? steerRise : 7.5;
+    this.steerInput += (input.steer - this.steerInput) * Math.min(1, dt * steerRate);
+    if (Math.abs(input.steer) < 0.01 && Math.abs(this.steerInput) < 0.005) this.steerInput = 0;
 
+    const barScale = THREE.MathUtils.lerp(1.0, 0.14, highSpeedBlend);
+    const targetSteerAngle = this.steerInput * t.maxSteerAngle * barScale;
+    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, targetSteerAngle, Math.min(1, dt * 12));
+
+    const leanTarget = this.steerInput * THREE.MathUtils.lerp(0.12, 1.0, highSpeedBlend) * t.maxLean;
+    this.leanAngle = THREE.MathUtils.lerp(this.leanAngle, leanTarget, Math.min(1, dt * 8.5));
+
+    const speedFactor = THREE.MathUtils.clamp(absSpeed / 2.6, 0, 1);
+    const highSpeedDamp = 1 - THREE.MathUtils.clamp((absSpeed - 7.5) / 18, 0, 0.42);
     const reverseSign = vFwd >= -0.05 ? 1 : -1;
-    const skidTurnBoost = input.handbrake ? 1.35 : 1.0;
+    const skidTurnBoost = !isMtb && input.handbrake ? 1.35 : 1.0;
+    const turnControl = THREE.MathUtils.lerp(
+      this.steerInput,
+      this.leanAngle / Math.max(0.01, t.maxLean),
+      highSpeedBlend
+    );
+    const airSteerScale = this.airborne ? 0.22 : 1 - 0.65 * frontAir;
     const yawRate =
-      input.steer * t.yawRateScale * speedFactor * highSpeedDamp * skidTurnBoost * reverseSign *
-      (1 - 0.65 * frontAir); // front wheel in the air: only body english steers
+      turnControl * t.yawRateScale * speedFactor * highSpeedDamp * skidTurnBoost * reverseSign *
+      airSteerScale;
     s.heading += yawRate * dt;
 
     // Recompute basis after yaw
@@ -620,7 +681,59 @@ export class BikePhysics {
       targetY - baseY,
       Math.min(1, dt * 16)
     );
-    s.position.y = baseY + this.surfaceOffset + s.suspensionBounce;
+    const groundY = baseY + this.surfaceOffset;
+
+    // MTB ballistic jump & natural tabletop/kicker/drop launch
+    if (isMtb) {
+      const AIR_GRAVITY = 19.5; // crisp, non-floaty Earth gravity
+      const rawGroundY = targetY;
+      const rawRise = this.prevGroundValid && dt > 0.001 ? (rawGroundY - this.prevGroundY) / dt : 0;
+
+      if (!this.airborne && !s.inWater) {
+        if (this.prevGroundValid && vFwd > 5.0 && dt > 0.001) {
+          // True ballistic lift-off: if the lip/drop curves away faster than gravity pulls
+          // the bike down (v^2 / R > g), inertia launches the MTB off the ramp.
+          const rampDelta = this.prevGroundRise - rawRise;
+          const predictedY = this.prevGroundY + this.prevGroundRise * dt - 0.5 * AIR_GRAVITY * dt * dt;
+          if (predictedY > rawGroundY + 0.002 && rampDelta > AIR_GRAVITY * dt * 1.2) {
+            // Slope-independent kicker pop: works equally well on steep -25% descents and flats
+            const lipBoost = Math.min(3.6, Math.max(0, rampDelta - 1.0) * 0.72);
+            this.airborne = true;
+            this.airVel = THREE.MathUtils.clamp(this.prevGroundRise + lipBoost, 0.4, 8.2);
+            this.airWorldY = Math.max(rawGroundY + 0.03, predictedY);
+            this.airHeight = Math.max(0.03, this.airWorldY - groundY);
+            if (this.airVel > 0.6) this.pitchVel += Math.min(2.6, this.airVel * 0.42);
+          }
+        }
+        // Track upward ramp velocity eagerly so the kicker lip's peak upward speed is preserved
+        this.prevGroundRise = this.prevGroundValid
+          ? (rawRise > this.prevGroundRise ? rawRise : THREE.MathUtils.lerp(this.prevGroundRise, rawRise, Math.min(1, dt * 16)))
+          : 0;
+      } else if (this.airborne) {
+        if (s.inWater) {
+          this.airborne = false;
+          this.airHeight = 0;
+          this.airVel = 0;
+        } else {
+          this.airVel -= AIR_GRAVITY * dt;
+          this.airWorldY += this.airVel * dt;
+          this.airHeight = this.airWorldY - groundY;
+          if (this.airWorldY <= rawGroundY) {
+            const landSpeed = Math.abs(this.airVel);
+            this.airHeight = 0;
+            this.airVel = 0;
+            this.airborne = false;
+            this.prevGroundRise = rawRise;
+            // Plush suspension compression on touchdown
+            this.bounceVelocity -= Math.min(3.5, landSpeed * 0.38);
+          }
+        }
+      }
+      this.prevGroundY = rawGroundY;
+      this.prevGroundValid = true;
+    }
+
+    s.position.y = groundY + s.suspensionBounce + this.airHeight;
 
     // Surface slope normal
     this.computeSurfaceNormal(
@@ -645,13 +758,13 @@ export class BikePhysics {
     s.lateralG = s.lateralSpeed * 0.55 + yawRate * totalSpeed * 0.18;
     this.prevForwardSpeed = s.forwardSpeed;
 
-    // Live suspension compression for animated MTB fork & rear shock (0..1)
+    // Live suspension compression for animated MTB fork & rear shock (0..1); extends fully in mid-air
     const staticSag = this.bikeType === 'mtb' ? 0.2 : 0.0;
     const bumpComp = THREE.MathUtils.clamp(-this.bounceOffset * 4.5 + Math.abs(offRoadRumble) * 9, 0, 0.75);
     const brakeDiveComp = braking && s.forwardSpeed > 1.2 ? 0.36 : 0;
     const accelSquatComp = input.throttle > 0 && s.accelG > 1.5 ? Math.min(0.24, s.accelG * 0.025) : 0;
-    const targetFrontComp = THREE.MathUtils.clamp(staticSag + bumpComp + brakeDiveComp, 0, 1);
-    const targetRearComp = THREE.MathUtils.clamp(staticSag + bumpComp * 0.9 + accelSquatComp, 0, 1);
+    const targetFrontComp = this.airborne ? 0 : THREE.MathUtils.clamp(staticSag + bumpComp + brakeDiveComp, 0, 1);
+    const targetRearComp = this.airborne ? 0 : THREE.MathUtils.clamp(staticSag + bumpComp * 0.9 + accelSquatComp, 0, 1);
     this.frontCompression = THREE.MathUtils.lerp(
       this.frontCompression,
       targetFrontComp,
@@ -663,10 +776,10 @@ export class BikePhysics {
       Math.min(1, dt * 12)
     );
 
-    // Realistic bicycle lean INTO corners (positive = leaning left when yawRate > 0)
-    const leanFactor = THREE.MathUtils.clamp(totalSpeed / 9.0, 0, 1);
-    const targetLean = THREE.MathUtils.clamp(yawRate * leanFactor * 0.19, -t.maxLean, t.maxLean);
-    this.leanAngle = THREE.MathUtils.lerp(this.leanAngle, targetLean, Math.min(1, dt * 9));
+    // Lean angle is already updated from progressive steering above; damp it when stopped or in water
+    if (totalSpeed < 0.4 || s.inWater) {
+      this.leanAngle = THREE.MathUtils.lerp(this.leanAngle, 0, Math.min(1, dt * 10));
+    }
 
     // Gear indicator (11-speed road / 12-speed MTB + Sprint)
     if (s.speedKmh < 2) {

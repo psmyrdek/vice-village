@@ -1,0 +1,233 @@
+{
+  "scene": {
+    "vehicle": "mtb",
+    "pos": [
+      -2800,
+      -8180,
+      270
+    ],
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -2695.1,
+      211.18,
+      -8279.55
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 211.18,
+    "location": "Beskid Mały",
+    "place": {
+      "kind": "offroad",
+      "title": "Beskid Mały",
+      "detail": "ul. Bielska • 150 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -2699.83,
+        213.42,
+        -8279.55
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 16.4,
+      "jsMs": 32.4,
+      "jsMsMax": 127.8,
+      "frame": 32,
+      "calls": 689,
+      "triangles": 2026702,
+      "geometries": 675,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "trails": {
+      "trails": [
+        {
+          "id": "listonosz",
+          "name": "Skrót Listonosza",
+          "level": "red",
+          "length": 1259,
+          "drop": 138.4,
+          "grade": [
+            -30.2,
+            13.9
+          ],
+          "climb": 9,
+          "features": {
+            "table": 4,
+            "berm": 10,
+            "roller": 12
+          },
+          "start": [
+            -3256,
+            -8250
+          ],
+          "end": [
+            -2564.3,
+            -8489.2
+          ]
+        },
+        {
+          "id": "szus",
+          "name": "Szus do Sołtysa",
+          "level": "red",
+          "length": 1137,
+          "drop": 175,
+          "grade": [
+            -33.4,
+            4.6
+          ],
+          "climb": 7.4,
+          "features": {
+            "table": 7,
+            "berm": 5,
+            "roller": 12
+          },
+          "start": [
+            -3250,
+            -8230
+          ],
+          "end": [
+            -2171.9,
+            -8305.6
+          ]
+        },
+        {
+          "id": "agrafki",
+          "name": "Agrafki Cioci Gieni",
+          "level": "black",
+          "length": 1740,
+          "drop": 185.3,
+          "grade": [
+            -40.4,
+            12.9
+          ],
+          "climb": 21.4,
+          "features": {
+            "berm": 28,
+            "drop": 7,
+            "roller": 9
+          },
+          "start": [
+            -3248,
+            -8213
+          ],
+          "end": [
+            -2026.3,
+            -8185.9
+          ]
+        },
+        {
+          "id": "maslo",
+          "name": "Jak po Maśle",
+          "level": "blue",
+          "length": 1961,
+          "drop": 196,
+          "grade": [
+            -33.6,
+            10.7
+          ],
+          "climb": 22.3,
+          "features": {
+            "table": 9,
+            "roller": 27,
+            "berm": 14
+          },
+          "start": [
+            -3250,
+            -8196
+          ],
+          "end": [
+            -1883.5,
+            -8060.6
+          ]
+        }
+      ],
+      "scenery": {
+        "trees": 2459,
+        "colliders": 2639,
+        "pieces": 19,
+        "treeMeshes": 33
+      }
+    },
+    "frozenDrift": []
+  }
+}

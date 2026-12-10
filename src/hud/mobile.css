@@ -30,13 +30,20 @@
 .touch-ui .rev-bar { --rev: 0%; --segments: 32; --slot: calc(100% / var(--segments)); grid-area: bar; display: block; position: relative; height: 16px; transform: skewX(-18deg); margin: 0 3px; background: #06101cb8; -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--slot) - 2px), #0000 calc(var(--slot) - 2px) var(--slot)); filter: drop-shadow(0 2px 3px #0007); }
 .touch-ui .rev-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #5dfc8a 0 56.25%, #ffe45c 56.25% 81.25%, #ff4d5e 81.25%); clip-path: inset(0 calc(100% - var(--rev)) 0 0); }
 .touch-ui[data-vehicle='foot'] .rev-bar { display: none; }
+.touch-ui[data-vehicle='foot'] .hud-bottom-right { display: none; }
+.touch-ui .hud-bottom-right.bike-computer-mode { left: auto; width: 112px; padding: 7px 8px 8px; border-radius: 16px; background: linear-gradient(160deg, #2a303a 0%, #151920 55%, #0b0e12 100%); border: 1.5px solid #3a424e; display: block; }
+.touch-ui .hud-bottom-right.bike-computer-mode .rev-bar,
+.touch-ui .hud-bottom-right.bike-computer-mode .vehicle-name,
+.touch-ui .hud-bottom-right.bike-computer-mode .gear-pill { display: none; }
+.touch-ui .hud-bottom-right.bike-computer-mode .speed-row { display: flex; padding: 7px 6px 6px; border-radius: 8px; }
+.touch-ui .hud-bottom-right.bike-computer-mode #hud-speed { font-size: 36px; padding-left: 0; font-style: normal; }
+.touch-ui .hud-bottom-right.bike-computer-mode .speed-unit { font-size: 9px; font-style: normal; margin: 0; text-shadow: none; }
 .touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { grid-area: name; display: flex; justify-content: flex-end; margin: 0 0 4px; font-size: 8px; letter-spacing: .09em; text-shadow: 0 1px 3px #000c; min-width: 0; white-space: nowrap; overflow: hidden; }
 .touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: contents; }
 .touch-ui #hud-speed { grid-area: speed; font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
 .touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .gear-pill { grid-area: gear; padding: 5px 8px; font-size: 12px; font-style: italic; border-radius: 6px; margin: 0; min-width: 28px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
 .touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 290px); right: var(--touch-right); }
-.touch-ui .drift-badge { font-size: 10px; padding: 5px 10px; }
 /* Odkrycia under the speed read-out, opposite the drift badge; the card below it */
 .touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 148px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right) - 144px); gap: 8px; padding: 5px 10px 5px 8px; font-size: 11px; background: #0a1828d9; }
 .touch-ui .dc-target { gap: 6px; padding-left: 8px; }

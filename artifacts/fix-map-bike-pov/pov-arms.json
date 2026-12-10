@@ -1,0 +1,19 @@
+[
+  {
+    "name": "roadbike-pov-arms",
+    "vehicle": "roadbike",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { camMode: __vv.state().camera.mode }; })()"
+  },
+  {
+    "name": "mtb-pov-arms",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { camMode: __vv.state().camera.mode }; })()"
+  }
+]

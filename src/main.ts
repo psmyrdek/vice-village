@@ -47,6 +47,7 @@ import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './qualit
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
 import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute } from './hud/HudManager';
+import { SpeedLinesFx } from './hud/SpeedLinesFx';
 import { CAR_PAINTS, RUN_SITES, RunTracker, START_HOLD_S, markerBaseY, type RunSite } from './world/Runs';
 import { BEACON_GOLD, PlaceBeacons } from './world/PlaceBeacons';
 import { RunGuide } from './world/RunGuide';
@@ -67,8 +68,8 @@ type BikeMode = 'roadbike' | 'mtb';
 type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
 
 interface TeleportAnim {
-  /** What arrives: the car (any map jump) or the MTB (the jump to the trailhead). */
-  mover: 'car' | 'mtb';
+  /** What arrives: the active land mover (car, road bike, MTB or walker) or MTB on trailhead jump. */
+  mover: 'car' | 'roadbike' | 'mtb' | 'foot';
   t: number;
   duration: number;
   moved: boolean;
@@ -87,8 +88,8 @@ interface TeleportAnim {
 /** Camera modes each way of moving supports (C cycles through them). */
 const CAMERA_MODES: Record<VehicleMode, CameraMode[]> = {
   car: ['chase', 'close', 'hood', 'interior'],
-  roadbike: ['chase', 'close', 'hood'],
-  mtb: ['chase', 'close', 'hood'],
+  roadbike: ['chase', 'close', 'hood', 'interior'],
+  mtb: ['chase', 'close', 'hood', 'interior'],
   boat: ['chase', 'close', 'hood'],
   foot: ['chase', 'close'],
 };
@@ -216,6 +217,7 @@ class ViceVillageGame {
   private wasInWater = false;
   private audio: AudioManager;
   private hud: HudManager;
+  private speedLines: SpeedLinesFx;
   /** Odkrycia: places found so far (saved), and the same list as the maps draw it. */
   private readonly discoveries = new DiscoveryTracker();
   /** "Where am I": computed once a frame for the active mover, read by the HUD and the debug state. */
@@ -429,6 +431,7 @@ class ViceVillageGame {
 
     this.audio = new AudioManager();
     this.hud = new HudManager(this.locator);
+    this.speedLines = new SpeedLinesFx(this.scene, QUALITY.name === 'mobile');
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
     this.hud.onTeleportTrails = () => this.startTrailheadJump();
     this.hud.setTrailheadJump({ x: TRAILHEAD_SPAWN.x, z: TRAILHEAD_SPAWN.z, label: 'Gibki Park', title: 'Gibki Park • Przełęcz Przegibek' });
@@ -777,6 +780,7 @@ class ViceVillageGame {
         this.mobile.reset();
         this.camHeading = h;
         this.camCollision.reset();
+        this.speedLines.reset();
         this.discoveries.noteRelocate();
         this.achievements.noteRelocate();
       },
@@ -896,11 +900,13 @@ class ViceVillageGame {
   }
 
   /**
-   * The night lighting setup (street-lamp PointLights + headlight SpotLights visible)
-   * compiles a different shader variant than the day one (no punctual lights at all).
-   * Compile both at boot, in the background: the dusk flip is then free on the first night,
-   * and so is the first appearance of anything that starts out hidden (a traffic car's
-   * full or distant mesh, see TrafficSystem.updateDetail). compile() walks hidden objects
+   * The night lighting setup (street-lamp PointLights visible) compiles a different shader
+   * variant than the day one (street lamps hidden). Headlight SpotLights and the helicopter
+   * searchlight stay visible at all times and are switched by intensity only so daytime
+   * rain/fog/helicopter flights never trigger a shader recompile.
+   * Compile both lamp variants at boot, in the background: the dusk flip is then free on the
+   * first night, and so is the first appearance of anything that starts out hidden (a traffic
+   * car's full or distant mesh, see TrafficSystem.updateDetail). compile() walks hidden objects
    * too, where rendering would only build a program the first time the object is drawn,
    * which on a phone is a frozen frame in the middle of the drive.
    */
@@ -1095,6 +1101,7 @@ class ViceVillageGame {
     if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
     this.keys.clear();
     this.mobile.setMode(mode);
+    this.speedLines.reset();
     this.activeVehicle = mode;
     this.camCollision.reset();
     this.hud.setVehicleMode(mode);
@@ -1210,7 +1217,14 @@ class ViceVillageGame {
         model.bodyGroup.rotation.set(0, 0, 0);
         if (this.isDark()) model.setHeadlights(true);
         this.setMode(target.bike);
-        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: pedałuj. Błyskawica: sprint. Strzałki góra / dół: balans ciała.' : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, H: dzwonek, F: zsiądź', 2600);
+        this.hud.showToast(
+          this.mobile.isEnabled
+            ? 'Prawy pedał: pedałuj. Błyskawica: sprint. Strzałki góra / dół: balans ciała.'
+            : target.bike === 'mtb'
+              ? 'Na MTB! Shift: sprint, Spacja: skok, ↓/↑: wheelie i stoppie, F: zsiądź'
+              : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, F: zsiądź',
+          2600
+        );
       } else {
         this.boatModel.seatAnchor.add(this.pedestrian.root);
         this.pedestrian.root.position.set(0, 0.1 - 0.96, 0);
@@ -1332,52 +1346,59 @@ class ViceVillageGame {
 
   /** Snaps teleport destination onto the nearest road, preserving pre-teleport orientation. */
   private resolveTeleportPose(tx: number, tz: number): { x: number; z: number; heading: number } {
-    const road = findNearestRoadPoint(tx, tz, this.carPhysics.state.heading);
+    const road = findNearestRoadPoint(tx, tz, this.getActiveState().heading);
     return { x: road.x, z: road.z, heading: road.heading };
   }
 
-  /** Launches a 3-phase animated sky-swoop teleport of the Skyline R34 to (tx, tz). */
+  /** Launches a 3-phase animated sky-swoop teleport to (tx, tz), keeping the active land mover. */
   private startCarTeleport(tx: number, tz: number): void {
-    if (!this.started) return;
+    if (!this.started || this.teleportAnim) return;
 
-    // Ensure the player is in the car (cleanly detaching from bike/boat/foot if needed)
+    // A boat cannot land on a road: leave it floating and switch to the car.
+    // Every land mover (car, road bike, MTB, on foot) stays active across the jump.
     if (this.activeVehicle === 'boat') {
       const bs = this.boatPhysics.state;
       this.scene.add(this.pedestrian.root);
       this.boatPhysics.reset(bs.position.x, bs.position.z, bs.heading, this.clock.elapsedTime);
       this.setMode('car');
-    } else if (this.isOnBike()) {
-      const { physics, model } = this.bikeParts(this.activeVehicle as BikeMode);
-      const bs = physics.state;
-      physics.reset(bs.position.x, bs.position.z, bs.heading);
-      model.setRiderVisible(false);
-      this.setMode('car');
-    } else if (this.activeVehicle !== 'car') {
-      this.setMode('car');
     }
 
-    this.stopCar();
+    const mover = this.activeVehicle as 'car' | 'roadbike' | 'mtb' | 'foot';
+    if (mover === 'car') {
+      this.stopCar();
+    } else if (mover === 'roadbike' || mover === 'mtb') {
+      const { physics, model } = this.bikeParts(mover);
+      const bs = physics.state;
+      physics.reset(bs.position.x, bs.position.z, bs.heading);
+      model.bodyGroup.rotation.set(0, 0, 0);
+    } else {
+      const ws = this.walker.state;
+      this.walker.reset(ws.position.x, ws.position.z, ws.heading, this.clock.elapsedTime);
+    }
+    this.keys.clear();
+    this.mobile.reset();
+
     // Flown in, not driven: places here only count after some real travel, and a run's clock stops
     this.discoveries.noteJump();
     this.runs.noteJump('jump');
     this.achievements.noteRelocate();
-    const cs = this.carPhysics.state;
+    const start = this.getActiveState().position;
     const pose = this.resolveTeleportPose(tx, tz);
     const destY = getRoadSurfaceHeight(pose.x, pose.z);
-    const hopDist = Math.hypot(pose.x - cs.position.x, pose.z - cs.position.z);
-    const cruiseAlt = Math.max(cs.position.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135);
+    const hopDist = Math.hypot(pose.x - start.x, pose.z - start.z);
+    const cruiseAlt = Math.max(start.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135);
 
-    const startLook = new THREE.Vector3(cs.position.x, cs.position.y + 1.0, cs.position.z);
+    const startLook = new THREE.Vector3(start.x, start.y + 1.0, start.z);
     this.teleportAnim = {
-      mover: 'car',
+      mover,
       t: 0,
       duration: 1.65,
       moved: false,
       startCam: this.camera.position.clone(),
       startLook,
-      startX: cs.position.x,
-      startY: cs.position.y,
-      startZ: cs.position.z,
+      startX: start.x,
+      startY: start.y,
+      startZ: start.z,
       destX: pose.x,
       destY,
       destZ: pose.z,
@@ -1385,6 +1406,9 @@ class ViceVillageGame {
       cruiseAlt,
     };
     this.carModel.setInteriorView(false);
+    this.roadBikeModel.setPovView(false);
+    this.mtbBikeModel.setPovView(false);
+    this.speedLines.reset();
     this.teleportRing.visible = false;
   }
 
@@ -1440,6 +1464,9 @@ class ViceVillageGame {
       cruiseAlt: Math.max(start.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135),
     };
     this.carModel.setInteriorView(false);
+    this.roadBikeModel.setPovView(false);
+    this.mtbBikeModel.setPovView(false);
+    this.speedLines.reset();
     this.teleportRing.visible = false;
   }
 
@@ -1490,12 +1517,19 @@ class ViceVillageGame {
       // Phase 2: Teleport car & glide across the valley
       if (!anim.moved) {
         anim.moved = true;
-        if (anim.mover === 'mtb') {
-          this.mtbBikePhysics.reset(anim.destX, anim.destZ, anim.destHeading);
-          const bs = this.mtbBikePhysics.state;
-          this.mtbBikeModel.root.position.copy(bs.position);
-          this.setSlopeAlignedRotation(this.mtbBikeModel.root, bs.groundNormal, bs.heading);
+        if (anim.mover === 'mtb' || anim.mover === 'roadbike') {
+          const { physics, model } = this.bikeParts(anim.mover);
+          physics.reset(anim.destX, anim.destZ, anim.destHeading);
+          const bs = physics.state;
+          model.root.position.copy(bs.position);
+          this.setSlopeAlignedRotation(model.root, bs.groundNormal, bs.heading);
           this.world.update(elapsed, this.timeOfDayHours, bs.position);
+        } else if (anim.mover === 'foot') {
+          this.walker.reset(anim.destX, anim.destZ, anim.destHeading, elapsed);
+          const ws = this.walker.state;
+          this.pedestrian.root.position.copy(ws.position);
+          this.pedestrian.root.rotation.y = ws.heading;
+          this.world.update(elapsed, this.timeOfDayHours, ws.position);
         } else {
           this.carPhysics.reset(anim.destX, anim.destZ, anim.destHeading);
           this.audio.resetDriving();
@@ -1796,9 +1830,9 @@ class ViceVillageGame {
     const s = this.getActiveState();
     const speed = Math.abs(s.speedKmh);
 
-    // Lens: 60° exterior (68° in cockpit so steering wheel, hands, MFD & road frame cleanly)
-    const baseFov = this.activeVehicle === 'car' && this.effectiveCameraMode() === 'interior' ? 68 : 60;
-    const targetFov = baseFov + 7 * THREE.MathUtils.smoothstep(speed, 50, 150);
+    // Lens: 60° exterior (68° in car cockpit or bike POV so bars/hoods/wheel & road frame cleanly)
+    const baseFov = (this.activeVehicle === 'car' || this.isOnBike()) && this.effectiveCameraMode() === 'interior' ? 68 : 60;
+    const targetFov = baseFov + 3.5 * THREE.MathUtils.smoothstep(speed, 50, 150);
     this.camFov += (targetFov - this.camFov) * Math.min(1, dt * 2);
     if (Math.abs(this.camera.fov - this.camFov) > 0.01) {
       this.camera.fov = this.camFov;
@@ -1825,6 +1859,8 @@ class ViceVillageGame {
     if (!this.started) {
       this.camCollision.reset();
       this.carModel.setInteriorView(false);
+      this.roadBikeModel.setPovView(false);
+      this.mtbBikeModel.setPovView(false);
       // Gentle showcase orbit around the Nissan Skyline GT-R R34 on ul. Beskidzka
       const angle = elapsed * 0.35;
       this.camera.position.set(
@@ -1850,7 +1886,7 @@ class ViceVillageGame {
       // Over-the-shoulder follow, pulled back a little when running and higher when swimming
       const swim = this.walker.pose === 'swim';
       const close = camMode === 'close';
-      tBack = (close ? 2.7 : 4.3) + (close ? 0 : Math.min(1.2, s.speedKmh * 0.06)) + (swim ? 0.6 : 0);
+      tBack = (close ? 2.7 : 4.3) + (close ? 0 : Math.min(0.6, s.speedKmh * 0.03)) + (swim ? 0.6 : 0);
       tHeight = (close ? 1.9 : 2.25) + (swim ? 0.8 : 0);
       tLookAhead = close ? 2.2 : 3.0;
       tLookY = swim ? 1.35 : 1.45;
@@ -1869,7 +1905,7 @@ class ViceVillageGame {
         tLookAhead = 5;
         tLookY = 1.2;
       } else {
-        tBack = 9.4 + (s.speedKmh / 60) * 2.6;
+        tBack = 9.4 + (s.speedKmh / 60) * 1.3;
         tHeight = 3.5;
         tLookAhead = 6;
         tLookY = 1.3;
@@ -1883,6 +1919,12 @@ class ViceVillageGame {
       tLookAhead = -look.z;
       tLookY = look.y;
       tLookRight = look.x + this.carModel.getInteriorHeadLook();
+    } else if (isBike && camMode === 'interior') {
+      const bike = this.getActiveBikeModel();
+      tBack = bike.povEyeLocal.z;
+      tHeight = bike.povEyeLocal.y;
+      tLookAhead = -bike.povLookLocal.z;
+      tLookY = bike.povLookLocal.y;
     } else if (camMode === 'hood') {
       tBack = isBike ? -0.25 : -0.95;
       tHeight = isBike ? 1.56 : 1.12;
@@ -1895,8 +1937,8 @@ class ViceVillageGame {
       tLookY = 1.15;
     } else {
       tBack = isBike
-        ? 4.6 + (s.speedKmh / 48) * 1.15
-        : 8.2 + (s.speedKmh / 160) * 2.2;
+        ? 4.6 + (s.speedKmh / 48) * 0.575
+        : 8.2 + (s.speedKmh / 160) * 1.1;
       tHeight = isBike ? 2.2 : 3.5;
       tLookAhead = isBike ? 3.5 : 5.2;
       tLookY = 1.15;
@@ -1911,12 +1953,15 @@ class ViceVillageGame {
     this.camLookY = THREE.MathUtils.lerp(this.camLookY, tLookY, alpha);
     this.camLookRight = THREE.MathUtils.lerp(this.camLookRight, tLookRight, alpha);
 
-    // Show cockpit interior whenever in interior mode (or gliding through the cabin)
+    // Show cockpit interior / bike POV whenever in interior mode
     const inCarInterior = this.activeVehicle === 'car' && camMode === 'interior';
+    const inBikePov = isBike && camMode === 'interior';
     this.carModel.setInteriorView(inCarInterior);
+    this.roadBikeModel.setPovView(this.activeVehicle === 'roadbike' && camMode === 'interior');
+    this.mtbBikeModel.setPovView(this.activeVehicle === 'mtb' && camMode === 'interior');
     this.hud.setSpeedPanelHidden(inCarInterior);
 
-    // Shortest-angle heading follow: tightly locked to car axis in hood/interior,
+    // Shortest-angle heading follow: tightly locked to vehicle axis in hood/interior,
     // smoothly trailing in chase/close so cornering & drifting feel natural.
     let dHeading = s.heading - this.camHeading;
     while (dHeading > Math.PI) dHeading -= Math.PI * 2;
@@ -1926,14 +1971,18 @@ class ViceVillageGame {
     const headingRate = isCloseOrInterior ? 1 : 1 - Math.exp(-dt * followRate);
     this.camHeading += dHeading * headingRate;
 
-    // Once settled inside the cockpit, bind directly to bodyGroup so suspension pitch/roll
-    // stays pixel-locked with the dashboard and steering wheel.
+    // Once settled inside the cockpit or bike POV, bind directly to bodyGroup so lean/pitch
+    // stays pixel-locked with the dashboard/handlebars.
     if (
-      inCarInterior &&
+      (inCarInterior || inBikePov) &&
       Math.abs(this.camBack - tBack) < 0.04 &&
       Math.abs(this.camHeight - tHeight) < 0.03
     ) {
-      this.carModel.getInteriorCameraPose(this.interiorCamPos, this.interiorCamLook);
+      if (inCarInterior) {
+        this.carModel.getInteriorCameraPose(this.interiorCamPos, this.interiorCamLook);
+      } else {
+        this.getActiveBikeModel().getPovCameraPose(this.interiorCamPos, this.interiorCamLook);
+      }
       this.camera.position.copy(this.interiorCamPos);
       this.camera.lookAt(this.interiorCamLook);
       this.camCollision.reset();
@@ -2481,6 +2530,14 @@ class ViceVillageGame {
         this.camera.setViewOffset(viewWidth, viewHeight, 0, viewOffset, viewWidth, viewHeight);
       }
     } else if (currentView?.enabled) this.camera.clearViewOffset();
+    this.speedLines.update(
+      dt,
+      live && this.activeVehicle === 'car' && !this.hud.inputBlocked && !s.isReversing && !s.inWater,
+      s.speedKmh,
+      s.steerAngle,
+      this.isDark(),
+      this.weather.fogDensity
+    );
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();

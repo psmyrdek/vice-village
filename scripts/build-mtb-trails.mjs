@@ -311,6 +311,92 @@ function smooth(pts, iters, fixed) {
   return p;
 }
 
+/**
+ * Adds natural bike-park S-bends / flow curves along the smoothed downhill line, fading
+ * cleanly to zero at the start, finish, road crossings, and any building or road margin.
+ */
+function swirl(pts, cfg, existingLines) {
+  if (!cfg) return pts;
+  const n = pts.length;
+  const S = [0];
+  for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = S[n - 1];
+  const nearRoadAt = pts.map(([x, z]) => nearestRoad(x, z).d < ROAD_HALF + 12);
+  const safePoint = (x, z) => {
+    if (Math.hypot(x - SX, z - SZ) < M.SUMMIT_PAD_RADIUS + 8) return false;
+    if (nearestRoad(x, z).d < ROAD_HALF + 9) return false;
+    for (const [bx, bz, br] of BUILDINGS) if (Math.hypot(x - bx, z - bz) < br + 5) return false;
+    for (const other of existingLines) {
+      for (let k = 0; k < other.length; k += 2) {
+        const dx = x - other[k][0];
+        const dz = z - other[k][1];
+        if (dx * dx + dz * dz < 11 * 11) return false;
+      }
+    }
+    return true;
+  };
+  const smooth01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  // Compute desired lateral offset per vertex, then attenuate smoothly where obstacles are near
+  const offs = new Float32Array(n);
+  const norms = pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 3)];
+    const b = pts[Math.min(n - 1, i + 3)];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [-dz / l, dx / l];
+  });
+  let prevH = M.getTerrainHeight(pts[0][0], pts[0][1]);
+  for (let i = 0; i < n; i++) {
+    const s = S[i];
+    let env = smooth01((s - 45) / 35) * smooth01((total - s - 28) / 30);
+    // Fade out near road crossings so run-ins stay straight & square to the road
+    let dRoad = 1e9;
+    for (let j = Math.max(0, i - 18); j <= Math.min(n - 1, i + 18); j++) {
+      if (nearRoadAt[j]) dRoad = Math.min(dRoad, Math.abs(S[j] - s));
+    }
+    if (dRoad < 34) env *= smooth01((dRoad - 10) / 24);
+    if (env <= 0) {
+      prevH = Math.min(prevH, M.getTerrainHeight(pts[i][0], pts[i][1]));
+      continue;
+    }
+    const [nx, nz] = norms[i];
+    // Attenuate lateral swing on steep side-slopes so swirls stay flowing downhill (no uphill walls)
+    const sideSlope =
+      Math.abs(
+        M.getTerrainHeight(pts[i][0] + nx * 10, pts[i][1] + nz * 10) -
+          M.getTerrainHeight(pts[i][0] - nx * 10, pts[i][1] - nz * 10)
+      ) / 20;
+    const slopeScale = 1 / (1 + sideSlope * 4.5);
+    const w1 = Math.sin((2 * Math.PI * s) / cfg.wave + cfg.phase);
+    const w2 = Math.sin((2 * Math.PI * s) / cfg.wave2 + cfg.phase * 1.7);
+    let target = env * slopeScale * (cfg.amp * w1 + cfg.amp2 * w2);
+    // Step down amplitude if shifted point would touch a building, road, or climb uphill
+    let chosen = 0;
+    let chosenH = M.getTerrainHeight(pts[i][0], pts[i][1]);
+    for (let scale = 1; scale >= 0; scale -= 0.1) {
+      const o = target * scale;
+      const sx = pts[i][0] + nx * o;
+      const sz = pts[i][1] + nz * o;
+      const sh = M.getTerrainHeight(sx, sz);
+      if (safePoint(sx, sz) && sh <= prevH + 0.02) {
+        chosen = o;
+        chosenH = sh;
+        break;
+      }
+    }
+    offs[i] = chosen;
+    prevH = Math.min(prevH, chosenH);
+  }
+  // Smooth the offset array so amplitude transitions around obstacles are silky
+  for (let it = 0; it < 6; it++) {
+    const next = new Float32Array(n);
+    for (let i = 1; i < n - 1; i++) next[i] = (offs[i - 1] + 2 * offs[i] + offs[i + 1]) * 0.25;
+    offs.set(next);
+  }
+  return pts.map(([x, z], i) => [x + norms[i][0] * offs[i], z + norms[i][1] * offs[i]]);
+}
+
 // ---------------------------------------------------------------- the trails
 /**
  * Each trail: a start just off the summit pad (and the direction it leaves in), the road points
@@ -326,7 +412,8 @@ const TRAILS = [
     start: [-3250, -8196],
     out: [1, 0.35],
     legs: [{ road: 9120, side: -1 }],
-    gMin: -0.15, gMax: 0.03, target: -0.085, tol: 0.035, wg: 0.6, maxTurn: 2, turnCost: 3, keepOff: 6, roadShy: 3, smooth: 30, bermFactor: 1.8,
+    gMin: -0.15, gMax: 0.015, target: -0.085, tol: 0.035, wg: 0.6, maxTurn: 2, turnCost: 3, keepOff: 6, roadShy: 3, smooth: 30, bermFactor: 1.8,
+    swirl: { amp: 14, wave: 125, amp2: 4, wave2: 68, phase: 0.4 },
   },
   {
     // Black: across to the top of the steep face over the valley road, then tight switchbacks
@@ -336,7 +423,8 @@ const TRAILS = [
     start: [-3248, -8213],
     out: [1, 0],
     legs: [{ wp: [-2330, -8085] }, { road: 9310, side: -1 }],
-    gMin: -0.2, gMax: 0.03, target: -0.13, tol: 0.05, wg: 0.5, maxTurn: 2, turnCost: 0.2, keepOff: 6, roadShy: 1.5, steepBonus: 1.5, smooth: 8, bermFactor: 2.5,
+    gMin: -0.2, gMax: 0.015, target: -0.13, tol: 0.05, wg: 0.5, maxTurn: 2, turnCost: 0.2, keepOff: 6, roadShy: 1.5, steepBonus: 1.5, smooth: 8, bermFactor: 2.5,
+    swirl: { amp: 16, wave: 95, amp2: 4.5, wave2: 54, phase: 1.9 },
   },
   {
     // Red: straight down the fall line, the steepest grade, the biggest tabletops
@@ -346,7 +434,8 @@ const TRAILS = [
     start: [-3250, -8230],
     out: [1, -0.3],
     legs: [{ road: 9500, side: -1 }],
-    gMin: -0.32, gMax: 0.03, target: -0.2, tol: 0.06, wg: 0.4, maxTurn: 1, turnCost: 10, keepOff: 6, roadShy: 1.5, smooth: 30, bermFactor: 1,
+    gMin: -0.32, gMax: 0.015, target: -0.2, tol: 0.06, wg: 0.4, maxTurn: 1, turnCost: 10, keepOff: 6, roadShy: 1.5, smooth: 30, bermFactor: 1,
+    swirl: { amp: 14, wave: 135, amp2: 4, wave2: 75, phase: 3.1 },
   },
   {
     // Red: cuts the hairpins of the road, over it three times
@@ -356,7 +445,8 @@ const TRAILS = [
     start: [-3256, -8250],
     out: [0.35, -1],
     legs: [{ road: 11850, side: -1 }, { road: 11470, side: 1 }, { road: 10060, side: -1 }],
-    gMin: -0.25, gMax: 0.03, target: -0.11, tol: 0.045, wg: 0.5, maxTurn: 2, turnCost: 1.5, keepOff: 6, roadShy: 1.0, smooth: 30, bermFactor: 1.6,
+    gMin: -0.25, gMax: 0.015, target: -0.11, tol: 0.045, wg: 0.5, maxTurn: 2, turnCost: 1.5, keepOff: 6, roadShy: 1.0, smooth: 30, bermFactor: 1.6,
+    swirl: { amp: 12, wave: 105, amp2: 3.5, wave2: 58, phase: 5.0 },
   },
 ];
 
@@ -424,15 +514,24 @@ for (const spec of ORDER.map((id) => TRAILS.find((t) => t.id === id))) {
     dir = dirOf(-c.nx, -c.nz);
   }
 
-  // Smooth the grid line (holding the run-ins), then sample every 2 m
+  // Smooth the grid line (holding the run-ins), then mark it for subsequent trail planning
   const fixed = new Set(fixedPts);
   let line = smooth(pts, spec.smooth, fixed);
   line = resample(line, 2);
-  line = smooth(line, spec.smooth > 10 ? 6 : 2, new Set([0, line.length - 1]));
-  line = resample(line, 2);
-  line = line.map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100]);
   markTrail(line);
   lines.push({ spec, line, crossings });
+}
+
+// Now add natural flow S-bends to every planned trail, keeping clear of each other, buildings & road
+const swirled = [];
+for (const entry of lines) {
+  let line = swirl(entry.line, entry.spec.swirl, swirled);
+  line = resample(line, 2);
+  line = smooth(line, 4, new Set([0, line.length - 1]));
+  line = resample(line, 2);
+  line = line.map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100]);
+  entry.line = line;
+  swirled.push(line);
 }
 
 // ---------------------------------------------------------------- features from the shape
@@ -469,7 +568,7 @@ for (const { spec, line, crossings } of lines) {
   // built up on its outside, higher the tighter the bend
   let i = 1;
   while (i < n - 1) {
-    if (Math.abs(curv[i]) < 1 / 45 || nearRoad(S[i], 16)) {
+    if (Math.abs(curv[i]) < 1 / 52 || nearRoad(S[i], 14)) {
       i++;
       continue;
     }
@@ -477,22 +576,22 @@ for (const { spec, line, crossings } of lines) {
     let j = i;
     let turn = 0;
     let peak = 0;
-    while (j < n - 1 && Math.sign(curv[j]) === sign && Math.abs(curv[j]) >= 1 / 60) {
+    while (j < n - 1 && Math.sign(curv[j]) === sign && Math.abs(curv[j]) >= 1 / 68) {
       turn += Math.abs(curv[j]) * (S[j + 1] - S[j]);
       peak = Math.max(peak, Math.abs(curv[j]));
       j++;
     }
-    if (turn >= (35 * Math.PI) / 180 && !nearRoad(S[j], 16)) {
+    if (turn >= (28 * Math.PI) / 180 && !nearRoad(S[j], 14)) {
       // The outside of a left bend is the right-hand side (+1), and the other way round
-      features.push({ kind: 'berm', s0: Math.round(S[i] - 4), s1: Math.round(S[j] + 4), side: sign > 0 ? 1 : -1, h: Math.round(Math.min(0.9, 0.35 + peak * 6) * 100) / 100 });
+      features.push({ kind: 'berm', s0: Math.round(S[i] - 4), s1: Math.round(S[j] + 4), side: sign > 0 ? 1 : -1, h: Math.round(Math.min(0.95, 0.38 + peak * 6.5) * 100) / 100 });
     }
     i = j + 1;
   }
   const clearOf = (s, m) =>
-    !nearRoad(s, 35) && s > 45 && s < total - 45 &&
+    !nearRoad(s, 30) && s > 40 && s < total - 40 &&
     !features.some((f) => (f.kind === 'berm' ? s > f.s0 - m && s < f.s1 + m : Math.abs(s - f.s) < m + f.len));
   const straightAt = (k, half) => {
-    for (let q = Math.max(1, k - half); q < Math.min(n - 1, k + half); q++) if (Math.abs(curv[q]) > 1 / 120) return false;
+    for (let q = Math.max(1, k - half); q < Math.min(n - 1, k + half); q++) if (Math.abs(curv[q]) > 1 / 48) return false;
     return true;
   };
   // Built features on straight stretches, spaced out along the trail (one every `gap` m at most):
@@ -500,24 +599,24 @@ for (const { spec, line, crossings } of lines) {
   //  - a set of three rollers where the grade is gentle,
   //  - a small drop (a step down off a rock or root shelf) on the technical one, where it is steep
   const KIND = { maslo: ['table', 'rollers'], szus: ['table', 'rollers'], listonosz: ['table', 'rollers'], agrafki: ['drop', 'rollers'] }[spec.id];
-  const GAP = { table: 230, rollers: 210, drop: 150 };
+  const GAP = { table: 170, rollers: 160, drop: 115 };
   let lastAt = { table: -1e9, rollers: -1e9, drop: -1e9 };
   for (let k = 2; k < n - 2; k++) {
     const s = S[k];
     const g = gradeAt(k, 6);
     for (const kind of KIND) {
       if (s - lastAt[kind] < GAP[kind]) continue;
-      if (kind === 'table' && straightAt(k, 14) && g < -0.05 && g > -0.24 && clearOf(s, 26)) {
-        features.push({ kind: 'table', s: Math.round(s), len: 12, h: spec.id === 'szus' ? 1.1 : 0.9 });
+      if (kind === 'table' && straightAt(k, 8) && g < -0.04 && g > -0.26 && clearOf(s, 14)) {
+        features.push({ kind: 'table', s: Math.round(s), len: 11, h: spec.id === 'szus' ? 1.1 : 0.9 });
         lastAt.table = s;
         break;
       }
-      if (kind === 'rollers' && straightAt(k, 14) && g < 0 && g > -0.12 && clearOf(s, 26)) {
-        for (let r = 0; r < 3; r++) features.push({ kind: 'roller', s: Math.round(s - 7 + r * 7), len: 3.4, h: 0.4 });
+      if (kind === 'rollers' && straightAt(k, 8) && g < 0 && g > -0.14 && clearOf(s, 14)) {
+        for (let r = 0; r < 3; r++) features.push({ kind: 'roller', s: Math.round(s - 6 + r * 6), len: 3.4, h: 0.42 });
         lastAt.rollers = s;
         break;
       }
-      if (kind === 'drop' && straightAt(k, 6) && g < -0.12 && clearOf(s, 18)) {
+      if (kind === 'drop' && straightAt(k, 5) && g < -0.1 && clearOf(s, 12)) {
         features.push({ kind: 'drop', s: Math.round(s), len: 5, h: 0.55 });
         lastAt.drop = s;
         break;

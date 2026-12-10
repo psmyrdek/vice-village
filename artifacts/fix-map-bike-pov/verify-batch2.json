@@ -1,0 +1,39 @@
+[
+  {
+    "name": "car-kostka-wheels",
+    "vehicle": "car",
+    "pos": [-252, 204, 145],
+    "time": 13,
+    "weather": "clear",
+    "cam": [-247.5, 16.0, 206.5],
+    "look": [-252, 14.9, 204],
+    "no-ui": true,
+    "eval": "(() => { const st = __vv.state(); return { pos: st.pos, terrainY: st.terrainY, onRoad: st.onRoad, frozenDrift: __vv.frozen().drift }; })()"
+  },
+  {
+    "name": "roadbike-pov-hands",
+    "vehicle": "roadbike",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode }; })()"
+  },
+  {
+    "name": "mtb-pov-hands",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode }; })()"
+  },
+  {
+    "name": "speedlines-gpu-fast",
+    "vehicle": "car",
+    "pos": [-250, 200, 218],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'chase'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); await new Promise((r) => setTimeout(r, 6000)); const st = __vv.state(); const mesh = __vv.scene.getObjectByName('speed-lines-fx'); const vis = !!mesh?.visible; window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { speedKmh: st.speedKmh, onRoad: st.onRoad, speedLinesVisible: vis, jsMs: st.render.jsMs, calls: st.render.calls }; })()"
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "roadbike-pov-hands",
+    "vehicle": "roadbike",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode }; })()"
+  },
+  {
+    "name": "mtb-pov-hands",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode }; })()"
+  },
+  {
+    "name": "speedlines-gpu-fast",
+    "vehicle": "car",
+    "pos": [-250, 200],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'chase'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } __vv.autopilot({ run: 'zywiec' }); const r = __vv.runRoute('zywiec', 10); const p = r.points[2]; await __vv.apply({ pos: [p[0], p[2], (p[3] * 180) / Math.PI] }); __vv.autopilot({ points: r.points.slice(2, 95).map((q) => [q[0], q[2]]) }); await new Promise((r) => setTimeout(r, 7500)); const st = __vv.state(); const mesh = __vv.scene.getObjectByName('speed-lines-fx'); const vis = !!mesh?.visible; __vv.autopilot(null); return { speedKmh: st.speedKmh, onRoad: st.onRoad, speedLinesVisible: vis, jsMs: st.render.jsMs, fps: st.render.fps, calls: st.render.calls }; })()"
+  }
+]

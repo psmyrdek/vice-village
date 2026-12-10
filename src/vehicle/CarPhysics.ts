@@ -210,9 +210,17 @@ export class CarPhysics {
 
   public reset(x = -15, z = -10, heading = 0): void {
     const onPier = this.isOnPier(x, z);
-    this.surfaceOffset = this.surfaceTargetY(x, z, onPier, this.checkOnRoad(x, z)) - getTerrainHeight(x, z);
-    const groundY = getTerrainHeight(x, z) + this.surfaceOffset;
-    this.computeSurfaceNormal(x, z, onPier, false, this.state.groundNormal);
+    const onRoad = this.checkOnRoad(x, z);
+    const fwdX = -Math.sin(heading);
+    const fwdZ = -Math.cos(heading);
+    const rightX = Math.cos(heading);
+    const rightZ = -Math.sin(heading);
+    const groundY = this.sampleFourWheelContact(
+      x, z, fwdX, fwdZ, rightX, rightZ, onPier, onRoad, false, this.state.groundNormal
+    );
+    const bridgeY = getBridgeDeckHeight(x, z);
+    const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(x, z);
+    this.surfaceOffset = groundY - baseY;
     this.bounceOffset = 0;
     this.bounceVelocity = 0;
     this.bumpCooldown = 0;
@@ -241,15 +249,73 @@ export class CarPhysics {
     this.steerInput = 0;
   }
 
-  /** Y of the surface the wheels stand on at (x, z). */
-  private surfaceTargetY(x: number, z: number, onPier: boolean, onRoad: boolean): number {
-    if (onPier) return getPierDeckHeight(x);
-    const bridgeY = getBridgeDeckHeight(x, z);
+  /** Y of the surface a wheel stands on at (wx, wz). */
+  private surfaceTargetY(wx: number, wz: number, onPier: boolean, onRoad: boolean): number {
+    if (onPier) return getPierDeckHeight(wx);
+    const bridgeY = getBridgeDeckHeight(wx, wz);
     if (bridgeY !== null) return bridgeY;
     // Kerbs and kostka pavements stand proud of the terrain; asphalt has its own small lift
-    const lift = Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+    const lift = Math.max(getRaisedSurfaceLift(wx, wz), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
     // Float just below the surface instead of following the lakebed down
-    return Math.max(getWaterFloorY(x, z, 0.55), getTerrainHeight(x, z) + lift);
+    return Math.max(getWaterFloorY(wx, wz, 0.55), getTerrainHeight(wx, wz) + lift);
+  }
+
+  /**
+   * Samples the four wheel contact patches (FL, FR, RL, RR) so a car straddling a kostka
+   * kerb, sidewalk, plaza edge or terrain crest tilts onto it instead of sinking a tire
+   * into the raised surface. Writes the fitted ground normal into `outNormal` and returns
+   * the chassis target Y.
+   */
+  private sampleFourWheelContact(
+    x: number,
+    z: number,
+    fwdX: number,
+    fwdZ: number,
+    rightX: number,
+    rightZ: number,
+    onPier: boolean,
+    onRoad: boolean,
+    floating: boolean,
+    outNormal: THREE.Vector3
+  ): number {
+    if (floating) {
+      outNormal.set(0, 1, 0);
+      return this.surfaceTargetY(x, z, onPier, onRoad);
+    }
+
+    const halfL = 1.32;
+    const halfW = 0.80;
+    const yFL = this.surfaceTargetY(x + fwdX * halfL - rightX * halfW, z + fwdZ * halfL - rightZ * halfW, onPier, onRoad);
+    const yFR = this.surfaceTargetY(x + fwdX * halfL + rightX * halfW, z + fwdZ * halfL + rightZ * halfW, onPier, onRoad);
+    const yRL = this.surfaceTargetY(x - fwdX * halfL - rightX * halfW, z - fwdZ * halfL - rightZ * halfW, onPier, onRoad);
+    const yRR = this.surfaceTargetY(x - fwdX * halfL + rightX * halfW, z - fwdZ * halfL + rightZ * halfW, onPier, onRoad);
+
+    const avgY = (yFL + yFR + yRL + yRR) * 0.25;
+    const pitchSlope = ((yFL + yFR) - (yRL + yRR)) / (4 * halfL); // rise per metre forward
+    const rollSlope = ((yFR + yRR) - (yFL + yRL)) / (4 * halfW); // rise per metre right
+
+    // Surface normal in world space from forward & right slopes: n = normalize(up - pitch*fwd - roll*right)
+    outNormal
+      .set(
+        -(pitchSlope * fwdX + rollSlope * rightX),
+        1,
+        -(pitchSlope * fwdZ + rollSlope * rightZ)
+      )
+      .normalize();
+
+    // If one wheel climbs a step/kerb while the other three stay low, the best-fit plane
+    // sits slightly below that raised wheel; lift the chassis so no tire clips into the kerb.
+    const halfPitch = pitchSlope * halfL;
+    const halfRoll = rollSlope * halfW;
+    const maxSink = Math.max(
+      0,
+      yFL - (avgY + halfPitch - halfRoll),
+      yFR - (avgY + halfPitch + halfRoll),
+      yRL - (avgY - halfPitch - halfRoll),
+      yRR - (avgY - halfPitch + halfRoll)
+    );
+    const centerY = this.surfaceTargetY(x, z, onPier, onRoad);
+    return Math.max(centerY, avgY + Math.min(0.18, maxSink));
   }
 
   private computeSurfaceNormal(
@@ -661,7 +727,19 @@ export class CarPhysics {
       s.isOnRoad = true;
     }
     const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(s.position.x, s.position.z);
-    const targetY = this.surfaceTargetY(s.position.x, s.position.z, onPier, s.isOnRoad);
+    const floating = !onPier && bridgeY === null && baseY < getWaterFloorY(s.position.x, s.position.z, 0.55);
+    const targetY = this.sampleFourWheelContact(
+      s.position.x,
+      s.position.z,
+      nFwdX,
+      nFwdZ,
+      nRightX,
+      nRightZ,
+      onPier,
+      s.isOnRoad,
+      floating,
+      this.targetNormal
+    );
     this.surfaceOffset = THREE.MathUtils.lerp(
       this.surfaceOffset,
       targetY - baseY,
@@ -669,14 +747,7 @@ export class CarPhysics {
     );
     s.position.y = baseY + this.surfaceOffset + s.suspensionBounce;
 
-    // Ease the body toward the slope under the car for pitch & roll on Zarzecze's hills & bridges
-    this.computeSurfaceNormal(
-      s.position.x,
-      s.position.z,
-      onPier,
-      !onPier && bridgeY === null && baseY < getWaterFloorY(s.position.x, s.position.z, 0.55),
-      this.targetNormal
-    );
+    // Ease the body toward the 4-wheel contact plane for pitch & roll on hills, kerbs & bridges
     s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * 9)).normalize();
 
     // Telemetry

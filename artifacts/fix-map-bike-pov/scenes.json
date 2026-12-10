@@ -1,0 +1,44 @@
+[
+  {
+    "name": "minimap-przegibek-mtb",
+    "vehicle": "mtb",
+    "pos": [-3260, -8210, 270],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(() => { return { vehicle: __vv.state().vehicle, frozenDrift: __vv.frozen().drift }; })()"
+  },
+  {
+    "name": "fullmap-przegibek-trails",
+    "vehicle": "mtb",
+    "pos": [-2900, -8200, 270],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { __vv.map(true, 0.45, -2800, -8150); await new Promise((r) => setTimeout(r, 300)); await __vv.frames(6); return { mapOpen: true }; })()"
+  },
+  {
+    "name": "roadbike-pov",
+    "vehicle": "roadbike",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { __vv.map(false); for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode, fov: __vv.state().camera.fov }; })()"
+  },
+  {
+    "name": "mtb-pov-trail",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { vehicle: __vv.state().vehicle, camMode: __vv.state().camera.mode, fov: __vv.state().camera.fov }; })()"
+  },
+  {
+    "name": "teleport-keeps-vehicle",
+    "vehicle": "roadbike",
+    "pos": [-418, 700, 0],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const out = {}; for (const v of ['roadbike', 'mtb', 'foot', 'car', 'boat']) { if (v === 'boat') await __vv.apply({ vehicle: 'boat' }); else await __vv.apply({ pos: [-240, 236, 0], snap: true, vehicle: v }); const before = __vv.state().vehicle; __vv.mapJump(-418, 686); await sleep(2200); for (let i = 0; i < 60 && __vv.state().streaming; i++) await __vv.frames(3); await __vv.frames(5); const st = __vv.state(); out[v] = { before, after: st.vehicle, pos: [Math.round(st.pos[0]), Math.round(st.pos[2])], loc: st.location }; } return out; })()"
+  }
+]

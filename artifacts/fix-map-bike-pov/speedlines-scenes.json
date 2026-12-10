@@ -1,0 +1,29 @@
+[
+  {
+    "name": "speedlines-day-fast",
+    "vehicle": "car",
+    "pos": [-250, 120, 0],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); await new Promise((r) => setTimeout(r, 4500)); const st = __vv.state(); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { speedKmh: st.speedKmh, onRoad: st.onRoad, visible: document.querySelector('canvas.fx-speedlines')?.style.display !== 'none' }; })()"
+  },
+  {
+    "name": "speedlines-night-fast",
+    "vehicle": "car",
+    "pos": [-250, 120, 0],
+    "snap": true,
+    "time": 22,
+    "weather": "clear",
+    "eval": "(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); await new Promise((r) => setTimeout(r, 4500)); const st = __vv.state(); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { speedKmh: st.speedKmh, dark: st.dark, visible: document.querySelector('canvas.fx-speedlines')?.style.display !== 'none' }; })()"
+  },
+  {
+    "name": "speedlines-stopped-hidden",
+    "vehicle": "car",
+    "pos": [-250, 120, 0],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { await __vv.frames(10); return { speedKmh: __vv.state().speedKmh, hidden: document.querySelector('canvas.fx-speedlines')?.style.display === 'none' }; })()"
+  }
+]

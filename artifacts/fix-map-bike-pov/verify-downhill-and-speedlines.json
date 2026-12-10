@@ -1,0 +1,19 @@
+[
+  {
+    "name": "mtb-downhill-speed",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { const r = __vv.runRoute('szus', 5); const p = r.points[5]; await __vv.apply({ vehicle: 'mtb', pos: [p[0], p[2], (p[3] * 180) / Math.PI] }); __vv.autopilot({ points: r.points.slice(5, 80).map((q) => [q[0], q[2]]) }); let peak = 0; for (let i = 0; i < 16; i++) { await new Promise((res) => setTimeout(res, 350)); peak = Math.max(peak, __vv.state().speedKmh); } __vv.autopilot(null); return { peakKmh: peak, endKmh: __vv.state().speedKmh }; })()"
+  },
+  {
+    "name": "car-speedlines-170kmh",
+    "vehicle": "car",
+    "pos": [-418, 700, 0],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { const r = __vv.runRoute('zywiec', 8); const p = r.points[22]; await __vv.apply({ vehicle: 'car', pos: [p[0], p[2], (p[3] * 180) / Math.PI] }); __vv.autopilot({ points: r.points.slice(22, 110).map((q) => [q[0], q[2]]) }); let peak = 0; for (let i = 0; i < 20; i++) { await new Promise((res) => setTimeout(res, 300)); const k = __vv.state().speedKmh; if (k > peak) peak = k; if (k >= 165) break; } const st = __vv.state(); const mesh = __vv.scene.getObjectByName('speed-lines-fx'); const vis = !!mesh?.visible; __vv.autopilot(null); return { speedKmh: st.speedKmh, peakKmh: peak, speedLinesVisible: vis, fps: st.render.fps, jsMs: st.render.jsMs, calls: st.render.calls }; })()"
+  }
+]

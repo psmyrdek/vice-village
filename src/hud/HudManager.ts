@@ -28,6 +28,7 @@ import { PlateNameFitter } from './plateNameFit';
 import { drawMoverIcon, moverCss, moverIconSvg, type MoverKind } from './moverIcons';
 import { MEDAL_CSS } from './RunsHud';
 import { formatRunTime, type Medal } from '../world/Runs';
+import { MTB_TRAILS } from '../world/mtbTrails';
 
 // Minimap geometry, in CSS pixels
 /** Touch rev bar: segments (matches --segments in mobile.css) and the bikes' full-bar speed. */
@@ -147,7 +148,7 @@ export class HudManager {
   private plateEl = document.getElementById('hud-plate')!;
   private promptEl = document.getElementById('hud-prompt')!;
   private promptText = '';
-  private driftEl = document.getElementById('hud-drift')!;
+  private cockpitHidden = false;
   private radioBannerEl = document.getElementById('radio-banner')!;
   private radioTrackEl = document.getElementById('radio-track')!;
   private radioStationEl = document.getElementById('radio-station')!;
@@ -339,8 +340,10 @@ export class HudManager {
   public setVehicleMode(mode: HudVehicleMode): void {
     this.vehicleMode = mode;
     this.lastRadarX = NaN; // the minimap zooms for the new mover
-    // The analog GT-R dial belongs to the car; everything else keeps the digital readout
+    // The analog GT-R dial belongs to the car; bicycles get a Garmin-style speed computer
     this.speedPanelEl.classList.toggle('gauge-mode', mode === 'car');
+    this.speedPanelEl.classList.toggle('bike-computer-mode', mode === 'roadbike' || mode === 'mtb');
+    this.syncSpeedPanelVisibility();
     this.gauge.resetClock();
     const labels: Record<HudVehicleMode, [string, string, string]> = {
       car: ['NISSAN SKYLINE R34', '#38bdf8', ''],
@@ -377,9 +380,14 @@ export class HudManager {
     this.revEl.style.setProperty('--rev', `${(step / REV_STEPS) * 100}%`);
   }
 
-  /** Hides the speed panel while the in-car camera shows the real dashboard gauges. */
+  /** Hides the speed panel while the in-car camera shows the real dashboard gauges, or while on foot. */
   public setSpeedPanelHidden(hidden: boolean): void {
-    this.speedPanelEl.classList.toggle('cockpit-hidden', hidden);
+    this.cockpitHidden = hidden;
+    this.syncSpeedPanelVisibility();
+  }
+
+  private syncSpeedPanelVisibility(): void {
+    this.speedPanelEl.classList.toggle('cockpit-hidden', this.cockpitHidden || this.vehicleMode === 'foot');
   }
 
   /** Context hint for the interaction key (e.g. "F: wsiądź"); null hides it. */
@@ -923,9 +931,6 @@ export class HudManager {
     }
     this.updateRevBar(car);
 
-    // Drift indicator
-    this.driftEl.classList.toggle('hidden', !car.isDrifting);
-
     this.streetFit.tick();
     this.drawRadar(car);
     if (this.mapOpen) this.drawFullMap(car);
@@ -1135,6 +1140,28 @@ export class HudManager {
       MAP.mainRoadEdge
     );
     strokeRoads(roadsOf(true), Math.max(minW * 1.25, 9), MAP.mainRoad, MAP.mainRoadEdge);
+
+    // MTB downhill trails around Przełęcz Przegibek (coloured by difficulty, with a light casing)
+    const trailW = Math.max(2.6 * u, 3.6);
+    for (const trail of MTB_TRAILS) {
+      const xs = trail.xs;
+      const zs = trail.zs;
+      let any = false;
+      ctx.beginPath();
+      for (let i = 0; i < xs.length - 1; i++) {
+        if (!segNear(xs[i], zs[i], xs[i + 1], zs[i + 1])) continue;
+        ctx.moveTo(xs[i], zs[i]);
+        ctx.lineTo(xs[i + 1], zs[i + 1]);
+        any = true;
+      }
+      if (!any) continue;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = trailW + 1.8 * u;
+      ctx.stroke();
+      ctx.strokeStyle = trail.css;
+      ctx.lineWidth = trailW;
+      ctx.stroke();
+    }
 
     // Landmarks as small white-rimmed pins
     for (const lm of LANDMARKS) {

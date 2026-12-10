@@ -958,9 +958,9 @@ export function getTrailNormal(x: number, z: number): { nx: number; ny: number; 
 }
 
 function pavementLift(x: number, z: number): number {
+  let lift = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
-  if (!list) return 0;
-  let lift = 0;
+  if (!list) return lift;
   for (const r of list) {
     if (r.height > lift && pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.halfWidth) {
       lift = r.height;

@@ -1,0 +1,143 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -252,
+      204,
+      145
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      -247.5,
+      16,
+      206.5
+    ],
+    "look": [
+      -252,
+      14.9,
+      204
+    ],
+    "no-ui": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -252,
+      14.12,
+      204
+    ],
+    "headingDeg": 145,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.02,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "T-REX • Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -247.5,
+        16,
+        206.5
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "render": {
+      "fps": 27.8,
+      "jsMs": 20.4,
+      "jsMsMax": 173.7,
+      "frame": 27,
+      "calls": 716,
+      "triangles": 2784004,
+      "geometries": 548,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "pos": [
+      -252,
+      14.12,
+      204
+    ],
+    "terrainY": 14.02,
+    "onRoad": true,
+    "frozenDrift": []
+  }
+}

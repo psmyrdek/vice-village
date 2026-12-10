@@ -136,6 +136,8 @@ export class Bicycle {
   private arms: CyclistArm[] = [];
 
   private headlightsOn = false;
+  private riderVisible = true;
+  private povViewActive = false;
   private crankAngle = 0;
   private divePitch = 0;
   /** Axle positions along the bike (front = -Z), the pivots for wheelies and stoppies. */
@@ -154,6 +156,8 @@ export class Bicycle {
   private readonly forearmLen: number;
   private readonly baseTorsoLean: number;
   private readonly basePelvisPos: THREE.Vector3;
+  public readonly povEyeLocal: THREE.Vector3;
+  public readonly povLookLocal: THREE.Vector3;
 
   // MTB rear shock anchor points in bodyGroup space
   private readonly shockFrameMount = new THREE.Vector3(0, 0.45, -0.02);
@@ -181,6 +185,8 @@ export class Bicycle {
       this.basePelvisPos = new THREE.Vector3(0, 1.03, 0.255);
       this.upperArmLen = 0.36;
       this.forearmLen = 0.35;
+      this.povEyeLocal = new THREE.Vector3(0, 1.34, 0.00);
+      this.povLookLocal = new THREE.Vector3(0, -1.65, -12.0);
     } else {
       this.wheelRadius = 0.365;
       this.bbPos = new THREE.Vector3(0, 0.325, 0.11);
@@ -189,6 +195,8 @@ export class Bicycle {
       this.basePelvisPos = new THREE.Vector3(0, 1.02, 0.245);
       this.upperArmLen = 0.36;
       this.forearmLen = 0.35;
+      this.povEyeLocal = new THREE.Vector3(0, 1.40, 0.09);
+      this.povLookLocal = new THREE.Vector3(0, -1.75, -12.0);
     }
 
     this.root.add(this.bodyGroup);
@@ -1354,14 +1362,6 @@ export class Bicycle {
       this.steerPivot.add(lever);
     }
 
-    // Silver trail bell
-    const bellDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.02, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
-      mats.chromeMat
-    );
-    bellDome.position.set(0.15, 0.15, -0.018);
-    this.steerPivot.add(bellDome);
-
     // Rugged bar-mounted trail LED headlight
     const lightHousing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.026, 0.023, 0.078, 12),
@@ -1881,19 +1881,40 @@ export class Bicycle {
     }
   }
 
-  /** Shows or hides the cyclist (hidden while the bike stands parked). */
-  public setRiderVisible(visible: boolean): void {
-    this.cyclistPelvisGroup.visible = visible;
+  private syncRiderVisibility(): void {
+    const show = this.riderVisible && !this.povViewActive;
+    this.cyclistPelvisGroup.visible = show;
     for (const arm of this.arms) {
-      arm.upperGroup.visible = visible;
-      arm.forearmGroup.visible = visible;
-      arm.handMesh.visible = visible;
+      arm.upperGroup.visible = show;
+      // Keep forearms and gloved hands visibly holding the hoods/handlebars in POV
+      arm.forearmGroup.visible = this.riderVisible;
+      arm.handMesh.visible = this.riderVisible;
     }
     for (const leg of this.legs) {
-      leg.thighGroup.visible = visible;
-      leg.shinGroup.visible = visible;
-      leg.footMesh.visible = visible;
+      leg.thighGroup.visible = show;
+      leg.shinGroup.visible = show;
+      leg.footMesh.visible = show;
     }
+  }
+
+  /** Shows or hides the cyclist (hidden while the bike stands parked). */
+  public setRiderVisible(visible: boolean): void {
+    this.riderVisible = visible;
+    if (!visible) this.povViewActive = false;
+    this.syncRiderVisibility();
+  }
+
+  /** First-person POV view: hides torso/head/legs so nothing clips the lens while keeping forearms & hands on the bars. */
+  public setPovView(active: boolean): void {
+    if (this.povViewActive === active) return;
+    this.povViewActive = active;
+    this.syncRiderVisibility();
+  }
+
+  public getPovCameraPose(outPos: THREE.Vector3, outLook: THREE.Vector3): void {
+    this.root.updateMatrixWorld(true);
+    outPos.copy(this.povEyeLocal).applyMatrix4(this.bodyGroup.matrixWorld);
+    outLook.copy(this.povLookLocal).applyMatrix4(this.bodyGroup.matrixWorld);
   }
 
   public setHeadlights(on: boolean): void {

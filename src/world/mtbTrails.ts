@@ -314,6 +314,11 @@ export function initTrailSurfaces(terrain: (x: number, z: number) => number): vo
         b[k] = Math.max(across[k], sum / ws);
       }
     }
+    // Enforce strictly non-increasing (downhill or flat at worst) bench profile so no micro-dip
+    // or side-slope ever turns into an uphill wall; raising only keeps the bench above terrain.
+    for (let k = m - 2; k >= 0; k--) {
+      if (b[k] < b[k + 1]) b[k] = b[k + 1];
+    }
     t.bench.set(b);
     // Timber bridges where the bench stands high over the ground at the line (at least 4 m long)
     let run = -1;

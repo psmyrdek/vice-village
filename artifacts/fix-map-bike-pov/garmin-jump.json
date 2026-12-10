@@ -1,0 +1,28 @@
+[
+  {
+    "name": "mtb-garmin-no-bell",
+    "vehicle": "mtb",
+    "pos": [-3220, -8225, 250],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'interior'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } await __vv.frames(40); return { camMode: __vv.state().camera.mode, hasBikeComputer: document.querySelector('.hud-bottom-right')?.classList.contains('bike-computer-mode') }; })()"
+  },
+  {
+    "name": "mtb-jump-air",
+    "vehicle": "mtb",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { for (let i = 0; i < 6 && __vv.state().camera.mode !== 'chase'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); await __vv.frames(2); } window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); await new Promise((r) => setTimeout(r, 900)); const g0 = __vv.ground(__vv.state().pos[0], __vv.state().pos[2]); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); await new Promise((r) => setTimeout(r, 260)); const st = __vv.state(); const airH = +(st.pos[1] - __vv.ground(st.pos[0], st.pos[2])).toFixed(2); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { speedKmh: st.speedKmh, airHeight: airH, g0 }; })()"
+  },
+  {
+    "name": "foot-no-speedo",
+    "vehicle": "foot",
+    "pos": [-418, 700, 180],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "eval": "(() => { const el = document.querySelector('.hud-bottom-right'); return { vehicle: __vv.state().vehicle, speedoHidden: !!el?.classList.contains('cockpit-hidden') }; })()"
+  }
+]
