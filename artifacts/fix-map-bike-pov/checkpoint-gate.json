@@ -1,0 +1,10 @@
+[
+  {
+    "name": "active-mtb-checkpoint-gate",
+    "vehicle": "mtb",
+    "pos": [-3250, -8230, 270],
+    "time": 13,
+    "weather": "clear",
+    "eval": "(async () => { const g = __vv.runs().gates.find((x) => x.id === 'szus'); await __vv.apply({ vehicle: 'mtb', pos: [g.x, g.z, (g.h * 180) / Math.PI] }); const t0 = performance.now(); while (__vv.runs().phase !== 'running' && performance.now() - t0 < 12000) await new Promise((r) => setTimeout(r, 150)); const r = __vv.runRoute('szus', 4); const cp = r.checkpoints[0]; const p = r.points[Math.max(0, Math.round((cp[2] - 28) / 4))]; await __vv.apply({ pos: [p[0], p[2], (p[3] * 180) / Math.PI] }); await __vv.frames(15); const lane = __vv.scene.getObjectByName('run-guide-lane'); const markers = __vv.scene.getObjectByName('run-guide-markers'); return { phase: __vv.runs().phase, laneVisible: !!lane?.visible, markersVisible: !!markers?.visible }; })()"
+  }
+]

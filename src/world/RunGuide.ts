@@ -232,21 +232,15 @@ export class RunGuide {
    * The run being timed: lane from `progress`, the gate of checkpoint `nextCp` (and the one
    * after), the boards of the next bend. `off` (0..1) tints the lane while off the route.
    */
-  public showRun(route: RunRoute, mover: RunMover, color: number, progress: number, nextCp: number, off: number): void {
+  public showRun(route: RunRoute, mover: RunMover, color: number, progress: number, nextCp: number, _off: number): void {
     this.setRoute(route, mover, color);
     const L = this.look;
-    this.layLane(progress + L.gap, Math.min(route.length, progress + L.gap + L.ahead));
-    this.laneOn = true;
-    this.laneMat.uniforms.uOff.value = off;
+    // Keep the road surface clean for immersion: show checkpoint gates (and open-water buoys),
+    // never the glowing on-road chevron ribbon or roadside turn boards.
+    this.laneOn = false;
+    this.lane.visible = false;
 
-    // Next bend within reach that has not been passed
-    let turnIdx = -1;
-    for (let i = 0; i < route.turns.length; i++) {
-      const t = route.turns[i];
-      if (t.s + 12 < progress) continue;
-      if (t.s - progress <= L.turnReach) turnIdx = i;
-      break;
-    }
+    const turnIdx = -1;
     // First buoy pair ahead (water routes): the pairs move on as the boat passes them
     const buoy = L.buoys ? Math.floor((progress + 15) / BUOY_STEP) + 1 : -1;
     if (nextCp !== this.markCp || turnIdx !== this.markTurn || buoy !== this.markBuoy) {
@@ -255,20 +249,16 @@ export class RunGuide {
       this.markBuoy = buoy;
       this.layMarkers(route, nextCp, turnIdx, buoy);
     }
-    this.groupTarget.set(1, nextCp + 1 < route.checkpoints.length ? 0.4 : 0, turnIdx >= 0 ? 1 : 0, 0);
+    this.groupTarget.set(1, nextCp + 1 < route.checkpoints.length ? 0.45 : 0, 0, 0);
     this.markers.visible = true;
-    this.lane.visible = true;
   }
 
-  /** Before a run: the first stretch of the route out of the gate the player is at. */
-  public showPreview(route: RunRoute, mover: RunMover, color: number, strength: number): void {
+  /** Before a run: keep the road clean (the start gate itself marks the start). */
+  public showPreview(route: RunRoute, mover: RunMover, color: number, _strength: number): void {
     this.setRoute(route, mover, color);
-    const L = this.look;
-    this.layLane(L.gap * 0.5, Math.min(route.length, L.gap * 0.5 + L.ahead * 0.45));
-    this.laneOn = strength > 0;
-    this.laneMat.uniforms.uOff.value = 0;
+    this.laneOn = false;
+    this.lane.visible = false;
     this.groupTarget.set(0, 0, 0, 0);
-    this.lane.visible = this.laneOn;
     this.markers.visible = false;
   }
 
@@ -361,16 +351,23 @@ export class RunGuide {
       const nz = -Math.sin(h);
       const y0 = route.surfaceY(x, z);
       const group = g === 0 ? G_GATE : G_GATE2;
-      // Posts: billboards about the vertical
-      for (const sd of [-1, 1]) {
-        const px = x + nx * L.gateHalf * sd;
-        const pz = z + nz * L.gateHalf * sd;
-        const py = baseY(px, pz, y0);
-        q = this.quad(q, px, py + L.gateH * 0.5, pz, 0, 0, 0, 0, L.gateH * 0.5, 0, K_POST, 0, group);
-      }
-      // Banner across the route near the top of the posts
+      const pxL = x - nx * L.gateHalf;
+      const pzL = z - nz * L.gateHalf;
+      const pxR = x + nx * L.gateHalf;
+      const pzR = z + nz * L.gateHalf;
+      const pyL = baseY(pxL, pzL, y0);
+      const pyR = baseY(pxR, pzR, y0);
+      // Shared top beam height so both vertical posts meet the horizontal banner flush on slopes
+      const topY = Math.max(y0, pyL, pyR) + L.gateH;
       const bh = L.gateH * 0.14;
-      q = this.quad(q, x, y0 + L.gateH - bh, z, nx * L.gateHalf, 0, nz * L.gateHalf, 0, bh, 0, cp === last ? K_FINISH : K_BANNER, 0, group);
+      // Vertical posts: sunk 0.25 m into the ground up to the exact top edge of the banner
+      for (const [px, pz, py] of [[pxL, pzL, pyL], [pxR, pzR, pyR]] as const) {
+        const bot = py - 0.25;
+        const postHalf = Math.max(0.5, (topY - bot) * 0.5);
+        q = this.quad(q, px, bot + postHalf, pz, 0, 0, 0, 0, postHalf, 0, K_POST, 0, group);
+      }
+      // Horizontal banner spanning flush between the tops of both posts
+      q = this.quad(q, x, topY - bh, z, nx * L.gateHalf, 0, nz * L.gateHalf, 0, bh, 0, cp === last ? K_FINISH : K_BANNER, 0, group);
     }
     if (turnIdx >= 0 && route.turns[turnIdx].rb) {
       // Roundabout: the boards stand round the edge of the island, facing the entry, arrows right
