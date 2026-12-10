@@ -38,6 +38,17 @@ const LEGACY_PAINT_IDS = ['bayside', 'czerwien', 'biel', 'zielen', 'pomarancz', 
 const DEBOUNCE_MS = 1500;
 const STATS_FLUSH_MS = 20000;
 
+export type SavedVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
+const SAVED_VEHICLES = new Set<string>(['car', 'roadbike', 'mtb', 'foot', 'boat']);
+
+export interface SavedSession {
+  vehicle: SavedVehicle;
+  x: number;
+  z: number;
+  heading: number;
+  at: number;
+}
+
 export interface SaveDoc {
   v: number;
   /** Odkrycia: place id -> who found it and when (ms). */
@@ -50,6 +61,8 @@ export interface SaveDoc {
   achievements: Record<string, number>;
   /** Cumulative stats. Keys starting with `max.` are maxima, the rest are counters. */
   stats: Record<string, number>;
+  /** Last active vehicle & world position so reloads resume where the player left off. */
+  session?: SavedSession;
   /** Anything else a newer version wrote is carried along. */
   [key: string]: unknown;
 }
@@ -97,6 +110,24 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
   if (isObj(raw.paint) && typeof raw.paint.id === 'string') doc.paint = { id: raw.paint.id, at: finite(raw.paint.at) ? raw.paint.at : 0 };
   if (isObj(raw.achievements)) for (const [id, at] of Object.entries(raw.achievements)) if (finite(at)) doc.achievements[id] = at;
   if (isObj(raw.stats)) for (const [k, n] of Object.entries(raw.stats)) if (finite(n) && n >= 0) doc.stats[k] = n;
+  if (
+    isObj(raw.session) &&
+    typeof raw.session.vehicle === 'string' &&
+    SAVED_VEHICLES.has(raw.session.vehicle) &&
+    finite(raw.session.x) &&
+    finite(raw.session.z) &&
+    finite(raw.session.heading)
+  ) {
+    doc.session = {
+      vehicle: raw.session.vehicle as SavedVehicle,
+      x: raw.session.x,
+      z: raw.session.z,
+      heading: raw.session.heading,
+      at: finite(raw.session.at) ? raw.session.at : 0,
+    };
+  } else {
+    delete doc.session;
+  }
   return doc;
 }
 
@@ -145,6 +176,9 @@ export function mergeDocs(into: SaveDoc, other: SaveDoc): SaveDoc {
     if (mine === undefined || at < mine) into.achievements[id] = at;
   }
   for (const [k, n] of Object.entries(other.stats)) if (!(k in into.stats) || n > into.stats[k]) into.stats[k] = n;
+  if (other.session && (!into.session || other.session.at > into.session.at)) {
+    into.session = { ...other.session };
+  }
   for (const [k, v] of Object.entries(other)) if (!(k in into)) into[k] = v;
   return into;
 }
@@ -213,6 +247,8 @@ export class ProgressStore {
   /** Debug: writes are held (a test seeds storage and reloads). */
   private suspended = false;
   private readonly listeners: Array<() => void> = [];
+  /** Optional hook called right before flush() (e.g. pagehide/visibilitychange) to snapshot live state. */
+  public onBeforeFlush?: () => void;
 
   constructor(private readonly key = SAVE_KEY) {
     this.load();
@@ -383,11 +419,25 @@ export class ProgressStore {
     return ok;
   }
 
+  /** Saves the active vehicle & world position so reloads resume where the player left off. */
+  public setSession(vehicle: SavedVehicle, x: number, z: number, heading: number, flushNow = false): void {
+    this.doc.session = {
+      vehicle,
+      x: Math.round(x * 100) / 100,
+      z: Math.round(z * 100) / 100,
+      heading: Math.round(heading * 1000) / 1000,
+      at: Date.now(),
+    };
+    if (flushNow) this.flush();
+    else this.markDirty();
+  }
+
   /**
    * Writes now: reads what is stored (another tab may have written), merges this tab's document
    * into it, adds this tab's counter increments, stores the result and adopts it.
    */
   public flush(): void {
+    this.onBeforeFlush?.();
     this.flushTimersOff();
     let stored: SaveDoc | null = null;
     if (!this.status.readOnly && !this.suspended) {

@@ -12,6 +12,7 @@ import {
   LEVEL_CROSSINGS,
   OSM_POLYLINES,
   ROAD_SURFACE_LIFT,
+  clampToPlayableArea,
   findNearestRoadPoint,
   getRaisedSurfaceLift,
   getRoadSurfaceHeight,
@@ -260,6 +261,9 @@ class ViceVillageGame {
   private ready = false;
   private introCinema = false;
   private welcomeShown = false;
+  private sessionSaveTimer = 0;
+  private lastSavedSession: { vehicle: VehicleMode; x: number; z: number } | null = null;
+  private savingSession = false;
 
   // Scratch objects for aligning meshes to the terrain slope
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
@@ -441,6 +445,7 @@ class ViceVillageGame {
     this.bindDiscoveries();
     this.bindRuns();
     this.bindAchievements();
+    progress.onBeforeFlush = () => this.saveSession(false);
 
     // Expanding ground ring shown when the car lands after a map teleport
     const ringGeo = new THREE.RingGeometry(1.8, 2.35, 48);
@@ -691,6 +696,84 @@ class ViceVillageGame {
     };
   }
 
+  /**
+   * Restores the last persisted vehicle & world position from localStorage so reloads resume
+   * where the player left off instead of replaying the fresh-start opening.
+   */
+  private restoreSavedSession(): boolean {
+    const saved = progress.doc.session;
+    if (!saved) return false;
+    // Let explicit ?intro URL scenes still play the opening cinema
+    if (new URLSearchParams(window.location.search).has('intro')) return false;
+
+    const clamped = clampToPlayableArea(saved.x, saved.z, { x: saved.x, z: saved.z });
+    const x = clamped.x;
+    const z = clamped.z;
+    const h = saved.heading;
+    const t = this.clock.elapsedTime;
+
+    if (saved.vehicle === 'boat') {
+      if (isPointInLake(x, z)) {
+        this.boatPhysics.reset(x, z, h, t);
+      }
+      this.boatModel.root.add(this.pedestrian.root);
+      this.pedestrian.root.position.set(0.45, 0.52, -0.35);
+      this.pedestrian.root.rotation.set(0, 0, 0);
+      this.setMode('boat');
+    } else if (saved.vehicle === 'roadbike' || saved.vehicle === 'mtb') {
+      const { physics, model } = this.bikeParts(saved.vehicle);
+      physics.reset(x, z, h);
+      const bs = physics.state;
+      model.root.position.copy(bs.position);
+      this.setSlopeAlignedRotation(model.root, bs.groundNormal, bs.heading);
+      model.setRiderVisible(true);
+      model.bodyGroup.rotation.set(0, 0, 0);
+      this.setMode(saved.vehicle);
+    } else if (saved.vehicle === 'foot') {
+      this.walker.reset(x, z, h, t);
+      const ws = this.walker.state;
+      this.pedestrian.root.position.copy(ws.position);
+      this.pedestrian.root.rotation.y = ws.heading;
+      this.setMode('foot');
+    } else {
+      this.carPhysics.reset(x, z, h);
+      const cs = this.carPhysics.state;
+      this.carModel.root.position.copy(cs.position);
+      this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
+      this.setMode('car');
+    }
+
+    this.camHeading = h;
+    this.camCollision.reset();
+    this.discoveries.noteRelocate();
+    this.achievements.noteRelocate();
+    const pos = this.getActiveState().position;
+    this.world.update(0, this.timeOfDayHours, pos);
+    this.lastSavedSession = { vehicle: this.activeVehicle, x: pos.x, z: pos.z };
+    return true;
+  }
+
+  /** Persists the active vehicle & world position into the versioned save (every ~7 s & on exit). */
+  private saveSession(flushNow = false): void {
+    if (this.savingSession || !this.started || this.introCinema || this.teleportAnim) return;
+    const s = this.getActiveState();
+    const prev = this.lastSavedSession;
+    if (
+      prev &&
+      prev.vehicle === this.activeVehicle &&
+      Math.hypot(s.position.x - prev.x, s.position.z - prev.z) < 0.5
+    ) {
+      return;
+    }
+    this.savingSession = true;
+    try {
+      this.lastSavedSession = { vehicle: this.activeVehicle, x: s.position.x, z: s.position.z };
+      progress.setSession(this.activeVehicle, s.position.x, s.position.z, s.heading, flushNow);
+    } finally {
+      this.savingSession = false;
+    }
+  }
+
   /** Called by the boot sequence once assets are in and the scene has rendered. */
   public markReady(): void {
     this.ready = true;
@@ -698,6 +781,16 @@ class ViceVillageGame {
     this.prewarmLightShaderVariants();
     // The route guidance was visible only so the prewarm compiled it
     this.runGuide.hideAll();
+    // Resume from the last saved vehicle & location instead of a fresh start when available
+    if (this.restoreSavedSession()) {
+      this.introCinema = false;
+      this.hud.setIntroActive(false);
+      this.hud.setCinemaBars(false);
+      this.hud.show();
+      this.hud.setRadioStatus(this.audio.getRadioStatus());
+      this.welcomeShown = true;
+      return;
+    }
     // Keep touch driving available throughout the opening; other HUD elements wait.
     this.crossing.begin(this.spawnPose.heading);
     if (LEVEL_CROSSINGS[0]) {
@@ -1107,6 +1200,7 @@ class ViceVillageGame {
     this.hud.setVehicleMode(mode);
     this.audio.setVehicleMode(mode);
     this.pedestrian.root.visible = mode === 'foot' || mode === 'boat';
+    this.saveSession(false);
   }
 
   /** Puts a bike back in its rack slot, upright and riderless. */
@@ -1590,6 +1684,7 @@ class ViceVillageGame {
       this.camHeading = anim.destHeading;
       this.teleportAnim = null;
       this.camCollision.reset();
+      this.saveSession(true);
       this.hud.showToast(`Przeskoczono: ${this.locator.locate(anim.destX, anim.destZ).title}`, 2200);
     }
   }
@@ -2371,6 +2466,13 @@ class ViceVillageGame {
     this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
     this.updateRuns(dt, elapsed, s, live);
     this.updateAchievements(dt, s, live);
+    if (live) {
+      this.sessionSaveTimer += dt;
+      if (this.sessionSaveTimer >= 7) {
+        this.sessionSaveTimer = 0;
+        this.saveSession(true);
+      }
+    }
 
     // Splash when a car or bike plunges into the lake
     if ((this.activeVehicle === 'car' || this.isOnBike()) && s.inWater && !this.wasInWater) {
