@@ -19,6 +19,7 @@ import {
   getTerrainHeight,
   signedLakeDistance,
 } from './mapData';
+import { coreRoadNetwork } from './roadNetwork';
 import { EMBANKMENT_FOOTPRINT } from './zarzeczeEmbankment';
 import realTrees from './zarzeczeTrees.json';
 
@@ -120,6 +121,17 @@ function rasteriseExclusions(): Uint8ClampedArray {
       ctx.beginPath();
       poly.points.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
       ctx.stroke();
+    }
+    // Junction polygons: their kerb fillets reach past both roads' edges
+    ctx.fillStyle = style;
+    ctx.lineWidth = extra;
+    for (const node of coreRoadNetwork().layout.nodes) {
+      if (node.boundary.length < 3) continue;
+      ctx.beginPath();
+      node.boundary.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
+      ctx.closePath();
+      ctx.fill();
+      if (extra > 0) ctx.stroke();
     }
     // Any segments not covered by a polyline (defensive; ROADS is derived from OSM_POLYLINES)
     if (OSM_POLYLINES.length === 0) {

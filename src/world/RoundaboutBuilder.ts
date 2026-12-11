@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ColliderBox, ROAD_SURFACE_LIFT, getTerrainHeight, widenForDrift } from './mapData';
+import { ROAD_MARK_PAINTED } from './roadNetwork';
 
 /**
  * Roundabouts (ronda) of the streamed outer basin: ul. Rondo im. Tadeusza Jänicha, im. Michała
@@ -265,7 +266,18 @@ export function buildRoundabouts(
     // Carriageway: one closed ribbon, a few cm above the arms that run in under it
     const roadLift = ROAD_SURFACE_LIFT.main + 0.04 + RING_EXTRA_LIFT;
     const cols = Math.max(3, Math.ceil(width / 2.5) + 1);
-    const road = new THREE.Mesh(closedRibbon(pts, c, -width / 2, width / 2, cols, () => roadLift, 1 / 22), ringMat);
+    const ringGeo = closedRibbon(pts, c, -width / 2, width / 2, cols, () => roadLift, 1 / 22);
+    // The shared asphalt shader reads its markings from `roadMark` (see roadNetwork.ts): a
+    // painted carriageway that never meets a junction, so worn and lined all the way round
+    const mark = new Float32Array(ringGeo.attributes.position.count * 4);
+    for (let i = 0; i < mark.length; i += 4) {
+      mark[i] = width;
+      mark[i + 1] = ROAD_MARK_PAINTED;
+      mark[i + 2] = 1e4; // no piece ends: repair patches anywhere
+      mark[i + 3] = 1e4;
+    }
+    ringGeo.setAttribute('roadMark', new THREE.BufferAttribute(mark, 4));
+    const road = new THREE.Mesh(ringGeo, ringMat);
     road.receiveShadow = true;
     group.add(road);
 

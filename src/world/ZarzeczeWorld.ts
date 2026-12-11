@@ -17,12 +17,14 @@ import {
   getShoreXAtZ,
   getBridgeDeckHeight,
   getTerrainHeight,
+  isOnJunctionArea,
   isPointInFootballPitch,
   isPointInLake,
   pointToSegmentDistance,
   signedLakeDistance,
 } from './mapData';
 import { SpeedBump, buildRoadNetwork, findBeskidzkaThroughCentre } from './RoadBuilder';
+import { basinRoadNetwork } from './roadNetwork';
 import { buildRailroadNetwork } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
@@ -493,6 +495,9 @@ export class ZarzeczeWorld {
     this.group.add(group);
     this.colliders.push(...colliders);
     this.speedBumps.push(...speedBumps);
+    // The streamed basin's road network (its junctions) is laid out once, here during loading,
+    // instead of inside the first chunk that streams in
+    basinRoadNetwork();
   }
 
   private buildRailroad(): void {
@@ -680,6 +685,8 @@ export class ZarzeczeWorld {
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
+      // Junction corners (core and streamed) reach past both roads' edges with their fillets
+      if (isOnJunctionArea(x, z, 3)) continue;
       const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
       const nearRoads = roadGrid.get(cellKey);
       if (nearRoads) {

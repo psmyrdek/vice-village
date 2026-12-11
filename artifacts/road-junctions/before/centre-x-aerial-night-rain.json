@@ -1,0 +1,140 @@
+{
+  "scene": {
+    "time": 21.5,
+    "weather": "storm",
+    "ui": false,
+    "vehicle": "roadbike",
+    "pos": [
+      15.8,
+      2.6,
+      80
+    ],
+    "cam": [
+      14.9,
+      47,
+      21
+    ],
+    "look": [
+      0,
+      22.95,
+      0
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      15.8,
+      22.39,
+      2.6
+    ],
+    "headingDeg": 80,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 22.29,
+    "location": "ul. Kardynała Stefana Wyszyńskiego",
+    "place": {
+      "kind": "street",
+      "title": "ul. Kardynała Stefana Wyszyńskiego",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "storm",
+      "rain": 1,
+      "fog": 0.4,
+      "wetness": 1,
+      "grip": 0.75
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        14.9,
+        47,
+        21
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 3,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 5,
+      "desired": 2
+    },
+    "render": {
+      "fps": 62,
+      "jsMs": 5.5,
+      "jsMsMax": 17.9,
+      "frame": 675,
+      "calls": 749,
+      "triangles": 2634559,
+      "geometries": 1023,
+      "textures": 76
+    }
+  }
+}

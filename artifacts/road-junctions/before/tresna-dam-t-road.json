@@ -1,0 +1,128 @@
+{
+  "scene": {
+    "time": 13.5,
+    "weather": "fog",
+    "ui": false,
+    "vehicle": "roadbike",
+    "pos": [
+      2167.1,
+      -3163.5,
+      -174
+    ],
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2167.1,
+      11.33,
+      -3163.46
+    ],
+    "headingDeg": 186,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 11.23,
+    "location": "ul. Żywiecka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Żywiecka",
+      "detail": "Tresna"
+    },
+    "time": 13.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2166.62,
+        13.53,
+        -3168.05
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 35.7,
+      "jsMs": 22.2,
+      "jsMsMax": 218.1,
+      "frame": 59,
+      "calls": 532,
+      "triangles": 2046509,
+      "geometries": 714,
+      "textures": 75
+    }
+  }
+}

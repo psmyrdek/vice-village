@@ -1,0 +1,140 @@
+{
+  "scene": {
+    "time": 13.5,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "roadbike",
+    "pos": [
+      -964.5,
+      -1367,
+      -51
+    ],
+    "cam": [
+      -977.6,
+      93.2,
+      -1379.8
+    ],
+    "look": [
+      -952,
+      69.2,
+      -1377
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -964.5,
+      69.1,
+      -1367
+    ],
+    "headingDeg": 309,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 69,
+    "location": "ul. Potok",
+    "place": {
+      "kind": "street",
+      "title": "ul. Potok",
+      "detail": ""
+    },
+    "time": 13.5,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -977.6,
+        93.2,
+        -1379.8
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 29,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 4.1,
+      "jsMsMax": 12.4,
+      "frame": 577,
+      "calls": 545,
+      "triangles": 2483485,
+      "geometries": 1015,
+      "textures": 72
+    }
+  }
+}

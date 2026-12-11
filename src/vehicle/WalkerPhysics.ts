@@ -13,6 +13,7 @@ import {
   getWaterFloorY,
   isBelowDam,
   isOnHalnyPier,
+  isOnJunctionArea,
   isPointInPlaza,
   pointToSegmentDistance,
   signedLakeDistance,
@@ -153,7 +154,7 @@ export class WalkerPhysics {
     // frame; memoize the road scan by position.
     if (x === this.pavMemoX && z === this.pavMemoZ) return this.pavMemoVal;
     let res = false;
-    if (isPointInPlaza(x, z)) res = true;
+    if (isPointInPlaza(x, z) || isOnJunctionArea(x, z)) res = true;
     if (!res) {
       for (const r of ROADS) {
         if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5) { res = true; break; }

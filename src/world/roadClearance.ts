@@ -6,7 +6,7 @@
  * proves it.
  */
 import roadIndex from './basinRoadIndex.json';
-import { BASIN_RIVERS, OSM_RAILWAYS, PRZEGIBEK_ROUTE, ROADS, pointToSegmentDistance, widenForDrift } from './mapData';
+import { BASIN_RIVERS, OSM_RAILWAYS, PRZEGIBEK_ROUTE, ROADS, junctionAreaGap, pointToSegmentDistance, widenForDrift } from './mapData';
 
 export type ClearKind = 'road' | 'rail' | 'river';
 
@@ -116,5 +116,11 @@ export function clearanceAt(x: number, z: number, radius = 20): { gap: number; s
       seg = s;
     }
   });
+  // Junction corners reach past both roads' edges with their kerb fillets
+  const jg = junctionAreaGap(x, z);
+  if (jg < gap) {
+    gap = jg;
+    seg = null;
+  }
   return { gap, seg };
 }

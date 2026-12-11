@@ -20,6 +20,7 @@ import {
   getTerrainHeight,
   isOnHalnyPier,
   isPointInLake,
+  isOnJunctionArea,
   isPointInPlaza,
   pointToSegmentDistance,
 } from './mapData';
@@ -1116,7 +1117,7 @@ export class VillagerSystem {
   })();
 
   private isOnAnyRoad(x: number, z: number): boolean {
-    if (isPointInPlaza(x, z)) return true;
+    if (isPointInPlaza(x, z) || isOnJunctionArea(x, z, 0.15)) return true;
     const list = VillagerSystem.ROAD_GRID.get(`${Math.floor(x / 24)},${Math.floor(z / 24)}`);
     if (list) {
       for (const r of list) {

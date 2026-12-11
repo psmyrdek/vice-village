@@ -749,6 +749,22 @@ export function installDebugApi(host: DebugHost) {
       if (!streamer) return null;
       return Array.from({ length: Math.max(1, Math.round(n)) }, () => round(streamer.debugTileCost(num(cx, 'cx'), num(cz, 'cz'), lod), 1));
     },
+    /**
+     * Cost of streaming content: builds chunk `cx_cz` (roads, junctions, bridges, houses, trees)
+     * `n` times as the streamer does, throws it away, returns the ms of each. null for a chunk
+     * that is loaded right now (it is not rebuilt under the player) or has no data.
+     */
+    chunkCost: async (cx: number, cz: number, n = 3): Promise<number[] | null> => {
+      const streamer = host.featureTargets?.().world.debugParts().streamer;
+      if (!streamer) return null;
+      const out: number[] = [];
+      for (let i = 0; i < Math.max(1, Math.round(n)); i++) {
+        const ms = await streamer.debugChunkCost(`${num(cx, 'cx')}_${num(cz, 'cz')}`);
+        if (ms === null) return null;
+        out.push(round(ms, 1));
+      }
+      return out;
+    },
     ground,
     overlay,
     /**

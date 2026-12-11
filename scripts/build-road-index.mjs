@@ -1,6 +1,6 @@
 // Writes src/world/basinRoadIndex.json: every road of every streamed chunk (name, OSM width,
-// polyline), so code that must know all carriageways at once (street sign posts, the post
-// audit in the debug API) does not depend on which chunks happen to be loaded. A road lives
+// polyline, flags: 1 = main road (painted), 2 = the way is a road bridge itself), so code that must know all carriageways at once (street sign posts, the post
+// audit in the debug API, the streamed road network's junctions in roadNetwork.ts) does not depend on which chunks happen to be loaded. A road lives
 // in the chunk of its first point but can run on through up to two more chunks.
 //
 // Run after `node scripts/fetch-basin-osm.mjs` (which calls it at the end); standalone:
@@ -15,9 +15,11 @@ const roads = [];
 for (const file of readdirSync(chunksDir).sort()) {
   if (!/^c_-?\d+_-?\d+\.json$/.test(file)) continue;
   const data = JSON.parse(readFileSync(join(chunksDir, file), 'utf8'));
+  const bridgeWays = new Set((data.bridges ?? []).filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
   for (const r of data.roads ?? []) {
     if (!r.points || r.points.length < 2) continue;
-    roads.push([r.name ?? '', r.width, r.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10])]);
+    const flags = (r.isMain ? 1 : 0) | (bridgeWays.has(/^basin-(\d+)-/.exec(r.id)?.[1] ?? '') ? 2 : 0);
+    roads.push([r.name ?? '', r.width, r.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), flags]);
   }
 }
 writeFileSync(join(root, 'src/world/basinRoadIndex.json'), JSON.stringify(roads));

@@ -238,15 +238,30 @@ export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec
 // Asphalt
 // ---------------------------------------------------------------------------
 
-export type AsphaltKind = 'main' | 'secondary' | 'plain';
-
 /**
- * `main` = marked two-lane road (edge lines + dashed centre line), `secondary` = plain village
- * street with no paint, `plain` = junction polygons.
- * Road ribbons carry uv = (0..1 across the carriageway, metres along / 22); junction polygons
- * have no lane direction and get `plain`. Surface grain is in world metres, so it runs
- * continuously across ribbons and junctions.
+ * One asphalt shader for every carriageway, ribbon and junction alike (one program, one look).
+ * What differs comes from the `roadMark` vertex attribute written by roadNetwork.ts:
+ *   x = carriageway width (m); 0 on junction polygons, which have no lane direction
+ *   y = ROAD_MARK_* flags: 1 painted, 2 / 4 start / end at a junction, 8 / 16 give way there
+ *   z = metres from the piece's start, w = metres to its end
+ * uv = (0..1 across the carriageway, metres along / 22) on ribbons.
+ * Surface grain, aggregate and cracks are in world metres, so they run continuously across
+ * ribbons and junctions. The lane-bound detail (polished wheel paths, dusty verges, repair
+ * patches) fades out over the metres before a junction, where traffic turns and spreads,
+ * so ribbon and junction meet without a tonal step; painted lines end at the junction edge.
  */
+const ASPHALT_VERTEX_PARS = /* glsl */ `
+attribute vec4 roadMark;
+varying vec4 vRoadMark;
+`;
+
+const ASPHALT_PARS = /* glsl */ `
+varying vec4 vRoadMark;
+float pFlag(float flags, float bit) {
+  return mod(floor(flags / bit + 0.001), 2.0);
+}
+`;
+
 const ASPHALT_BODY = /* glsl */ `
 vec2 w = vProcW.xz;
 float fp = pFoot(w);
@@ -267,34 +282,44 @@ col = mix(col, ${C('#7f858c')}, stone * smoothstep(0.86, 0.96, agg.z) * 0.3);
 col *= 1.0 + (pNoise(w * 190.0) - 0.5) * 0.28 * pFade(fp, 0.01);
 h += stone * 0.0016;
 
-#if MARK > 0
-  float u = vProcUv.x;
-  float v = vProcUv.y * 22.0;
-  float fu = fwidth(u) * 0.75;
+float roadW = vRoadMark.x;
+float flags = floor(vRoadMark.y + 0.5);
+float dS = vRoadMark.z;
+float dE = vRoadMark.w;
+float isLane = step(0.5, roadW);
+float jS = pFlag(flags, 2.0);
+float jE = pFlag(flags, 4.0);
+// 0 at a junction's edge, 1 from ~12 m on: traffic there keeps to its lanes
+float wear = isLane * mix(1.0, smoothstep(0.5, 12.0, dS), jS) * mix(1.0, smoothstep(0.5, 12.0, dE), jE);
 
-  // Wheel paths polished lighter and smoother by traffic
-  vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
-  tc = exp(-tc * tc);
-  float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12)));
-  col *= 1.0 + 0.3 * track;
-  rough -= 0.2 * track;
+float u = vProcUv.x;
+float v = vProcUv.y * 22.0;
+float fu = fwidth(u) * 0.75;
 
-  // Crumbling, dusty edge where the surfacing meets the verge
-  float verge = smoothstep(0.045, 0.0, min(u, 1.0 - u)) * (0.35 + 0.65 * pNoise(w * 1.7));
-  col = mix(col, ${C('#6b6558')}, verge * 0.55);
+// Wheel paths polished lighter and smoother by traffic
+vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
+tc = exp(-tc * tc);
+float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12))) * wear;
+col *= 1.0 + 0.3 * track;
+rough -= 0.2 * track;
 
-  // Fresh rectangular repair patches
-  vec2 pg = vec2(floor(v / 14.0), floor(u * 2.0));
-  vec2 pr = pHash2(pg + 3.1);
-  vec2 pc = vec2((pg.y + 0.3 + 0.4 * pr.x) * 0.5, (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
-  float pd = pBox(vec2((u - pc.x) * 6.5, v - pc.y), vec2(0.6 + pr.y * 0.5, 0.9 + pr.x * 1.6));
-  float hasPatch = step(0.72, pHash(pg + 9.4));
-  float pAA = fp * 0.8 + 0.004;
-  col = mix(col, col * 0.62, pFill(pd, pAA) * hasPatch);
-  float patchSeam = pBand(pd, -0.03, 0.03, pAA) * hasPatch;
-#else
-  float patchSeam = 0.0;
-#endif
+// Crumbling, dusty edge where the surfacing meets the verge
+float verge = smoothstep(0.045, 0.0, min(u, 1.0 - u)) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
+col = mix(col, ${C('#6b6558')}, verge * 0.55);
+
+// Fresh rectangular repair patches, never cut by the end of a piece
+vec2 pg = vec2(floor(v / 14.0), floor(u * 2.0));
+vec2 pr = pHash2(pg + 3.1);
+vec2 pc = vec2((pg.y + 0.3 + 0.4 * pr.x) * 0.5, (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
+float pd = pBox(vec2((u - pc.x) * 6.5, v - pc.y), vec2(0.6 + pr.y * 0.5, 0.9 + pr.x * 1.6));
+// Room around the patch centre within this piece (dS / dE measured here, shifted to the
+// centre): never cut by a piece's end, and none in the last 18 m before a junction
+float roomS = dS - (v - pc.y) - mix(6.0, 18.0, jS);
+float roomE = dE + (v - pc.y) - mix(6.0, 18.0, jE);
+float hasPatch = step(0.72, pHash(pg + 9.4)) * isLane * step(0.0, min(roomS, roomE));
+float pAA = fp * 0.8 + 0.004;
+col = mix(col, col * 0.62, pFill(pd, pAA) * hasPatch);
+float patchSeam = pBand(pd, -0.03, 0.03, pAA) * hasPatch;
 
 // Tar-sealed cracks, clustered in the worn stretches
 vec2 cw = w + 0.7 * (vec2(pNoise(w * 0.8), pNoise(w * 0.8 + 50.0)) - 0.5);
@@ -307,36 +332,56 @@ float tar = max(crack, patchSeam);
 col = mix(col, ${C('#15171a')}, tar * 0.8);
 rough = mix(rough, 0.5, tar);
 
-#if MARK > 1
-  // Painted lines (marked two-lane roads only): analytic edges, razor sharp at any distance
-  float edgeLine = pBand(u, EDGE_IN, EDGE_IN + EDGE_W, fu) + pBand(u, 1.0 - EDGE_IN - EDGE_W, 1.0 - EDGE_IN, fu);
-  float dashPos = fract(v / DASH_LEN) * DASH_LEN;
-  float dash = pBand(dashPos, 0.0, DASH_LEN * DASH_DUTY, fwidth(v) * 0.75);
-  float paint = max(edgeLine, pBand(u, 0.5 - CENTRE_W, 0.5 + CENTRE_W, fu) * dash);
-  // Worn through where tyres and frost have chipped it
-  float chips = smoothstep(0.3, 0.6, pFbm(w * 6.0 + 3.0));
-  paint *= PAINT_ALPHA * mix(1.0, 0.45 + 0.55 * chips, pFade(fp, 0.25)) * (1.0 - 0.8 * tar);
-  col = mix(col, ${C('#e9edf0')}, paint);
-  rough = mix(rough, 0.74, paint);
-  h += paint * 0.0015;
-#endif
+// Painted lines (marked two-lane roads only): analytic edges, razor sharp at any distance.
+// Across a T-junction the through road's lines carry on along its straight side (uv.x is then
+// metres from that edge, roadMark.z its width); the side street's mouth has no edge line.
+float thru = pFlag(flags, 32.0) * (1.0 - isLane);
+float uu = thru > 0.5 ? u / max(dS, 1.0) : u;
+float fuu = fwidth(uu) * 0.75;
+float painted = max(pFlag(flags, 1.0) * isLane, thru);
+float edgeLine = pBand(uu, 0.035, 0.035 + 0.0176, fuu) + (1.0 - thru) * pBand(uu, 1.0 - 0.035 - 0.0176, 1.0 - 0.035, fuu);
+float dashPos = fract(v / 2.75) * 2.75;
+float dash = pBand(dashPos, 0.0, 2.75 * 0.53, fwidth(v) * 0.75);
+float paint = max(edgeLine, pBand(uu, 0.5 - 0.0098, 0.5 + 0.0098, fuu) * dash) * painted;
+
+// Give-way line (P-13, a row of triangles pointing at the driver) across the lane that
+// enters a priority road: at a piece's start that lane is u > 0.5, at its end u < 0.5
+float lat = (u - 0.5) * roadW;
+vec2 gw = vec2(pFlag(flags, 8.0) * isLane, pFlag(flags, 16.0) * isLane);
+float gd = gw.x > 0.5 && lat > 0.0 ? dS : (gw.y > 0.5 && lat < 0.0 ? dE : -1.0);
+float gl = abs(lat);
+float gk = (fract((gl - 0.2) / 0.75) - 0.5) * 0.75;
+float gHalf = 0.25 * clamp(1.0 - (gd - 0.3) / 0.6, 0.0, 1.0);
+float tooth = pFill(abs(gk) - gHalf, fp * 0.7 + 0.004) * pBand(gd, 0.3, 0.9, fp * 0.7)
+  * pBand(gl, 0.2, 0.5 * roadW - 0.35, fp);
+paint = max(paint, tooth);
+
+// Worn through where tyres and frost have chipped it
+float chips = smoothstep(0.3, 0.6, pFbm(w * 6.0 + 3.0));
+paint *= 0.9 * mix(1.0, 0.45 + 0.55 * chips, pFade(fp, 0.25)) * (1.0 - 0.8 * tar);
+col = mix(col, ${C('#e9edf0')}, paint);
+rough = mix(rough, 0.74, paint);
+h += paint * 0.0015;
 
 pCol = col;
 pRough = rough;
 pH = h;
 `;
 
-export function createAsphaltMaterial(kind: AsphaltKind): THREE.MeshStandardMaterial {
+/**
+ * The asphalt material. Geometry drawn with it must carry the `roadMark` attribute (see
+ * roadNetwork.ts). `name` must contain "asphalt": WeatherSystem finds wet-road surfaces by it.
+ */
+export function createAsphaltMaterial(name = 'asphalt'): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04 });
-  mat.name = `asphalt-${kind}`; // WeatherSystem finds wet-road surfaces by this name
-  const f = (n: number) => n.toFixed(4);
-  const defines: Record<string, number | string> =
-    kind === 'main'
-      ? { MARK: 2, EDGE_IN: f(0.035), EDGE_W: f(0.0176), CENTRE_W: f(0.0098), DASH_LEN: f(2.75), DASH_DUTY: f(0.53), PAINT_ALPHA: f(0.9) }
-      : kind === 'secondary'
-        ? { MARK: 1 } // worn like a road (wheel paths, verges, patches) but never painted
-        : { MARK: 0 };
-  return proceduralize(mat, { key: `asphalt-${kind}`, body: ASPHALT_BODY, defines });
+  mat.name = name;
+  return proceduralize(mat, {
+    key: 'asphalt',
+    body: ASPHALT_BODY,
+    pars: ASPHALT_PARS,
+    vertexPars: ASPHALT_VERTEX_PARS,
+    vertex: 'vRoadMark = roadMark;',
+  });
 }
 
 // ---------------------------------------------------------------------------

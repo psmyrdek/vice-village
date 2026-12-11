@@ -270,7 +270,109 @@ export function registerStreamedRoads(chunkKey: string, segments: RoadSegment[])
 }
 export function unregisterStreamedRoads(chunkKey: string): void {
   streamedRoadMap.delete(chunkKey);
+  unregisterJunctionAreas(chunkKey);
   streamedRoadsRevision++;
+}
+
+/**
+ * Junction polygons (roadNetwork.ts): the asphalt where ways meet, including the kerb fillets
+ * in the corners that reach past both roads' edges. Registered by whoever draws them (RoadBuilder
+ * as 'core', a streamed chunk under its key, dropped with unregisterStreamedRoads()), so every
+ * "is this on the road" test agrees with what is drawn.
+ */
+interface JunctionArea {
+  poly: Array<[number, number]>;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+const JUNCTION_CELL = 16;
+const junctionGrid = new Map<string, JunctionArea[]>();
+const junctionAreasByOwner = new Map<string, Array<{ area: JunctionArea; keys: string[] }>>();
+
+export function registerJunctionArea(owner: string, poly: Array<[number, number]>): void {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of poly) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  const area: JunctionArea = { poly, minX, maxX, minZ, maxZ };
+  const keys: string[] = [];
+  // Cells padded by 2 m so near-miss queries (margins, sign clearance) find the polygon too
+  for (let cx = Math.floor((minX - 2) / JUNCTION_CELL); cx <= Math.floor((maxX + 2) / JUNCTION_CELL); cx++) {
+    for (let cz = Math.floor((minZ - 2) / JUNCTION_CELL); cz <= Math.floor((maxZ + 2) / JUNCTION_CELL); cz++) {
+      const k = `${cx},${cz}`;
+      keys.push(k);
+      const list = junctionGrid.get(k);
+      if (list) list.push(area);
+      else junctionGrid.set(k, [area]);
+    }
+  }
+  const owned = junctionAreasByOwner.get(owner);
+  if (owned) owned.push({ area, keys });
+  else junctionAreasByOwner.set(owner, [{ area, keys }]);
+}
+
+export function unregisterJunctionAreas(owner: string): void {
+  const owned = junctionAreasByOwner.get(owner);
+  if (!owned) return;
+  for (const { area, keys } of owned) {
+    for (const k of keys) {
+      const list = junctionGrid.get(k);
+      if (!list) continue;
+      const i = list.indexOf(area);
+      if (i >= 0) list.splice(i, 1);
+      if (list.length === 0) junctionGrid.delete(k);
+    }
+  }
+  junctionAreasByOwner.delete(owner);
+}
+
+/** Signed distance (m) from (x, z) to a junction polygon's outline: negative inside. */
+function junctionSignedDistance(a: JunctionArea, x: number, z: number): number {
+  const p = a.poly;
+  let inside = false;
+  let best = Infinity;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, zi] = p[i];
+    const [xj, zj] = p[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    const d = pointToSegmentDistance(x, z, xi, zi, xj, zj);
+    if (d < best) best = d;
+  }
+  return inside ? -best : best;
+}
+
+/**
+ * Gap (m) from (x, z) to the nearest junction polygon's edge, negative inside one; Infinity when
+ * none is within ~2 m.
+ */
+export function junctionAreaGap(x: number, z: number): number {
+  const list = junctionGrid.get(`${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`);
+  if (!list) return Infinity;
+  let gap = Infinity;
+  for (const a of list) {
+    if (x < a.minX - 2 || x > a.maxX + 2 || z < a.minZ - 2 || z > a.maxZ + 2) continue;
+    gap = Math.min(gap, junctionSignedDistance(a, x, z));
+  }
+  return gap;
+}
+
+/** True on a junction polygon's asphalt, or within `margin` metres of its edge. */
+export function isOnJunctionArea(x: number, z: number, margin = 0): boolean {
+  const list = junctionGrid.get(`${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`);
+  if (!list) return false;
+  for (const a of list) {
+    if (x < a.minX - margin || x > a.maxX + margin || z < a.minZ - margin || z > a.maxZ + margin) continue;
+    if (junctionSignedDistance(a, x, z) <= margin) return true;
+  }
+  return false;
 }
 /** Changes whenever a chunk's roads load or unload: cached "is this spot on a road" answers expire with it. */
 export function getStreamedRoadsRevision(): number {
@@ -931,6 +1033,9 @@ interface RaisedStrip {
   z2: number;
   halfWidth: number;
   height: number;
+  /** Cut square across at (x1, z1) / (x2, z2) instead of rounded: the end of a pavement. */
+  squareStart: boolean;
+  squareEnd: boolean;
 }
 const RAISED_CELL = 8;
 const raisedStrips = new Map<string, RaisedStrip[]>();
@@ -941,9 +1046,11 @@ export function registerRaisedStrip(
   x2: number,
   z2: number,
   halfWidth: number,
-  height: number
+  height: number,
+  squareStart = false,
+  squareEnd = false
 ): void {
-  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height };
+  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd };
   const c0x = Math.floor((Math.min(x1, x2) - halfWidth) / RAISED_CELL);
   const c1x = Math.floor((Math.max(x1, x2) + halfWidth) / RAISED_CELL);
   const c0z = Math.floor((Math.min(z1, z2) - halfWidth) / RAISED_CELL);
@@ -997,6 +1104,12 @@ function pavementLift(x: number, z: number): number {
   if (!list) return lift;
   for (const r of list) {
     if (r.height > lift && pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.halfWidth) {
+      if (r.squareStart || r.squareEnd) {
+        const dx = r.x2 - r.x1;
+        const dz = r.z2 - r.z1;
+        const t = ((x - r.x1) * dx + (z - r.z1) * dz) / (dx * dx + dz * dz || 1);
+        if ((r.squareStart && t < 0) || (r.squareEnd && t > 1)) continue;
+      }
       lift = r.height;
     }
   }

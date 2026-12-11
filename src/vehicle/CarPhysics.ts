@@ -17,6 +17,7 @@ import {
   getTrailNormal,
   getWaterFloorY,
   isOnPavement,
+  isOnJunctionArea,
   isPointInLake,
   isPointInPlaza,
   pointToSegmentDistance,
@@ -189,7 +190,7 @@ export class CarPhysics {
   private computeOnRoad(x: number, z: number): boolean {
     // Kostka pavements are a hard paved surface too (grip, tyre smoke rather than mud); the MTB
     // trails' raised dirt is not (soft ground: mud, no smoke)
-    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || isOnPavement(x, z)) {
+    if (this.isOnPier(x, z) || isPointInPlaza(x, z) || isOnPavement(x, z) || isOnJunctionArea(x, z, 0.65)) {
       return true;
     }
     for (const r of ROADS) {

@@ -1,0 +1,140 @@
+{
+  "scene": {
+    "time": 13.5,
+    "weather": "clear",
+    "ui": false,
+    "vehicle": "car",
+    "pos": [
+      -403.2,
+      -1144,
+      164
+    ],
+    "cam": [
+      -384.6,
+      68,
+      -1143.2
+    ],
+    "look": [
+      -407,
+      44,
+      -1130.6
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -403.2,
+      44.55,
+      -1144
+    ],
+    "headingDeg": 164,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 44.44,
+    "location": "ul. Brzozowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Brzozowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13.5,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -384.6,
+        68,
+        -1143.2
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "osp"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 2,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.3,
+      "jsMsMax": 4.2,
+      "frame": 818,
+      "calls": 482,
+      "triangles": 2733171,
+      "geometries": 1008,
+      "textures": 79
+    }
+  }
+}

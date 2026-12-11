@@ -1,0 +1,82 @@
+[
+ {
+  "name": "mobile-centre-x",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ],
+  "cam": [
+   22.5,
+   24.8,
+   5
+  ],
+  "look": [
+   0,
+   23.1,
+   0
+  ],
+  "fov": 60
+ },
+ {
+  "name": "mobile-streamed-kopernika",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -344.3,
+   -1030.4,
+   -164
+  ],
+  "cam": [
+   -345.1,
+   39.7,
+   -1037.5
+  ],
+  "look": [
+   -340,
+   38,
+   -1015
+  ],
+  "fov": 60
+ },
+ {
+  "name": "mobile-centre-x-game-cam",
+  "time": 13.5,
+  "weather": "clear",
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ]
+ },
+ {
+  "name": "mobile-oczkowska-krakowska-x",
+  "time": 13.5,
+  "weather": "fog",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   4090.1,
+   -669.3,
+   8
+  ],
+  "cam": [
+   4090.3,
+   28.3,
+   -663.3
+  ],
+  "look": [
+   4088.1,
+   26.8,
+   -683.2
+  ],
+  "fov": 60
+ }
+]

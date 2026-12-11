@@ -1,0 +1,705 @@
+[
+ {
+  "name": "centre-x-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ],
+  "cam": [
+   22.5,
+   24.8,
+   5
+  ],
+  "look": [
+   0,
+   23.1,
+   0
+  ],
+  "fov": 60
+ },
+ {
+  "name": "centre-x-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ],
+  "cam": [
+   14.9,
+   47,
+   21
+  ],
+  "look": [
+   0,
+   22.95,
+   0
+  ],
+  "fov": 55
+ },
+ {
+  "name": "beskidzka-szkolna-t-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -256.3,
+   194.5,
+   -98
+  ],
+  "cam": [
+   -263,
+   16.2,
+   192.4
+  ],
+  "look": [
+   -248.9,
+   14.5,
+   195.5
+  ],
+  "fov": 60
+ },
+ {
+  "name": "beskidzka-szkolna-t-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -256.3,
+   194.5,
+   -98
+  ],
+  "cam": [
+   -264.5,
+   38.3,
+   175.1
+  ],
+  "look": [
+   -248.9,
+   14.3,
+   195.5
+  ],
+  "fov": 55
+ },
+ {
+  "name": "koscielna-kopernika-x-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   133.7,
+   -240,
+   69
+  ],
+  "cam": [
+   139.7,
+   22.7,
+   -236.3
+  ],
+  "look": [
+   122.8,
+   21,
+   -244.3
+  ],
+  "fov": 60
+ },
+ {
+  "name": "koscielna-kopernika-x-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   133.7,
+   -240,
+   69
+  ],
+  "cam": [
+   133.1,
+   44.8,
+   -220.7
+  ],
+  "look": [
+   122.8,
+   20.8,
+   -244.3
+  ],
+  "fov": 55
+ },
+ {
+  "name": "starowiejska-sportowa-t-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -179,
+   707.2,
+   -121
+  ],
+  "cam": [
+   -184.3,
+   9.7,
+   702.6
+  ],
+  "look": [
+   -168.8,
+   8,
+   713.4
+  ],
+  "fov": 60
+ },
+ {
+  "name": "starowiejska-sportowa-t-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -179,
+   707.2,
+   -121
+  ],
+  "cam": [
+   -174.9,
+   31.8,
+   688.4
+  ],
+  "look": [
+   -168.8,
+   7.8,
+   713.4
+  ],
+  "fov": 55
+ },
+ {
+  "name": "beskidzka-zywiecka-y-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -831.8,
+   699.2,
+   135
+  ],
+  "cam": [
+   -826.1,
+   16.4,
+   695.1
+  ],
+  "look": [
+   -840.1,
+   14.7,
+   707.6
+  ],
+  "fov": 60
+ },
+ {
+  "name": "beskidzka-zywiecka-y-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -831.8,
+   699.2,
+   135
+  ],
+  "cam": [
+   -814.4,
+   38.5,
+   707.4
+  ],
+  "look": [
+   -840.1,
+   14.5,
+   707.6
+  ],
+  "fov": 55
+ },
+ {
+  "name": "piastowska-bridge-end-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -661.2,
+   542.6,
+   10
+  ],
+  "cam": [
+   -661.2,
+   14.5,
+   549.7
+  ],
+  "look": [
+   -663,
+   12.8,
+   532
+  ],
+  "fov": 60
+ },
+ {
+  "name": "piastowska-bridge-end-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -661.2,
+   542.6,
+   10
+  ],
+  "cam": [
+   -677.8,
+   36.6,
+   553
+  ],
+  "look": [
+   -663,
+   12.6,
+   532
+  ],
+  "fov": 55
+ },
+ {
+  "name": "koscielna-wyszynskiego-slope-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   311,
+   10.4,
+   -171
+  ],
+  "cam": [
+   311,
+   13,
+   3.3
+  ],
+  "look": [
+   311.8,
+   11.3,
+   15.4
+  ],
+  "fov": 60
+ },
+ {
+  "name": "koscielna-wyszynskiego-slope-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   311,
+   10.4,
+   -171
+  ],
+  "cam": [
+   326.8,
+   35.1,
+   -5.5
+  ],
+  "look": [
+   311.8,
+   11.1,
+   15.4
+  ],
+  "fov": 55
+ },
+ {
+  "name": "plazowa-wyszynskiego-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   366.3,
+   72.1,
+   92
+  ],
+  "cam": [
+   373.3,
+   10.7,
+   73
+  ],
+  "look": [
+   362.1,
+   9,
+   72.2
+  ],
+  "fov": 60
+ },
+ {
+  "name": "plazowa-wyszynskiego-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "foot",
+  "pos": [
+   366.3,
+   72.1,
+   92
+  ],
+  "cam": [
+   380.9,
+   32.8,
+   89.8
+  ],
+  "look": [
+   362.1,
+   8.8,
+   72.2
+  ],
+  "fov": 55
+ },
+ {
+  "name": "streamed-kopernika-zielona-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -344.3,
+   -1030.4,
+   -164
+  ],
+  "cam": [
+   -345.1,
+   39.7,
+   -1037.5
+  ],
+  "look": [
+   -340,
+   38,
+   -1015
+  ],
+  "fov": 60
+ },
+ {
+  "name": "streamed-kopernika-zielona-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -344.3,
+   -1030.4,
+   -164
+  ],
+  "cam": [
+   -327.4,
+   61.8,
+   -1037.5
+  ],
+  "look": [
+   -340,
+   37.8,
+   -1015
+  ],
+  "fov": 55
+ },
+ {
+  "name": "streamed-stokowa-x-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -964.5,
+   -1367,
+   -51
+  ],
+  "cam": [
+   -970.7,
+   71.1,
+   -1363.5
+  ],
+  "look": [
+   -952,
+   69.4,
+   -1377
+  ],
+  "fov": 60
+ },
+ {
+  "name": "streamed-stokowa-x-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -964.5,
+   -1367,
+   -51
+  ],
+  "cam": [
+   -977.6,
+   93.2,
+   -1379.8
+  ],
+  "look": [
+   -952,
+   69.2,
+   -1377
+  ],
+  "fov": 55
+ },
+ {
+  "name": "roundabout-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   1903.7,
+   2087.8
+  ],
+  "snap": true,
+  "cam": [
+   1880,
+   42,
+   2060
+  ],
+  "look": [
+   1903.7,
+   17,
+   2087.8
+  ],
+  "fov": 60
+ },
+ {
+  "name": "centre-x-road-night-rain",
+  "time": 21.5,
+  "weather": "storm",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ],
+  "cam": [
+   22.5,
+   24.8,
+   5
+  ],
+  "look": [
+   0,
+   23.1,
+   0
+  ],
+  "fov": 60
+ },
+ {
+  "name": "centre-x-aerial-night-rain",
+  "time": 21.5,
+  "weather": "storm",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   15.8,
+   2.6,
+   80
+  ],
+  "cam": [
+   14.9,
+   47,
+   21
+  ],
+  "look": [
+   0,
+   22.95,
+   0
+  ],
+  "fov": 55
+ },
+ {
+  "name": "tresna-dam-t-road",
+  "time": 13.5,
+  "weather": "fog",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   2167.1,
+   -3163.5,
+   -174
+  ],
+  "cam": null
+ },
+ {
+  "name": "tresna-dam-t-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   2167.1,
+   -3163.5,
+   -174
+  ],
+  "cam": [
+   2184.6,
+   33.7,
+   -3169.6
+  ],
+  "look": [
+   2168.6,
+   9.7,
+   -3149.6
+  ],
+  "fov": 55
+ },
+ {
+  "name": "oczkowska-krakowska-x-road",
+  "time": 13.5,
+  "weather": "fog",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   4090.1,
+   -669.3,
+   8
+  ],
+  "cam": [
+   4090.3,
+   28.3,
+   -663.3
+  ],
+  "look": [
+   4088.1,
+   26.8,
+   -683.2
+  ],
+  "fov": 60
+ },
+ {
+  "name": "oczkowska-krakowska-x-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   4090.1,
+   -669.3,
+   8
+  ],
+  "cam": [
+   4072.6,
+   50.5,
+   -662.6
+  ],
+  "look": [
+   4088.1,
+   26.5,
+   -683.2
+  ],
+  "fov": 55
+ },
+ {
+  "name": "kopernika-brzozowa-crosschunk-t-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -403.2,
+   -1144,
+   164
+  ],
+  "cam": [
+   -401,
+   45.8,
+   -1149.6
+  ],
+  "look": [
+   -407,
+   44.3,
+   -1130.6
+  ],
+  "fov": 60
+ },
+ {
+  "name": "kopernika-brzozowa-crosschunk-t-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "car",
+  "pos": [
+   -403.2,
+   -1144,
+   164
+  ],
+  "cam": [
+   -384.6,
+   68,
+   -1143.2
+  ],
+  "look": [
+   -407,
+   44,
+   -1130.6
+  ],
+  "fov": 55
+ },
+ {
+  "name": "porabki-kopernika-crosschunk-x-road",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -716.5,
+   -943.5,
+   117
+  ],
+  "cam": [
+   -710.9,
+   60.3,
+   -945.7
+  ],
+  "look": [
+   -729,
+   58.8,
+   -937.2
+  ],
+  "fov": 60
+ },
+ {
+  "name": "porabki-kopernika-crosschunk-x-aerial",
+  "time": 13.5,
+  "weather": "clear",
+  "ui": false,
+  "vehicle": "roadbike",
+  "pos": [
+   -716.5,
+   -943.5,
+   117
+  ],
+  "cam": [
+   -704.6,
+   82.5,
+   -929.2
+  ],
+  "look": [
+   -729,
+   58.5,
+   -937.2
+  ],
+  "fov": 55
+ }
+]

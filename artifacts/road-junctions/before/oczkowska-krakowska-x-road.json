@@ -1,0 +1,138 @@
+{
+  "scene": {
+    "time": 13.5,
+    "weather": "fog",
+    "ui": false,
+    "vehicle": "roadbike",
+    "pos": [
+      4090.1,
+      -669.3,
+      8
+    ],
+    "cam": [
+      4090.3,
+      28.3,
+      -663.3
+    ],
+    "look": [
+      4088.1,
+      26.8,
+      -683.2
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      4090.1,
+      26.11,
+      -669.3
+    ],
+    "headingDeg": 8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 25.93,
+    "location": "ul. Krakowska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Krakowska",
+      "detail": "Oczków"
+    },
+    "time": 13.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        4090.3,
+        28.3,
+        -663.3
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 53.3,
+      "jsMs": 7.5,
+      "jsMsMax": 22,
+      "frame": 87,
+      "calls": 475,
+      "triangles": 1959161,
+      "geometries": 696,
+      "textures": 70
+    }
+  }
+}

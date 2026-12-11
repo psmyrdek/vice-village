@@ -10,11 +10,14 @@ import {
   getRoadSurfaceHeight,
   getTerrainHeight,
   getTerrainNormal,
+  isOnJunctionArea,
   isPointInPlaza,
   pointToSegmentDistance,
+  registerJunctionArea,
   registerRaisedStrip,
 } from './mapData';
 import { createAsphaltMaterial, createPaverMaterial, makeMasonry } from './ProceduralSurfaces';
+import { RoadCorner, RoadNode, buildRoadSurfaceGeometry, coreRoadNetwork } from './roadNetwork';
 
 /**
  * ul. Beskidzka arrives from OSM as several ways in no fixed order, and the way through the
@@ -366,11 +369,12 @@ class GeoAccumulator {
 
   /**
    * Draped prism following a ribbon of cross-sections (a = inner edge, b = outer edge, s = metres
-   * along the road): top at terrain + topH, bottom sunk `sink` below terrain, with both side
-   * walls and end caps. Consecutive sections share vertices, so the ribbon is seamless on bends.
+   * along the road): top at terrain + topH (or the section's own `top`, for ramps), bottom sunk
+   * `sink` below terrain, with both side walls and end caps. Consecutive sections share
+   * vertices, so the ribbon is seamless on bends.
    */
   addRibbonPrism(
-    secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number }>,
+    secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number; top?: number }>,
     width: number,
     topH: number,
     sink: number,
@@ -384,24 +388,25 @@ class GeoAccumulator {
     let prevTop: [number, number] | null = null;
     for (const c of secs) {
       const v = c.s / uvScale;
+      const top = c.top ?? topH;
       const cur: [number, number] = [
-        this.vertex(c.ax, getTerrainHeight(c.ax, c.az) + topH, c.az, 0, v),
-        this.vertex(c.bx, getTerrainHeight(c.bx, c.bz) + topH, c.bz, uB, v),
+        this.vertex(c.ax, getTerrainHeight(c.ax, c.az) + top, c.az, 0, v),
+        this.vertex(c.bx, getTerrainHeight(c.bx, c.bz) + top, c.bz, uB, v),
       ];
       if (prevTop) this.quad(prevTop[0], prevTop[1], cur[1], cur[0], 0, 1, 0);
       prevTop = cur;
     }
 
-    const edge = (x: number, z: number, u: number): [number, number] => {
+    const edge = (x: number, z: number, u: number, top = topH): [number, number] => {
       const g = getTerrainHeight(x, z);
-      return [this.vertex(x, g + topH, z, u, wallV), this.vertex(x, g - sink, z, u, 0)];
+      return [this.vertex(x, g + top, z, u, wallV), this.vertex(x, g - sink, z, u, 0)];
     };
 
     // Side walls, facing away from the opposite edge
     for (const inner of [true, false]) {
       let prev: [number, number] | null = null;
       for (const c of secs) {
-        const cur = inner ? edge(c.ax, c.az, c.s / uvScale) : edge(c.bx, c.bz, c.s / uvScale);
+        const cur = inner ? edge(c.ax, c.az, c.s / uvScale, c.top) : edge(c.bx, c.bz, c.s / uvScale, c.top);
         const hx = inner ? c.ax - c.bx : c.bx - c.ax;
         const hz = inner ? c.az - c.bz : c.bz - c.az;
         if (prev) this.quad(prev[0], cur[0], cur[1], prev[1], hx, 0, hz);
@@ -415,8 +420,8 @@ class GeoAccumulator {
       [secs[0], secs[1]],
       [secs[n - 1], secs[n - 2]],
     ]) {
-      const [aTop, aBot] = edge(c.ax, c.az, 0);
-      const [bTop, bBot] = edge(c.bx, c.bz, uB);
+      const [aTop, aBot] = edge(c.ax, c.az, 0, c.top);
+      const [bTop, bBot] = edge(c.bx, c.bz, uB, c.top);
       this.quad(aTop, bTop, bBot, aBot, c.ax + c.bx - o.ax - o.bx, 0, c.az + c.bz - o.az - o.bz);
     }
   }
@@ -460,16 +465,18 @@ export function buildRoadNetwork(): RoadBuildResult {
   const speedBumps: SpeedBump[] = [];
 
   // 1. All real OSM road polylines as one non-overlapping layer of ribbons + junction polygons
-  const { nodes: junctions, centrelines } = buildOsmAsphaltRoads(group, OSM_POLYLINES);
+  const { nodes: junctions, centrelines } = buildOsmAsphaltRoads(group);
 
   // 1b. Paved drivable forecourt ("plac") in front of Dino & OSP Zarzecze off ul. Beskidzka
   buildDinoOspPlaza(group);
 
-  // 2. Concrete curbs & kostka brukowa sidewalks along ul. Beskidzka, ul. Wyszyńskiego, ul. Plażowa
-  buildCurbsAndSidewalks(group, OSM_POLYLINES, junctions, centrelines);
-
-  // 3. Polish crosswalks (P-10) at village center (0, 0) & near ul. Plażowa
+  // 2. Polish crosswalks (P-10) at village center (0, 0) & near ul. Plażowa (before the
+  //    pavements: the kerb is lowered where they meet)
   buildCrosswalks(group, OSM_POLYLINES, junctions);
+
+  // 3. Concrete curbs & kostka brukowa sidewalks along ul. Beskidzka, ul. Wyszyńskiego, ul. Plażowa,
+  //    turning the junction corners on kerb returns
+  buildCurbsAndSidewalks(group, OSM_POLYLINES, junctions, centrelines);
 
   // 4. Wiata przystankowa „Zarzecze Centrum” near (0, 0) on roadside shoulder
   const shelterInfo = buildBusShelter(group, OSM_POLYLINES, colliders);
@@ -486,491 +493,42 @@ export function buildRoadNetwork(): RoadBuildResult {
   return { group, colliders, speedBumps };
 }
 
-interface RoadArm {
-  pi: number; // polyline index
-  vi: number; // node vertex index in the render centreline
-  dir: 1 | -1; // +1 = towards vi + 1
-  ux: number; // unit direction away from the node
-  uz: number;
-  h: number; // half-width
-  segLen: number;
-  maxSetback: number; // 0.45 x segment if its far end is a junction, else up to the bend's mitre
-  angle: number;
-  required: number; // setback before caps
-  setback: number;
-}
+type RoadJunction = RoadNode;
 
-interface RoadJunction {
-  x: number;
-  z: number;
-  arms: RoadArm[]; // sorted by angle
-  capped: boolean; // a cap left neighbouring arms overlapping
-}
-
-interface RoadSurface {
-  main: GeoAccumulator;
-  secondary: GeoAccumulator;
-  junctions: GeoAccumulator;
-  nodes: RoadJunction[];
-  centrelines: Array<Array<[number, number]>>;
-}
-
-const ROAD_COLS = 5;
-const ROAD_ROW_STEP = 2.5;
-const DASH_PERIOD = 22;
-
-/**
- * Turns T-junctions where a polyline ends on another road's segment (without a shared vertex)
- * into shared vertices: snaps to the host's vertex if within 4 m, otherwise inserts one.
- */
-function snapTJunctions(pts: Array<Array<[number, number]>>, polylines: OsmRoadPolyline[]): void {
-  pts.forEach((line, pi) => {
-    const last = line.length - 1;
-    if (last < 1) return;
-    for (const vi of [0, last]) {
-      const ex = line[vi][0];
-      const ez = line[vi][1];
-      let best: { qi: number; j: number; d: number } | null = null;
-      pts.forEach((other, qi) => {
-        if (qi === pi) return;
-        if (other.some(([x, z]) => Math.hypot(x - ex, z - ez) < 0.5)) return;
-        for (let j = 0; j < other.length - 1; j++) {
-          const [x1, z1] = other[j];
-          const [x2, z2] = other[j + 1];
-          const d = pointToSegmentDistance(ex, ez, x1, z1, x2, z2);
-          if (d < polylines[qi].width / 2 && (!best || d < best.d)) best = { qi, j, d };
-        }
-      });
-      if (!best) continue;
-      const { qi, j } = best as { qi: number; j: number; d: number };
-      const host = pts[qi];
-      const [x1, z1] = host[j];
-      const [x2, z2] = host[j + 1];
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      const t = Math.max(0, Math.min(len, ((ex - x1) * (x2 - x1) + (ez - z1) * (z2 - z1)) / len));
-      let tx: number;
-      let tz: number;
-      if (t < 4) [tx, tz] = host[j];
-      else if (len - t < 4) [tx, tz] = host[j + 1];
-      else {
-        tx = x1 + ((x2 - x1) * t) / len;
-        tz = z1 + ((z2 - z1) * t) / len;
-        host.splice(j + 1, 0, [tx, tz]);
-      }
-      // Move every vertex sitting on this endpoint (incl. other polylines ending there)
-      for (const l of pts) {
-        for (const v of l) {
-          if (Math.hypot(v[0] - ex, v[1] - ez) < 0.5) {
-            v[0] = tx;
-            v[1] = tz;
-          }
-        }
-      }
-    }
-  });
-}
-
-/**
- * Rounds interior corners of a road piece with quadratic Bézier fillets so asphalt edges
- * and painted lines curve smoothly instead of showing polygonal kinks. Endpoints and their
- * tangents are preserved intact so junction polygons stay seamlessly stitched.
- */
-function smoothRoadPiece(
-  rawPts: Array<[number, number]>,
-  maxFillet: number
-): Array<[number, number]> {
-  if (rawPts.length < 3) return rawPts;
-  const out: Array<[number, number]> = [rawPts[0]];
-
-  for (let i = 1; i < rawPts.length - 1; i++) {
-    const [px, pz] = rawPts[i - 1];
-    const [x, z] = rawPts[i];
-    const [nx, nz] = rawPts[i + 1];
-
-    const dxIn = x - px;
-    const dzIn = z - pz;
-    const lenIn = Math.hypot(dxIn, dzIn);
-    const dxOut = nx - x;
-    const dzOut = nz - z;
-    const lenOut = Math.hypot(dxOut, dzOut);
-
-    if (lenIn < 0.4 || lenOut < 0.4) {
-      out.push(rawPts[i]);
-      continue;
-    }
-
-    const uxIn = dxIn / lenIn;
-    const uzIn = dzIn / lenIn;
-    const uxOut = dxOut / lenOut;
-    const uzOut = dzOut / lenOut;
-    const dot = Math.max(-1, Math.min(1, uxIn * uxOut + uzIn * uzOut));
-
-    // Skip near-straight bends (< ~3 deg)
-    if (dot > 0.9986) {
-      out.push(rawPts[i]);
-      continue;
-    }
-
-    const cut = Math.min(maxFillet, lenIn * 0.44, lenOut * 0.44);
-    if (cut < 0.35) {
-      out.push(rawPts[i]);
-      continue;
-    }
-
-    const ax = x - uxIn * cut;
-    const az = z - uzIn * cut;
-    const cx = x + uxOut * cut;
-    const cz = z + uzOut * cut;
-
-    const turnAngle = Math.acos(dot);
-    const approxArc = cut * turnAngle + Math.hypot(cx - ax, cz - az) * 0.5;
-    const steps = Math.max(4, Math.min(18, Math.ceil(approxArc / 1.1)));
-
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const omt = 1 - t;
-      const bx = omt * omt * ax + 2 * omt * t * x + t * t * cx;
-      const bz = omt * omt * az + 2 * omt * t * z + t * t * cz;
-      const prev = out[out.length - 1];
-      if (Math.hypot(bx - prev[0], bz - prev[1]) > 0.08) {
-        out.push([bx, bz]);
-      }
-    }
-  }
-
-  const last = rawPts[rawPts.length - 1];
-  const prev = out[out.length - 1];
-  if (Math.hypot(last[0] - prev[0], last[1] - prev[1]) > 0.05) {
-    out.push(last);
-  } else {
-    out[out.length - 1] = last;
-  }
-  return out;
-}
-
-/**
- * Single-layer road surface: one mitred ribbon per polyline piece, split and set back at
- * junction nodes, plus a junction polygon sharing the ribbon end vertices exactly.
- * No two asphalt triangles overlap in plan view (except roads crossing without a node).
- */
-function buildRoadSurface(polylines: OsmRoadPolyline[]): RoadSurface {
-  // The surface the movers drive on: terrain + lift, or the deck on a bridge (so the ribbon of a
-  // bridge way lies on its deck instead of dipping into the river channel under it)
-  const ground = getRoadSurfaceHeight;
-
-  // Render copy of the centrelines
-  let pts = polylines.map((p) => p.points.map(([x, z]) => [x, z] as [number, number]));
-  snapTJunctions(pts, polylines);
-  pts = pts.map((line) =>
-    line.filter(
-      (v, i, arr) => i === 0 || Math.hypot(v[0] - arr[i - 1][0], v[1] - arr[i - 1][1]) > 0.05
-    )
-  );
-
-  // Smooth non-junction interior bends into `pts` BEFORE building junctions & sidewalks so
-  // asphalt ribbons, junction polygons, curbs and kostka brukowa pavements all share the
-  // exact same smoothed centrelines.
-  const rawClusters: Array<{ x: number; z: number; members: Array<[number, number]> }> = [];
-  pts.forEach((line, pi) =>
-    line.forEach(([x, z], vi) => {
-      let c = rawClusters.find((cl) => Math.hypot(cl.x - x, cl.z - z) < 0.5);
-      if (!c) {
-        c = { x, z, members: [] };
-        rawClusters.push(c);
-      }
-      c.members.push([pi, vi]);
-    })
-  );
-  const pinnedVerts = new Set<string>();
-  for (const c of rawClusters) {
-    if (new Set(c.members.map((m) => m[0])).size >= 2) {
-      for (const [pi, vi] of c.members) {
-        pts[pi][vi][0] = c.x;
-        pts[pi][vi][1] = c.z;
-        pinnedVerts.add(`${pi}:${vi}`);
-      }
-    }
-  }
-  pts = pts.map((line, pi) => {
-    if (line.length < 3) return line;
-    const maxFillet = Math.max(8, polylines[pi].width * 1.45);
-    const cuts = [0];
-    for (let i = 1; i < line.length - 1; i++) {
-      if (pinnedVerts.has(`${pi}:${i}`)) cuts.push(i);
-    }
-    cuts.push(line.length - 1);
-    const merged: Array<[number, number]> = [];
-    for (let b = 0; b < cuts.length - 1; b++) {
-      const sub = smoothRoadPiece(line.slice(cuts[b], cuts[b + 1] + 1), maxFillet);
-      for (let k = b === 0 ? 0 : 1; k < sub.length; k++) {
-        merged.push(sub[k]);
-      }
-    }
-    return merged;
-  });
-
-  // Junction nodes: vertices of different polylines within 0.5 m
-  const clusters: Array<{ x: number; z: number; members: Array<[number, number]> }> = [];
-  pts.forEach((line, pi) =>
-    line.forEach(([x, z], vi) => {
-      let c = clusters.find((cl) => Math.hypot(cl.x - x, cl.z - z) < 0.5);
-      if (!c) {
-        c = { x, z, members: [] };
-        clusters.push(c);
-      }
-      c.members.push([pi, vi]);
-    })
-  );
-
-  const nodes: RoadJunction[] = [];
-  const armByKey = new Map<string, RoadArm>();
-  const armKey = (pi: number, vi: number, dir: number) => `${pi}:${vi}:${dir}`;
-
-  const junctionClusters = clusters.filter((c) => new Set(c.members.map((m) => m[0])).size >= 2);
-  const nodeVertices = new Set<string>();
-  for (const c of junctionClusters) {
-    for (const [pi, vi] of c.members) {
-      pts[pi][vi][0] = c.x;
-      pts[pi][vi][1] = c.z;
-      nodeVertices.add(`${pi}:${vi}`);
-    }
-  }
-
-  for (const c of junctionClusters) {
-    const arms: RoadArm[] = [];
-    for (const [pi, vi] of c.members) {
-      const line = pts[pi];
-      for (const dir of [-1, 1] as const) {
-        const ni = vi + dir;
-        if (ni < 0 || ni >= line.length) continue;
-        const dx = line[ni][0] - c.x;
-        const dz = line[ni][1] - c.z;
-        const len = Math.hypot(dx, dz);
-        // Far end: another junction shares the segment (0.45 each); a bend keeps room for its mitre
-        let maxSetback = 0.45 * len;
-        if (!nodeVertices.has(`${pi}:${ni}`)) {
-          const fi = ni + dir;
-          let inner = 0;
-          if (fi >= 0 && fi < line.length) {
-            const fx = line[fi][0] - line[ni][0];
-            const fz = line[fi][1] - line[ni][1];
-            const co = Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (len * Math.hypot(fx, fz))));
-            inner = (polylines[pi].width / 2) * Math.min(2, Math.sqrt((1 - co) / (1 + co)));
-          }
-          maxSetback = Math.max(maxSetback, len - inner - 0.5);
-        }
-        const arm: RoadArm = {
-          pi,
-          vi,
-          dir,
-          ux: dx / len,
-          uz: dz / len,
-          h: polylines[pi].width / 2,
-          segLen: len,
-          maxSetback,
-          angle: Math.atan2(dz, dx),
-          required: 0.5,
-          setback: 0.5,
-        };
-        arms.push(arm);
-        armByKey.set(armKey(pi, vi, dir), arm);
-      }
-    }
-    arms.sort((a, b) => a.angle - b.angle);
-
-    // Setback: where the facing edge lines of angular neighbours intersect
-    const n = arms.length;
-    for (let i = 0; i < n; i++) {
-      const A = arms[i];
-      const B = arms[(i + 1) % n];
-      let phi = (B.angle - A.angle + Math.PI * 2) % (Math.PI * 2);
-      if (phi < 1e-4) phi = 1e-4;
-      if (phi > (160 * Math.PI) / 180) continue;
-      const s = Math.sin(phi);
-      const co = Math.cos(phi);
-      A.required = Math.max(A.required, (B.h + A.h * co) / s);
-      B.required = Math.max(B.required, (A.h + B.h * co) / s);
-    }
-    const widest = Math.max(...arms.map((a) => a.h * 2));
-    let capped = false;
-    for (const arm of arms) {
-      arm.setback = Math.min(arm.required, arm.maxSetback, 3 * widest);
-      if (arm.setback < arm.required - 0.01) capped = true;
-    }
-    nodes.push({ x: c.x, z: c.z, arms, capped });
-  }
-
-  const main = new GeoAccumulator();
-  const secondary = new GeoAccumulator();
-  const endSections = new Map<string, Array<[number, number]>>();
-
-  pts.forEach((line, pi) => {
-    if (line.length < 2) return;
-    const poly = polylines[pi];
-    // Only ul. Beskidzka and ul. Piastowska are marked two-lane roads; every other street is
-    // plain unpainted asphalt
-    const acc = /Beskidzka|Piastowska/.test(poly.name) ? main : secondary;
-    const h = poly.width / 2;
-
-    const cum = [0];
-    for (let i = 1; i < line.length; i++) {
-      cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-    }
-    const unit = (i: number): [number, number] => {
-      const l = cum[i + 1] - cum[i];
-      return [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l];
-    };
-
-    // Pieces split at interior junction nodes
-    const breaks = [0];
-    for (let i = 1; i < line.length - 1; i++) {
-      if (armByKey.has(armKey(pi, i, 1))) breaks.push(i);
-    }
-    breaks.push(line.length - 1);
-
-    for (let b = 0; b < breaks.length - 1; b++) {
-      const a0 = breaks[b];
-      const a1 = breaks[b + 1];
-      const dS = armByKey.get(armKey(pi, a0, 1))?.setback ?? 0;
-      const dE = armByKey.get(armKey(pi, a1, -1))?.setback ?? 0;
-
-      // Cross-sections: perpendicular at the (trimmed) ends, mitred along smoothed bends
-      const joints: Array<{ lx: number; lz: number; rx: number; rz: number; cum: number }> = [];
-      const section = (cx: number, cz: number, mx: number, mz: number, half: number, c: number) =>
-        joints.push({ lx: cx + mx * half, lz: cz + mz * half, rx: cx - mx * half, rz: cz - mz * half, cum: c });
-
-      const [sux, suz] = unit(a0);
-      section(line[a0][0] + sux * dS, line[a0][1] + suz * dS, -suz, sux, h, cum[a0] + dS);
-      for (let k = a0 + 1; k < a1; k++) {
-        const [u1x, u1z] = unit(k - 1);
-        const [u2x, u2z] = unit(k);
-        let mx = -u1z - u2z;
-        let mz = u1x + u2x;
-        const ml = Math.hypot(mx, mz);
-        let scale = 1;
-        if (ml < 1e-3) {
-          mx = -u1z;
-          mz = u1x;
-        } else {
-          mx /= ml;
-          mz /= ml;
-          scale = Math.min(2, 1 / Math.max(1e-3, mx * -u1z + mz * u1x));
-        }
-        section(line[k][0], line[k][1], mx, mz, h * scale, cum[k]);
-      }
-      const [eux, euz] = unit(a1 - 1);
-      section(line[a1][0] - eux * dE, line[a1][1] - euz * dE, -euz, eux, h, cum[a1] - dE);
-
-      let prevRow: number[] | null = null;
-      let rowPts: Array<[number, number]> = [];
-      for (let j = 0; j < joints.length - 1; j++) {
-        const J0 = joints[j];
-        const J1 = joints[j + 1];
-        const rows = Math.max(1, Math.ceil((J1.cum - J0.cum) / ROAD_ROW_STEP));
-        for (let r = prevRow ? 1 : 0; r <= rows; r++) {
-          const t = r / rows;
-          const lx = J0.lx + (J1.lx - J0.lx) * t;
-          const lz = J0.lz + (J1.lz - J0.lz) * t;
-          const rx = J0.rx + (J1.rx - J0.rx) * t;
-          const rz = J0.rz + (J1.rz - J0.rz) * t;
-          const v = (J0.cum + (J1.cum - J0.cum) * t) / DASH_PERIOD;
-          const row: number[] = [];
-          rowPts = [];
-          for (let c = 0; c < ROAD_COLS; c++) {
-            const f = c / (ROAD_COLS - 1);
-            const x = rx + (lx - rx) * f;
-            const z = rz + (lz - rz) * f;
-            rowPts.push([x, z]);
-            row.push(acc.vertex(x, ground(x, z), z, f, v));
-          }
-          if (prevRow) {
-            for (let c = 0; c < ROAD_COLS - 1; c++) {
-              acc.quad(prevRow[c], prevRow[c + 1], row[c + 1], row[c], 0, 1, 0);
-            }
-          } else {
-            endSections.set(armKey(pi, a0, 1), rowPts);
-          }
-          prevRow = row;
-        }
-      }
-      endSections.set(armKey(pi, a1, -1), rowPts);
-    }
-  });
-
-  // Junction polygons: fan around the node through the exact ribbon end vertices
-  const junctions = new GeoAccumulator();
-  const vert = (x: number, z: number) => junctions.vertex(x, ground(x, z), z, x / 8, z / 8);
-  const pushSubdivided = (out: Array<[number, number]>, a: [number, number], b: [number, number]) => {
-    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3);
-    for (let i = 1; i < steps; i++) {
-      out.push([a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps]);
-    }
-  };
-
-  for (const node of nodes) {
-    const boundary: Array<[number, number]> = [];
-    for (const arm of node.arms) {
-      let sec = endSections.get(armKey(arm.pi, arm.vi, arm.dir));
-      if (!sec) continue;
-      // Order right edge -> left edge (increasing angle around the node)
-      if ((sec[0][0] - node.x) * -arm.uz + (sec[0][1] - node.z) * arm.ux > 0) sec = [...sec].reverse();
-      if (boundary.length > 0) pushSubdivided(boundary, boundary[boundary.length - 1], sec[0]);
-      boundary.push(...sec);
-    }
-    if (boundary.length < 3) continue;
-    pushSubdivided(boundary, boundary[boundary.length - 1], boundary[0]);
-
-    const m = boundary.length;
-    const maxR = Math.max(...boundary.map(([x, z]) => Math.hypot(x - node.x, z - node.z)));
-    const rings = Math.max(1, Math.ceil(maxR / 3));
-    const centre = vert(node.x, node.z);
-    const ringIdx: number[][] = [];
-    for (let i = 1; i <= rings; i++) {
-      ringIdx.push(
-        boundary.map(([bx, bz]) =>
-          i === rings
-            ? vert(bx, bz)
-            : vert(node.x + ((bx - node.x) * i) / rings, node.z + ((bz - node.z) * i) / rings)
-        )
-      );
-    }
-    for (let j = 0; j < m; j++) {
-      const j1 = (j + 1) % m;
-      const [ax, az] = boundary[j];
-      const [bx, bz] = boundary[j1];
-      // Skip wedges whose corners are out of angular order (would fold over a ribbon)
-      if ((ax - node.x) * (bz - node.z) - (az - node.z) * (bx - node.x) <= 1e-6) continue;
-      junctions.tri(centre, ringIdx[0][j], ringIdx[0][j1], 0, 1, 0);
-      for (let i = 0; i < rings - 1; i++) {
-        junctions.quad(ringIdx[i][j], ringIdx[i + 1][j], ringIdx[i + 1][j1], ringIdx[i][j1], 0, 1, 0);
-      }
-    }
-  }
-
-  return { main, secondary, junctions, nodes, centrelines: pts };
-}
-
-function buildOsmAsphaltRoads(
-  group: THREE.Group,
-  polylines: OsmRoadPolyline[]
-): { nodes: RoadJunction[]; centrelines: Array<Array<[number, number]>> } {
+function buildOsmAsphaltRoads(group: THREE.Group): { nodes: RoadJunction[]; centrelines: Array<Array<[number, number]>> } {
   // All asphalt shares one height and never overlaps, so no polygonOffset is needed.
   // Surface, cracks and painted lines are generated in the shader (ProceduralSurfaces.ts).
-
-  const surface = buildRoadSurface(polylines);
-
-  const addMesh = (acc: GeoAccumulator, mat: THREE.Material) => {
-    if (acc.isEmpty) return;
-    const mesh = new THREE.Mesh(acc.toGeometry(), mat);
+  const { layout, roads } = coreRoadNetwork();
+  // The surface the movers drive on: terrain + lift, or the deck on a bridge (so the ribbon of a
+  // bridge way lies on its deck instead of dipping into the river channel under it)
+  const geo = buildRoadSurfaceGeometry(layout, roads, {
+    groundForRoad: () => getRoadSurfaceHeight,
+    groundForNode: () => getRoadSurfaceHeight,
+  });
+  if (geo) {
+    const mesh = new THREE.Mesh(geo, createAsphaltMaterial());
+    mesh.name = 'road-surface';
     mesh.receiveShadow = true;
     group.add(mesh);
-  };
+  }
+  // A car, bike or walker on a junction's corner fillet is on asphalt too
+  for (const node of layout.nodes) {
+    if (node.kind === 'junction' && node.boundary.length >= 3) registerJunctionArea('core', node.boundary);
+  }
+  return { nodes: layout.nodes, centrelines: layout.centrelines };
+}
 
-  addMesh(surface.main, createAsphaltMaterial('main'));
-  addMesh(surface.secondary, createAsphaltMaterial('secondary'));
-  addMesh(surface.junctions, createAsphaltMaterial('plain'));
-
-  return { nodes: surface.nodes, centrelines: surface.centrelines };
+/** Pavement cross-section along a run: kerb inner edge (on the asphalt edge) and the unit
+ *  direction away from the road. */
+interface PavementStation {
+  s: number;
+  kx: number;
+  kz: number;
+  nx: number;
+  nz: number;
+  /** 0 = full height, 1 = lowered to `low` (crossings, ramped ends). */
+  drop: number;
+  low: number;
 }
 
 function buildCurbsAndSidewalks(
@@ -983,7 +541,9 @@ function buildCurbsAndSidewalks(
     new THREE.MeshStandardMaterial({ color: 0xb2b8c0, roughness: 0.86, metalness: 0.02 }),
     { grain: 0.2, streak: 0.12 }
   );
+  curbMat.name = 'kerb';
   const walkMat = createPaverMaterial();
+  walkMat.name = 'paver';
 
   const sidewalkW = 2.0;
   const curbW = 0.22;
@@ -993,9 +553,67 @@ function buildCurbsAndSidewalks(
   const kostkaRepeat = 1.8;
   const sampleStep = 1.0;
   const minRun = 4;
+  // A lowered kerb sits 1 cm proud of the asphalt (road lift 0.1); a pavement ending on grass
+  // slopes down nearly to the ground instead of standing there as a square block
+  const LOWERED = ROAD_SURFACE_LIFT.secondary + 0.01;
+  const GROUND_END = 0.03;
+  const RAMP = 1.2;
+  const CROSSING_HALF = 1.6; // half the zebra's length along the road, plus a little
+  const CROSSING_RAMP = 1.2;
 
   const curbs = new GeoAccumulator();
   const walks = new GeoAccumulator();
+
+  /** Kerb and pavement prisms over a run of stations, and the raised strips the movers read. */
+  const emit = (run: PavementStation[], walkWidth = sidewalkW) => {
+    const at = (st: PavementStation, off: number): [number, number] => [st.kx + st.nx * off, st.kz + st.nz * off];
+    const top = (st: PavementStation, full: number) => full - (full - Math.min(full, st.low)) * st.drop;
+    const ribbon = (offA: number, offB: number, full: number) =>
+      run.map((st) => {
+        const [ax, az] = at(st, offA);
+        const [bx, bz] = at(st, offB);
+        return { ax, az, bx, bz, s: st.s - run[0].s, top: top(st, full) };
+      });
+    curbs.addRibbonPrism(ribbon(0, curbW, curbH), curbW, curbH, sink, kostkaRepeat);
+    walks.addRibbonPrism(ribbon(curbW, curbW + walkWidth, sidewalkH), walkWidth, sidewalkH, sink, kostkaRepeat);
+    // Tell the movers where the raised kerb + pavement is, so feet stand on top of it; the
+    // run's own ends are cut square like the mesh, not rounded past it
+    const mid = (curbW + walkWidth) / 2;
+    for (let k = 0; k < run.length - 1; k++) {
+      const [x1, z1] = at(run[k], mid);
+      const [x2, z2] = at(run[k + 1], mid);
+      const h = (top(run[k], sidewalkH) + top(run[k + 1], sidewalkH)) / 2;
+      registerRaisedStrip(x1, z1, x2, z2, mid, h, k === 0, k === run.length - 2);
+    }
+  };
+
+  /** Lowers the first / last RAMP metres of a run to `low` (a ramped end, not a square block). */
+  const rampEnds = (run: PavementStation[], startLow: number | null, endLow: number | null) => {
+    const s0 = run[0].s;
+    const s1 = run[run.length - 1].s;
+    const len = s1 - s0;
+    const ramp = Math.min(RAMP, len / 2);
+    for (const st of run) {
+      if (startLow !== null) {
+        const d = Math.max(0, 1 - (st.s - s0) / ramp);
+        if (d > st.drop) {
+          st.drop = d;
+          st.low = startLow;
+        }
+      }
+      if (endLow !== null) {
+        const d = Math.max(0, 1 - (s1 - st.s) / ramp);
+        if (d > st.drop) {
+          st.drop = d;
+          st.low = endLow;
+        }
+      }
+    }
+  };
+
+  // Which side of each corner a pavement run reaches (it then turns the corner on a kerb return)
+  const reached = new Map<RoadCorner, { a: boolean; b: boolean }>();
+  const PHI_STRAIGHT = (160 * Math.PI) / 180;
 
   polylines.forEach((poly, pi) => {
     if (
@@ -1011,7 +629,6 @@ function buildCurbsAndSidewalks(
     const last = line.length - 1;
     const halfW = poly.width / 2;
     const offCurbIn = halfW;
-    const offCurbOut = halfW + curbW;
     const offWalkOut = halfW + curbW + sidewalkW;
 
     const cum = [0];
@@ -1072,10 +689,8 @@ function buildCurbsAndSidewalks(
         nearby.push({ qi, x1, z1, x2, z2, r: polylines[qi].width / 2 + 0.5 });
       }
     });
-    const onOtherRoad = (px: number, pz: number, skip: Set<number> | null): boolean =>
-      nearby.some(
-        (o) => !skip?.has(o.qi) && pointToSegmentDistance(px, pz, o.x1, o.z1, o.x2, o.z2) < o.r
-      );
+    const onOtherRoad = (px: number, pz: number, skip: Set<number>): boolean =>
+      nearby.some((o) => !skip.has(o.qi) && pointToSegmentDistance(px, pz, o.x1, o.z1, o.x2, o.z2) < o.r);
 
     // Polylines that simply continue this road past its end (OSM way splits): not obstacles there
     const continuations = (vi: number, dir: 1 | -1): Set<number> => {
@@ -1092,26 +707,61 @@ function buildCurbsAndSidewalks(
     const contStart = continuations(0, 1);
     const contEnd = continuations(last, -1);
     const endZone = halfW + 8;
+    const startIsNode = junctions.some((n) => n.arms.some((a) => a.pi === pi && a.vi === 0));
+    const endIsNode = junctions.some((n) => n.arms.some((a) => a.pi === pi && a.vi === last));
+
+    // Zebra crossings over this road: the kerb is lowered where they meet the pavement
+    const crossings: number[] = [];
+    for (const cw of PEDESTRIAN_CROSSINGS) {
+      for (let i = 0; i < last; i++) {
+        const [x1, z1] = line[i];
+        const [x2, z2] = line[i + 1];
+        if (pointToSegmentDistance(cw.x, cw.z, x1, z1, x2, z2) > 1.0) continue;
+        const [ux, uz] = unit(i);
+        if (Math.abs(ux * cw.ux + uz * cw.uz) < 0.9) continue;
+        const t = Math.max(0, Math.min(cum[i + 1] - cum[i], (cw.x - x1) * ux + (cw.z - z1) * uz));
+        crossings.push(cum[i] + t);
+        break;
+      }
+    }
+    const crossingDrop = (s: number): number => {
+      let d = 0;
+      for (const c of crossings) {
+        const e = Math.abs(s - c);
+        d = Math.max(d, e <= CROSSING_HALF ? 1 : Math.max(0, 1 - (e - CROSSING_HALF) / CROSSING_RAMP));
+      }
+      return d;
+    };
 
     for (const side of [-1, 1] as const) {
-      // Blocked arc-length intervals: junction polygons (setback + 0.5 m) with a side street here
+      // Junction corners on this side: the pavement stops where the asphalt edge starts to curve
+      // (the fillet's tangent point) and turns the corner on a kerb return built below
       const blocked: Array<[number, number]> = [];
+      const stops: Array<{ s: number; corner: RoadCorner; role: 'a' | 'b' }> = [];
+      const zones: Array<{ a: number; b: number; skip: Set<number> }> = [];
       for (const node of junctions) {
-        const vis = new Set(node.arms.filter((a) => a.pi === pi).map((a) => a.vi));
-        for (const vi of vis) {
-          const cont = vi === 0 ? contStart : vi === last ? contEnd : null;
-          const [mx, mz] = mitre[vi];
-          const hasSideStreet = node.arms.some(
-            (a) =>
-              !(a.pi === pi && a.vi === vi) &&
-              !cont?.has(a.pi) &&
-              (a.ux * mx + a.uz * mz) * side > 0.1
-          );
-          if (!hasSideStreet) continue;
-          const fwd = node.arms.find((a) => a.pi === pi && a.vi === vi && a.dir === 1)?.setback ?? 0;
-          const back = node.arms.find((a) => a.pi === pi && a.vi === vi && a.dir === -1)?.setback ?? 0;
-          blocked.push([cum[vi] - back - 0.5, cum[vi] + fwd + 0.5]);
+        if (node.kind !== 'junction') continue;
+        const own = node.arms.filter((a) => a.pi === pi);
+        if (own.length === 0) continue;
+        let reach = 0;
+        for (const arm of own) {
+          // The side of the road that lies on the arm's left: +1 when the arm points forward
+          const corner = side === (arm.dir === 1 ? 1 : -1) ? arm.left : arm.right;
+          if (!corner || corner.phi > PHI_STRAIGHT) continue;
+          const other = corner.a === arm ? corner.b : corner.a;
+          if (other.pi !== pi && other.ux * arm.ux + other.uz * arm.uz < -0.8) continue;
+          const f = corner.fillet;
+          const dist = f ? (corner.a === arm ? f.tA : f.tB) : arm.setback + 0.5;
+          reach = Math.max(reach, dist);
+          const sNode = cum[arm.vi];
+          if (arm.dir === 1) blocked.push([sNode - 0.01, sNode + dist]);
+          else blocked.push([sNode - dist, sNode + 0.01]);
+          if (f) stops.push({ s: arm.dir === 1 ? sNode + dist : sNode - dist, corner, role: corner.a === arm ? 'a' : 'b' });
         }
+        // Near the node the kerb line is set by the corner geometry, not by the other roads
+        const sNode = cum[own[0].vi];
+        const skip = new Set(node.arms.map((a) => a.pi).filter((q) => q !== pi));
+        zones.push({ a: sNode - reach - 3, b: sNode + reach + 3, skip });
       }
 
       type Station = { s: number; cx: number; cz: number; mx: number; mz: number };
@@ -1120,59 +770,127 @@ function buildCurbsAndSidewalks(
         st.cz + st.mz * off * side,
       ];
       const free = (st: Station): boolean => {
-        if (blocked.some(([a, b]) => st.s >= a && st.s <= b)) return false;
+        if (blocked.some(([a, b]) => st.s > a + 1e-6 && st.s < b - 1e-6)) return false;
         // The pavement stops at a bridge: its deck has kerbs and railings of its own
         if (getBridgeDeckHeight(st.cx, st.cz) !== null) return false;
-        const skip = st.s < endZone ? contStart : st.s > cum[last] - endZone ? contEnd : null;
+        const cont = st.s < endZone ? contStart : st.s > cum[last] - endZone ? contEnd : null;
+        const zone = zones.filter((z) => st.s >= z.a && st.s <= z.b);
         for (const off of [offCurbIn, offWalkOut]) {
+          const skip = new Set<number>(cont ?? []);
+          if (off === offCurbIn) for (const z of zone) for (const q of z.skip) skip.add(q);
           const [px, pz] = at(st, off);
           if (onOtherRoad(px, pz, skip) || isPointInPlaza(px, pz, 1.2)) return false;
         }
         return true;
       };
 
+      // Arc-length samples every metre, plus the exact stops and crossing edges
+      const samples: number[] = [];
+      for (let i = 0; i < last; i++) {
+        const segLen = cum[i + 1] - cum[i];
+        const rows = Math.max(1, Math.ceil(segLen / sampleStep));
+        for (let r = i === 0 ? 0 : 1; r <= rows; r++) samples.push(cum[i] + (segLen * r) / rows);
+      }
+      for (const st of stops) samples.push(st.s);
+      for (const c of crossings) {
+        for (const e of [-CROSSING_HALF - CROSSING_RAMP, -CROSSING_HALF, CROSSING_HALF, CROSSING_HALF + CROSSING_RAMP]) {
+          samples.push(c + e);
+        }
+      }
+      samples.sort((a, b) => a - b);
+
+      let seg = 0;
+      const station = (s: number): Station => {
+        while (seg < last - 1 && cum[seg + 1] < s) seg++;
+        const segLen = cum[seg + 1] - cum[seg];
+        const t = segLen > 0 ? Math.max(0, Math.min(1, (s - cum[seg]) / segLen)) : 0;
+        return {
+          s,
+          cx: line[seg][0] + (line[seg + 1][0] - line[seg][0]) * t,
+          cz: line[seg][1] + (line[seg + 1][1] - line[seg][1]) * t,
+          mx: mitre[seg][0] + (mitre[seg + 1][0] - mitre[seg][0]) * t,
+          mz: mitre[seg][1] + (mitre[seg + 1][1] - mitre[seg][1]) * t,
+        };
+      };
+
       let run: Station[] = [];
       const flush = () => {
         if (run.length >= 2 && run[run.length - 1].s - run[0].s >= minRun) {
-          const ribbon = (offA: number, offB: number) =>
-            run.map((st) => {
-              const [ax, az] = at(st, offA);
-              const [bx, bz] = at(st, offB);
-              return { ax, az, bx, bz, s: st.s };
-            });
-          curbs.addRibbonPrism(ribbon(offCurbIn, offCurbOut), curbW, curbH, sink, kostkaRepeat);
-          walks.addRibbonPrism(ribbon(offCurbOut, offWalkOut), sidewalkW, sidewalkH, sink, kostkaRepeat);
-          // Tell the movers where the raised kerb + pavement is, so feet stand on top of it
-          const walkMid = (offCurbIn + offWalkOut) / 2;
-          for (let k = 0; k < run.length - 1; k++) {
-            const [x1, z1] = at(run[k], walkMid);
-            const [x2, z2] = at(run[k + 1], walkMid);
-            registerRaisedStrip(x1, z1, x2, z2, (offWalkOut - offCurbIn) / 2, sidewalkH);
+          const first = run[0];
+          const lastSt = run[run.length - 1];
+          const stopAt = (s: number) => stops.find((st) => Math.abs(st.s - s) < 1e-3);
+          const startStop = stopAt(first.s);
+          const endStop = stopAt(lastSt.s);
+          for (const st of [startStop, endStop]) {
+            if (!st) continue;
+            const r = reached.get(st.corner) ?? { a: false, b: false };
+            r[st.role] = true;
+            reached.set(st.corner, r);
           }
+          const pav: PavementStation[] = run.map((st) => {
+            const [kx, kz] = at(st, offCurbIn);
+            const ml = Math.hypot(st.mx, st.mz) || 1;
+            return { s: st.s, kx, kz, nx: (st.mx / ml) * side, nz: (st.mz / ml) * side, drop: crossingDrop(st.s), low: LOWERED };
+          });
+          // Ends that turn a corner join their kerb return; a way split continues on the next
+          // way; every other end ramps down (to the asphalt, or to the grass at a dead end)
+          const endLow = (s: number, stop: unknown, isEnd: boolean): number | null => {
+            if (stop) return null;
+            const atLineEnd = isEnd ? s > cum[last] - 0.01 : s < 0.01;
+            if (atLineEnd) {
+              const node = isEnd ? endIsNode : startIsNode;
+              const cont = isEnd ? contEnd : contStart;
+              if (node && cont.size > 0) return null;
+              if (!node) return GROUND_END;
+            }
+            return LOWERED;
+          };
+          rampEnds(pav, endLow(first.s, startStop, false), endLow(lastSt.s, endStop, true));
+          emit(pav);
         }
         run = [];
       };
 
       // One continuous pass over the whole polyline: runs only break at real obstacles
-      for (let i = 0; i < last; i++) {
-        const segLen = cum[i + 1] - cum[i];
-        const rows = Math.max(1, Math.ceil(segLen / sampleStep));
-        for (let r = i === 0 ? 0 : 1; r <= rows; r++) {
-          const t = r / rows;
-          const st: Station = {
-            s: cum[i] + segLen * t,
-            cx: line[i][0] + (line[i + 1][0] - line[i][0]) * t,
-            cz: line[i][1] + (line[i + 1][1] - line[i][1]) * t,
-            mx: mitre[i][0] + (mitre[i + 1][0] - mitre[i][0]) * t,
-            mz: mitre[i][1] + (mitre[i + 1][1] - mitre[i][1]) * t,
-          };
-          if (free(st)) run.push(st);
-          else flush();
-        }
+      let prevS = -Infinity;
+      for (const s of samples) {
+        if (s - prevS < 0.02) continue;
+        prevS = s;
+        const st = station(s);
+        if (free(st)) run.push(st);
+        else flush();
       }
       flush();
     }
   });
+
+  // Kerb returns: the kerb and pavement follow the corner's fillet from one road to the other.
+  // Where the other road has no pavement on that side, the return ends in a lowered kerb at its
+  // edge, where people cross the side street.
+  for (const [corner, r] of reached) {
+    const f = corner.fillet;
+    if (!f) continue;
+    const walkWidth = Math.min(sidewalkW, f.r - curbW - 0.4);
+    if (walkWidth < 0.6) continue;
+    const steps = Math.max(2, Math.ceil((Math.abs(f.sweep) * (f.r - curbW)) / 0.7));
+    const run: PavementStation[] = [];
+    for (let j = 0; j <= steps; j++) {
+      const ang = f.angA + (f.sweep * j) / steps;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      run.push({
+        s: (Math.abs(f.sweep) * j * (f.r - curbW - walkWidth / 2)) / steps,
+        kx: f.cx + ca * f.r,
+        kz: f.cz + sa * f.r,
+        nx: -ca,
+        nz: -sa,
+        drop: 0,
+        low: LOWERED,
+      });
+    }
+    rampEnds(run, r.a ? null : LOWERED, r.b ? null : LOWERED);
+    emit(run, walkWidth);
+  }
 
   if (!curbs.isEmpty) {
     const curbMesh = new THREE.Mesh(curbs.toGeometry(), curbMat);
@@ -1645,8 +1363,18 @@ function buildRoadSigns(
       const nx = uz;
       const nz = -ux;
       const off = beskidzka.width / 2 + 1.2;
-      const sx = x1 + dx * t + nx * side * off;
-      const sz = z1 + dz * t + nz * side * off;
+      let sx = x1 + dx * t + nx * side * off;
+      let sz = z1 + dz * t + nz * side * off;
+      // Never on a junction's corner fillet: slide along the road to the nearest clear spot
+      for (let k = 1; k <= 60 && isOnJunctionArea(sx, sz, 0.6); k++) {
+        const step = (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2) * 0.5;
+        const tx = x1 + dx * t + ux * step + nx * side * off;
+        const tz = z1 + dz * t + uz * step + nz * side * off;
+        if (!isOnJunctionArea(tx, tz, 0.6)) {
+          sx = tx;
+          sz = tz;
+        }
+      }
       if (isInsideOtherRoad(sx, sz, beskidzka.id)) return;
       signs.push({
         type,

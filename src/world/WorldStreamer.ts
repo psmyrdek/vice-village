@@ -19,6 +19,7 @@ import {
   getTerrainMeshHeight,
   getTerrainHeight,
   isPointInLake,
+  isOnJunctionArea,
   registerStreamedRoads,
   signedLakeDistance,
   unregisterStreamedRoads,
@@ -27,6 +28,7 @@ import {
 } from './mapData';
 import { buildStreamedHouses } from './BuildingBuilder';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
+import { RoadNode, basinRoadNetwork, buildRoadSurfaceGeometry, roadShapeKey } from './roadNetwork';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
@@ -82,8 +84,11 @@ const withRoadOffset = (mat: THREE.MeshStandardMaterial): THREE.MeshStandardMate
   mat.polygonOffsetFactor = -1;
   return mat;
 };
-const sharedMainRoadMat = withRoadOffset(createAsphaltMaterial('main'));
-const sharedLocalRoadMat = withRoadOffset(createAsphaltMaterial('secondary'));
+// One asphalt material for every streamed road, ribbons and junctions alike (roadNetwork.ts);
+// roundabout rings use it too
+const sharedRoadMat = withRoadOffset(createAsphaltMaterial('asphalt-streamed'));
+/** Streamed roads float a little higher than the core's (coarser terrain tiles further out). */
+const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main + 0.04;
 const sharedTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
 const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x245c38, roughness: 0.88, flatShading: true });
 
@@ -95,137 +100,6 @@ function disposeGroup(group: THREE.Object3D): void {
       obj.geometry.dispose();
     }
   });
-}
-
-/**
- * Rounds interior corners of an OSM polyline with quadratic Bézier fillets (endpoints untouched)
- * so outer-basin road bends read as smooth curves instead of polygonal kinks.
- */
-function roundCorners(pts: Array<[number, number]>): Array<[number, number]> {
-  if (pts.length < 3) return pts;
-  const out: Array<[number, number]> = [pts[0]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [px, pz] = pts[i - 1];
-    const [x, z] = pts[i];
-    const [nx, nz] = pts[i + 1];
-    const dxIn = x - px;
-    const dzIn = z - pz;
-    const lenIn = Math.hypot(dxIn, dzIn);
-    const dxOut = nx - x;
-    const dzOut = nz - z;
-    const lenOut = Math.hypot(dxOut, dzOut);
-    if (lenIn < 0.4 || lenOut < 0.4) {
-      out.push(pts[i]);
-      continue;
-    }
-    const uxIn = dxIn / lenIn;
-    const uzIn = dzIn / lenIn;
-    const uxOut = dxOut / lenOut;
-    const uzOut = dzOut / lenOut;
-    const dot = Math.max(-1, Math.min(1, uxIn * uxOut + uzIn * uzOut));
-    if (dot > 0.9986) {
-      out.push(pts[i]);
-      continue;
-    }
-    const cut = Math.min(11, lenIn * 0.44, lenOut * 0.44);
-    if (cut < 0.35) {
-      out.push(pts[i]);
-      continue;
-    }
-    const ax = x - uxIn * cut;
-    const az = z - uzIn * cut;
-    const cx = x + uxOut * cut;
-    const cz = z + uzOut * cut;
-    const steps = Math.max(4, Math.min(14, Math.ceil((cut * Math.acos(dot) + Math.hypot(cx - ax, cz - az) * 0.5) / 1.4)));
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const omt = 1 - t;
-      const bx = omt * omt * ax + 2 * omt * t * x + t * t * cx;
-      const bz = omt * omt * az + 2 * omt * t * z + t * t * cz;
-      const prev = out[out.length - 1];
-      if (Math.hypot(bx - prev[0], bz - prev[1]) > 0.1) {
-        out.push([bx, bz]);
-      }
-    }
-  }
-  const last = pts[pts.length - 1];
-  const prev = out[out.length - 1];
-  if (Math.hypot(last[0] - prev[0], last[1] - prev[1]) > 0.05) {
-    out.push(last);
-  } else {
-    out[out.length - 1] = last;
-  }
-  return out;
-}
-
-/**
- * Asphalt ribbon draped over the terrain. Cross-sections every 2.5 m with a vertex at least every
- * 2.5 m across, so the 5 m terrain lattice never pokes through between them.
- * UVs match createAsphaltMaterial: u = 0..1 across the road, v = metres along / 22.
- * `onBridge`: the way is a bridge itself, so it lies on the deck (getBridgeDeckHeight) instead.
- */
-function buildDrapedRoadGeo(rawPts: Array<[number, number]>, width: number, onBridge = false): THREE.BufferGeometry {
-  const pts = roundCorners(rawPts);
-  const sampled: Array<[number, number]> = [pts[0]];
-  const dist: number[] = [0];
-  let run = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x1, z1] = pts[i];
-    const [x2, z2] = pts[i + 1];
-    const len = Math.hypot(x2 - x1, z2 - z1);
-    if (len < 0.2) continue;
-    const steps = Math.max(1, Math.ceil(len / 2.5));
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      sampled.push([x1 + (x2 - x1) * t, z1 + (z2 - z1) * t]);
-      dist.push(run + len * t);
-    }
-    run += len;
-  }
-
-  const cols = Math.max(3, Math.ceil(width / 2.5) + 1);
-  const lift = ROAD_SURFACE_LIFT.main + 0.04;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  for (let i = 0; i < sampled.length; i++) {
-    const [x, z] = sampled[i];
-    // Tangent averaged over ±2 samples so the ribbon edge stays smooth through polyline corners
-    const prev = sampled[Math.max(0, i - 2)];
-    const next = sampled[Math.min(sampled.length - 1, i + 2)];
-    let dx = next[0] - prev[0];
-    let dz = next[1] - prev[1];
-    const len = Math.hypot(dx, dz) || 1;
-    dx /= len;
-    dz /= len;
-    const nx = -dz;
-    const nz = dx;
-
-    for (let c = 0; c < cols; c++) {
-      const u = c / (cols - 1);
-      const off = (u - 0.5) * width;
-      const px = x + nx * off;
-      const pz = z + nz * off;
-      const deck = onBridge ? getBridgeDeckHeight(px, pz) : null;
-      positions.push(px, deck !== null ? deck + lift - ROAD_SURFACE_LIFT.main : getTerrainHeight(px, pz) + lift, pz);
-      uvs.push(u, dist[i] / 22);
-    }
-    if (i > 0) {
-      for (let c = 0; c < cols - 1; c++) {
-        const a = (i - 1) * cols + c;
-        const b = i * cols + c;
-        indices.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
 }
 
 /**
@@ -337,6 +211,23 @@ export class WorldStreamer {
     const mesh = this.buildTerrainTileMesh(cx, cz, lod);
     const ms = performance.now() - t0;
     mesh.geometry.dispose();
+    return ms;
+  }
+
+  /**
+   * Debug: builds the content of chunk `key` (`cx_cz`) as streaming would, throws it away and
+   * returns how long the build took (ms), or null for a chunk that is loaded now or has no data.
+   */
+  public async debugChunkCost(key: string): Promise<number | null> {
+    if (this.loadedChunks.has(key) || !AVAILABLE_CHUNKS.has(key)) return null;
+    const data = await fetch(`chunks/c_${key}.json`).then((r) => (r.ok ? (r.json() as Promise<ChunkJson>) : null));
+    if (!data || this.loadedChunks.has(key)) return null;
+    const t0 = performance.now();
+    const built = this.buildChunkScene(key, data);
+    const ms = performance.now() - t0;
+    disposeGroup(built.group);
+    built.disposeSigns?.();
+    unregisterStreamedRoads(key);
     return ms;
   }
 
@@ -548,35 +439,12 @@ export class WorldStreamer {
     // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
     //    is a road bridge itself lies on the bridge deck, not on the ground under it.
     //    Roundabout rings are drawn whole by RoundaboutBuilder, above the arms that end on them.
-    const bridgeWays = new Set(data.bridges.filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
-    const rondo = buildRoundabouts(data.roads, sharedMainRoadMat, sharedTrunkMat, sharedPineMat);
+    const rondo = buildRoundabouts(data.roads, sharedRoadMat, sharedTrunkMat, sharedPineMat);
     group.add(rondo.group);
     colliders.push(...rondo.colliders);
     for (const r of data.roads) {
       if (r.points.length < 2) continue;
       const roadW = widenForDrift(r.width);
-      if (rondo.ringRoadIds.has(r.id)) {
-        for (let i = 0; i < r.points.length - 1; i++) {
-          roadSegs.push({
-            id: `${r.id}-${i}`,
-            name: r.name,
-            x1: r.points[i][0],
-            z1: r.points[i][1],
-            x2: r.points[i + 1][0],
-            z2: r.points[i + 1][1],
-            width: roadW,
-            isMain: r.isMain,
-          });
-        }
-        continue;
-      }
-      const roadMesh = new THREE.Mesh(
-        buildDrapedRoadGeo(r.points, roadW, bridgeWays.has(/^basin-(\d+)-/.exec(r.id)?.[1] ?? '')),
-        r.isMain ? sharedMainRoadMat : sharedLocalRoadMat
-      );
-      roadMesh.receiveShadow = true;
-      group.add(roadMesh);
-
       for (let i = 0; i < r.points.length - 1; i++) {
         roadSegs.push({
           id: `${r.id}-${i}`,
@@ -588,6 +456,41 @@ export class WorldStreamer {
           width: roadW,
           isMain: r.isMain,
         });
+      }
+    }
+    // The chunk's carriageways and every junction they meet, laid out with the whole basin's
+    // roads (a side street often lives in a neighbouring chunk): one mesh, one draw call
+    const net = basinRoadNetwork();
+    const own = new Set<number>();
+    for (const r of data.roads) {
+      if (r.points.length < 2 || rondo.ringRoadIds.has(r.id)) continue;
+      const gi = net.byKey.get(roadShapeKey(r.points));
+      if (gi !== undefined) own.add(gi);
+    }
+    const ownAny = new Set<number>(own);
+    for (const r of data.roads) {
+      const gi = r.points.length >= 2 ? net.byKey.get(roadShapeKey(r.points)) : undefined;
+      if (gi !== undefined) ownAny.add(gi);
+    }
+    if (ownAny.size > 0) {
+      const terrainRoad = (x: number, z: number) => getTerrainHeight(x, z) + STREAMED_ROAD_LIFT;
+      // A way that is a road bridge itself lies on the bridge deck, not on the ground under it
+      const deckRoad = (x: number, z: number) => {
+        const deck = getBridgeDeckHeight(x, z);
+        return deck !== null ? deck + STREAMED_ROAD_LIFT - ROAD_SURFACE_LIFT.main : getTerrainHeight(x, z) + STREAMED_ROAD_LIFT;
+      };
+      const meets = (node: RoadNode) => node.arms.some((a) => ownAny.has(a.pi));
+      const geo = buildRoadSurfaceGeometry(net.layout, net.roads, {
+        groundForRoad: (pi) => (net.bridge[pi] ? deckRoad : terrainRoad),
+        groundForNode: (node) => (node.arms.some((a) => net.bridge[a.pi]) ? deckRoad : terrainRoad),
+        includeRoad: (pi) => own.has(pi),
+        includeNode: meets,
+      });
+      if (geo) {
+        const roadMesh = new THREE.Mesh(geo, sharedRoadMat);
+        roadMesh.name = 'road-surface';
+        roadMesh.receiveShadow = true;
+        group.add(roadMesh);
       }
     }
     registerStreamedRoads(key, roadSegs);
@@ -679,6 +582,8 @@ export class WorldStreamer {
         }
       }
       if (blocked) continue;
+      // ...and off the junctions' corner fillets, which reach past both roads' edges
+      if (isOnJunctionArea(tx, tz, 2.5)) continue;
       for (const b of data.buildings) {
         const br = Math.hypot(b.w, b.d) * 0.5 + 3.5;
         if (Math.hypot(tx - b.x, tz - b.z) < br) {
