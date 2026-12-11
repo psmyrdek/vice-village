@@ -1,0 +1,7 @@
+[
+  { "name": "busstop-closeup", "vehicle": "foot", "pos": [-12, 14, 200], "snap": true, "time": 11, "weather": "clear", "cam": [9, 25.8, -9], "look": [17, 24.2, -17], "fov": 50, "ui": false },
+  { "name": "pier-anglers", "vehicle": "foot", "pos": [445, -124, 270], "time": 15, "weather": "clear", "cam": [432, 6, -112], "look": [480, 1, -124], "fov": 55, "ui": false },
+  { "name": "pitch-bleachers", "vehicle": "foot", "pos": [-418, 700], "snap": true, "time": 14, "weather": "clear", "cam": [-400, 16, 690], "look": [-420, 9, 720], "fov": 55, "ui": false },
+  { "name": "rain-closeup", "vehicle": "foot", "pos": [600, 900], "snap": true, "time": 14, "weather": "lightRain", "ui": false, "eval": "__vv.apply({ pos: [-12, 14, 200], snap: true }).then(() => new Promise((r) => setTimeout(r, 2500)))", "cam": [9, 25.8, -9], "look": [0, 23.5, 5], "fov": 55 },
+  { "name": "night-fresh", "vehicle": "foot", "pos": [600, 900], "snap": true, "time": 22, "weather": "clear", "ui": false, "eval": "__vv.apply({ pos: [-12, 14, 200], snap: true }).then(() => new Promise((r) => setTimeout(r, 2500)))", "cam": [-34, 30, 42], "look": [0, 23, 0], "fov": 55 }
+]

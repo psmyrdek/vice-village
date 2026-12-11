@@ -1,0 +1,8 @@
+[
+  { "name": "pitch-day", "vehicle": "foot", "pos": [-418, 700], "snap": true, "time": 13, "weather": "clear", "ui": true },
+  { "name": "centre-day", "vehicle": "foot", "pos": [-12, 14, 200], "snap": true, "time": 11, "weather": "clear", "cam": [-34, 30, 42], "look": [0, 23, 0], "fov": 55, "ui": false },
+  { "name": "centre-night", "vehicle": "foot", "pos": [-12, 14, 200], "snap": true, "time": 22, "weather": "clear", "cam": [-34, 30, 42], "look": [0, 23, 0], "fov": 55, "ui": false },
+  { "name": "centre-rain", "vehicle": "foot", "pos": [-12, 14, 200], "snap": true, "time": 15, "weather": "storm", "cam": [-34, 30, 42], "look": [0, 23, 0], "fov": 55, "ui": false },
+  { "name": "pier-evening", "vehicle": "foot", "pos": [445, -124, 270], "time": 17.5, "weather": "clear", "cam": [432, 6, -112], "look": [490, 1, -124], "fov": 55, "ui": false },
+  { "name": "car-core", "vehicle": "car", "pos": [-418, 700], "snap": true, "time": 13, "weather": "clear", "cam": null, "ui": true }
+]

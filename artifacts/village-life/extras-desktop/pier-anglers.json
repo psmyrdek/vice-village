@@ -1,0 +1,138 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      445,
+      -124,
+      270
+    ],
+    "time": 15,
+    "weather": "clear",
+    "cam": [
+      432,
+      6,
+      -112
+    ],
+    "look": [
+      480,
+      1,
+      -124
+    ],
+    "fov": 55,
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      445,
+      0.55,
+      -124
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -0.06,
+    "location": "Przystań KŻ „Flauta”",
+    "place": {
+      "kind": "pier",
+      "title": "Przystań KŻ „Flauta”",
+      "detail": "Jezioro Żywieckie"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        432,
+        6,
+        -112
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "halny"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 16,
+      "desired": 34
+    },
+    "render": {
+      "fps": 59.3,
+      "jsMs": 5,
+      "jsMsMax": 13.6,
+      "frame": 51,
+      "calls": 666,
+      "triangles": 2893928,
+      "geometries": 801,
+      "textures": 73
+    }
+  }
+}

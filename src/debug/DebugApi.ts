@@ -63,6 +63,14 @@ export interface DebugHost {
   isStreaming(): boolean;
   getQuality(): { tier: string; pixelRatio: number };
   getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number }>;
+  /** Villagers (src/world/Villagers.ts): how many exist, how many the hour and weather call for, those within `r` m of (x, z). */
+  getVillagers(x: number, z: number, r: number): {
+    count: number;
+    desired: number;
+    near: Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean }>;
+  };
+  /** Drops every villager; a fresh crowd is spawned round the mover on the next frame. */
+  clearVillagers(): void;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   getState(): CarState;
@@ -395,6 +403,7 @@ export function installDebugApi(host: DebugHost) {
       ui: !document.body.classList.contains('vv-no-ui'),
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
       quality: host.getQuality(),
+      villagers: (({ count, desired }) => ({ count, desired }))(host.getVillagers(0, 0, 0)),
       render: {
         fps: round(fps, 1),
         jsMs: round(jsMs.avg, 1),
@@ -684,6 +693,19 @@ export function installDebugApi(host: DebugHost) {
     locate: (x: number, z: number) => host.locate(x, z),
     /** Every NPC traffic car: body type, position, heading, speed. */
     traffic: () => host.getTraffic(),
+    /**
+     * Villagers on foot (src/world/Villagers.ts) within `r` m (default 150) of (x, z) (default: the
+     * active mover): `{ count, desired, near: [{ id, kind, mode, pos, d, umbrella, spot, street, pavement, water }] }`,
+     * nearest first. `villagers('clear')` drops them all (they respawn round the mover).
+     */
+    villagers: (x?: number | 'clear', z?: number, r = 150) => {
+      if (x === 'clear') {
+        host.clearVillagers();
+        return host.getVillagers(0, 0, 0);
+      }
+      const s = host.getState();
+      return host.getVillagers(x ?? s.position.x, z ?? s.position.z, r);
+    },
     /**
      * Odkrycia (src/world/Discoveries.ts): found / total / ids / waiting, as in `state().discoveries`.
      * `discoveries(true)` forgets them all first. A `pos` jump is a debug relocation: it clears `waiting`

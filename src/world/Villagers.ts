@@ -1,0 +1,1842 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { limbSegment, loft } from '../vehicle/CharacterParts';
+import { QUALITY } from '../quality';
+import {
+  ColliderBox,
+  DINO_OSP_PLAZA,
+  FOOTBALL_PITCH,
+  HALNY_PIER,
+  LANDMARKS,
+  ROADS,
+  ROAD_SURFACE_LIFT,
+  RoadSegment,
+  WORLD_BOUNDS,
+  getBridgeDeckHeight,
+  getPierDeckHeight,
+  getRaisedSurfaceLift,
+  getStreamedRoadSegments,
+  getStreamedRoadsRevision,
+  getTerrainHeight,
+  isOnHalnyPier,
+  isPointInLake,
+} from './mapData';
+import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
+import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
+import { freezeStatic } from './sceneGraph';
+
+/**
+ * Villagers: the people of Zarzecze out on foot. They walk the kostka pavements and the road
+ * verges (on a street without a pavement they keep to the left, facing the traffic, as the
+ * Polish highway code says), cross at the zebra crossings or wherever the street is quiet, sit
+ * at the bus stop and on the football bleachers, fish off the Halny pier, kick about on the
+ * pitch and stand chatting outside the shops and the church. Fewer after dark (and only where
+ * the street lamps are), fewer in the rain (under umbrellas or hurrying), a hiker or two near
+ * Przełęcz Przegibek, and nobody ever walks into the lake.
+ *
+ * They exist only around the player (spawned out of sight, dropped once far away). They step
+ * out of the way of the player's car and bikes, walk round parked vehicles and NPC cars, wait
+ * for traffic before crossing (and NPC traffic stops for them, see TrafficSystem.update), and
+ * are solid for every mover (getColliders()).
+ *
+ * Drawing: the procedural body of the player's walker (CharacterParts) baked into one geometry
+ * per body part, one InstancedMesh per part with per-instance colours, so the whole crowd is
+ * ~16 draw calls whatever its size. Each villager's joints are animated on the CPU (the same
+ * gait as Pedestrian.ts, simplified) and written into the instance matrices.
+ */
+
+// Skeleton (metres, same proportions as Pedestrian.ts)
+const HIP_Y = 0.96;
+const THIGH = 0.45;
+const SHIN = 0.44;
+const UPPER_ARM = 0.29;
+const FOREARM = 0.25;
+
+type Mode =
+  | 'walk' // following a road edge
+  | 'waitCross' // at the kerb, waiting for a gap in the traffic
+  | 'cross' // crossing the carriageway
+  | 'chat' // standing in a group
+  | 'stand' // standing alone (on the pier, at the touchline)
+  | 'sit' // bench / bleachers
+  | 'fish' // angler on the pier
+  | 'wander' // kids on the pitch
+  | 'return' // walking back to their spot after stepping aside
+  | 'dodge'; // jumping out of a vehicle's way
+
+type Kind = 'adult' | 'elder' | 'kid' | 'hiker' | 'angler';
+
+interface Look {
+  kind: Kind;
+  top: THREE.Color;
+  bottom: THREE.Color;
+  legs: THREE.Color; // trousers, or tights under a skirt
+  skin: THREE.Color;
+  hair: THREE.Color;
+  shoe: THREE.Color;
+  hat: THREE.Color | null;
+  skirt: boolean;
+  bag: THREE.Color | null;
+  backpack: THREE.Color | null;
+  umbrella: THREE.Color;
+  /** Opens an umbrella when it rains (the others hurry). */
+  carriesUmbrella: boolean;
+  /** Height and girth multipliers. */
+  h: number;
+  w: number;
+  /** Walking speed, m/s. */
+  pace: number;
+  /** Forward stoop (elderly). */
+  stoop: number;
+}
+
+interface WalkSeg {
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  len: number;
+  ux: number;
+  uz: number;
+  halfW: number;
+  /** Distance of the walking line from the centreline. */
+  off: number;
+  pavement: boolean;
+  main: boolean;
+  k1: string;
+  k2: string;
+}
+
+type SpotKind = 'sit' | 'fish' | 'chat' | 'stand' | 'wander';
+
+interface Spot {
+  kind: SpotKind;
+  x: number;
+  z: number;
+  /** Seat top (sit) or NaN to sample the ground. */
+  y: number;
+  heading: number;
+  /** Group key: a chat group spawns together. */
+  group: string;
+  /** Hours [from, to) when anyone is here; rain limit; allowed after dark (lamp-lit or sheltered). */
+  from: number;
+  to: number;
+  maxRain: number;
+  night: boolean;
+  taken: Villager | null;
+  /** Kids' pitch: wander inside this rectangle (pitch-local half sizes). */
+  area?: { halfL: number; halfW: number };
+  kindOfPerson?: Kind;
+}
+
+interface Villager {
+  id: number;
+  look: Look;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+  mode: Mode;
+  /** Mode to go back to after a dodge. */
+  resume: Mode;
+  seg: WalkSeg | null;
+  s: number;
+  dir: 1 | -1;
+  side: 1 | -1;
+  detour: number;
+  detourTarget: number;
+  blocked: boolean;
+  avoidTimer: number;
+  waitTime: number;
+  crossCooldown: number;
+  crossFrom: number;
+  crossTo: number;
+  spot: Spot | null;
+  /** Seconds left at a spot before moving on (bus stop) / next wander target. */
+  timer: number;
+  tx: number;
+  tz: number;
+  startle: number;
+  umbrella: boolean;
+  phase: number;
+  idle: number;
+  gesture: number;
+  headTarget: number;
+  /** Pavement line cache: the offset that lands on the kostka near `latS` on `latSeg`, side `latSide`. */
+  latSeg: WalkSeg | null;
+  latS: number;
+  latSide: number;
+  latOff: number;
+  /** Current joint angles (see J_*). */
+  j: Float32Array;
+  animSkip: number;
+}
+
+// Joint slots
+const J_HIP = 0; // + side index (0 = left, 1 = right)
+const J_KNEE = 2;
+const J_SH_X = 4;
+const J_SH_Z = 6;
+const J_EL = 8;
+const J_BOB = 10;
+const J_LEAN = 11;
+const J_TWIST = 12;
+const J_HEAD_Y = 13;
+const J_HEAD_X = 14;
+const J_HIP_Z = 15;
+const J_COUNT = 16;
+
+const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+const col = (hex: number): THREE.Color => new THREE.Color(hex);
+
+const TOPS = [0x1e3a5f, 0x4b5563, 0x7f1d1d, 0x4d5d2a, 0xc8b99a, 0x1f2937, 0xb91c1c, 0x7aa6c8, 0xc79a2b, 0x2f5d3a, 0xe5e7eb, 0x6b4f8a, 0x0f766e, 0x9a3412];
+const ELDER_TOPS = [0x8b7d6b, 0x5b4636, 0x6b7280, 0x3f3f46, 0x7c6a55, 0x4a5a4a, 0x8a4f4f];
+const KID_TOPS = [0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6, 0xec4899, 0xfacc15, 0x14b8a6];
+const BOTTOMS = [0x2c3e64, 0x1e293b, 0x374151, 0x111827, 0x3b4a6b, 0x6b5b45, 0x4b5563, 0x8a7a5c];
+const SKIRTS = [0x1e293b, 0x7f1d1d, 0x3f3a5c, 0x5b4636, 0x334155, 0x7c2d12];
+const SKINS = [0xe8b896, 0xe0ac86, 0xd6a07a, 0xf0c8a8, 0xc8916a, 0xeac0a0];
+const HAIRS = [0x2b1a10, 0x3b2414, 0x5a3a1e, 0x8a6a3a, 0xb8955a, 0x161210, 0x6e4a2a];
+const GREY_HAIRS = [0x9ca3af, 0xc7c9cc, 0xe5e7eb, 0x8a8f96];
+const SHOES = [0xf1f5f9, 0x1f2937, 0x5b3a22, 0x6b7280, 0x111827];
+const UMBRELLAS = [0x111827, 0x1e3a8a, 0x991b1b, 0x166534, 0x6d28d9, 0xca8a04, 0x0e7490];
+const BAGS = [0xd6d3d1, 0x92400e, 0x1f2937, 0xdc2626, 0x15803d];
+
+function makeLook(kind: Kind): Look {
+  const female = Math.random() < 0.5;
+  const skirt = (kind === 'adult' || kind === 'elder') && female && Math.random() < 0.45;
+  const skin = col(pick(SKINS));
+  let top = col(pick(kind === 'elder' ? ELDER_TOPS : kind === 'kid' ? KID_TOPS : TOPS));
+  let bottom = col(pick(skirt ? SKIRTS : BOTTOMS));
+  let backpack: THREE.Color | null = null;
+  let hat: THREE.Color | null = null;
+  let h = rand(0.93, 1.07) * (female ? 0.95 : 1);
+  let w = rand(0.92, 1.14) * (female ? 0.94 : 1);
+  let pace = rand(1.2, 1.5);
+  let stoop = 0;
+  if (kind === 'elder') {
+    pace = rand(0.85, 1.1);
+    stoop = rand(0.06, 0.14);
+    w *= 1.04;
+    if (!female && Math.random() < 0.6) hat = col(pick([0x4b4237, 0x374151, 0x5b4d3a]));
+  } else if (kind === 'kid') {
+    h = rand(0.6, 0.74);
+    w = h * rand(1.02, 1.12);
+    pace = rand(1.3, 1.6);
+  } else if (kind === 'hiker') {
+    top = col(pick([0xdc2626, 0x2563eb, 0x16a34a, 0xea580c, 0x0f766e]));
+    bottom = col(pick([0x374151, 0x1f2937, 0x57534e]));
+    backpack = col(pick([0x1f2937, 0x9a3412, 0x1e3a8a, 0x3f6212]));
+    pace = rand(1.15, 1.35);
+  } else if (kind === 'angler') {
+    top = col(pick([0x4d5d2a, 0x3f4a2a, 0x5b5a3a, 0x374151]));
+    bottom = col(pick([0x374151, 0x3b4a2a, 0x2c3e64]));
+    hat = Math.random() < 0.7 ? col(pick([0x4d5d2a, 0x57534e, 0x1f2937])) : null;
+  }
+  const grey = kind === 'elder' || (kind === 'adult' && Math.random() < 0.12);
+  return {
+    kind,
+    top,
+    bottom,
+    legs: skirt ? col(pick([0x2a2522, 0x4b3a33, 0x1f1a17])).lerp(skin, Math.random() < 0.4 ? 0.85 : 0) : bottom,
+    skin,
+    hair: col(pick(grey ? GREY_HAIRS : HAIRS)),
+    shoe: col(pick(SHOES)),
+    hat,
+    skirt,
+    bag: kind === 'adult' || kind === 'elder' ? (Math.random() < 0.3 ? col(pick(BAGS)) : null) : null,
+    backpack,
+    umbrella: col(pick(UMBRELLAS)),
+    carriesUmbrella: kind !== 'kid' && Math.random() < 0.7,
+    h,
+    w,
+    pace,
+    stoop,
+  };
+}
+
+// ---------------------------------------------------------------- geometry
+
+/** Bakes the meshes of `root` (positioned in its own frame) into one geometry, with vertex grey from `tint`. */
+function bake(root: THREE.Object3D, tint: (m: THREE.Material) => number | null): THREE.BufferGeometry {
+  root.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const g = tint(mesh.material as THREE.Material);
+    if (g === null) return;
+    const geo = mesh.geometry.clone();
+    geo.applyMatrix4(mesh.matrixWorld);
+    for (const name of Object.keys(geo.attributes)) {
+      if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
+    }
+    const n = geo.attributes.position.count;
+    const c = new Float32Array(n * 3).fill(g);
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    parts.push(geo);
+  });
+  const merged = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+function single(geo: THREE.BufferGeometry, grey = 1, at?: THREE.Vector3): THREE.BufferGeometry {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(geo, WHITE);
+  if (at) m.position.copy(at);
+  g.add(m);
+  return bake(g, () => grey);
+}
+
+const WHITE = new THREE.MeshBasicMaterial();
+const DARK = new THREE.MeshBasicMaterial();
+const TRIM = new THREE.MeshBasicMaterial();
+const tintOf = (m: THREE.Material): number => (m === DARK ? 0.16 : m === TRIM ? 0.78 : 1);
+
+type PartId =
+  | 'hips' | 'skirt' | 'torso' | 'head' | 'hair' | 'hat'
+  | 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'shoe'
+  | 'bag' | 'backpack' | 'umbrella' | 'rod';
+
+const PART_IDS: PartId[] = ['hips', 'skirt', 'torso', 'head', 'hair', 'hat', 'upperArm', 'forearm', 'hand', 'thigh', 'shin', 'shoe', 'bag', 'backpack', 'umbrella', 'rod'];
+/** Parts drawn twice per villager (left and right). */
+const PAIRED = new Set<PartId>(['upperArm', 'forearm', 'hand', 'thigh', 'shin', 'shoe']);
+/** Small parts that cast no shadow (too small to see in a shadow map's texels). */
+const SMALL = new Set<PartId>(['hand', 'shoe', 'hair', 'hat', 'bag', 'rod']);
+
+function buildPartGeometries(): Record<PartId, THREE.BufferGeometry> {
+  const g = (fn: (grp: THREE.Group) => void): THREE.Group => {
+    const grp = new THREE.Group();
+    fn(grp);
+    return grp;
+  };
+  const add = (grp: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    grp.add(m);
+    return m;
+  };
+
+  const hips = loft(
+    [
+      { y: -0.105, rx: 0.07, rz: 0.075, z: 0.004 },
+      { y: -0.07, rx: 0.14, rz: 0.1, z: 0.008 },
+      { y: -0.01, rx: 0.168, rz: 0.116, z: 0.01 },
+      { y: 0.07, rx: 0.165, rz: 0.112, z: 0.006 },
+      { y: 0.14, rx: 0.155, rz: 0.105 },
+    ],
+    12,
+    2.4
+  );
+  const skirt = loft(
+    [
+      { y: 0.13, rx: 0.17, rz: 0.118 },
+      { y: 0.0, rx: 0.19, rz: 0.135 },
+      { y: -0.22, rx: 0.225, rz: 0.17, z: -0.005 },
+      { y: -0.46, rx: 0.255, rz: 0.2, z: -0.01 },
+    ],
+    14,
+    2.2
+  );
+
+  // Torso in the spine frame: jacket body, elasticated hem and stand collar (trim tone)
+  const torso = bake(
+    g((grp) => {
+      add(
+        grp,
+        loft(
+          [
+            { y: -0.075, rx: 0.178, rz: 0.124, z: 0.006 },
+            { y: -0.05, rx: 0.186, rz: 0.13, z: 0.006 },
+            { y: 0.02, rx: 0.182, rz: 0.126, z: 0.004 },
+            { y: 0.12, rx: 0.172, rz: 0.118 },
+            { y: 0.24, rx: 0.184, rz: 0.124, z: -0.004 },
+            { y: 0.35, rx: 0.196, rz: 0.13, z: -0.006 },
+            { y: 0.43, rx: 0.19, rz: 0.118 },
+            { y: 0.475, rx: 0.15, rz: 0.1, z: 0.004 },
+            { y: 0.5, rx: 0.09, rz: 0.08, z: 0.008 },
+          ],
+          14,
+          2.3
+        ),
+        WHITE
+      );
+      add(grp, loft([{ y: -0.085, rx: 0.184, rz: 0.129, z: 0.006 }, { y: -0.045, rx: 0.19, rz: 0.134, z: 0.006 }], 14, 2.3), TRIM);
+      add(grp, loft([{ y: 0.475, rx: 0.074, rz: 0.076, z: 0.01 }, { y: 0.535, rx: 0.066, rz: 0.07, z: 0.012 }], 10), TRIM);
+    }),
+    tintOf
+  );
+
+  // Head (head frame): the walker's head (CharacterParts.buildHead) with fewer facets, seen
+  // from a few metres away at the closest
+  const head = bake(
+    g((grp) => {
+      add(grp, new THREE.CylinderGeometry(0.044, 0.05, 0.12, 8), WHITE, 0, 0.02, 0.012);
+      add(
+        grp,
+        loft(
+          [
+            { y: 0.043, rx: 0.026, rz: 0.03, z: -0.03 },
+            { y: 0.058, rx: 0.05, rz: 0.06, z: -0.018 },
+            { y: 0.095, rx: 0.067, rz: 0.085, z: -0.006 },
+            { y: 0.145, rx: 0.076, rz: 0.096 },
+            { y: 0.195, rx: 0.079, rz: 0.1, z: 0.002 },
+            { y: 0.235, rx: 0.073, rz: 0.094, z: 0.004 },
+            { y: 0.262, rx: 0.054, rz: 0.07, z: 0.005 },
+            { y: 0.277, rx: 0.026, rz: 0.034, z: 0.005 },
+          ],
+          12
+        ),
+        WHITE
+      );
+      const nose = add(grp, new THREE.SphereGeometry(0.017, 5, 3), WHITE, 0, 0.156, -0.097);
+      nose.scale.set(0.8, 1.5, 1.1);
+      nose.rotation.x = -0.35;
+      for (const side of [-1, 1]) {
+        const eye = add(grp, new THREE.SphereGeometry(0.011, 5, 3), DARK, side * 0.031, 0.187, -0.091);
+        eye.scale.set(1, 1.15, 0.6);
+        const ear = add(grp, new THREE.SphereGeometry(0.022, 5, 3), WHITE, side * 0.079, 0.165, 0.012);
+        ear.scale.set(0.4, 1, 0.7);
+        const brow = add(grp, new THREE.BoxGeometry(0.03, 0.007, 0.01), DARK, side * 0.032, 0.207, -0.091);
+        brow.rotation.set(0, side * -0.38, side * -0.08);
+      }
+    }),
+    tintOf
+  );
+  const hair = single(
+    loft(
+      [
+        { y: 0.092, rx: 0.062, rz: 0.036, z: 0.064 },
+        { y: 0.125, rx: 0.076, rz: 0.048, z: 0.058 },
+        { y: 0.165, rx: 0.083, rz: 0.058, z: 0.05 },
+        { y: 0.2, rx: 0.086, rz: 0.084, z: 0.026 },
+        { y: 0.222, rx: 0.085, rz: 0.1, z: 0.008 },
+        { y: 0.25, rx: 0.076, rz: 0.094, z: 0.006 },
+        { y: 0.276, rx: 0.056, rz: 0.072, z: 0.008 },
+        { y: 0.29, rx: 0.026, rz: 0.034, z: 0.01 },
+      ],
+      12
+    )
+  );
+  // Flat cap (kaszkiet) / angler's hat
+  const hat = bake(
+    g((grp) => {
+      const crown = add(grp, new THREE.CylinderGeometry(0.083, 0.092, 0.07, 12), WHITE, 0, 0.255, 0.008);
+      crown.scale.set(1, 1, 1.12);
+      const brim = add(grp, new THREE.BoxGeometry(0.15, 0.014, 0.08), TRIM, 0, 0.228, -0.1);
+      brim.rotation.x = 0.18;
+    }),
+    tintOf
+  );
+
+  const upperArm = single(limbSegment(UPPER_ARM, 0.066, 0.048, { bulge: 0.004, bulgeAt: 0.35, radial: 8 }));
+  // Forearm (elbow frame) with a trim cuff; the hand is its own part (skin) on the same joint
+  const forearm = bake(
+    g((grp) => {
+      add(grp, limbSegment(FOREARM, 0.046, 0.036, { bulge: 0.003, bulgeAt: 0.25, radial: 8 }), WHITE);
+      add(grp, new THREE.CylinderGeometry(0.039, 0.037, 0.032, 8), TRIM, 0, -FOREARM + 0.004, 0);
+    }),
+    tintOf
+  );
+  // Mitten hand (CharacterParts.buildHand, lighter), hanging from the wrist
+  const handGeo = bake(
+    g((grp) => {
+      const y0 = -FOREARM - 0.012;
+      add(
+        grp,
+        loft(
+          [
+            { y: 0.01, rx: 0.02, rz: 0.026 },
+            { y: -0.035, rx: 0.022, rz: 0.04 },
+            { y: -0.085, rx: 0.021, rz: 0.04, z: -0.004 },
+            { y: -0.13, rx: 0.017, rz: 0.03, z: -0.01 },
+            { y: -0.155, rx: 0.009, rz: 0.016, z: -0.014 },
+          ],
+          6
+        ),
+        WHITE,
+        0,
+        y0,
+        0
+      );
+      const thumb = add(grp, new THREE.CapsuleGeometry(0.011, 0.04, 1, 4), WHITE, -0.008, y0 - 0.055, -0.044);
+      thumb.rotation.x = 0.45;
+    }),
+    () => 1
+  );
+
+  const thigh = single(limbSegment(THIGH, 0.086, 0.058, { bulge: 0.004, bulgeAt: 0.3, depth: 1.08, radial: 8 }));
+  const shin = single(
+    loft(
+      [
+        { y: 0.035, rx: 0.045 },
+        { y: 0, rx: 0.058, rz: 0.061 },
+        { y: -0.12, rx: 0.056, rz: 0.062, z: 0.007 },
+        { y: -0.27, rx: 0.05, rz: 0.053, z: 0.004 },
+        { y: -0.385, rx: 0.05, rz: 0.054 },
+      ],
+      8
+    )
+  );
+  // Shoe in the knee frame (the foot joint does not bend)
+  const shoe = bake(
+    g((grp) => {
+      add(grp, new THREE.CylinderGeometry(0.032, 0.034, 0.09, 8), WHITE, 0, -SHIN + 0.03, 0);
+      add(
+        grp,
+        loft(
+          [
+            { y: -0.048, rx: 0.05, rz: 0.13, z: -0.045 },
+            { y: -0.02, rx: 0.049, rz: 0.126, z: -0.043 },
+            { y: 0.005, rx: 0.045, rz: 0.095, z: -0.018 },
+            { y: 0.028, rx: 0.041, rz: 0.06, z: 0.008 },
+            { y: 0.045, rx: 0.037, rz: 0.046, z: 0.012 },
+          ],
+          8,
+          2.6
+        ),
+        WHITE,
+        0,
+        -SHIN,
+        0
+      );
+      add(grp, loft([{ y: -0.07, rx: 0.05, rz: 0.13, z: -0.045 }, { y: -0.045, rx: 0.053, rz: 0.134, z: -0.045 }], 8, 2.6), DARK, 0, -SHIN, 0);
+    }),
+    tintOf
+  );
+
+  // Shopping bag hanging from the hand (elbow frame)
+  const bag = bake(
+    g((grp) => {
+      add(grp, new THREE.BoxGeometry(0.09, 0.3, 0.32), WHITE, 0, -FOREARM - 0.26, -0.02);
+      add(grp, new THREE.BoxGeometry(0.02, 0.1, 0.14), TRIM, 0, -FOREARM - 0.08, -0.02);
+    }),
+    tintOf
+  );
+  // Rucksack on the back (spine frame)
+  const backpack = bake(
+    g((grp) => {
+      add(grp, new THREE.BoxGeometry(0.3, 0.42, 0.17), WHITE, 0, 0.24, 0.21);
+      add(grp, new THREE.BoxGeometry(0.31, 0.1, 0.19), TRIM, 0, 0.42, 0.21);
+    }),
+    tintOf
+  );
+  // Umbrella: origin at the grip, canopy 0.95 m above it
+  const umbrella = bake(
+    g((grp) => {
+      add(grp, new THREE.CylinderGeometry(0.011, 0.011, 1.0, 5), DARK, 0, 0.5, 0);
+      add(grp, new THREE.ConeGeometry(0.6, 0.26, 10), WHITE, 0, 1.05, 0);
+    }),
+    tintOf
+  );
+  // Fishing rod: origin at the grip, along +Y
+  const rod = single(new THREE.CylinderGeometry(0.006, 0.016, 2.9, 5), 0.2, new THREE.Vector3(0, 1.3, 0));
+
+  return { hips: single(hips), skirt: single(skirt), torso, head, hair, hat, upperArm, forearm, hand: handGeo, thigh, shin, shoe, bag, backpack, umbrella, rod };
+}
+
+// ---------------------------------------------------------------- walk network
+
+const PAVEMENT_STREETS = ['Beskidzka', 'Wyszyńskiego', 'Plażowa'];
+const NET_CELL = 40;
+const BOX_CELL = 10;
+const endKey = (x: number, z: number): string => `${Math.round(x)},${Math.round(z)}`;
+
+class WalkNet {
+  segs: WalkSeg[] = [];
+  ends = new Map<string, Array<{ seg: WalkSeg; end: 0 | 1 }>>();
+  grid = new Map<string, WalkSeg[]>();
+  revision = -1;
+
+  rebuild(): void {
+    this.segs = [];
+    this.ends.clear();
+    this.grid.clear();
+    const addSeg = (r: RoadSegment, core: boolean): void => {
+      const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
+      if (len < 0.5) return;
+      const halfW = r.width / 2;
+      const pavement = core && PAVEMENT_STREETS.some((n) => r.name.includes(n));
+      const seg: WalkSeg = {
+        x1: r.x1, z1: r.z1, x2: r.x2, z2: r.z2, len,
+        ux: (r.x2 - r.x1) / len, uz: (r.z2 - r.z1) / len,
+        halfW,
+        off: halfW + (pavement ? 1.3 : 0.75),
+        pavement,
+        main: !!r.isMain,
+        k1: endKey(r.x1, r.z1),
+        k2: endKey(r.x2, r.z2),
+      };
+      this.segs.push(seg);
+      for (const [k, end] of [[seg.k1, 0], [seg.k2, 1]] as const) {
+        const list = this.ends.get(k);
+        if (list) list.push({ seg, end });
+        else this.ends.set(k, [{ seg, end }]);
+      }
+      const pad = 12;
+      const c0x = Math.floor((Math.min(r.x1, r.x2) - pad) / NET_CELL);
+      const c1x = Math.floor((Math.max(r.x1, r.x2) + pad) / NET_CELL);
+      const c0z = Math.floor((Math.min(r.z1, r.z2) - pad) / NET_CELL);
+      const c1z = Math.floor((Math.max(r.z1, r.z2) + pad) / NET_CELL);
+      for (let cx = c0x; cx <= c1x; cx++) {
+        for (let cz = c0z; cz <= c1z; cz++) {
+          const key = `${cx},${cz}`;
+          const list = this.grid.get(key);
+          if (list) list.push(seg);
+          else this.grid.set(key, [seg]);
+        }
+      }
+    };
+    for (const r of ROADS) addSeg(r, true);
+    for (const list of getStreamedRoadSegments()) for (const r of list) addSeg(r, false);
+    this.revision = getStreamedRoadsRevision();
+  }
+
+  /** Nearest segment to (x, z) within `maxDist` of its centreline, with the projection `s`. */
+  nearest(x: number, z: number, maxDist: number): { seg: WalkSeg; s: number; d: number } | null {
+    const list = this.grid.get(`${Math.floor(x / NET_CELL)},${Math.floor(z / NET_CELL)}`);
+    if (!list) return null;
+    let best: { seg: WalkSeg; s: number; d: number } | null = null;
+    for (const seg of list) {
+      const s = THREE.MathUtils.clamp((x - seg.x1) * seg.ux + (z - seg.z1) * seg.uz, 0, seg.len);
+      const d = Math.hypot(seg.x1 + seg.ux * s - x, seg.z1 + seg.uz * s - z);
+      if (d <= maxDist && (!best || d < best.d)) best = { seg, s, d };
+    }
+    return best;
+  }
+}
+
+// ---------------------------------------------------------------- the system
+
+export interface VillagerObstacle {
+  x: number;
+  z: number;
+  r: number;
+}
+
+export interface VillagerUpdate {
+  dt: number;
+  /** The active mover. */
+  moverX: number;
+  moverZ: number;
+  moverVX: number;
+  moverVZ: number;
+  /** car | roadbike | mtb | foot | boat */
+  moverKind: string;
+  /** Half width of the active mover (for dodging). */
+  moverHalfWidth: number;
+  /** Where the camera is (what is drawn is chosen from here). */
+  viewX: number;
+  viewZ: number;
+  /** Horizontal direction the camera looks in (unit or zero). */
+  viewDirX: number;
+  viewDirZ: number;
+  hour: number;
+  rain: number;
+  /** Static solids around the mover (buildings, posts, fences, furniture). */
+  boxes: readonly ColliderBox[];
+  /** Round obstacles: the player's parked vehicles, the player on foot. */
+  circles: readonly VillagerObstacle[];
+  /** NPC traffic. */
+  cars: ReadonlyArray<{ readonly x: number; readonly z: number; readonly heading: number; readonly currentSpeed: number; readonly halfLength: number; readonly halfWidth: number }>;
+  lamps: readonly THREE.Vector3[];
+  /** Closed level crossings: centre and distance to each barrier along the road. */
+  gates: ReadonlyArray<{ readonly x: number; readonly z: number; readonly half: number }>;
+}
+
+interface TierSettings {
+  max: number;
+  base: number;
+  spawnMin: number;
+  spawnMax: number;
+  despawn: number;
+  draw: number;
+  /** Beyond this the animation is updated every third frame. */
+  animNear: number;
+}
+
+const TIER: TierSettings =
+  QUALITY.name === 'mobile'
+    ? { max: 22, base: 16, spawnMin: 34, spawnMax: 100, despawn: 130, draw: 105, animNear: 30 }
+    : { max: 48, base: 34, spawnMin: 45, spawnMax: 150, despawn: 190, draw: 170, animNear: 55 };
+
+const CORE_HALF = 1200;
+
+export class VillagerSystem {
+  public readonly group = new THREE.Group();
+
+  private readonly villagers: Villager[] = [];
+  private readonly meshes = new Map<PartId, THREE.InstancedMesh>();
+  private readonly net = new WalkNet();
+  private spots: Spot[] | null = null;
+  private nextId = 1;
+  private spawnTimer = 0;
+  private boxTimer = 0;
+  private readonly boxGrid = new Map<number, ColliderBox[]>();
+  private lastMoverX = NaN;
+  private lastMoverZ = NaN;
+  private desired = 0;
+  private frame = 0;
+  private readonly colliders: ColliderBox[] = [];
+  private readonly colliderPool: ColliderBox[] = [];
+  private readonly walkerPoints: Array<{ x: number; z: number }> = [];
+
+  // Matrix scratch
+  private readonly mRoot = new THREE.Matrix4();
+  private readonly mPelvis = new THREE.Matrix4();
+  private readonly mSpine = new THREE.Matrix4();
+  private readonly mHead = new THREE.Matrix4();
+  private readonly mA = new THREE.Matrix4();
+  private readonly mB = new THREE.Matrix4();
+  private readonly mLocal = new THREE.Matrix4();
+  private readonly euler = new THREE.Euler();
+  private readonly v3 = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
+  private readonly s3 = new THREE.Vector3();
+  private readonly tgt = new Float32Array(J_COUNT);
+  private readonly rodDir = new THREE.Vector3();
+  private sunY = 1;
+  private readonly counts = new Map<PartId, number>();
+
+  constructor() {
+    this.group.name = 'villagers';
+    const geos = buildPartGeometries();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const id of PART_IDS) {
+      const n = TIER.max * (PAIRED.has(id) ? 2 : 1);
+      const mesh = new THREE.InstancedMesh(geos[id], mat, n);
+      mesh.name = `villagers-${id}`;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // The colour buffer exists from the start so the shader that is prewarmed is the one drawn
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+      mesh.setMatrixAt(0, zero);
+      mesh.count = 1;
+      mesh.castShadow = !SMALL.has(id);
+      mesh.receiveShadow = true;
+      // Instances move all over; the crowd is only ever around the player
+      mesh.frustumCulled = false;
+      this.meshes.set(id, mesh);
+      this.group.add(mesh);
+    }
+    // The meshes themselves never move: only their instance buffers change
+    freezeStatic(this.group);
+  }
+
+  /** How many villagers exist now, and how many the time of day and weather call for. */
+  public get count(): number {
+    return this.villagers.length;
+  }
+
+  public get desiredCount(): number {
+    return this.desired;
+  }
+
+  /** Drops everyone (they are spawned afresh around the mover on the next update). */
+  public clear(): void {
+    for (const v of this.villagers) if (v.spot) v.spot.taken = null;
+    this.villagers.length = 0;
+    this.colliders.length = 0;
+    this.walkerPoints.length = 0;
+    this.lastMoverX = NaN;
+  }
+
+  /** Solid boxes for the movers: every villager standing or walking near the mover. */
+  public getColliders(): readonly ColliderBox[] {
+    return this.colliders;
+  }
+
+  /** Villagers' positions for NPC traffic (cars stop for anyone in their path). */
+  public getWalkers(): ReadonlyArray<{ x: number; z: number }> {
+    return this.walkerPoints;
+  }
+
+  /** Debug: villagers within `r` m of (x, z), nearest first. */
+  public debugList(x: number, z: number, r: number): Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean }> {
+    const round = (n: number): number => Math.round(n * 100) / 100;
+    return this.villagers
+      .map((v) => ({
+        id: v.id,
+        kind: v.look.kind,
+        mode: v.mode,
+        pos: [round(v.x), round(v.y), round(v.z)] as [number, number, number],
+        d: round(Math.hypot(v.x - x, v.z - z)),
+        umbrella: v.umbrella,
+        spot: v.spot ? `${v.spot.kind}:${v.spot.group}` : null,
+        street: v.seg !== null,
+        pavement: getRaisedSurfaceLift(v.x, v.z) > 0,
+        water: isPointInLake(v.x, v.z) && !isOnHalnyPier(v.x, v.z),
+      }))
+      .filter((e) => e.d <= r)
+      .sort((a, b) => a.d - b.d);
+  }
+
+  // ------------------------------------------------------------ update
+
+  public update(u: VillagerUpdate): void {
+    const dt = Math.min(0.05, Math.max(0, u.dt));
+    this.frame++;
+    if (this.net.revision !== getStreamedRoadsRevision()) this.net.rebuild();
+    if (!this.spots) this.spots = this.buildSpots();
+
+    // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
+    const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
+    if (jumped) {
+      for (const v of this.villagers) if (v.spot) v.spot.taken = null;
+      this.villagers.length = 0;
+    }
+    this.lastMoverX = u.moverX;
+    this.lastMoverZ = u.moverZ;
+
+    this.boxTimer -= dt;
+    if (this.boxTimer <= 0 || jumped) {
+      this.boxTimer = 0.5;
+      this.binBoxes(u.boxes);
+    }
+
+    // How many people are out: daylight, fewer at dusk, a handful at night; rain keeps people in
+    const sunY = Math.sin(((u.hour - 6) / 24) * Math.PI * 2);
+    this.sunY = sunY;
+    const daylight = THREE.MathUtils.clamp((sunY + 0.15) / 0.35, 0.16, 1);
+    const rainF = 1 - 0.65 * THREE.MathUtils.clamp(u.rain, 0, 1);
+    this.desired = Math.min(TIER.max, Math.round(TIER.base * daylight * rainF));
+
+    // Despawn the far away, and the surplus (dusk, rain) once out of sight: far off or behind the camera
+    for (let i = this.villagers.length - 1; i >= 0; i--) {
+      const v = this.villagers[i];
+      const d = Math.hypot(v.x - u.moverX, v.z - u.moverZ);
+      const behind = (v.x - u.viewX) * u.viewDirX + (v.z - u.viewZ) * u.viewDirZ < -4;
+      const surplus = this.villagers.length > this.desired + 1 && (d > TIER.spawnMin * 1.6 || (behind && d > 12));
+      const spotClosed = v.spot && !this.spotOpen(v.spot, u, sunY) && d > TIER.spawnMin * 1.6;
+      if (d > TIER.despawn || surplus || spotClosed) this.remove(i);
+    }
+
+    // Spawn: everyone at once after a jump (near is fine then), otherwise out of sight range
+    this.spawnTimer -= dt;
+    if (jumped || this.spawnTimer <= 0) {
+      this.spawnTimer = 0.4;
+      const minR = jumped ? 6 : TIER.spawnMin;
+      let attempts = jumped ? 160 : 6;
+      while (this.villagers.length < this.desired && attempts-- > 0) {
+        if (Math.random() < 0.4) this.trySpawnAtSpot(u, sunY, minR);
+        else this.trySpawnWalker(u, sunY, minR);
+      }
+    }
+
+    for (const v of this.villagers) this.think(v, u, dt);
+
+    this.collectOutputs(u);
+    this.draw(u, dt);
+  }
+
+  private remove(i: number): void {
+    const v = this.villagers[i];
+    if (v.spot) v.spot.taken = null;
+    this.villagers.splice(i, 1);
+  }
+
+  // ------------------------------------------------------------ places
+
+  private buildSpots(): Spot[] {
+    const spots: Spot[] = [];
+    // Bus stop bench: any time of day, sheltered from the rain
+    BUS_STOP_SEATS.forEach((seat, i) => {
+      spots.push({ kind: 'sit', x: seat.x, z: seat.z, y: seat.y, heading: seat.heading, group: `bus${i}`, from: 5, to: 23.5, maxRain: 1, night: true, taken: null });
+    });
+
+    // Football bleachers (spectators), the touchline and kids on the pitch: daytime, dry
+    const fp = FOOTBALL_PITCH;
+    const bleacherZ = -(fp.halfW + 1.5);
+    for (const [lx, tier] of [[-5.2, 0], [-4.4, 0], [1.5, 0], [4.8, 1], [5.6, 1], [-1.2, 1], [2.8, 2]] as const) {
+      const [x, z] = fp.toWorld(lx, bleacherZ - tier * 0.65 + 0.06);
+      spots.push({ kind: 'sit', x, z, y: fp.padY + 0.57 + tier * 0.45, heading: fp.rot + Math.PI, group: `bleachers${lx}`, from: 9, to: 19.5, maxRain: 0.2, night: false, taken: null });
+    }
+    for (const lx of [-14, 11]) {
+      const [x, z] = fp.toWorld(lx, -(fp.halfW - 2.2));
+      spots.push({ kind: 'stand', x, z, y: NaN, heading: fp.rot + Math.PI, group: `touchline${lx}`, from: 9, to: 19.5, maxRain: 0.2, night: false, taken: null });
+    }
+    for (let k = 0; k < 4; k++) {
+      const [x, z] = fp.toWorld(rand(-20, 20), rand(-12, 12));
+      spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `pitch${k}`, from: 10, to: 19, maxRain: 0.15, night: false, taken: null, area: { halfL: fp.fieldLength / 2 - 4, halfW: fp.fieldWidth / 2 - 4 }, kindOfPerson: 'kid' });
+    }
+
+    // Halny pier: anglers at the edges, someone looking out over the lake
+    // Only where there is open water beside the deck (part of the pier lies on the bank)
+    const p = HALNY_PIER;
+    const edge = p.halfWidth - 0.55;
+    const wet: Array<[number, number]> = [];
+    for (let x = p.xStart + 3; x <= p.xEnd - 1; x += 3) {
+      for (const side of [-1, 1]) {
+        if (isPointInLake(x, p.z + side * (p.halfWidth + 1.5)) && isPointInLake(x, p.z + side * (p.halfWidth + 4))) wet.push([x, side]);
+      }
+    }
+    // Spread the anglers out along the wet stretch, the last place to stand and look out
+    const picks = wet.length >= 4 ? [0.85, 0.55, 0.3, 0.7].map((f) => wet[Math.floor(f * (wet.length - 1))]) : wet;
+    picks.forEach(([x, side], i) => {
+      const view = i === 3;
+      spots.push({
+        kind: view ? 'stand' : 'fish',
+        x,
+        z: p.z + side * (view ? edge - 0.3 : edge),
+        y: NaN,
+        heading: side < 0 ? 0 : Math.PI,
+        group: view ? 'pierView' : `pier${x}`,
+        from: view ? 8 : 5,
+        to: 21.5,
+        maxRain: view ? 0.25 : 0.5,
+        night: false,
+        taken: null,
+        kindOfPerson: view ? undefined : 'angler',
+      });
+    });
+
+    // Chatting outside the shops, the church and the fire station
+    const chat = (key: string, lx: number, lz: number, members: number, night: boolean): void => {
+      for (let m = 0; m < members; m++) {
+        const a = (m / members) * Math.PI * 2 + 0.4;
+        const x = lx + Math.cos(a) * 0.62;
+        const z = lz + Math.sin(a) * 0.62;
+        // Facing the middle of the group
+        spots.push({ kind: 'chat', x, z, y: NaN, heading: Math.atan2(x - lx, z - lz), group: key, from: 7, to: night ? 22 : 20.5, maxRain: 0.35, night, taken: null });
+      }
+    };
+    const byId = (id: string) => LANDMARKS.find((l) => l.id === id);
+    for (const [id, members] of [['node-10101447332', 3], ['way-1285863579', 2], ['way-91377550', 3], ['way-198736242', 2], ['way-198734990', 2]] as const) {
+      const lm = byId(id);
+      if (!lm) continue;
+      const near = this.net.nearest(lm.x, lm.z, 60);
+      if (!near) continue;
+      const { seg, s } = near;
+      const cx = seg.x1 + seg.ux * s;
+      const cz = seg.z1 + seg.uz * s;
+      // On the landmark's side of the street, on the pavement or the verge
+      const side = (lm.x - cx) * -seg.uz + (lm.z - cz) * seg.ux >= 0 ? 1 : -1;
+      const off = seg.halfW + (seg.pavement ? 1.4 : 1.7);
+      const gx = cx - seg.uz * off * side;
+      const gz = cz + seg.ux * off * side;
+      if (isPointInLake(gx, gz)) continue;
+      chat(id, gx, gz, members, seg.pavement);
+    }
+    // Shoppers outside Dino on the forecourt
+    const [dx, dz] = DINO_OSP_PLAZA.toWorld(-8, 19.6);
+    chat('dino', dx, dz, 2, true);
+    return spots;
+  }
+
+  private spotOpen(s: Spot, u: VillagerUpdate, sunY: number): boolean {
+    if (u.rain > s.maxRain) return false;
+    const h = u.hour;
+    if (h < s.from || h >= s.to) return false;
+    if (sunY < 0.02 && !s.night) return false;
+    return true;
+  }
+
+  // ------------------------------------------------------------ spawning
+
+  private placeAllowed(x: number, z: number, night: boolean, lamps: readonly THREE.Vector3[]): boolean {
+    if (isPointInLake(x, z)) return false;
+    const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
+    if (!inBasin) return false; // the Przegibek corridor gets hikers only (see trySpawnWalker)
+    if (night) {
+      // After dark people keep to the lamp-lit streets of the village
+      if (Math.abs(x) > CORE_HALF || Math.abs(z) > CORE_HALF) return false;
+      let lit = false;
+      for (const l of lamps) {
+        if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) {
+          lit = true;
+          break;
+        }
+      }
+      if (!lit) return false;
+    }
+    return true;
+  }
+
+  private clearOfSolids(x: number, z: number, pad: number): boolean {
+    const list = this.boxGrid.get(this.boxKey(x, z));
+    if (list) {
+      for (const b of list) if (x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad) return false;
+    }
+    for (const v of this.villagers) if (Math.abs(v.x - x) < 1.1 && Math.abs(v.z - z) < 1.1) return false;
+    return true;
+  }
+
+  private trySpawnWalker(u: VillagerUpdate, sunY: number, minR: number): void {
+    const a = Math.random() * Math.PI * 2;
+    const r = rand(minR, TIER.spawnMax);
+    const px = u.moverX + Math.cos(a) * r;
+    const pz = u.moverZ + Math.sin(a) * r;
+    const near = this.net.nearest(px, pz, 30);
+    if (!near) return;
+    const { seg } = near;
+    const s = near.s;
+    const cx = seg.x1 + seg.ux * s;
+    const cz = seg.z1 + seg.uz * s;
+    if (getBridgeDeckHeight(cx, cz) !== null) return;
+    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    // No pavement: walk on the left, facing the oncoming traffic
+    const side: 1 | -1 = seg.pavement ? (Math.random() < 0.5 ? 1 : -1) : (-dir as 1 | -1);
+    const x = cx - seg.uz * seg.off * side;
+    const z = cz + seg.ux * seg.off * side;
+    if (Math.hypot(x - u.moverX, z - u.moverZ) < minR) return;
+    if (isPointInLake(cx, cz)) return;
+
+    const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
+    let kind: Kind;
+    if (!inBasin) {
+      // Przegibek corridor: a hiker or two near the pass in daylight, nobody else
+      if (sunY < 0.05 || u.rain > 0.4) return;
+      if (Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) > 700) return;
+      if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 2) return;
+      if (isPointInLake(x, z)) return;
+      kind = 'hiker';
+    } else {
+      if (!this.placeAllowed(x, z, sunY < 0.02, u.lamps)) return;
+      // The rest of the basin is quieter than the village
+      if ((Math.abs(x) > CORE_HALF || Math.abs(z) > CORE_HALF) && Math.random() < 0.5) return;
+      const roll = Math.random();
+      kind = roll < 0.22 ? 'elder' : roll < 0.3 && sunY > 0.1 ? 'kid' : 'adult';
+    }
+    if (!this.clearOfSolids(x, z, 0.35)) return;
+
+    const v = this.makeVillager(kind, x, z);
+    v.seg = seg;
+    v.s = s;
+    v.dir = dir;
+    v.side = side;
+    v.mode = 'walk';
+    v.heading = Math.atan2(-seg.ux * dir, -seg.uz * dir);
+    v.crossCooldown = rand(8, 60);
+    this.villagers.push(v);
+  }
+
+  private trySpawnAtSpot(u: VillagerUpdate, sunY: number, minR: number): void {
+    const spots = this.spots!;
+    // A random free, open spot in range (a whole chat group comes together)
+    const start = Math.floor(Math.random() * spots.length);
+    for (let k = 0; k < spots.length; k++) {
+      const spot = spots[(start + k) % spots.length];
+      if (spot.taken || !this.spotOpen(spot, u, sunY)) continue;
+      const d = Math.hypot(spot.x - u.moverX, spot.z - u.moverZ);
+      if (d < minR || d > TIER.spawnMax) continue;
+      if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
+      const members = spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot];
+      let placed = 0;
+      for (const m of members) {
+        if (this.villagers.length >= this.desired && placed > 0) break;
+        // Furniture people sit on is a collider itself: seats are not checked against solids
+        if (m.kind !== 'sit' && !this.clearOfSolids(m.x, m.z, 0.25)) continue;
+        if (isPointInLake(m.x, m.z) && !isOnHalnyPier(m.x, m.z)) continue;
+        const roll = Math.random();
+        const kind: Kind = m.kindOfPerson ?? (roll < 0.3 ? 'elder' : 'adult');
+        const v = this.makeVillager(kind, m.x, m.z);
+        v.spot = m;
+        m.taken = v;
+        v.mode = m.kind === 'wander' ? 'wander' : m.kind;
+        v.heading = m.heading;
+        v.timer = m.group.startsWith('bus') ? rand(25, 110) : rand(3, 8);
+        v.tx = m.x;
+        v.tz = m.z;
+        this.villagers.push(v);
+        placed++;
+      }
+      return;
+    }
+  }
+
+  private makeVillager(kind: Kind, x: number, z: number): Villager {
+    const look = makeLook(kind);
+    return {
+      id: this.nextId++,
+      look,
+      x,
+      y: this.ground(x, z, false),
+      z,
+      heading: 0,
+      speed: 0,
+      mode: 'stand',
+      resume: 'stand',
+      seg: null,
+      s: 0,
+      dir: 1,
+      side: 1,
+      detour: 0,
+      detourTarget: 0,
+      blocked: false,
+      avoidTimer: Math.random() * 0.2,
+      waitTime: 0,
+      crossCooldown: 30,
+      crossFrom: 0,
+      crossTo: 0,
+      spot: null,
+      timer: 0,
+      tx: x,
+      tz: z,
+      startle: 0,
+      umbrella: false,
+      phase: Math.random() * Math.PI * 2,
+      idle: Math.random() * 10,
+      gesture: 0,
+      headTarget: 0,
+      latSeg: null,
+      latS: 0,
+      latSide: 0,
+      latOff: 0,
+      j: new Float32Array(J_COUNT),
+      animSkip: Math.floor(Math.random() * 3),
+    };
+  }
+
+  // ------------------------------------------------------------ behaviour
+
+  private ground(x: number, z: number, onRoad: boolean): number {
+    if (isOnHalnyPier(x, z)) return getPierDeckHeight(x);
+    const deck = getBridgeDeckHeight(x, z);
+    if (deck !== null) return deck;
+    return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+  }
+
+  private think(v: Villager, u: VillagerUpdate, dt: number): void {
+    v.idle += dt;
+    v.startle = Math.max(0, v.startle - dt * 0.9);
+    // An umbrella goes up when it rains and comes down when it stops (not under the shelter)
+    const sheltered = v.spot !== null && v.spot.group.startsWith('bus');
+    v.umbrella = v.look.carriesUmbrella && u.rain > 0.2 && !sheltered && v.mode !== 'fish' && v.mode !== 'wander' && v.mode !== 'dodge';
+
+    if (v.mode !== 'dodge' && v.mode !== 'sit') this.checkDodge(v, u);
+
+    switch (v.mode) {
+      case 'walk':
+        this.walk(v, u, dt);
+        break;
+      case 'waitCross':
+        this.waitToCross(v, u, dt);
+        break;
+      case 'cross':
+        this.crossStep(v, dt);
+        break;
+      case 'dodge':
+        this.dodgeStep(v, dt);
+        break;
+      case 'return':
+        this.returnStep(v, dt);
+        break;
+      case 'wander':
+        if (v.spot && !this.spotOpen(v.spot, u, this.sunY) && Math.random() < dt * 0.3) this.leaveSpot(v);
+        else this.wanderStep(v, dt);
+        break;
+      case 'sit':
+        v.speed = 0;
+        v.y = v.spot ? v.spot.y : v.y;
+        // Done waiting at the bus stop: get up and walk off
+        v.timer -= dt;
+        if (v.timer <= 0 && (v.spot?.group.startsWith('bus') || (v.spot && !this.spotOpen(v.spot, u, this.sunY)))) this.leaveSpot(v);
+        break;
+      default:
+        // chat / stand / fish: stay put, look around, talk with the hands
+        v.speed = 0;
+        // The place closes (evening, rain) while they are in sight: they walk off
+        if (v.spot && !this.spotOpen(v.spot, u, this.sunY) && v.timer <= 0 && Math.random() < 0.3) {
+          this.leaveSpot(v);
+          return;
+        }
+        v.heading = this.turnToward(v.heading, v.spot ? v.spot.heading : v.heading, dt * 3);
+        v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 12);
+        v.timer -= dt;
+        if (v.timer <= 0) {
+          v.timer = rand(2, 6);
+          v.headTarget = v.mode === 'chat' ? rand(-0.5, 0.5) : rand(-0.7, 0.7);
+          v.gesture = v.mode === 'chat' && Math.random() < 0.5 ? rand(1.5, 3.5) : 0;
+        }
+        v.gesture = Math.max(0, v.gesture - dt);
+    }
+  }
+
+  private turnToward(h: number, target: number, k: number): number {
+    let d = target - h;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return h + d * Math.min(1, k);
+  }
+
+  private segPoint(seg: WalkSeg, s: number, lat: number): [number, number] {
+    const cs = THREE.MathUtils.clamp(s, 0, seg.len);
+    return [seg.x1 + seg.ux * cs - seg.uz * lat, seg.z1 + seg.uz * cs + seg.ux * lat];
+  }
+
+  /** Lateral offset of the walking line on `seg` at `s` (on a bridge deck: just inside its kerb). */
+  private baseLat(v: Villager, seg: WalkSeg, s: number): number {
+    const cs = THREE.MathUtils.clamp(s, 0, seg.len);
+    const ox = seg.x1 + seg.ux * cs;
+    const oz = seg.z1 + seg.uz * cs;
+    const onDeck = getBridgeDeckHeight(ox, oz) !== null;
+    if (onDeck) return v.side * Math.max(0.5, seg.halfW - 0.35);
+    if (!seg.pavement) return v.side * seg.off;
+    // The kostka follows the drawn road edge, which strays a little from the data centreline:
+    // find the offset that is actually on the pavement (looked up again every 0.75 m)
+    if (v.latSeg !== seg || v.latSide !== v.side || Math.abs(cs - v.latS) > 0.75) {
+      v.latSeg = seg;
+      v.latSide = v.side;
+      v.latS = cs;
+      v.latOff = seg.off;
+      for (const d of [0, -0.35, 0.35, -0.7, 0.7, -1.05]) {
+        const off = seg.off + d;
+        if (getRaisedSurfaceLift(ox - seg.uz * off * v.side, oz + seg.ux * off * v.side) > 0.05) {
+          v.latOff = off;
+          break;
+        }
+      }
+    }
+    return v.side * v.latOff;
+  }
+
+  private walk(v: Villager, u: VillagerUpdate, dt: number): void {
+    const seg = v.seg;
+    if (!seg) {
+      v.mode = 'stand';
+      return;
+    }
+    const base = this.baseLat(v, seg, v.s);
+
+    // Look ahead for anything in the way every 0.2 s and pick a line round it
+    v.avoidTimer -= dt;
+    if (v.avoidTimer <= 0) {
+      v.avoidTimer = 0.2;
+      this.planDetour(v, seg, base, u);
+    }
+    // Barriers down at the level crossing: wait at them (anyone already between walks on out)
+    let atGate = false;
+    for (const g of u.gates) {
+      const d = Math.hypot(v.x - g.x, v.z - g.z);
+      if (d <= g.half + 0.3 || d > g.half + 2.5) continue;
+      const [nx, nz] = this.segPoint(seg, v.s + v.dir * 0.8, base + v.detour);
+      if (Math.hypot(nx - g.x, nz - g.z) < d) atGate = true;
+    }
+    const hurry = u.rain > 0.2 && !v.umbrella ? 1.55 : 1;
+    const want = v.blocked || atGate ? 0 : v.look.pace * hurry;
+    v.speed += (want - v.speed) * Math.min(1, dt * 4);
+    if (v.blocked && !atGate) {
+      v.waitTime += dt;
+      if (v.waitTime > 3.5) {
+        // Nobody is moving out of the way: go back the way they came
+        v.dir = -v.dir as 1 | -1;
+        v.waitTime = 0;
+        v.blocked = false;
+      }
+    } else v.waitTime = 0;
+    v.detour += THREE.MathUtils.clamp(v.detourTarget - v.detour, -1.3 * dt, 1.3 * dt);
+
+    v.s += v.dir * v.speed * dt;
+    if (v.s < 0 || v.s > seg.len) this.nextSegment(v);
+    const cur = v.seg!;
+    const lat = this.baseLat(v, cur, v.s) + v.detour;
+    const [cx, cz] = this.segPoint(cur, v.s + v.dir * 1.3, lat);
+    if (isPointInLake(cx, cz)) {
+      // The path runs into the water: turn round
+      v.dir = -v.dir as 1 | -1;
+      return;
+    }
+    this.moveToward(v, cx, cz, v.speed, dt, Math.abs(lat) < cur.halfW);
+
+    // Crossing: at a zebra crossing whenever one comes up, elsewhere now and then on quiet streets
+    v.crossCooldown -= dt;
+    if (v.crossCooldown <= 0 && !v.blocked && !atGate) {
+      v.crossCooldown = 1;
+      let atZebra = false;
+      for (const c of PEDESTRIAN_CROSSINGS) {
+        if (Math.abs(c.x - v.x) < c.roadWidth && Math.abs(c.z - v.z) < c.roadWidth && Math.abs((v.x - c.x) * c.ux + (v.z - c.z) * c.uz) < 1.2) {
+          atZebra = Math.abs(c.ux * cur.ux + c.uz * cur.uz) > 0.8;
+          break;
+        }
+      }
+      if (atZebra ? Math.random() < 0.6 : !cur.main && Math.random() < 0.06) {
+        v.mode = 'waitCross';
+        v.crossFrom = this.baseLat(v, cur, v.s);
+        v.crossTo = -v.crossFrom;
+        v.waitTime = 0;
+      }
+    }
+  }
+
+  private nextSegment(v: Villager): void {
+    const seg = v.seg!;
+    const atEnd: 0 | 1 = v.s > seg.len ? 1 : 0;
+    const over = atEnd ? v.s - seg.len : -v.s;
+    const key = atEnd ? seg.k2 : seg.k1;
+    const options = (this.net.ends.get(key) ?? []).filter((o) => o.seg !== seg);
+    if (options.length === 0) {
+      // Dead end: turn round
+      v.dir = -v.dir as 1 | -1;
+      v.s = atEnd ? seg.len - over : over;
+      return;
+    }
+    // Mostly carry straight on
+    const tx = seg.ux * v.dir;
+    const tz = seg.uz * v.dir;
+    let best = options[0];
+    let bestScore = -Infinity;
+    for (const o of options) {
+      const ox = o.end === 0 ? o.seg.ux : -o.seg.ux;
+      const oz = o.end === 0 ? o.seg.uz : -o.seg.uz;
+      const score = ox * tx + oz * tz + Math.random() * 1.2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = o;
+      }
+    }
+    const rel = v.side * v.dir; // side relative to the direction of travel
+    v.seg = best.seg;
+    v.dir = best.end === 0 ? 1 : -1;
+    v.s = best.end === 0 ? Math.min(over, best.seg.len) : Math.max(0, best.seg.len - over);
+    v.side = (rel * v.dir) as 1 | -1;
+    if (!best.seg.pavement) v.side = -v.dir as 1 | -1; // keep left where there is no pavement
+    v.detour = 0;
+    v.detourTarget = 0;
+  }
+
+  private moveToward(v: Villager, tx: number, tz: number, speed: number, dt: number, onRoad: boolean): void {
+    const dx = tx - v.x;
+    const dz = tz - v.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 1e-4) {
+      // Catch up a little when the line jumps (a corner, a detour)
+      const step = Math.min(d, speed * dt * (d > 1.8 ? 1.25 : 1));
+      v.x += (dx / d) * step;
+      v.z += (dz / d) * step;
+      if (speed > 0.05) v.heading = this.turnToward(v.heading, Math.atan2(-dx, -dz), dt * 7);
+    }
+    v.y += (this.ground(v.x, v.z, onRoad) - v.y) * Math.min(1, dt * 14);
+  }
+
+  /**
+   * Chooses the lateral line on the street for the next few metres: the usual one when it is
+   * clear, else the nearest gap round whatever is in the way (a parked car, an NPC car on the
+   * verge, a post, someone coming the other way), stepping onto the road edge if it has to.
+   * No gap: stop and wait.
+   */
+  private planDetour(v: Villager, seg: WalkSeg, base: number, u: VillagerUpdate): void {
+    const fx = seg.ux * v.dir;
+    const fz = seg.uz * v.dir;
+    const nx = -seg.uz;
+    const nz = seg.ux;
+    const cs = THREE.MathUtils.clamp(v.s, 0, seg.len);
+    const ox = seg.x1 + seg.ux * cs;
+    const oz = seg.z1 + seg.uz * cs;
+    const body = 0.32;
+    const intervals: Array<[number, number]> = [];
+    const addCircle = (x: number, z: number, r: number): void => {
+      const a = (x - v.x) * fx + (z - v.z) * fz;
+      if (a < -0.4 - r || a > 4.5 + r) return;
+      const l = (x - ox) * nx + (z - oz) * nz;
+      intervals.push([l - r - body, l + r + body]);
+    };
+    for (const c of u.circles) addCircle(c.x, c.z, c.r);
+    for (const o of this.villagers) {
+      if (o === v || Math.abs(o.x - v.x) > 6 || Math.abs(o.z - v.z) > 6) continue;
+      // Someone walking the same way at the same pace is not in the way
+      if (o.mode === 'walk' && o.seg === seg && o.dir === v.dir && (o.x - v.x) * fx + (o.z - v.z) * fz > 1.2) continue;
+      addCircle(o.x, o.z, 0.22);
+    }
+    for (const car of u.cars) {
+      if (Math.abs(car.x - v.x) > 9 || Math.abs(car.z - v.z) > 9) continue;
+      const cfx = -Math.sin(car.heading);
+      const cfz = -Math.cos(car.heading);
+      for (const k of [-0.62, 0, 0.62]) addCircle(car.x + cfx * car.halfLength * k, car.z + cfz * car.halfLength * k, car.halfWidth + 0.1);
+    }
+    // Solid boxes: project the corners onto the street frame
+    const list = this.boxGrid.get(this.boxKey(v.x + fx * 2, v.z + fz * 2));
+    if (list) {
+      for (const b of list) {
+        let aMin = Infinity;
+        let aMax = -Infinity;
+        let lMin = Infinity;
+        let lMax = -Infinity;
+        for (const [bx, bz] of [[b.minX, b.minZ], [b.maxX, b.minZ], [b.minX, b.maxZ], [b.maxX, b.maxZ]]) {
+          const a = (bx - v.x) * fx + (bz - v.z) * fz;
+          const l = (bx - ox) * nx + (bz - oz) * nz;
+          aMin = Math.min(aMin, a);
+          aMax = Math.max(aMax, a);
+          lMin = Math.min(lMin, l);
+          lMax = Math.max(lMax, l);
+        }
+        if (aMax < -0.4 || aMin > 4.5) continue;
+        intervals.push([lMin - body, lMax + body]);
+      }
+    }
+    const free = (l: number): boolean => {
+      for (const [a, b] of intervals) if (l > a && l < b) return false;
+      return true;
+    };
+    if (free(base)) {
+      v.detourTarget = 0;
+      v.blocked = false;
+      return;
+    }
+    // Candidate lines: just outside each blocked interval, nearest to the usual one first
+    const cands: number[] = [];
+    for (const [a, b] of intervals) cands.push(a - 0.05, b + 0.05);
+    cands.sort((p, q) => Math.abs(p - base) - Math.abs(q - base));
+    const sign = Math.sign(base) || 1;
+    for (const l of cands) {
+      if (Math.abs(l - base) > 2.6 || !free(l)) continue;
+      // At most a metre out into the carriageway
+      if (l * sign < seg.halfW - 1.0) continue;
+      const [px, pz] = this.segPoint(seg, v.s + v.dir * 2, l);
+      if (isPointInLake(px, pz)) continue;
+      v.detourTarget = l - base;
+      v.blocked = false;
+      return;
+    }
+    v.blocked = true;
+  }
+
+  /** Is the street clear to cross at the villager's position (no NPC car or player vehicle coming)? */
+  private roadClear(v: Villager, u: VillagerUpdate): boolean {
+    const seg = v.seg!;
+    const coming = (x: number, z: number, fx: number, fz: number, speed: number, halfLen: number): boolean => {
+      const dx = v.x - x;
+      const dz = v.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d < 6 + halfLen) return true;
+      if (d > 48) return false;
+      const lateral = Math.abs(dx * -seg.uz + dz * seg.ux);
+      if (lateral > seg.halfW + 6) return false; // not on this street
+      return speed > 0.4 && (dx * fx + dz * fz) / d > 0.5;
+    };
+    for (const c of u.cars) {
+      if (coming(c.x, c.z, -Math.sin(c.heading), -Math.cos(c.heading), c.currentSpeed, c.halfLength)) return false;
+    }
+    if (u.moverKind !== 'foot' && u.moverKind !== 'boat') {
+      const sp = Math.hypot(u.moverVX, u.moverVZ);
+      if (coming(u.moverX, u.moverZ, sp > 0.01 ? u.moverVX / sp : 0, sp > 0.01 ? u.moverVZ / sp : 0, sp, 2.2)) return false;
+    }
+    return true;
+  }
+
+  private waitToCross(v: Villager, u: VillagerUpdate, dt: number): void {
+    const seg = v.seg!;
+    v.speed = 0;
+    // Stand at the kerb facing across, looking both ways
+    // Across = towards -sign(crossFrom) × the street's right normal (-uz, ux)
+    const sg = Math.sign(v.crossFrom) || 1;
+    const across = Math.atan2(-sg * seg.uz, sg * seg.ux);
+    v.heading = this.turnToward(v.heading, across, dt * 5);
+    v.headTarget = Math.sin(v.idle * 1.3) * 0.75;
+    v.waitTime += dt;
+    if (this.roadClear(v, u)) {
+      v.mode = 'cross';
+      v.headTarget = 0;
+      return;
+    }
+    if (v.waitTime > 12) {
+      v.mode = 'walk';
+      v.headTarget = 0;
+      v.crossCooldown = rand(20, 50);
+    }
+  }
+
+  private crossStep(v: Villager, dt: number): void {
+    const seg = v.seg!;
+    const cs = THREE.MathUtils.clamp(v.s, 0, seg.len);
+    const ox = seg.x1 + seg.ux * cs;
+    const oz = seg.z1 + seg.uz * cs;
+    const lat = (v.x - ox) * -seg.uz + (v.z - oz) * seg.ux;
+    const speed = Math.max(v.look.pace * 1.2, 1.35);
+    v.speed = speed;
+    const remaining = v.crossTo - lat;
+    if (Math.abs(remaining) < 0.15) {
+      // Over: now on the other side; with no pavement, keep left of the new direction
+      v.side = -v.side as 1 | -1;
+      if (!seg.pavement || Math.random() < 0.4) v.dir = -v.dir as 1 | -1;
+      if (!seg.pavement) v.side = -v.dir as 1 | -1;
+      v.detour = 0;
+      v.detourTarget = 0;
+      v.mode = 'walk';
+      v.crossCooldown = rand(40, 140);
+      return;
+    }
+    const [tx, tz] = this.segPoint(seg, v.s, v.crossTo);
+    this.moveToward(v, tx, tz, speed, dt, Math.abs(lat) < seg.halfW);
+  }
+
+  /**
+   * The player's car or bike heading for someone: they jump out of its way, sideways off its
+   * line (never into the water, never off the pier), with a start. Anyone it passes close to
+   * flinches.
+   */
+  private checkDodge(v: Villager, u: VillagerUpdate): void {
+    if (u.moverKind === 'foot' || u.moverKind === 'boat') return;
+    const sp = Math.hypot(u.moverVX, u.moverVZ);
+    if (sp < 2) return;
+    const px = v.x - u.moverX;
+    const pz = v.z - u.moverZ;
+    const dist = Math.hypot(px, pz);
+    if (dist > sp * 1.6 + 6) return;
+    const t = (px * u.moverVX + pz * u.moverVZ) / (sp * sp);
+    if (t < 0 || t > 1.4) return;
+    const cx = px - u.moverVX * t;
+    const cz = pz - u.moverVZ * t;
+    const miss = Math.hypot(cx, cz);
+    const reach = u.moverHalfWidth + 0.9;
+    if (miss > reach + 0.6) return;
+    if (miss < 2.4) v.startle = 1;
+    if (miss > reach) return;
+    // Away from the vehicle's line, the shorter way first
+    const vx = u.moverVX / sp;
+    const vz = u.moverVZ / sp;
+    let nx = -vz;
+    let nz = vx;
+    if (nx * px + nz * pz < 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const onPier = isOnHalnyPier(v.x, v.z);
+    const ok = (x: number, z: number): boolean => (onPier ? isOnHalnyPier(x, z) && Math.abs(z - HALNY_PIER.z) < HALNY_PIER.halfWidth - 0.3 : !isPointInLake(x, z));
+    const jump = reach - miss + 0.7;
+    let tx = v.x + nx * jump;
+    let tz = v.z + nz * jump;
+    if (!ok(tx, tz)) {
+      const other = reach + miss + 0.7;
+      tx = v.x - nx * other;
+      tz = v.z - nz * other;
+      if (!ok(tx, tz)) return; // nowhere to go: they stand and flinch
+    }
+    if (v.mode !== 'return') v.resume = v.mode === 'waitCross' || v.mode === 'cross' ? 'walk' : v.mode;
+    v.mode = 'dodge';
+    v.tx = tx;
+    v.tz = tz;
+    v.timer = 0.9;
+    v.startle = 1;
+  }
+
+  private dodgeStep(v: Villager, dt: number): void {
+    v.timer -= dt;
+    v.speed = 4.2;
+    const dx = v.tx - v.x;
+    const dz = v.tz - v.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      const step = Math.min(d, v.speed * dt);
+      v.x += (dx / d) * step;
+      v.z += (dz / d) * step;
+    }
+    v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 14);
+    if (v.timer > 0 && d > 0.05) return;
+    v.speed = 0;
+    if (v.resume === 'walk' && v.seg) {
+      // Back to the street from wherever the jump landed
+      const seg = v.seg;
+      const s = THREE.MathUtils.clamp((v.x - seg.x1) * seg.ux + (v.z - seg.z1) * seg.uz, 0, seg.len);
+      const lat = (v.x - seg.x1 - seg.ux * s) * -seg.uz + (v.z - seg.z1 - seg.uz * s) * seg.ux;
+      v.s = s;
+      v.detour = THREE.MathUtils.clamp(lat - this.baseLat(v, seg, s), -2.6, 2.6);
+      v.detourTarget = 0;
+      v.mode = 'walk';
+    } else if (v.spot) {
+      v.mode = 'return';
+    } else v.mode = v.resume;
+  }
+
+  private returnStep(v: Villager, dt: number): void {
+    const s = v.spot!;
+    const d = Math.hypot(s.x - v.x, s.z - v.z);
+    if (d < 0.1) {
+      v.x = s.x;
+      v.z = s.z;
+      v.mode = s.kind === 'wander' ? 'wander' : s.kind;
+      v.timer = rand(2, 5);
+      return;
+    }
+    v.speed = 1.2;
+    this.moveToward(v, s.x, s.z, v.speed, dt, false);
+  }
+
+  private wanderStep(v: Villager, dt: number): void {
+    const area = v.spot?.area;
+    const fp = FOOTBALL_PITCH;
+    const d = Math.hypot(v.tx - v.x, v.tz - v.z);
+    if (d < 0.3) {
+      v.speed = 0;
+      v.timer -= dt;
+      v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 12);
+      if (v.timer <= 0 && area) {
+        [v.tx, v.tz] = fp.toWorld(rand(-area.halfL, area.halfL), rand(-area.halfW, area.halfW));
+        v.timer = rand(0.8, 3);
+        v.look.pace = rand(1.6, 3.4); // a jog or a sprint after the ball
+      }
+      return;
+    }
+    v.speed += (v.look.pace - v.speed) * Math.min(1, dt * 3);
+    this.moveToward(v, v.tx, v.tz, v.speed, dt, false);
+  }
+
+  /** Leaves a spot: onto the nearest street and away, or (no street) simply stays. */
+  private leaveSpot(v: Villager): void {
+    const near = this.net.nearest(v.x, v.z, 45);
+    // Off the pier only along the pier (and anglers fish on in the rain): they stay until out of range
+    if (!near || isOnHalnyPier(v.x, v.z)) {
+      v.timer = rand(20, 60);
+      return;
+    }
+    if (v.spot) v.spot.taken = null;
+    v.spot = null;
+    v.seg = near.seg;
+    v.s = near.s;
+    v.dir = Math.random() < 0.5 ? 1 : -1;
+    const lat = (v.x - near.seg.x1 - near.seg.ux * near.s) * -near.seg.uz + (v.z - near.seg.z1 - near.seg.uz * near.s) * near.seg.ux;
+    v.side = near.seg.pavement ? (lat >= 0 ? 1 : -1) : (-v.dir as 1 | -1);
+    v.detour = THREE.MathUtils.clamp(lat - this.baseLat(v, near.seg, near.s), -2.6, 2.6);
+    v.detourTarget = 0;
+    v.mode = 'walk';
+    v.crossCooldown = rand(10, 40);
+  }
+
+  // ------------------------------------------------------------ outputs
+
+  private boxKey(x: number, z: number): number {
+    return (Math.floor(x / BOX_CELL) + 4096) * 8192 + (Math.floor(z / BOX_CELL) + 4096);
+  }
+
+  private binBoxes(boxes: readonly ColliderBox[]): void {
+    this.boxGrid.clear();
+    for (const b of boxes) {
+      // Huge boxes (whole terrain features) are not street furniture
+      if (b.maxX - b.minX > 80 || b.maxZ - b.minZ > 80) continue;
+      const c0x = Math.floor((b.minX - 1) / BOX_CELL);
+      const c1x = Math.floor((b.maxX + 1) / BOX_CELL);
+      const c0z = Math.floor((b.minZ - 1) / BOX_CELL);
+      const c1z = Math.floor((b.maxZ + 1) / BOX_CELL);
+      for (let cx = c0x; cx <= c1x; cx++) {
+        for (let cz = c0z; cz <= c1z; cz++) {
+          const key = (cx + 4096) * 8192 + (cz + 4096);
+          const list = this.boxGrid.get(key);
+          if (list) list.push(b);
+          else this.boxGrid.set(key, [b]);
+        }
+      }
+    }
+  }
+
+  private collectOutputs(u: VillagerUpdate): void {
+    this.colliders.length = 0;
+    this.walkerPoints.length = 0;
+    let n = 0;
+    for (const v of this.villagers) {
+      this.walkerPoints.push(v);
+      // Seated people are inside the bench's own collider already
+      if (v.mode === 'sit') continue;
+      if (Math.abs(v.x - u.moverX) > 90 || Math.abs(v.z - u.moverZ) > 90) continue;
+      const r = v.look.kind === 'kid' ? 0.18 : 0.24 * v.look.w;
+      let box = this.colliderPool[n];
+      if (!box) {
+        box = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, label: 'villager' };
+        this.colliderPool[n] = box;
+      }
+      n++;
+      box.minX = v.x - r;
+      box.maxX = v.x + r;
+      box.minZ = v.z - r;
+      box.maxZ = v.z + r;
+      this.colliders.push(box);
+    }
+  }
+
+  // ------------------------------------------------------------ animation & drawing
+
+  private pose(v: Villager, dt: number, snap: boolean): void {
+    const t = this.tgt;
+    t.fill(0);
+    const sp = v.speed;
+    const walking = sp > 0.08 || v.mode === 'walk' || v.mode === 'cross' || v.mode === 'dodge' || v.mode === 'return' || v.mode === 'wander';
+    if (v.mode === 'sit') {
+      for (let s = 0; s < 2; s++) {
+        t[J_HIP + s] = 1.45;
+        t[J_KNEE + s] = -1.35;
+        t[J_SH_X + s] = 0.42;
+        t[J_SH_Z + s] = (s === 0 ? -1 : 1) * 0.08;
+        t[J_EL + s] = 0.7;
+      }
+      t[J_HIP_Z] = 0.1;
+      t[J_LEAN] = -0.04 + v.look.stoop * 0.5;
+    } else if (walking && sp > 0.08) {
+      const run = THREE.MathUtils.smoothstep(sp, 2.0, 4.6);
+      const mix = (a: number, b: number): number => a + (b - a) * run;
+      const stride = mix(1.4, 2.4) * v.look.h;
+      v.phase += ((sp * dt) / stride) * Math.PI * 2;
+      const p = v.phase;
+      const amount = THREE.MathUtils.clamp(sp / 1.1, 0, 1);
+      const hipAmp = mix(0.42, 0.72) * amount * (v.look.kind === 'elder' ? 0.75 : 1);
+      const kneeAmp = mix(0.7, 1.35) * amount;
+      const armAmp = mix(0.4, 0.85) * amount;
+      for (let s = 0; s < 2; s++) {
+        const lp = p + (s === 1 ? 0 : Math.PI);
+        t[J_HIP + s] = Math.sin(lp) * hipAmp + 0.12 * run * amount;
+        t[J_KNEE + s] = -(Math.max(0, Math.cos(lp)) * kneeAmp + mix(0.06, 0.25) * amount);
+        t[J_SH_X + s] = -Math.sin(lp) * armAmp + 0.1 * run;
+        t[J_SH_Z + s] = (s === 0 ? -1 : 1) * 0.07;
+        t[J_EL + s] = mix(0.22, 1.35) * Math.max(0.3, amount);
+      }
+      t[J_BOB] = -Math.abs(Math.cos(p)) * mix(0.03, 0.07) * amount;
+      t[J_LEAN] = mix(0.04, 0.2) * amount;
+      t[J_TWIST] = Math.sin(p) * 0.12 * amount;
+    } else {
+      // Standing: weight shifts, breathing, arms hanging
+      for (let s = 0; s < 2; s++) {
+        t[J_SH_X + s] = Math.sin(v.idle * 1.3 + s) * 0.025;
+        t[J_SH_Z + s] = (s === 0 ? -1 : 1) * 0.06;
+        t[J_EL + s] = 0.12;
+        t[J_HIP + s] = s === 0 ? 0.03 : -0.02;
+      }
+      t[J_BOB] = Math.sin(v.idle * 2) * 0.004;
+      if (v.mode === 'waitCross') t[J_HEAD_Y] = v.headTarget;
+      if (v.mode === 'chat' && v.gesture > 0) {
+        // Talking with one hand
+        t[J_SH_X + 1] = 0.35 + Math.sin(v.idle * 2.6) * 0.18;
+        t[J_EL + 1] = 1.05 + Math.sin(v.idle * 3.4) * 0.25;
+      }
+      if (v.mode === 'fish') {
+        t[J_SH_X + 1] = 0.75;
+        t[J_SH_Z + 1] = 0.12;
+        t[J_EL + 1] = 0.55;
+        t[J_SH_X] = 0.6;
+        t[J_SH_Z] = -0.2;
+        t[J_EL] = 1.0;
+      }
+    }
+    // Hurrying through the rain without an umbrella: hunched, head down
+    if (walking && v.speed > v.look.pace * 1.3 && !v.umbrella) {
+      t[J_LEAN] += 0.12;
+      t[J_HEAD_X] += 0.18;
+    }
+    if (v.mode !== 'waitCross') t[J_HEAD_Y] = v.headTarget * (walking ? 0.3 : 1);
+    t[J_LEAN] += v.look.stoop;
+    t[J_HEAD_X] += -v.look.stoop * 0.6;
+    // A bag in the left hand damps that arm's swing
+    if (v.look.bag && v.mode !== 'sit') {
+      t[J_SH_X] *= 0.35;
+      t[J_EL] = 0.1;
+      t[J_SH_Z] = -0.12;
+    }
+    if (v.umbrella) {
+      t[J_SH_X + 1] = 0.5;
+      t[J_SH_Z + 1] = 0.05;
+      t[J_EL + 1] = 1.25;
+    }
+    // Startled: hands up, leaning away
+    if (v.startle > 0) {
+      const k = v.startle;
+      for (let s = 0; s < 2; s++) {
+        t[J_SH_X + s] += (1.25 - t[J_SH_X + s]) * k;
+        t[J_SH_Z + s] += ((s === 0 ? -1 : 1) * 0.35 - t[J_SH_Z + s]) * k;
+        t[J_EL + s] += (1.5 - t[J_EL + s]) * k;
+      }
+      t[J_LEAN] -= 0.12 * k;
+    }
+    const k = snap ? 1 : 1 - Math.exp(-dt * 12);
+    for (let i = 0; i < J_COUNT; i++) v.j[i] += (t[i] - v.j[i]) * k;
+  }
+
+  /** parent × T(x, y, z) × R(rx, ry, rz) into `out`. */
+  private joint(out: THREE.Matrix4, parent: THREE.Matrix4, x: number, y: number, z: number, rx: number, ry: number, rz: number): THREE.Matrix4 {
+    this.euler.set(rx, ry, rz);
+    this.mLocal.makeRotationFromEuler(this.euler);
+    this.mLocal.setPosition(x, y, z);
+    return out.multiplyMatrices(parent, this.mLocal);
+  }
+
+  private put(id: PartId, m: THREE.Matrix4, c: THREE.Color): void {
+    const mesh = this.meshes.get(id)!;
+    const i = this.counts.get(id)!;
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, c);
+    this.counts.set(id, i + 1);
+  }
+
+  private draw(u: VillagerUpdate, dt: number): void {
+    for (const id of PART_IDS) this.counts.set(id, 0);
+    const near2 = TIER.animNear * TIER.animNear;
+    const draw2 = TIER.draw * TIER.draw;
+    const rodDir = this.rodDir;
+    for (const v of this.villagers) {
+      const dx = v.x - u.viewX;
+      const dz = v.z - u.viewZ;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > draw2) continue;
+      // Far away: the animation moves on every third frame (with that frame's whole step)
+      if (d2 > near2) {
+        v.animSkip = (v.animSkip + 1) % 3;
+        if (v.animSkip === 0) this.pose(v, dt * 3, true);
+      } else this.pose(v, dt, false);
+      this.writeVillager(v, rodDir);
+    }
+    for (const id of PART_IDS) {
+      const mesh = this.meshes.get(id)!;
+      const n = this.counts.get(id)!;
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+
+  private writeVillager(v: Villager, rodDir: THREE.Vector3): void {
+    const L = v.look;
+    const j = v.j;
+    const sitting = v.mode === 'sit';
+    // Seated: the seat of the trousers rests on the seat top
+    const rootY = sitting ? v.y + 0.1 * L.h - HIP_Y * L.h : v.y;
+    this.v3.set(v.x, rootY, v.z);
+    this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, v.heading);
+    this.s3.set(L.w, L.h, L.w);
+    this.mRoot.compose(this.v3, this.q, this.s3);
+
+    this.joint(this.mPelvis, this.mRoot, 0, HIP_Y + j[J_BOB], 0, 0, -j[J_TWIST] * 0.5, 0);
+    this.put('hips', this.mPelvis, L.bottom);
+    if (L.skirt) this.put('skirt', this.mPelvis, L.bottom);
+    this.joint(this.mSpine, this.mPelvis, 0, 0.08, 0, -j[J_LEAN], j[J_TWIST], 0);
+    this.put('torso', this.mSpine, L.top);
+    if (L.backpack) this.put('backpack', this.mSpine, L.backpack);
+    this.joint(this.mHead, this.mSpine, 0, 0.5, 0, j[J_HEAD_X] + j[J_LEAN] * 0.5, j[J_HEAD_Y], 0);
+    this.put('head', this.mHead, L.skin);
+    this.put('hair', this.mHead, L.hair);
+    if (L.hat) this.put('hat', this.mHead, L.hat);
+
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      this.joint(this.mA, this.mSpine, side * 0.194, 0.4, 0, j[J_SH_X + s], 0, j[J_SH_Z + s]);
+      this.put('upperArm', this.mA, L.top);
+      this.joint(this.mB, this.mA, 0, -UPPER_ARM, 0, j[J_EL + s], 0, 0);
+      this.put('forearm', this.mB, L.top);
+      this.put('hand', this.mB, L.skin);
+      if (s === 0 && L.bag && !sitting) this.put('bag', this.mB, L.bag);
+      if (s === 1 && (v.umbrella || v.mode === 'fish')) {
+        // The grip is in the right hand; the umbrella stands upright, the rod points out over the water
+        this.v3.set(0, -FOREARM - 0.08, 0).applyMatrix4(this.mB);
+        if (v.umbrella) {
+          this.q.identity();
+          this.s3.set(1, L.h, 1);
+          this.mA.compose(this.v3, this.q, this.s3);
+          this.put('umbrella', this.mA, L.umbrella);
+        } else {
+          rodDir.set(-Math.sin(v.heading) * 0.8, 0.6, -Math.cos(v.heading) * 0.8).normalize();
+          this.q.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, rodDir);
+          this.s3.set(1, 1, 1);
+          this.mA.compose(this.v3, this.q, this.s3);
+          this.put('rod', this.mA, L.shoe);
+        }
+      }
+    }
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      this.joint(this.mA, this.mPelvis, side * 0.088, 0, 0, j[J_HIP + s], 0, side * j[J_HIP_Z]);
+      this.put('thigh', this.mA, L.legs);
+      this.joint(this.mB, this.mA, 0, -THIGH, 0, j[J_KNEE + s], 0, 0);
+      this.put('shin', this.mB, L.legs);
+      this.put('shoe', this.mB, L.shoe);
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      600,
+      900
+    ],
+    "snap": true,
+    "time": 14,
+    "weather": "lightRain",
+    "ui": false,
+    "cam": [
+      9,
+      25.8,
+      -9
+    ],
+    "look": [
+      0,
+      23.5,
+      5
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      349.4,
+      4.58,
+      719.8
+    ],
+    "headingDeg": 305.5,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 4.48,
+    "location": "ul. Starowiejska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Starowiejska",
+      "detail": "Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.4,
+      "grip": 0.9
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        9,
+        25.8,
+        -9
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "halny"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 26,
+      "desired": 25
+    },
+    "render": {
+      "fps": 58.8,
+      "jsMs": 4.4,
+      "jsMsMax": 11.1,
+      "frame": 111,
+      "calls": 1244,
+      "triangles": 2790556,
+      "geometries": 965,
+      "textures": 75
+    }
+  }
+}

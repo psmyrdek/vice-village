@@ -434,6 +434,26 @@ class GeoAccumulator {
 /**
  * Main builder for Zarzecze's real OpenStreetMap road network, sidewalks, markings, and Polish roadside furniture.
  */
+/** A painted zebra crossing: centre, unit direction along the road, road width. Filled by buildRoadNetwork(). */
+export interface PedestrianCrossing {
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  roadWidth: number;
+}
+export const PEDESTRIAN_CROSSINGS: PedestrianCrossing[] = [];
+
+/** A seat on a bench people can sit on: top of the seat (world), and the heading a sitter faces. */
+export interface BenchSeat {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+/** Seats of the Zarzecze Centrum bus shelter bench. Filled by buildRoadNetwork(). */
+export const BUS_STOP_SEATS: BenchSeat[] = [];
+
 export function buildRoadNetwork(): RoadBuildResult {
   const group = new THREE.Group();
   const colliders: ColliderBox[] = [];
@@ -1277,6 +1297,11 @@ function buildCrosswalks(
     }
   }
 
+  PEDESTRIAN_CROSSINGS.length = 0;
+  for (const cw of crosswalks) {
+    PEDESTRIAN_CROSSINGS.push({ x: cw.x, z: cw.z, ux: Math.sin(cw.angle), uz: Math.cos(cw.angle), roadWidth: cw.roadWidth });
+  }
+
   const stripeLift = ROAD_SURFACE_LIFT.secondary + 0.02;
   for (const cw of crosswalks) {
     const usableW = cw.roadWidth - 1.0;
@@ -1518,6 +1543,18 @@ function buildBusShelter(
     maxZ: cz + hz,
     label: 'Wiata przystankowa Zarzecze Centrum',
   });
+
+  // Three places on the bench (seat top at 0.515 m above the pad), facing the road (-n)
+  BUS_STOP_SEATS.length = 0;
+  for (const along of [-1.05, 0, 1.05]) {
+    BUS_STOP_SEATS.push({
+      x: cx + nx * (depthX / 2 - 0.24) + ux * along,
+      y: maxH + 0.13 + 0.515,
+      z: cz + nz * (depthX / 2 - 0.24) + uz * along,
+      // Facing -n: forward = (-sin h, -cos h) = (-nx, -nz)
+      heading: Math.atan2(nx, nz),
+    });
+  }
 
   return { x: cx, z: cz, ux, uz, nx, nz, angle };
 }

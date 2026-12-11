@@ -6,6 +6,7 @@ import { Bicycle } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
 import { TrafficSystem } from './world/TrafficSystem';
+import { VillagerObstacle, VillagerSystem } from './world/Villagers';
 import { SkyTrafficSystem } from './world/SkyTrafficSystem';
 import {
   ColliderBox,
@@ -180,6 +181,11 @@ class ViceVillageGame {
 
   private world!: ZarzeczeWorld;
   private traffic!: TrafficSystem;
+  /** People on foot around the player (src/world/Villagers.ts). */
+  private villagers!: VillagerSystem;
+  private readonly villagerCircles: VillagerObstacle[] = Array.from({ length: 6 }, () => ({ x: 0, z: 0, r: 0 }));
+  private readonly villagerCircleList: VillagerObstacle[] = [];
+  private readonly villagerViewDir = new THREE.Vector3();
   private skyTraffic!: SkyTrafficSystem;
   private carModel!: NissanSkyline;
   private carPhysics!: CarPhysics;
@@ -393,6 +399,9 @@ class ViceVillageGame {
 
     this.traffic = new TrafficSystem();
     this.scene.add(this.traffic.group);
+    // Built before the shader prewarm, so the crowd's instanced program is compiled with the rest
+    this.villagers = new VillagerSystem();
+    this.scene.add(this.villagers.group);
     this.traffic.onHonk = (x, z, pitch, long) => {
       // Louder the closer the impatient driver is; panned to their side of the camera
       const dx = x - this.camera.position.x;
@@ -953,6 +962,12 @@ class ViceVillageGame {
       isStreaming: () => this.world.isStreaming,
       getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
       getTraffic: () => this.traffic.debugCars(),
+      getVillagers: (x: number, z: number, r: number) => ({
+        count: this.villagers.count,
+        desired: this.villagers.desiredCount,
+        near: this.villagers.debugList(x, z, r),
+      }),
+      clearVillagers: () => this.villagers.clear(),
       pinPixelRatio: (ratio: number | true | null) => {
         const next = this.governor.pin(ratio);
         if (next !== this.renderer.getPixelRatio()) {
@@ -2340,6 +2355,55 @@ class ViceVillageGame {
     }
   }
 
+  /**
+   * Villagers: they need the active mover (to step out of its way), every vehicle the player
+   * has left standing (to walk round it), the player on foot, the NPC cars and the static solids.
+   */
+  private updateVillagers(dt: number, staticBoxes: readonly ColliderBox[]): void {
+    const s = this.getActiveState();
+    const list = this.villagerCircleList;
+    list.length = 0;
+    let k = 0;
+    const circle = (x: number, z: number, r: number): void => {
+      const c = this.villagerCircles[k++];
+      c.x = x;
+      c.z = z;
+      c.r = r;
+      list.push(c);
+    };
+    // The car (parked or driven) as three circles along its length
+    const cs = this.carPhysics.state;
+    if (!cs.inWater) {
+      const fx = -Math.sin(cs.heading);
+      const fz = -Math.cos(cs.heading);
+      for (const along of [-1.35, 0, 1.35]) circle(cs.position.x + fx * along, cs.position.z + fz * along, 1.0);
+    }
+    for (const bike of [this.roadBikePhysics.state, this.mtbBikePhysics.state]) {
+      if (!bike.inWater) circle(bike.position.x, bike.position.z, 0.75);
+    }
+    if (this.activeVehicle === 'foot' && this.walker.pose === 'walk') circle(s.position.x, s.position.z, 0.45);
+    this.villagers.update({
+      dt,
+      moverX: s.position.x,
+      moverZ: s.position.z,
+      moverVX: s.vx,
+      moverVZ: s.vz,
+      moverKind: this.activeVehicle,
+      moverHalfWidth: this.activeVehicle === 'car' ? 0.95 : 0.4,
+      viewX: this.camera.position.x,
+      viewZ: this.camera.position.z,
+      viewDirX: this.villagerViewDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).setY(0).normalize().x,
+      viewDirZ: this.villagerViewDir.z,
+      hour: this.timeOfDayHours,
+      rain: this.weather.rainIntensity,
+      boxes: staticBoxes,
+      circles: list,
+      cars: this.traffic.getCarPoses(),
+      lamps: this.world.lampSpots,
+      gates: this.crossing.getTrafficGates(),
+    });
+  }
+
   /** While aboard and nearly stopped: is there a pier or beach to step onto? (checked 4x/s) */
   private updateBoatExitHint(dt: number): void {
     this.boatExitCheck -= dt;
@@ -2457,7 +2521,9 @@ class ViceVillageGame {
     this.traffic.update(
       dt, this.getActiveState().position, isNight, parked, this.crossing.getTrafficGates(),
       // Detail by distance from the eye (last frame's camera); nothing is drawn past the fog
-      this.camera.position, (this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620) + 25
+      this.camera.position, (this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620) + 25,
+      // People on foot in a car's path (last frame's positions)
+      this.villagers.getWalkers()
     );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
@@ -2479,8 +2545,11 @@ class ViceVillageGame {
     const allColliders = this.allCollidersScratch;
     allColliders.length = 0;
     this.world.getActiveColliders(activePos.x, activePos.z, allColliders);
-    for (const c of this.traffic.getDynamicColliders()) allColliders.push(c);
     for (const c of this.crossing.getColliders()) allColliders.push(c);
+    // Villagers walk round the static solids (the list so far), then are solid for every mover
+    this.updateVillagers(dt, allColliders);
+    for (const c of this.traffic.getDynamicColliders()) allColliders.push(c);
+    for (const c of this.villagers.getColliders()) allColliders.push(c);
     if (this.isOnBike()) {
       // The parked car is as solid for a bike as it is for someone on foot: three boxes along
       // its length (the same approximation the traffic cars use)

@@ -761,6 +761,11 @@ export class TrafficSystem {
     };
   }
 
+  /** Every traffic car's centre, heading, speed and half size (read-only; for villagers deciding when to cross). */
+  public getCarPoses(): ReadonlyArray<{ readonly x: number; readonly z: number; readonly heading: number; readonly currentSpeed: number; readonly halfLength: number; readonly halfWidth: number }> {
+    return this.cars;
+  }
+
   /** Debug API: where every traffic car is and which body type it has. */
   public debugCars(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number }> {
     return this.cars.map((car) => ({
@@ -792,7 +797,9 @@ export class TrafficSystem {
    * `parked` lists the player's vehicles left standing empty: traffic drives around them
    * (waiting behind only while oncoming traffic is in the way or there is no room), and
    * does not honk at a car nobody sits in. `gates` are closed level crossings: a car that has
-   * not yet entered one waits at its barrier, one already inside drives on out.
+   * not yet entered one waits at its barrier, one already inside drives on out. `walkers` are
+   * the villagers on foot: a car stops for anyone in its path (crossing, or stepping round
+   * something on the road edge) and does not honk at them.
    */
   public update(
     dt: number,
@@ -801,7 +808,8 @@ export class TrafficSystem {
     parked: readonly THREE.Vector3[] = [],
     gates: ReadonlyArray<{ x: number; z: number; half: number }> = [],
     viewPos: THREE.Vector3 = playerPos,
-    cullDistance = Infinity
+    cullDistance = Infinity,
+    walkers: ReadonlyArray<{ readonly x: number; readonly z: number }> = []
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
     if (isNight !== this.lampsLit) {
@@ -835,6 +843,18 @@ export class TrafficSystem {
           const factor = (pAhead - 7.0) / (14.5 - 7.0);
           targetSpeed = Math.min(targetSpeed, car.cruiseSpeed * factor);
         }
+      }
+
+      // 2. (b) Stop for people on foot in the lane: someone crossing, or stepping out round an obstacle
+      for (const w of walkers) {
+        const wx = w.x - car.x;
+        const wz = w.z - car.z;
+        const wAhead = wx * fwdX + wz * fwdZ - car.halfLength;
+        if (wAhead < -0.5 || wAhead > 16) continue;
+        if (Math.abs(wx * rightX + wz * rightZ) > car.halfWidth + 0.3) continue;
+        obstacleAhead = true;
+        if (wAhead < 4.5) targetSpeed = 0;
+        else targetSpeed = Math.min(targetSpeed, (car.cruiseSpeed * (wAhead - 4.5)) / 11.5);
       }
 
       // 2a. Wait at the barrier of a closed level crossing (and stay patient in the queue behind it)

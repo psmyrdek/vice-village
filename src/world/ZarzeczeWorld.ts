@@ -88,6 +88,10 @@ export class ZarzeczeWorld {
   private farShadowFrame = 0;
   /** Where the lit street lamps stand. The mobile tier moves a few lights between them. */
   private readonly lampLightSpots: THREE.Vector3[] = [];
+  /** Where the lit street lamps hang (core): people out after dark keep to these. */
+  get lampSpots(): readonly THREE.Vector3[] {
+    return this.lampLightSpots;
+  }
   private readonly lampSpotOrder: number[] = [];
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: BeskidySkylineResult;
