@@ -2201,12 +2201,15 @@ class ViceVillageGame {
     this.camLookY = THREE.MathUtils.lerp(this.camLookY, tLookY, alpha);
     this.camLookRight = THREE.MathUtils.lerp(this.camLookRight, tLookRight, alpha);
 
-    // Show cockpit interior / bike POV whenever in interior mode
+    // Show cockpit interior / bike POV whenever in interior mode; on bikes also hide the
+    // rider's head & torso in hood view and while the camera glides past camBack < 0.85 so
+    // switching close -> hood/POV -> chase never flies through the inside of the helmet/head.
     const inCarInterior = this.activeVehicle === 'car' && camMode === 'interior';
     const inBikePov = isBike && camMode === 'interior';
+    const hideBikeBody = isBike && (camMode === 'interior' || camMode === 'hood' || this.camBack < 0.85);
     this.carModel.setInteriorView(inCarInterior);
-    this.roadBikeModel.setPovView(this.activeVehicle === 'roadbike' && camMode === 'interior');
-    this.mtbBikeModel.setPovView(this.activeVehicle === 'mtb' && camMode === 'interior');
+    this.roadBikeModel.setPovView(this.activeVehicle === 'roadbike' && hideBikeBody);
+    this.mtbBikeModel.setPovView(this.activeVehicle === 'mtb' && hideBikeBody);
     this.hud.setSpeedPanelHidden(inCarInterior);
 
     // Shortest-angle heading follow: tightly locked to vehicle axis in hood/interior,
