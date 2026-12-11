@@ -1090,7 +1090,22 @@ export class HudManager {
     if (OSM_RAILWAYS.length > 0) {
       ctx.lineCap = 'butt';
       ctx.beginPath();
-      for (const rail of OSM_RAILWAYS) trace(rail.points);
+      // Line 139 across the whole map, one unbroken path through each visible stretch so the
+      // ticks run on round its bends instead of restarting at every vertex
+      for (const rail of OSM_RAILWAYS) {
+        let open = false;
+        for (let i = 0; i < rail.points.length - 1; i++) {
+          const [x1, z1] = rail.points[i];
+          const [x2, z2] = rail.points[i + 1];
+          if (!segNear(x1, z1, x2, z2)) {
+            open = false;
+            continue;
+          }
+          if (!open) ctx.moveTo(x1, z1);
+          ctx.lineTo(x2, z2);
+          open = true;
+        }
+      }
       ctx.strokeStyle = MAP.rail;
       ctx.lineWidth = 2.4 * u;
       ctx.stroke();
@@ -1164,9 +1179,12 @@ export class HudManager {
       ctx.stroke();
     }
 
-    // Landmarks as small white-rimmed pins
+    // Landmarks as small white-rimmed pins; the many small places (shops, cafés, hotels) only
+    // once the streets around them are readable
+    const showMinor = k / lp > 0.45;
     for (const lm of LANDMARKS) {
       if (!near(lm.x, lm.z, 20)) continue;
+      if (lm.minor && !showMinor) continue;
       ctx.beginPath();
       ctx.arc(lm.x, lm.z, 3.6 * u, 0, Math.PI * 2);
       ctx.fillStyle = lm.color;
@@ -1229,9 +1247,23 @@ export class HudManager {
     // Landmark names beside their pins
     ctx.font = `600 ${12 * lp}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'left';
-    for (const lm of LANDMARKS) {
-      if (!near(lm.x, lm.z, 0)) continue;
-      halo(lm.name, sx(lm.x) + 8 * lp, sz(lm.z), '#3c4043');
+    // Major places first; a label that would overlap one already set is left out (a shopping
+    // centre has dozens of shops mapped on one spot)
+    const labelMinor = k / lp > 0.9;
+    const taken: Array<[number, number, number, number]> = [];
+    const lineH = 14 * lp;
+    for (const pass of [false, true]) {
+      for (const lm of LANDMARKS) {
+        if (!!lm.minor !== pass || !near(lm.x, lm.z, 0)) continue;
+        if (lm.minor && !labelMinor) continue;
+        const x0 = sx(lm.x) + 8 * lp;
+        const y0 = sz(lm.z) - lineH / 2;
+        const x1 = x0 + ctx.measureText(lm.name).width;
+        const y1 = y0 + lineH;
+        if (lm.minor && taken.some(([a, b, c, d]) => x0 < c && x1 > a && y0 < d && y1 > b)) continue;
+        taken.push([x0, y0, x1, y1]);
+        halo(lm.name, x0, sz(lm.z), '#3c4043');
+      }
     }
   }
 

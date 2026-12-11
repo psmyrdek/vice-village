@@ -156,6 +156,8 @@ export interface DebugHost {
   /** A jump holds the view frosted and undrawn while the destination is built. */
   isMasked?(): boolean;
   getTrailScenery?(): MtbTrailsScenery;
+  /** Railway line 139: the train and crossings' state, the streamed track, and a train put on the line now. */
+  getRail?(): { state(): unknown; track(): unknown; spawn(opts: { at?: string | number; dir?: 1 | -1; lead?: number; kmh?: number }): void };
   /** The game objects the feature switches and hitch sections hook into (src/debug/gameFeatures.ts). */
   featureTargets?(): GameFeatureTargets;
 }
@@ -1123,6 +1125,18 @@ export function installDebugApi(host: DebugHost) {
         };
       });
       return { trails: list, scenery: host.getTrailScenery?.().stats ?? null };
+    },
+    /**
+     * Railway line 139 (railLine.ts, LevelCrossingTrain.ts, RailroadBuilder.ts): the train
+     * (position, km/h, the halt it stands at), every crossing (kind, phase, boom angle, whether
+     * its cell is built) and the streamed track cells. `{ spawn: { at, dir, lead, kmh } }` first
+     * puts a train on the line `lead` s before crossing / stop `at` (id or name) or arc length.
+     */
+    rail: (opts: { spawn?: { at?: string | number; dir?: 1 | -1; lead?: number; kmh?: number } } = {}) => {
+      const r = host.getRail?.();
+      if (!r) return null;
+      if (opts.spawn) r.spawn(opts.spawn);
+      return { ...(r.state() as object), track: r.track() };
     },
     /**
      * Checks one trail every `step` m (default 2): the surface across its width is the trail's

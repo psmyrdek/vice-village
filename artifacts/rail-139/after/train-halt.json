@@ -1,0 +1,139 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      -236,
+      1050
+    ],
+    "cam": [
+      -180,
+      30,
+      1095
+    ],
+    "look": [
+      -236,
+      9,
+      1038
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -236,
+      8.48,
+      1050
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 8.48,
+    "location": "PKP Pietrzykowice Żywieckie",
+    "place": {
+      "kind": "offroad",
+      "title": "PKP Pietrzykowice Żywieckie",
+      "detail": "Pietrzykowice • ul. Wesoła • 50 m"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -180,
+        30,
+        1095
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "stacja"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 34,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.7,
+      "jsMs": 6.1,
+      "jsMsMax": 14.9,
+      "frame": 694,
+      "calls": 1373,
+      "triangles": 3358919,
+      "geometries": 650,
+      "textures": 69
+    }
+  },
+  "eval": "{\"s\":2024.5,\"dir\":1,\"kmh\":0.7,\"front\":[-204.8,1045.8],\"dwellAt\":null,\"served\":[\"node-1762856495\"]}"
+}

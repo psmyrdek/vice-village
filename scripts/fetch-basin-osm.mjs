@@ -10,7 +10,7 @@
 //   - src/world/lakeBasinMeta.json (lake polygon, dam, rivers, bridges, loop roads overview, landmarks)
 //   - public/chunks/manifest.json & public/chunks/c_{cx}_{cz}.json (800 m spatial chunks for lazy streaming)
 // Usage: node scripts/fetch-basin-osm.mjs
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -174,12 +174,75 @@ function fitBuildingBox(pts) {
   };
 }
 
+/**
+ * What a footprint is, kept compact for the chunk files (all optional, absent = unknown):
+ *   bt  `building=*` when more than `yes` (apartments, church, school, garage, industrial...)
+ *   lv  `building:levels`
+ *   use amenity (`school`, `place_of_worship`), `shop:<kind>`, `tourism:<kind>` or `historic:<kind>`
+ *   n   name
+ * BuildingBuilder.ts turns these (with the LiDAR heights) into an archetype.
+ */
+function buildingTags(tags = {}) {
+  const out = {};
+  if (tags.building && tags.building !== 'yes') out.bt = tags.building;
+  const lv = parseFloat(tags['building:levels']);
+  if (Number.isFinite(lv) && lv > 0 && lv < 40) out.lv = lv;
+  const use = poiUse(tags);
+  if (use) out.use = use;
+  if (tags.name) out.n = tags.name;
+  return out;
+}
+
+function poiUse(tags = {}) {
+  if (tags.amenity) return tags.amenity;
+  if (tags.shop) return `shop:${tags.shop}`;
+  if (tags.tourism) return `tourism:${tags.tourism}`;
+  if (tags.historic) return `historic:${tags.historic}`;
+  if (tags.leisure) return `leisure:${tags.leisure}`;
+  return '';
+}
+
+function pointInRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i];
+    const [xj, zj] = ring[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Douglas-Peucker on an open polyline (closed rings: pass them with the first point repeated). */
+function dpSimplify(pts, tol) {
+  if (pts.length <= 2) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let best = -1, bestD = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = pointToSegDist(pts[i][0], pts[i][1], pts[a][0], pts[a][1], pts[b][0], pts[b][1]);
+      if (d > bestD) { bestD = d; best = i; }
+    }
+    if (best >= 0) {
+      keep[best] = 1;
+      stack.push([a, best], [best, b]);
+    }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
 async function overpass(query) {
+  // overpass-api.de refuses this client: the mirrors come first, and every one is retried with
+  // a growing pause (they answer 502/504 under load)
   const endpoints = [
-    'https://overpass-api.de/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
   ];
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     for (const url of endpoints) {
       try {
         const res = await fetch(url, {
@@ -200,7 +263,7 @@ async function overpass(query) {
         console.warn(`  ${url}: ${e.message}`);
       }
     }
-    await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
   }
   throw new Error('All Overpass endpoints failed');
 }
@@ -435,9 +498,10 @@ console.log(`  Outer roads: ${outerRoads.length} ways (${outerRoads.filter((r) =
 
 // 6. Fetch roadside buildings along the lake loop (outside Zarzecze core)
 console.log('2/2 Fetching lakeside buildings around the lake loop...');
-const qBld = `[out:json][timeout:60];
+const qBld = `[out:json][timeout:90];
 (
   way["building"](${BBOX});
+  relation["building"](${BBOX});
 );
 out body;
 >;
@@ -445,7 +509,45 @@ out skel qt;`;
 
 const dBld = await overpass(qBld);
 const bNodes = new Map();
-for (const el of dBld.elements) if (el.type === 'node') bNodes.set(el.id, el);
+const bWays = new Map();
+for (const el of dBld.elements) {
+  if (el.type === 'node') bNodes.set(el.id, el);
+  else if (el.type === 'way') bWays.set(el.id, el);
+}
+
+/**
+ * Every OSM building of an extract as { id, poly, box, tags }: tagged ways, plus multipolygon
+ * relations (large churches, schools and halls are often mapped that way) by their largest
+ * outer ring.
+ */
+function collectBuildings(elements, wayMap, toPt) {
+  const out = [];
+  for (const el of elements) {
+    if (!el.tags?.building) continue;
+    let ring = null;
+    if (el.type === 'way') {
+      ring = (el.nodes || []).map(toPt).filter(Boolean);
+    } else if (el.type === 'relation') {
+      const outer = (el.members || [])
+        .filter((m) => m.type === 'way' && (m.role === 'outer' || m.role === ''))
+        .map((m) => wayMap.get(m.ref)?.nodes)
+        .filter((n) => n && n.length >= 2);
+      const rings = stitchRings(outer).sort((a, b) => b.length - a.length);
+      if (rings.length) ring = rings[0].map(toPt).filter(Boolean);
+    }
+    if (!ring || ring.length < 3) continue;
+    const box = fitBuildingBox(ring);
+    if (!box) continue;
+    out.push({ id: `${el.type}-${el.id}`, poly: ring, box, tags: el.tags });
+  }
+  return out;
+}
+const bPt = (id) => {
+  const n = bNodes.get(id);
+  return n ? toXZ(n.lat, n.lon) : null;
+};
+const fetchedBuildings = collectBuildings(dBld.elements, bWays, bPt);
+console.log(`  Building footprints in the basin extract: ${fetchedBuildings.length}`);
 
 // Build spatial hash of outer road segments (200 m cells) so filtering buildings near roads is instant
 const SEG_CELL = 200;
@@ -465,11 +567,11 @@ for (const seg of allRoadSegments) {
 }
 
 const outerBuildings = [];
-for (const el of dBld.elements) {
-  if (el.type !== 'way' || !el.tags?.building) continue;
-  const pts = (el.nodes || []).map((id) => bNodes.get(id)).filter(Boolean).map((n) => toXZ(n.lat, n.lon));
-  const box = fitBuildingBox(pts);
-  if (!box) continue;
+/** Outline of each kept footprint (for the POI-in-building lookup below; never written out). */
+const footprintPoly = new Map();
+for (const fb of fetchedBuildings) {
+  const box = { ...fb.box, ...buildingTags(fb.tags) };
+  footprintPoly.set(box, fb.poly);
   if (isInsideCore(box.x, box.z)) continue;
   if (box.x < BASIN_BOUNDS.minX || box.x > BASIN_BOUNDS.maxX || box.z < BASIN_BOUNDS.minZ || box.z > BASIN_BOUNDS.maxZ) continue;
   // Keep buildings within 85 m of the main loop road so driving around the lake looks rich & lightweight
@@ -504,6 +606,9 @@ const qPrz = `[out:json][timeout:90];
   relation["natural"="water"]["name"="Jezioro Międzybrodzkie"](${P_BBOX});
   way["waterway"="river"]["name"="Soła"](${P_BBOX});
   way["building"](${P_BBOX});
+  relation["building"](${P_BBOX});
+  way["highway"~"^(unclassified|residential|living_street)$"](${P_BBOX});
+  way["highway"="service"]["name"](${P_BBOX});
 );
 out body;
 >;
@@ -642,14 +747,84 @@ for (const run of runs) {
 }
 console.log(`  Corridor road pieces: ${corridorRoadCount}`);
 
-// Roadside buildings along the corridor road (same 85 m rule as the lake loop)
-let corridorBuildings = 0;
+// Side streets of the villages along the corridor (Czernichów, Międzybrodzie): residential,
+// unclassified and named service ways, the stretch of each within SIDE_STREET_REACH of the route
+// (the playable strip is CORRIDOR_HALF_WIDTH = 150 m; a little beyond so streets run out of view
+// instead of ending at its edge). The route itself is never changed: it stays the shortest path
+// over the main roads above.
+const SIDE_STREET_REACH = 170;
+const routeDist = (x, z) => {
+  let best = Infinity;
+  for (let i = 0; i < routePts.length - 1; i++) {
+    const d = pointToSegDist(x, z, routePts[i][0], routePts[i][1], routePts[i + 1][0], routePts[i + 1][1]);
+    if (d < best) best = d;
+  }
+  return best;
+};
+const insideBasin = (x, z) => x >= BASIN_BOUNDS.minX && x <= BASIN_BOUNDS.maxX && z >= BASIN_BOUNDS.minZ && z <= BASIN_BOUNDS.maxZ;
+/** Splits a polyline into the stretches within `reach` of the route, cut exactly at that distance. */
+function withinReach(pts, reach) {
+  const chains = [];
+  let cur = [];
+  const inside = (p) => routeDist(p[0], p[1]) <= reach;
+  const cut = (a, b) => {
+    // a is inside, b outside: bisect for the crossing
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 18; k++) {
+      const m = (lo + hi) / 2;
+      const p = [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m];
+      if (inside(p)) lo = m; else hi = m;
+    }
+    return [Math.round((a[0] + (b[0] - a[0]) * lo) * 10) / 10, Math.round((a[1] + (b[1] - a[1]) * lo) * 10) / 10];
+  };
+  for (let i = 0; i < pts.length; i++) {
+    const inI = inside(pts[i]);
+    if (inI) {
+      if (cur.length === 0 && i > 0) cur.push(cut(pts[i], pts[i - 1]));
+      cur.push(pts[i]);
+    } else if (cur.length) {
+      cur.push(cut(pts[i - 1], pts[i]));
+      if (cur.length >= 2) chains.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length >= 2) chains.push(cur);
+  return chains;
+}
+let sideStreetCount = 0;
+let sideStreetLen = 0;
 for (const w of pWays.values()) {
-  if (!w.tags?.building) continue;
-  const box = fitBuildingBox((w.nodes || []).map(pXZ).filter(Boolean));
-  if (!box) continue;
-  if (box.x >= BASIN_BOUNDS.minX && box.x <= BASIN_BOUNDS.maxX && box.z >= BASIN_BOUNDS.minZ && box.z <= BASIN_BOUNDS.maxZ) continue;
+  const hw = w.tags?.highway ? drivableClass(w.tags) : '';
+  if (!/^(unclassified|residential|living_street|service)$/.test(hw)) continue;
+  if (hw === 'service' && !w.tags.name) continue;
+  const pts = (w.nodes || []).map(pXZ).filter(Boolean);
+  if (pts.length < 2) continue;
+  // Quick reject: nowhere near the route
+  if (!pts.some((p) => routeDist(p[0], p[1]) < SIDE_STREET_REACH + 400)) continue;
+  const name = formatStreetName(w.tags.name || '');
+  const width = roadWidth(hw, name);
+  let k = 0;
+  for (const near of withinReach(pts, SIDE_STREET_REACH)) {
+    for (const chain of trimCoreInterior(near, BASIN_BOUNDS)) {
+      const simp = simplifyPolyline(chain, 4);
+      const len = simp.reduce((acc, p, i) => (i === 0 ? 0 : acc + Math.hypot(p[0] - simp[i - 1][0], p[1] - simp[i - 1][1])), 0);
+      if (len < 15) continue;
+      outerRoads.push({ id: `przs-${w.id}-${k++}`, name, highway: hw, width, points: simp, isMain: false });
+      for (let i = 0; i < simp.length - 1; i++) corridorSegs.push([simp[i][0], simp[i][1], simp[i + 1][0], simp[i + 1][1]]);
+      sideStreetCount++;
+      sideStreetLen += len;
+    }
+  }
+}
+console.log(`  Corridor side streets: ${sideStreetCount} pieces, ${(sideStreetLen / 1000).toFixed(1)} km`);
+
+// Roadside buildings along the corridor road and its side streets (same 85 m rule as the lake loop)
+let corridorBuildings = 0;
+for (const fb of collectBuildings(dPrz.elements, pWays, pXZ)) {
+  const box = { ...fb.box, ...buildingTags(fb.tags) };
+  if (insideBasin(box.x, box.z)) continue;
   if (corridorSegs.some((s) => pointToSegDist(box.x, box.z, s[0], s[1], s[2], s[3]) <= 85)) {
+    footprintPoly.set(box, fb.poly);
     outerBuildings.push(box);
     corridorBuildings++;
   }
@@ -699,6 +874,153 @@ const przegibekMeta = {
   lowerLakePolygon,
 };
 
+// 6c. Named places for map pins, villagers' gathering spots and the HUD (basin + corridor), and
+// the villages / town parts the HUD names the player's whereabouts by.
+console.log('4/4 Fetching named places (POIs) and village boundaries...');
+const AMENITY_RE = '^(place_of_worship|school|kindergarten|college|townhall|fire_station|restaurant|bar|cafe|pub|fast_food|ice_cream|pharmacy|post_office|bank|library|police|clinic|doctors|hospital|community_centre|arts_centre|theatre|cinema|marketplace|fuel|bus_station)$';
+const TOURISM_RE = '^(hotel|guest_house|hostel|motel|museum|attraction|viewpoint|camp_site|chalet|apartment|gallery)$';
+const HISTORIC_RE = '^(castle|manor|palace|church|monument|memorial|wayside_shrine|wayside_cross)$';
+const LEISURE_RE = '^(marina|park|sports_centre|stadium|beach_resort|water_park|playground|pitch)$';
+const poiStatements = (bbox) => `
+  nwr["name"]["amenity"~"${AMENITY_RE}"](${bbox});
+  nwr["name"]["shop"](${bbox});
+  nwr["name"]["tourism"~"${TOURISM_RE}"](${bbox});
+  nwr["name"]["historic"~"${HISTORIC_RE}"](${bbox});
+  nwr["name"]["leisure"~"${LEISURE_RE}"](${bbox});`;
+const dPoi = await overpass(`[out:json][timeout:120];
+(${poiStatements(BBOX)}${poiStatements(P_BBOX)}
+);
+out tags center;`);
+
+/** Compact POI kind: what a villager, a pin or a sign needs to know. */
+function poiKind(tags) {
+  const a = tags.amenity || '';
+  if (a === 'place_of_worship' || tags.historic === 'church') return 'church';
+  if (/^(school|college)$/.test(a)) return 'school';
+  if (a === 'kindergarten') return 'kindergarten';
+  if (a === 'townhall' || a === 'community_centre' || a === 'arts_centre' || a === 'library' || a === 'theatre' || a === 'cinema') return 'civic';
+  if (a === 'fire_station') return 'fire_station';
+  if (/^(restaurant|pub|fast_food)$/.test(a)) return 'restaurant';
+  if (/^(bar|cafe|ice_cream)$/.test(a)) return 'cafe';
+  if (/^(pharmacy|post_office|bank|police|clinic|doctors|hospital)$/.test(a)) return 'service';
+  if (a === 'marketplace') return 'market';
+  if (a === 'fuel') return 'fuel';
+  if (a === 'bus_station') return 'bus';
+  if (tags.shop) return /^(supermarket|mall|department_store|doityourself|hardware|furniture|car)$/.test(tags.shop) ? 'supermarket' : 'shop';
+  const t = tags.tourism || '';
+  if (/^(hotel|guest_house|hostel|motel|chalet|apartment|camp_site)$/.test(t)) return 'hotel';
+  if (/^(museum|gallery|attraction)$/.test(t)) return 'museum';
+  if (t === 'viewpoint') return 'viewpoint';
+  const h = tags.historic || '';
+  if (/^(castle|manor|palace)$/.test(h)) return 'castle';
+  if (/^(monument|memorial|wayside_shrine|wayside_cross)$/.test(h)) return 'shrine';
+  const l = tags.leisure || '';
+  if (l === 'marina') return 'marina';
+  if (/^(park|playground)$/.test(l)) return 'park';
+  if (/^(sports_centre|stadium|pitch|water_park)$/.test(l)) return 'sport';
+  if (l === 'beach_resort') return 'beach';
+  return '';
+}
+
+// In the playable area (the basin rectangle, or near the corridor road): the rest cannot be reached
+const POI_ROUTE_REACH = 250;
+const pois = [];
+const poiSeen = [];
+for (const el of dPoi.elements) {
+  const c = el.type === 'node' ? el : el.center;
+  if (!c || !el.tags?.name) continue;
+  const kind = poiKind(el.tags);
+  if (!kind) continue;
+  const [x, z] = toXZ(c.lat, c.lon);
+  if (!insideBasin(x, z) && routeDist(x, z) > POI_ROUTE_REACH) continue;
+  const name = el.tags.name.trim();
+  // The same place mapped twice (a node on the building and the building itself)
+  if (poiSeen.some((p) => p.name === name && Math.hypot(p.x - x, p.z - z) < 80)) continue;
+  const poi = { id: `${el.type}-${el.id}`, kind, name, x: Math.round(x), z: Math.round(z), tags: el.tags };
+  poiSeen.push(poi);
+  pois.push(poi);
+}
+const poiCount = {};
+for (const p of pois) poiCount[p.kind] = (poiCount[p.kind] || 0) + 1;
+console.log(`  POIs: ${pois.length} (${Object.entries(poiCount).map(([k, n]) => `${k} ${n}`).join(', ')})`);
+
+// A place mapped as a point inside a footprint tells what the building is used for
+const POI_CELL = 100;
+const footprintGrid = new Map();
+for (const [box, poly] of footprintPoly) {
+  const k = `${Math.floor(box.x / POI_CELL)},${Math.floor(box.z / POI_CELL)}`;
+  if (!footprintGrid.has(k)) footprintGrid.set(k, []);
+  footprintGrid.get(k).push([box, poly]);
+}
+let poiInBuilding = 0;
+for (const p of pois) {
+  if (p.id.startsWith('way') || p.id.startsWith('relation')) continue; // already the building itself
+  const cx = Math.floor(p.x / POI_CELL), cz = Math.floor(p.z / POI_CELL);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      for (const [box, poly] of footprintGrid.get(`${cx + dx},${cz + dz}`) ?? []) {
+        if (box.use || !pointInRing(p.x, p.z, poly)) continue;
+        const t = buildingTags(p.tags);
+        if (t.use) box.use = t.use;
+        if (t.n && !box.n) box.n = t.n;
+        poiInBuilding++;
+      }
+    }
+  }
+}
+console.log(`  POIs that name the building they stand in: ${poiInBuilding}`);
+
+// Villages and town parts: OSM village boundaries (admin_level 8: sołectwa and the town) and
+// place=suburb points inside them (Żywiec's parts: Moszczanica, Oczków, Zabłocie...)
+const [lSouth, lWest] = toLatLon(PRZEGIBEK_BBOX.minX - 500, BASIN_BOUNDS.maxZ + 500);
+const [lNorth, lEast] = toLatLon(BASIN_BOUNDS.maxX + 500, PRZEGIBEK_BBOX.minZ - 500);
+const L_BBOX = `${lSouth.toFixed(5)},${lWest.toFixed(5)},${lNorth.toFixed(5)},${lEast.toFixed(5)}`;
+const dLoc = await overpass(`[out:json][timeout:120];
+(
+  relation["boundary"="administrative"]["admin_level"="8"](${L_BBOX});
+  node["place"~"^(town|village|suburb)$"](${L_BBOX});
+);
+out geom;`);
+const localityAreas = [];
+const localityPlaces = [];
+const CORRIDOR_REACH_FOR_LOCALITIES = 300;
+const playableNear = (x, z, pad) =>
+  (x >= BASIN_BOUNDS.minX - pad && x <= BASIN_BOUNDS.maxX + pad && z >= BASIN_BOUNDS.minZ - pad && z <= BASIN_BOUNDS.maxZ + pad) ||
+  routeDist(x, z) < CORRIDOR_REACH_FOR_LOCALITIES + pad;
+for (const el of dLoc.elements) {
+  if (el.type === 'node' && el.tags?.name) {
+    const [x, z] = toXZ(el.lat, el.lon);
+    if (playableNear(x, z, 1500)) localityPlaces.push({ name: el.tags.name, kind: el.tags.place, x: Math.round(x), z: Math.round(z) });
+    continue;
+  }
+  if (el.type !== 'relation' || !el.tags?.name) continue;
+  // out geom: member ways carry their own coordinates; stitch the outer ones by shared end points
+  const outerWays = (el.members || [])
+    .filter((m) => m.type === 'way' && m.role === 'outer' && m.geometry?.length >= 2)
+    .map((m) => m.geometry.map((g) => toXZ(g.lat, g.lon)));
+  const key = (p) => `${p[0]},${p[1]}`;
+  const ids = new Map();
+  const asIds = outerWays.map((pts) => pts.map((p) => {
+    const k = key(p);
+    if (!ids.has(k)) ids.set(k, p);
+    return k;
+  }));
+  const rings = stitchRings(asIds)
+    .map((r) => r.map((k) => ids.get(k)))
+    .filter((r) => r.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  for (const ring of rings) {
+    if (!ring.some(([x, z]) => playableNear(x, z, 0))) continue;
+    const closed = ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring : [...ring, ring[0]];
+    const poly = dpSimplify(closed, 25).map(([x, z]) => [Math.round(x), Math.round(z)]);
+    if (poly.length >= 4) localityAreas.push({ name: el.tags.name, poly });
+  }
+}
+console.log(
+  `  Localities: ${localityAreas.length} areas (${[...new Set(localityAreas.map((a) => a.name))].join(', ')}), ` +
+    `${localityPlaces.length} place points`
+);
+
 // 7. Update src/world/osmZarzecze.json with Zarzecze rivers & bridges
 const corePad = {
   minX: ZARZECZE_CORE.minX - 150,
@@ -718,13 +1040,34 @@ existingOsm.bridges = bridges.filter((b) => {
   const [x, z] = b.points[0];
   return x >= corePad.minX && x <= corePad.maxX && z >= corePad.minZ && z <= corePad.maxZ;
 });
+// The core footprints (fetch-osm.mjs) get the same type tags, matched by their fitted centre, so
+// the village is classified the same way as the basin (their LiDAR `l` stays as baked)
+const TAG_KEYS = ['bt', 'lv', 'use', 'n'];
+let coreTagged = 0;
+for (const b of existingOsm.buildings) {
+  let best = null, bestD = 1.5;
+  for (const [box] of footprintPoly) {
+    if (Math.abs(box.x - b.x) > bestD || Math.abs(box.z - b.z) > bestD) continue;
+    const d = Math.hypot(box.x - b.x, box.z - b.z);
+    if (d < bestD && Math.abs(Math.max(box.w, box.d) - Math.max(b.w, b.d)) < 2) { bestD = d; best = box; }
+  }
+  for (const k of TAG_KEYS) delete b[k];
+  if (!best) continue;
+  let any = false;
+  for (const k of TAG_KEYS) if (best[k] !== undefined) { b[k] = best[k]; any = true; }
+  if (any) coreTagged++;
+}
+console.log(`  Core footprints with type tags: ${coreTagged}/${existingOsm.buildings.length}`);
 writeFileSync(osmPath, JSON.stringify(existingOsm, null, 2) + '\n');
 console.log(`Updated osmZarzecze.json: ${existingOsm.rivers.length} rivers, ${existingOsm.bridges.length} bridges`);
 
 // 8. Build chunked JSON tiles in public/chunks/
 const chunksDir = join(root, 'public/chunks');
-rmSync(chunksDir, { recursive: true, force: true });
+// Only this script's own files: other generators keep their sidecars here (f_*.json...)
 mkdirSync(chunksDir, { recursive: true });
+for (const f of readdirSync(chunksDir)) {
+  if (/^c_-?\d+_-?\d+\.json$/.test(f) || f === 'manifest.json' || f === 'map-buildings.json') rmSync(join(chunksDir, f));
+}
 
 const chunks = new Map();
 function getChunk(cx, cz) {
@@ -778,6 +1121,34 @@ const basinLandmarks = [
   { id: 'lm-zywiec-sola', name: 'Żywiec • Most na Sole', type: 'venue', x: 1450, z: 2680 },
   { id: 'lm-przegibek', name: 'Przełęcz Przegibek', type: 'pass', x: Math.round(summit[0]), z: Math.round(summit[1]) },
 ];
+// Named places outside the core as map pins (the core keeps its own hand-picked list in
+// osmZarzecze.json). `minor` pins (shops, cafés, hotels) are labelled only when zoomed in.
+const PIN_TYPE = {
+  church: ['church', false],
+  school: ['school', false],
+  kindergarten: ['school', true],
+  civic: ['venue', false],
+  castle: ['venue', false],
+  museum: ['venue', false],
+  fire_station: ['fire_station', false],
+  hotel: ['hotel', true],
+  supermarket: ['shop', false],
+  shop: ['shop', true],
+  restaurant: ['restaurant', true],
+  cafe: ['restaurant', true],
+  marina: ['marina', false],
+  fuel: ['shop', true],
+  market: ['shop', true],
+};
+let poiPins = 0;
+for (const p of pois) {
+  if (isInsideCore(p.x, p.z)) continue;
+  const pin = PIN_TYPE[p.kind];
+  if (!pin) continue;
+  basinLandmarks.push({ id: `poi-${p.id}`, name: p.name, type: pin[0], x: p.x, z: p.z, ...(pin[1] ? { minor: 1 } : {}) });
+  poiPins++;
+}
+console.log(`  Map pins from POIs: ${poiPins}`);
 
 // Write compact outer buildings for the 2D map / minimap (lazy-loaded on startup)
 const compactBuildings = outerBuildings.map((b) => [
@@ -809,6 +1180,10 @@ const meta = {
   availableChunks: chunkKeys.sort(),
   // Playable road corridor outside `bounds`: dam -> Przełęcz Przegibek (see step 6b)
   przegibek: przegibekMeta,
+  // Every named place in the playable area, core included: [kind, name, x, z] (step 6c)
+  pois: pois.map((p) => [p.kind, p.name, p.x, p.z]),
+  // Village boundaries and town-part points for the HUD's locality line (step 6c)
+  localities: { areas: localityAreas, places: localityPlaces },
 };
 
 writeFileSync(join(root, 'src/world/lakeBasinMeta.json'), JSON.stringify(meta));

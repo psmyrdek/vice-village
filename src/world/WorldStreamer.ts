@@ -34,6 +34,7 @@ import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
+import { forEachRailSegment } from './railLine';
 import { FEATURES, tagFeature } from '../debug/features';
 import { type JobStep, StreamScheduler } from './StreamScheduler';
 import { isOnDamStructure } from './tresnaDam';
@@ -828,6 +829,8 @@ export class WorldStreamer {
     }
     // The MTB trails' strip has its own forest, every trunk solid (MtbTrailsBuilder)
     forEachTrailSegment((ax, az, bx, bz) => addClearSeg(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
+    // Line 139's track bed, its embankment and the overhead line's masts (railLine.ts)
+    forEachRailSegment((ax, az, bx, bz) => addClearSeg(ax, az, bx, bz, 8));
     for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
       addClearSeg(
         PRZEGIBEK_ROUTE[i][0],

@@ -1,5 +1,6 @@
 import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
+import basinRailways from './basinRailways.json';
 import { sampleDemHeight } from './elevation';
 import { EMBANKMENT, EMBANKMENT_SAMPLES, embankmentY, initEmbankment } from './zarzeczeEmbankment';
 import {
@@ -71,6 +72,14 @@ export interface OsmBuilding {
    * roof colour 0xRRGGBB or -1]. Absent where LiDAR does not confirm the footprint.
    */
   l?: [number, number, number, number, number];
+  /** OSM `building=*` when more specific than `yes` (apartments, church, school, garage...). */
+  bt?: string;
+  /** OSM `building:levels`. */
+  lv?: number;
+  /** What the building is used for: amenity, `shop:<kind>`, `tourism:<kind>`, `historic:<kind>`. */
+  use?: string;
+  /** OSM name. */
+  n?: string;
 }
 
 export interface OsmRailway {
@@ -81,6 +90,19 @@ export interface OsmRailway {
 
 export interface LevelCrossing {
   id: string;
+  x: number;
+  z: number;
+  /** OSM crossing:barrier (full | half | no | unknown) and crossing:light, when known. */
+  barrier?: string;
+  lights?: string | null;
+  /** Highway class of the road through it. */
+  highway?: string;
+}
+
+export interface RailStation {
+  id: string;
+  name: string;
+  kind: 'station' | 'halt';
   x: number;
   z: number;
 }
@@ -120,6 +142,8 @@ export interface Landmark {
   z: number;
   color: string;
   icon: string;
+  /** Small places (shops, cafés, hotels outside the core): the map labels them only when zoomed in. */
+  minor?: boolean;
 }
 
 interface RawOsmRoad {
@@ -136,6 +160,7 @@ interface RawOsmLandmark {
   type: string;
   x: number;
   z: number;
+  minor?: number;
 }
 
 /**
@@ -634,21 +659,38 @@ export const LANDMARKS: Landmark[] = [
     z: fix ? fix[1] : lm.z,
     color: style.color,
     icon: style.icon,
+    ...(lm.minor ? { minor: true } : {}),
   };
 });
 
 export const OSM_BUILDINGS: OsmBuilding[] = osmData.buildings as OsmBuilding[];
 
-export const OSM_RAILWAYS: OsmRailway[] = (
-  ((osmData as unknown as { railways?: Array<{ id: string; name: string; points: number[][] }> }).railways ?? [])
-).map((r) => ({
+// Railway line 139 across the whole map (basinRailways.json, scripts/fetch-basin-rail.mjs); the
+// core extract (osmZarzecze.json) is a clipped piece of the same line, used only without it
+const basinRail = basinRailways as unknown as {
+  lines?: Array<{ id: string; name: string; points: number[][] }>;
+  crossings?: LevelCrossing[];
+  stations?: RailStation[];
+};
+const coreRailways = (osmData as unknown as { railways?: Array<{ id: string; name: string; points: number[][] }> }).railways ?? [];
+export const OSM_RAILWAYS: OsmRailway[] = (basinRail.lines?.length ? basinRail.lines : coreRailways).map((r) => ({
   id: r.id,
   name: r.name,
   points: r.points.map((pt): [number, number] => [pt[0], pt[1]]),
 }));
 
-export const LEVEL_CROSSINGS: LevelCrossing[] =
-  (osmData as unknown as { levelCrossings?: LevelCrossing[] }).levelCrossings ?? [];
+/** Level crossings on the line: the core's first (the opening scene's, on ul. Beskidzka), then the rest. */
+export const LEVEL_CROSSINGS: LevelCrossing[] = (() => {
+  const core = (osmData as unknown as { levelCrossings?: LevelCrossing[] }).levelCrossings ?? [];
+  const out = core.map((c) => ({ ...(basinRail.crossings?.find((b) => b.id === c.id) ?? {}), ...c }));
+  for (const c of basinRail.crossings ?? []) {
+    if (!out.some((o) => o.id === c.id || Math.hypot(o.x - c.x, o.z - c.z) < 10)) out.push(c);
+  }
+  return out;
+})();
+
+/** Stations and halts on the line. */
+export const RAIL_STATIONS: RailStation[] = basinRail.stations ?? [];
 
 /** World Y of the terrain exactly on the shoreline (just above the animated water surface). */
 export const SHORE_Y = 0.12;

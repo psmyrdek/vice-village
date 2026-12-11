@@ -1,0 +1,170 @@
+[
+ {
+  "name": "core-crossing",
+  "vehicle": "car",
+  "pos": [
+   -770,
+   640
+  ],
+  "cam": [
+   -805,
+   18.5,
+   628
+  ],
+  "look": [
+   -786.8,
+   14.8,
+   654.4
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "line-pietrzykowice",
+  "vehicle": "foot",
+  "pos": [
+   185,
+   1300
+  ],
+  "cam": [
+   178.9,
+   8.2,
+   1310.9
+  ],
+  "look": [
+   250,
+   6.4,
+   1445
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "crossing-field",
+  "vehicle": "foot",
+  "pos": [
+   255,
+   1625
+  ],
+  "cam": [
+   252,
+   14.5,
+   1628
+  ],
+  "look": [
+   269,
+   12,
+   1648
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "line-sporysz",
+  "vehicle": "foot",
+  "pos": [
+   480,
+   2600
+  ],
+  "cam": [
+   494.7,
+   16.3,
+   2587.8
+  ],
+  "look": [
+   541,
+   11.7,
+   2782
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "aerial-south",
+  "vehicle": "foot",
+  "pos": [
+   300,
+   1760
+  ],
+  "cam": [
+   470,
+   70,
+   1980
+  ],
+  "look": [
+   300,
+   8,
+   1700
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "aerial-northwest",
+  "vehicle": "foot",
+  "pos": [
+   -930,
+   600
+  ],
+  "cam": [
+   -1080,
+   60,
+   760
+  ],
+  "look": [
+   -920,
+   16,
+   560
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "night-line",
+  "vehicle": "foot",
+  "pos": [
+   185,
+   1300
+  ],
+  "cam": [
+   178.9,
+   8.2,
+   1310.9
+  ],
+  "look": [
+   250,
+   6.4,
+   1445
+  ],
+  "time": 21.5,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "rain-line",
+  "vehicle": "foot",
+  "pos": [
+   480,
+   2600
+  ],
+  "cam": [
+   494.7,
+   16.3,
+   2587.8
+  ],
+  "look": [
+   541,
+   11.7,
+   2782
+  ],
+  "time": 11,
+  "weather": "lightRain",
+  "ui": false
+ }
+]

@@ -1,22 +1,34 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ColliderBox, LEVEL_CROSSINGS, getRailBedHeight } from './mapData';
 import {
-  ColliderBox,
-  LEVEL_CROSSINGS,
-  OSM_RAILWAYS,
-  ROADS,
-  getRailBedHeight,
-  getTerrainHeight,
-  pointToSegmentDistance,
-} from './mapData';
+  BOOM_UP,
+  RAIL_CROSSINGS,
+  RAIL_PATH,
+  RAIL_STOPS,
+  RAIL_TOP,
+  RailCrossing,
+  crossingBoomAngles,
+  crossingVisuals,
+  railPointAt,
+  railProject,
+  railTangentAt,
+} from './railLine';
 
 /**
- * The guarded level crossing of line 139 on ul. Beskidzka: barriers, twin flashing red lamps and
- * the train they close for.
+ * Line 139's trains and every level crossing on it (railLine.ts: ul. Beskidzka's half barriers
+ * in Zarzecze, the field road in Pietrzykowice, whatever the data has).
  *
- * The game opens here (see `begin`): barriers down, a train passing from the player's right to
- * their left, then the barriers lift and the road into Zarzecze is open. Afterwards a train
- * comes through every few minutes with the full cycle: lamps and bell, barriers down, train,
- * barriers up.
+ * The line is single track here, so one train runs it at a time, end to end across the whole
+ * map: in from beyond the map's edge, a stop at each halt, out past the other edge. A train
+ * enters every few minutes, alternating directions (none in the small hours). Each crossing
+ * closes for a train on its own: lights and bell, booms down, the train, booms up; a crossing
+ * with signs only has none of that, but traffic and people still wait while the train is near.
+ * The state runs whether or not a crossing's cell is built (RailroadBuilder streams the visuals
+ * and lends the booms and lamps through crossingVisuals).
+ *
+ * The game opens at ul. Beskidzka (`begin`): booms down, a train passing from the player's right
+ * to their left, then the road into Zarzecze opens.
  */
 
 type Phase = 'open' | 'warning' | 'lowering' | 'closed' | 'raising';
@@ -29,126 +41,132 @@ export interface TrafficGate {
   half: number;
 }
 
-const BOOM_UP = 1.42; // rad
-const BARRIER_OFFSET = 4.8; // m from the track centre to each barrier, along the road
+/** A crossing as the rest of the game sees it (WP-C traffic, villagers, debug). */
+export interface LevelCrossingInfo {
+  id: string;
+  x: number;
+  z: number;
+  kind: RailCrossing['kind'];
+  roadName: string;
+  roadDirX: number;
+  roadDirZ: number;
+  /** Distance from the centre to each stop line / barrier, along the road. */
+  gateHalf: number;
+}
+
 const WARNING_TIME = 3.5;
 const BOOM_TIME = 3.2;
-const TRAIN_SPEED = 22; // m/s, ~80 km/h
+/** Seconds of running before the train reaches a crossing that it closes (warning + booms + margin). */
+const CLOSE_LEAD = 14;
+/** The road opens once the last car is this far past. */
+const CLEAR_AFTER = 14;
+const VMAX = 22; // m/s, ~80 km/h
+const ACCEL = 0.55;
+const BRAKE = 0.7;
+const EMERGENCY = 1.2;
+const DWELL = 25;
 const CAR_PITCH = 20.2;
 const CAR_LENGTH = 19.6;
 const CAR_COUNT = 3;
+const TRAIN_LEN = CAR_PITCH * CAR_COUNT;
 const BOGIE_HALF = 6.6;
-const RAIL_TOP = 0.3;
 const OPENING_LEAD = 3; // seconds from game start until the train reaches the crossing
-const CYCLE_LEAD = 5; // seconds from barriers down until the train reaches the crossing
+/** Seconds between one train leaving the line and the next entering (random in between). */
+const HEADWAY_MIN = 60;
+const HEADWAY_MAX = 140;
+/** Game hours with no service (the last train is in before midnight, the first leaves at 4:30). */
+const NIGHT_FROM = 23.75;
+const NIGHT_TO = 4.5;
+/** A train only appears or disappears at a line end this far from the player (else it waits). */
+const HIDE_DIST = 520;
+/** Something on the track within this lateral distance fouls it (the driver brakes and sounds the horn). */
+const FOUL_HALF = 1.9;
 
-/** The railway as one polyline with cumulative arc lengths. */
-function buildRailPath(): { pts: Array<[number, number]>; cum: number[] } {
-  const parts = OSM_RAILWAYS.map((r) => r.points.map((p): [number, number] => [p[0], p[1]]));
-  if (parts.length === 0) return { pts: [], cum: [] };
-  const chain = parts.shift()!;
-  const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2;
-  let grew = true;
-  while (grew && parts.length > 0) {
-    grew = false;
-    for (let k = 0; k < parts.length; k++) {
-      const p = parts[k];
-      const head = chain[0];
-      const tail = chain[chain.length - 1];
-      if (near(p[0], tail)) chain.push(...p.slice(1));
-      else if (near(p[p.length - 1], tail)) chain.push(...p.slice(0, -1).reverse());
-      else if (near(p[p.length - 1], head)) chain.unshift(...p.slice(0, -1));
-      else if (near(p[0], head)) chain.unshift(...p.slice(1).reverse());
-      else continue;
-      parts.splice(k, 1);
-      grew = true;
-      break;
-    }
-  }
-  const cum = [0];
-  for (let i = 1; i < chain.length; i++) {
-    cum.push(cum[i - 1] + Math.hypot(chain[i][0] - chain[i - 1][0], chain[i][1] - chain[i - 1][1]));
-  }
-  return { pts: chain, cum };
+interface CrossingState {
+  c: RailCrossing;
+  phase: Phase;
+  phaseTime: number;
+  boomAngle: number;
+  /** A train is near enough that the road must wait (also for crossings with signs only). */
+  need: boolean;
+  gate: TrafficGate;
+  bellTime: number;
 }
 
-function box(w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  return m;
+interface Train {
+  sFront: number;
+  dir: 1 | -1;
+  v: number;
+  /** Stops still to serve on this run (ids), and the one it is standing at. */
+  served: Set<string>;
+  dwell: number;
+  dwellAt: string | null;
+  hornedFor: Set<string>;
+  obstacleHornIn: number;
+}
+
+/** Everything the frame tells the railway about the world (main.ts). */
+export interface RailEnv {
+  /** Game hour (0..24): the timetable has no trains in the small hours. */
+  hour?: number;
+  /** Dark: lit windows and the headlight beam. */
+  night?: boolean;
+  /** Fog density (0..1): the headlight beam shows in it by day too. */
+  fog?: number;
+  /** The player (the active mover). */
+  x?: number;
+  z?: number;
+  /** Anything that may stand on the track and that the driver would see: movers, parked vehicles. */
+  obstacles?: ReadonlyArray<{ x: number; z: number }>;
 }
 
 export class LevelCrossingTrain {
   public readonly group = new THREE.Group();
-  /** One strike of the crossing bell; (x, z) is the crossing. */
+  /** One strike of a crossing's bell; (x, z) is the crossing. */
   public onBell?: (x: number, z: number) => void;
-  /** The driver sounds the horn approaching the crossing; (x, z) is the front of the train. */
+  /** The driver sounds the horn; (x, z) is the front of the train. */
   public onHorn?: (x: number, z: number) => void;
 
-  private readonly rail = buildRailPath();
-  private readonly crossing = LEVEL_CROSSINGS[0] as { x: number; z: number } | undefined;
-  private crossingS = 0;
-  private roadDirX = 1;
-  private roadDirZ = 0;
-  private roadWidth = 8;
-
-  private phase: Phase = 'open';
-  private phaseTime = 0;
-  private nextTrainIn = 240;
-  private boomAngle = BOOM_UP;
+  private readonly crossings: CrossingState[] = [];
+  private readonly opening: CrossingState | undefined;
   private flashTime = 0;
-  private bellTime = 0;
 
-  private readonly booms: THREE.Group[] = [];
-  private readonly lampMats: THREE.MeshStandardMaterial[][] = [];
-  private readonly barrierBoxes: ColliderBox[] = [];
-
-  private readonly train = new THREE.Group();
+  private readonly trainGroup = new THREE.Group();
   private readonly cars: THREE.Group[] = [];
   private readonly trainBoxes: ColliderBox[] = [];
-  private trainActive = false;
-  private trainS = 0;
-  private trainDir = 1;
-  private hornDone = false;
+  private readonly glassMat: THREE.MeshStandardMaterial;
+  private readonly beam: THREE.Mesh;
+  private train: Train | null = null;
+  private nextTrainIn = 150;
+  private nextDir: 1 | -1 = 1;
   private readonly active: ColliderBox[] = [];
-  private readonly gate: TrafficGate[] = [];
-  private readonly noGate: TrafficGate[] = [];
+  private readonly gates: TrafficGate[] = [];
+  private readonly pt: [number, number] = [0, 0];
+  private readonly pt2: [number, number] = [0, 0];
+  private hidden = true;
 
   constructor() {
     this.group.name = 'level-crossing';
-    if (!this.crossing || this.rail.pts.length < 2) return;
-
-    // Where the road meets the track, and which way the road runs there
-    let best = Infinity;
-    for (const r of ROADS) {
-      const d = pointToSegmentDistance(this.crossing.x, this.crossing.z, r.x1, r.z1, r.x2, r.z2);
-      if (d < best) {
-        best = d;
-        const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1) || 1;
-        this.roadDirX = (r.x2 - r.x1) / len;
-        this.roadDirZ = (r.z2 - r.z1) / len;
-        this.roadWidth = r.width;
-      }
+    for (const c of RAIL_CROSSINGS) {
+      this.crossings.push({
+        c,
+        phase: 'open',
+        phaseTime: 0,
+        boomAngle: BOOM_UP,
+        need: false,
+        gate: { x: c.x, z: c.z, half: c.gateHalf },
+        bellTime: 0,
+      });
     }
-    best = Infinity;
-    for (let i = 0; i < this.rail.pts.length - 1; i++) {
-      const [ax, az] = this.rail.pts[i];
-      const [bx, bz] = this.rail.pts[i + 1];
-      const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
-      const t = Math.max(0, Math.min(1, ((this.crossing.x - ax) * (bx - ax) + (this.crossing.z - az) * (bz - az)) / len2));
-      const d = Math.hypot(this.crossing.x - ax - (bx - ax) * t, this.crossing.z - az - (bz - az) * t);
-      if (d < best) {
-        best = d;
-        this.crossingS = this.rail.cum[i] + Math.sqrt(len2) * t;
-      }
-    }
-
-    this.gate.push({ x: this.crossing.x, z: this.crossing.z, half: BARRIER_OFFSET });
-    this.buildBarriers();
-    this.buildTrain();
-    this.group.add(this.train);
-    this.train.visible = false;
-    this.applyBooms();
+    // The opening scene's crossing: the core's first one (ul. Beskidzka)
+    const first = LEVEL_CROSSINGS[0];
+    this.opening = this.crossings.find((s) => s.c.id === first?.id);
+    const built = this.buildTrain();
+    this.glassMat = built.glass;
+    this.beam = built.beam;
+    this.trainGroup.name = 'train';
+    this.trainGroup.visible = false;
+    this.group.add(this.trainGroup);
   }
 
   /**
@@ -156,180 +174,183 @@ export class LevelCrossingTrain {
    * the right of someone at (x, z) facing `heading` to their left.
    */
   public begin(heading: number): void {
-    if (!this.crossing) return;
+    const st = this.opening;
+    if (!st || RAIL_PATH.length < 2) return;
     const rightX = Math.cos(heading);
     const rightZ = -Math.sin(heading);
-    const [tx, tz] = this.tangentAt(this.crossingS);
-    const dir = tx * rightX + tz * rightZ < 0 ? 1 : -1;
-    this.phase = 'closed';
-    this.phaseTime = 0;
-    this.boomAngle = 0;
-    this.applyBooms();
-    this.launchTrain(dir, OPENING_LEAD);
+    const [tx, tz] = railTangentAt(st.c.s);
+    const dir: 1 | -1 = tx * rightX + tz * rightZ < 0 ? 1 : -1;
+    st.phase = 'closed';
+    st.phaseTime = 0;
+    st.boomAngle = 0;
+    st.need = true;
+    this.launch(dir, st.c.s - dir * VMAX * OPENING_LEAD, VMAX);
   }
 
-  /** True while the barriers are down or moving. */
+  /** True while the opening crossing's barriers are down or moving. */
   public get closed(): boolean {
-    return this.phase !== 'open';
+    return (this.opening?.phase ?? 'open') !== 'open';
   }
 
-  /** True once the train has cleared the crossing and the barriers are lifting or open. */
+  /** True once the train has cleared the opening crossing and its barriers are lifting or open. */
   public get trainCleared(): boolean {
-    return this.phase === 'raising' || this.phase === 'open';
+    const p = this.opening?.phase ?? 'open';
+    return p === 'raising' || p === 'open';
   }
 
-  public update(dt: number): void {
-    if (!this.crossing) return;
-    this.phaseTime += dt;
-
-    switch (this.phase) {
-      case 'open':
-        this.nextTrainIn -= dt;
-        if (this.nextTrainIn <= 0) this.setPhase('warning');
-        break;
-      case 'warning':
-        if (this.phaseTime >= WARNING_TIME) this.setPhase('lowering');
-        break;
-      case 'lowering':
-        this.boomAngle = Math.max(0, BOOM_UP * (1 - this.phaseTime / BOOM_TIME));
-        if (this.phaseTime >= BOOM_TIME) {
-          this.setPhase('closed');
-          this.launchTrain(Math.random() < 0.5 ? 1 : -1, CYCLE_LEAD);
-        }
-        break;
-      case 'closed': {
-        // Up again once the last car is well clear of the road
-        const tail = this.trainS - this.trainDir * CAR_PITCH * CAR_COUNT;
-        if (!this.trainActive || (tail - this.crossingS) * this.trainDir > 22) this.setPhase('raising');
-        break;
-      }
-      case 'raising': {
-        const t = Math.max(0, this.phaseTime - 1.0) / BOOM_TIME;
-        this.boomAngle = Math.min(BOOM_UP, BOOM_UP * t);
-        if (t >= 1) {
-          this.setPhase('open');
-          this.nextTrainIn = 240 + Math.random() * 200;
-        }
-        break;
-      }
-    }
-    this.applyBooms();
-
-    // Twin red lamps flash alternately; the bell keeps time with them
-    const lit = this.phase !== 'open';
-    this.flashTime += dt;
-    const first = lit && Math.floor(this.flashTime / 0.5) % 2 === 0;
-    for (const pair of this.lampMats) {
-      pair[0].emissiveIntensity = lit && first ? 3.2 : 0.02;
-      pair[1].emissiveIntensity = lit && !first ? 3.2 : 0.02;
-    }
-    if (lit) {
-      this.bellTime -= dt;
-      if (this.bellTime <= 0) {
-        this.bellTime = 0.5;
-        this.onBell?.(this.crossing.x, this.crossing.z);
-      }
-    } else {
-      this.bellTime = 0;
-    }
-
-    if (this.trainActive) this.moveTrain(dt);
-  }
-
-  /** Front of the train and how fast it runs, for its rolling noise; null when none is about. */
-  public getTrainSound(): { x: number; z: number } | null {
-    if (!this.trainActive) return null;
-    // The middle of the train is where the noise seems to come from
-    const [x, z] = this.pointAt(this.trainS - this.trainDir * CAR_PITCH * CAR_COUNT * 0.5);
-    return { x, z };
-  }
-
-  /** Solid boxes for the lowered barriers and the moving train. */
-  public getColliders(): ColliderBox[] {
-    this.active.length = 0;
-    if (this.boomAngle < 0.75) this.active.push(...this.barrierBoxes);
-    if (this.trainActive) this.active.push(...this.trainBoxes);
-    return this.active;
-  }
-
-  /** The crossing as a no-entry zone for traffic while it is closed. */
-  public getTrafficGates(): TrafficGate[] {
-    return this.phase === 'open' ? this.noGate : this.gate;
-  }
-
-  private setPhase(phase: Phase): void {
-    this.phase = phase;
-    this.phaseTime = 0;
-  }
-
-  private applyBooms(): void {
-    for (const boom of this.booms) boom.rotation.z = this.boomAngle;
+  public update(dt: number, env: RailEnv = {}): void {
+    if (RAIL_PATH.length < 2) return;
+    this.updateTimetable(dt, env);
+    if (this.train) this.moveTrain(dt, env);
+    this.updateCrossings(dt);
+    this.applyLights(dt, env);
   }
 
   // ---------------------------------------------------------------------------
-  // Rail path
+  // Timetable
   // ---------------------------------------------------------------------------
 
-  private get railLength(): number {
-    return this.rail.cum[this.rail.cum.length - 1];
-  }
-
-  /** Point at arc length s; beyond either end the line carries straight on. */
-  private pointAt(s: number): [number, number] {
-    const { pts, cum } = this.rail;
-    let i = 0;
-    if (s >= this.railLength) i = pts.length - 2;
-    else if (s > 0) {
-      while (i < pts.length - 2 && cum[i + 1] < s) i++;
+  private updateTimetable(dt: number, env: RailEnv): void {
+    if (this.train) return;
+    this.nextTrainIn -= dt;
+    if (this.nextTrainIn > 0) return;
+    const h = env.hour ?? 12;
+    if (h >= NIGHT_FROM || h < NIGHT_TO) {
+      this.nextTrainIn = 5; // first train of the morning as soon as the service starts
+      return;
     }
-    const seg = cum[i + 1] - cum[i] || 1;
-    const t = (s - cum[i]) / seg;
-    return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t];
+    // In from beyond the map's edge: wait (a little) while the player is right by that end
+    const dir = this.nextDir;
+    const startS = dir > 0 ? -40 : RAIL_PATH.length + 40;
+    railPointAt(startS, this.pt);
+    if (env.x !== undefined && env.z !== undefined && Math.hypot(this.pt[0] - env.x, this.pt[1] - env.z) < HIDE_DIST && this.nextTrainIn > -45) return;
+    this.launch(dir, startS, VMAX);
   }
 
-  private tangentAt(s: number): [number, number] {
-    const [ax, az] = this.pointAt(s - 1);
-    const [bx, bz] = this.pointAt(s + 1);
-    const len = Math.hypot(bx - ax, bz - az) || 1;
-    return [(bx - ax) / len, (bz - az) / len];
+  private launch(dir: 1 | -1, sFront: number, v: number): void {
+    this.train = { sFront, dir, v, served: new Set(), dwell: 0, dwellAt: null, hornedFor: new Set(), obstacleHornIn: 0 };
+    // Stops already behind the front are not served on this run
+    for (const st of RAIL_STOPS) if ((st.s - sFront) * dir < 0) this.train.served.add(st.id);
+    this.nextDir = dir > 0 ? -1 : 1;
+    this.trainGroup.visible = true;
+    this.hidden = false;
+    this.placeCars();
+  }
+
+  private retire(): void {
+    this.train = null;
+    this.trainGroup.visible = false;
+    this.hidden = true;
+    for (const b of this.trainBoxes) {
+      b.minX = b.maxX = b.minZ = b.maxZ = 1e9;
+    }
+    this.nextTrainIn = HEADWAY_MIN + Math.random() * (HEADWAY_MAX - HEADWAY_MIN);
   }
 
   // ---------------------------------------------------------------------------
   // Train
   // ---------------------------------------------------------------------------
 
-  private launchTrain(dir: number, leadSeconds: number): void {
-    this.trainDir = dir;
-    this.trainS = this.crossingS - dir * TRAIN_SPEED * leadSeconds;
-    this.trainActive = true;
-    this.hornDone = false;
-    this.train.visible = true;
-    this.moveTrain(0);
+  private moveTrain(dt: number, env: RailEnv): void {
+    const t = this.train!;
+    const dir = t.dir;
+    // Standing at a halt
+    if (t.dwellAt) {
+      t.dwell += dt;
+      if (t.dwell < DWELL) {
+        this.placeCars();
+        return;
+      }
+      t.served.add(t.dwellAt);
+      t.dwellAt = null;
+    }
+    let target = VMAX;
+    let decel = BRAKE;
+    // The next halt: the front stops near the far end of the platform
+    for (const st of RAIL_STOPS) {
+      if (t.served.has(st.id)) continue;
+      const stopS = st.s + dir * (st.length / 2 - 4);
+      const dist = (stopS - t.sFront) * dir;
+      if (dist < -5) {
+        t.served.add(st.id);
+        continue;
+      }
+      if (dist < 0.6 && t.v < 0.8) {
+        t.v = 0;
+        t.dwellAt = st.id;
+        t.dwell = 0;
+        this.placeCars();
+        return;
+      }
+      target = Math.min(target, Math.sqrt(2 * BRAKE * 0.85 * Math.max(0, dist)) + 0.4);
+    }
+    // Someone or something on the track ahead: horn and emergency brake (it may not stop in time)
+    t.obstacleHornIn -= dt;
+    const obs = this.obstacleAhead(t, env.obstacles);
+    if (obs !== null) {
+      target = Math.min(target, Math.sqrt(2 * EMERGENCY * Math.max(0, obs - 12)));
+      decel = EMERGENCY;
+      if (t.obstacleHornIn <= 0) {
+        t.obstacleHornIn = 3.5;
+        railPointAt(t.sFront, this.pt);
+        this.onHorn?.(this.pt[0], this.pt[1]);
+      }
+    }
+    const dv = target - t.v;
+    t.v = Math.max(0, t.v + Math.max(-decel * dt, Math.min(ACCEL * dt, dv)));
+    t.sFront += dir * t.v * dt;
+
+    // Horn approaching a crossing (and the W-6 whistle board before it)
+    for (const st of this.crossings) {
+      const rel = (st.c.s - t.sFront) * dir;
+      if (rel > 0 && rel < 95 && !t.hornedFor.has(st.c.id)) {
+        t.hornedFor.add(st.c.id);
+        railPointAt(t.sFront, this.pt);
+        this.onHorn?.(this.pt[0], this.pt[1]);
+      }
+    }
+
+    // Gone once the whole train has left the line and nobody is close enough to see it go
+    const tail = t.sFront - dir * TRAIN_LEN;
+    const past = dir > 0 ? tail - RAIL_PATH.length : -tail;
+    if (past > 30) {
+      railPointAt(t.sFront, this.pt);
+      const far = env.x === undefined || env.z === undefined || Math.hypot(this.pt[0] - env.x, this.pt[1] - env.z) > HIDE_DIST;
+      if (far || past > 450) {
+        this.retire();
+        return;
+      }
+    }
+    this.placeCars();
   }
 
-  private moveTrain(dt: number): void {
-    this.trainS += this.trainDir * TRAIN_SPEED * dt;
-    const toCrossing = (this.crossingS - this.trainS) * this.trainDir;
-    if (!this.hornDone && toCrossing < 95) {
-      this.hornDone = true;
-      const [hx, hz] = this.pointAt(this.trainS);
-      this.onHorn?.(hx, hz);
+  /** Metres from the front to the nearest thing fouling the track ahead (within braking sight), or null. */
+  private obstacleAhead(t: Train, obstacles?: ReadonlyArray<{ x: number; z: number }>): number | null {
+    if (!obstacles || obstacles.length === 0) return null;
+    const sight = Math.max(60, (t.v * t.v) / (2 * EMERGENCY) + 80);
+    railPointAt(t.sFront, this.pt);
+    let best: number | null = null;
+    for (const o of obstacles) {
+      if (Math.abs(o.x - this.pt[0]) > sight + 10 || Math.abs(o.z - this.pt[1]) > sight + 10) continue;
+      const p = railProject(o.x, o.z);
+      if (p.d > FOUL_HALF) continue;
+      const ahead = (p.s - t.sFront) * t.dir;
+      if (ahead < -1 || ahead > sight) continue;
+      // A crossing's own road traffic waits at the barriers, outside the fouling zone
+      if (best === null || ahead < best) best = Math.max(0, ahead);
     }
-    // Gone once the whole train has left the line (or is far down it)
-    const tail = this.trainS - this.trainDir * CAR_PITCH * CAR_COUNT;
-    const offLine = this.trainDir > 0 ? tail > this.railLength : tail < 0;
-    if (offLine || toCrossing < -900) {
-      this.trainActive = false;
-      this.train.visible = false;
-      return;
-    }
+    return best;
+  }
 
+  private placeCars(): void {
+    const t = this.train;
+    if (!t) return;
     const parts = this.trainBoxes.length / CAR_COUNT;
     for (let k = 0; k < CAR_COUNT; k++) {
-      const centre = this.trainS - this.trainDir * (k * CAR_PITCH + CAR_LENGTH / 2);
-      const [fx, fz] = this.pointAt(centre + this.trainDir * BOGIE_HALF);
-      const [rx, rz] = this.pointAt(centre - this.trainDir * BOGIE_HALF);
-      // On the track bed: over Most kolejowy that is the deck, not the river channel under it
+      const centre = t.sFront - t.dir * (k * CAR_PITCH + CAR_LENGTH / 2);
+      const [fx, fz] = railPointAt(centre + t.dir * BOGIE_HALF, this.pt);
+      const [rx, rz] = railPointAt(centre - t.dir * BOGIE_HALF, this.pt2);
+      // On the track bed: over a rail bridge that is the deck, not the river channel under it
       const fy = getRailBedHeight(fx, fz);
       const ry = getRailBedHeight(rx, rz);
       const car = this.cars[k];
@@ -358,152 +379,279 @@ export class LevelCrossingTrain {
     }
   }
 
-  /** A three-car regional electric unit, modelled in the plain low-poly style of the traffic. */
-  private buildTrain(): void {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.45, metalness: 0.25 });
-    const skirtMat = new THREE.MeshStandardMaterial({ color: 0x1f3a6e, roughness: 0.5, metalness: 0.2 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.5 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.12, metalness: 0.7 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b9199, roughness: 0.7, metalness: 0.3 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.8, metalness: 0.3 });
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.5, metalness: 0.2 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 3 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 2.2 });
-
-    const L = CAR_LENGTH;
-    for (let k = 0; k < CAR_COUNT; k++) {
-      const car = new THREE.Group();
-      const body = box(2.86, 2.5, L - 0.5, bodyMat, 0, 2.3, 0);
-      body.castShadow = true;
-      car.add(body);
-      car.add(box(2.9, 0.5, L - 0.5, skirtMat, 0, 1.2, 0));
-      car.add(box(2.9, 0.16, L - 0.5, stripeMat, 0, 1.56, 0));
-      car.add(box(2.9, 0.86, L - 4.4, glassMat, 0, 2.72, 0));
-      car.add(box(2.55, 0.3, L - 1.2, roofMat, 0, 3.68, 0));
-      car.add(box(2.3, 0.55, L - 6, darkMat, 0, 0.68, 0));
-      // Doors
-      for (const dz of [-L * 0.27, L * 0.27]) car.add(box(2.92, 2.05, 1.35, doorMat, 0, 2.12, dz));
-      // Bogies
-      for (const bz of [-BOGIE_HALF, BOGIE_HALF]) car.add(box(2.3, 0.62, 3.2, darkMat, 0, 0.36, bz));
-      // Corridor bellows toward the next car
-      if (k < CAR_COUNT - 1) car.add(box(2.3, 2.3, 0.9, darkMat, 0, 2.25, L / 2 + 0.1));
-
-      // Driving cabs on the two outer ends: raked nose, windscreen, lamps
-      const cabEnd = k === 0 ? -1 : k === CAR_COUNT - 1 ? 1 : 0;
-      if (cabEnd !== 0) {
-        const zEnd = (cabEnd * (L - 0.5)) / 2;
-        const nose = box(2.8, 1.5, 1.1, stripeMat, 0, 1.75, zEnd + cabEnd * 0.4);
-        car.add(nose);
-        const screen = box(2.5, 1.05, 0.5, glassMat, 0, 2.95, zEnd + cabEnd * 0.2);
-        screen.rotation.x = -cabEnd * 0.32;
-        car.add(screen);
-        const lampMat = cabEnd < 0 ? headMat : tailMat;
-        for (const lx of [-0.95, 0.95]) {
-          car.add(box(0.3, 0.2, 0.1, lampMat, lx, 1.45, zEnd + cabEnd * 0.97));
-        }
-        if (cabEnd < 0) car.add(box(0.3, 0.2, 0.1, headMat, 0, 3.55, zEnd - 0.2));
-      }
-
-      // Pantograph on the middle car
-      if (k === 1) {
-        car.add(box(1.3, 0.12, 1.6, darkMat, 0, 3.9, 0));
-        const arm = box(0.08, 1.5, 0.08, darkMat, 0, 4.45, 0.3);
-        arm.rotation.x = 0.5;
-        car.add(arm);
-        car.add(box(1.7, 0.07, 0.3, darkMat, 0, 5.08, -0.05));
-      }
-
-      this.cars.push(car);
-      this.train.add(car);
-    }
-
-    const parts = 4;
-    for (let i = 0; i < CAR_COUNT * parts; i++) {
-      this.trainBoxes.push({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, label: 'train' });
-    }
+  /** The middle of the train, for its rolling noise; null when none is about (or it stands still). */
+  public getTrainSound(): { x: number; z: number } | null {
+    const t = this.train;
+    if (!t || t.v < 0.5) return null;
+    const [x, z] = railPointAt(t.sFront - t.dir * TRAIN_LEN * 0.5, this.pt);
+    return { x, z };
   }
 
   // ---------------------------------------------------------------------------
-  // Barriers
+  // Crossings
   // ---------------------------------------------------------------------------
 
-  private buildBarriers(): void {
-    const lc = this.crossing!;
-    const dx = this.roadDirX;
-    const dz = this.roadDirZ;
-    // Right-hand side of someone travelling along +dir
-    const rx = -dz;
-    const rz = dx;
-
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5, metalness: 0.5 });
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.5 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf5f6f7, roughness: 0.5 });
-    const blackMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 });
-
-    const postOut = this.roadWidth / 2 + 1.1;
-    const boomLen = this.roadWidth + 1.6;
-
-    for (const side of [-1, 1]) {
-      // On the right of the driver approaching from this side, boom reaching across the road
-      const px = lc.x + dx * BARRIER_OFFSET * side - rx * side * postOut;
-      const pz = lc.z + dz * BARRIER_OFFSET * side - rz * side * postOut;
-      const bx = rx * side;
-      const bz = rz * side;
-      const y = getTerrainHeight(px, pz);
-
-      const stand = new THREE.Group();
-      stand.position.set(px, y, pz);
-      // Object3D.rotation.y = a maps local +X to (cos a, -sin a) in (x, z)
-      stand.rotation.y = Math.atan2(-bz, bx);
-      const drive = box(0.5, 1.15, 0.45, postMat, 0, 0.575, 0);
-      drive.castShadow = true;
-      stand.add(drive);
-
-      const boom = new THREE.Group();
-      boom.position.set(0, 1.0, 0.3);
-      const stripes = Math.round(boomLen / 0.6);
-      const stripeLen = boomLen / stripes;
-      for (let i = 0; i < stripes; i++) {
-        const seg = box(stripeLen, 0.11, 0.07, i % 2 === 0 ? redMat : whiteMat, (i + 0.5) * stripeLen, 0, 0);
-        seg.castShadow = true;
-        boom.add(seg);
+  private updateCrossings(dt: number): void {
+    const t = this.train;
+    for (const st of this.crossings) {
+      let need = false;
+      if (t) {
+        const rel = (st.c.s - t.sFront) * t.dir; // ahead of the front (+), behind it (−)
+        const approaching = rel > -1 && rel < t.v * CLOSE_LEAD + 30;
+        const onIt = rel <= 0 && rel + TRAIN_LEN > -CLEAR_AFTER;
+        need = approaching || onIt;
       }
-      boom.add(box(0.9, 0.22, 0.16, blackMat, -0.45, 0, 0)); // counterweight
-      stand.add(boom);
-      this.booms.push(boom);
-      this.group.add(stand);
-
-      // Signal: mast with a black backboard and two red lamps facing the approaching driver
-      const signal = new THREE.Group();
-      const sx = px - bx * 0.9;
-      const sz = pz - bz * 0.9;
-      signal.position.set(sx, getTerrainHeight(sx, sz), sz);
-      signal.rotation.y = Math.atan2(dx * side, dz * side);
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.9, 8), postMat);
-      mast.position.y = 1.45;
-      mast.castShadow = true;
-      signal.add(mast);
-      signal.add(box(0.95, 0.5, 0.06, blackMat, 0, 2.55, 0.05));
-      const pair: THREE.MeshStandardMaterial[] = [];
-      for (const lx of [-0.24, 0.24]) {
-        const mat = new THREE.MeshStandardMaterial({ color: 0x4a0d0d, emissive: 0xff1010, emissiveIntensity: 0.02 });
-        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 14), mat);
-        lamp.rotation.x = Math.PI / 2;
-        lamp.position.set(lx, 2.55, 0.1);
-        signal.add(lamp);
-        pair.push(mat);
+      st.need = need;
+      const guarded = st.c.kind === 'half' || st.c.kind === 'full';
+      const lit = st.c.kind !== 'signs';
+      st.phaseTime += dt;
+      switch (st.phase) {
+        case 'open':
+          if (need && lit) this.setPhase(st, 'warning');
+          break;
+        case 'warning':
+          if (!need) this.setPhase(st, 'raising');
+          else if (st.phaseTime >= WARNING_TIME) this.setPhase(st, guarded ? 'lowering' : 'closed');
+          break;
+        case 'lowering':
+          st.boomAngle = Math.max(0, st.boomAngle - (BOOM_UP / BOOM_TIME) * dt);
+          if (st.boomAngle <= 0) this.setPhase(st, 'closed');
+          break;
+        case 'closed':
+          if (!need) this.setPhase(st, 'raising');
+          break;
+        case 'raising':
+          if (need) {
+            this.setPhase(st, guarded ? 'lowering' : 'warning');
+            break;
+          }
+          if (st.phaseTime > 1.0) st.boomAngle = Math.min(BOOM_UP, st.boomAngle + (BOOM_UP / BOOM_TIME) * dt);
+          if (st.boomAngle >= BOOM_UP || !guarded) this.setPhase(st, 'open');
+          break;
       }
-      this.lampMats.push(pair);
-      this.group.add(signal);
-
-      // Solid while down: a row of small boxes along the boom
-      const count = Math.ceil(boomLen / 1.0);
-      for (let i = 0; i < count; i++) {
-        const along = ((i + 0.5) * boomLen) / count;
-        const cx = px + bx * along;
-        const cz = pz + bz * along;
-        this.barrierBoxes.push({ minX: cx - 0.55, maxX: cx + 0.55, minZ: cz - 0.55, maxZ: cz + 0.55, label: 'barrier' });
-      }
+      crossingBoomAngles.set(st.c.id, st.boomAngle);
+      const vis = crossingVisuals.get(st.c.id);
+      if (vis) for (const boom of vis.booms) boom.rotation.z = st.boomAngle;
     }
+  }
+
+  private setPhase(st: CrossingState, phase: Phase): void {
+    st.phase = phase;
+    st.phaseTime = 0;
+  }
+
+  private applyLights(dt: number, env: RailEnv): void {
+    this.flashTime += dt;
+    const first = Math.floor(this.flashTime / 0.5) % 2 === 0;
+    for (const st of this.crossings) {
+      const lit = st.c.kind !== 'signs' && st.phase !== 'open';
+      const vis = crossingVisuals.get(st.c.id);
+      if (vis) {
+        for (const [a, b] of vis.lampPairs) {
+          a.emissiveIntensity = lit && first ? 3.2 : 0.02;
+          b.emissiveIntensity = lit && !first ? 3.2 : 0.02;
+        }
+      }
+      if (lit) {
+        st.bellTime -= dt;
+        if (st.bellTime <= 0) {
+          st.bellTime = 0.5;
+          this.onBell?.(st.c.x, st.c.z);
+        }
+      } else st.bellTime = 0;
+    }
+    if (!this.hidden) {
+      const dark = env.night ?? false;
+      this.glassMat.emissiveIntensity = dark ? 0.55 : 0;
+      this.beam.visible = dark || (env.fog ?? 0) > 0.35;
+    }
+  }
+
+  /** Solid boxes near (x, z): lowered booms and the train. */
+  public getColliders(x?: number, z?: number): ColliderBox[] {
+    this.active.length = 0;
+    const near = (c: RailCrossing) => x === undefined || z === undefined || Math.hypot(c.x - x, c.z - z) < 250;
+    for (const st of this.crossings) {
+      if (st.boomAngle < 0.75 && near(st.c)) this.active.push(...st.c.barrierBoxes);
+    }
+    if (this.train) this.active.push(...this.trainBoxes);
+    return this.active;
+  }
+
+  /** Every crossing traffic and people must not enter now (closed, or a train near a crossing without barriers). */
+  public getTrafficGates(): TrafficGate[] {
+    this.gates.length = 0;
+    for (const st of this.crossings) if (st.need || st.phase !== 'open') this.gates.push(st.gate);
+    return this.gates;
+  }
+
+  /** The line's level crossings (for traffic, villagers and the debug API). */
+  public getLevelCrossings(): LevelCrossingInfo[] {
+    return this.crossings.map((st) => ({
+      id: st.c.id,
+      x: st.c.x,
+      z: st.c.z,
+      kind: st.c.kind,
+      roadName: st.c.roadName,
+      roadDirX: st.c.roadDirX,
+      roadDirZ: st.c.roadDirZ,
+      gateHalf: st.c.gateHalf,
+    }));
+  }
+
+  /** True while crossing `id` must not be entered (barriers moving or down, or a train near). */
+  public isCrossingClosed(id: string): boolean {
+    const st = this.crossings.find((s) => s.c.id === id);
+    return !!st && (st.need || st.phase !== 'open');
+  }
+
+  /** Debug read-out (`__vv.rail()`). */
+  public debugState() {
+    const t = this.train;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    let pos: [number, number] | null = null;
+    if (t) {
+      railPointAt(t.sFront, this.pt);
+      pos = [r1(this.pt[0]), r1(this.pt[1])];
+    }
+    return {
+      lineLengthM: Math.round(RAIL_PATH.length),
+      train: t ? { s: r1(t.sFront), dir: t.dir, kmh: r1(t.v * 3.6), front: pos, dwellAt: t.dwellAt, served: [...t.served] } : null,
+      nextTrainInS: t ? null : r1(this.nextTrainIn),
+      nextDir: this.nextDir,
+      crossings: this.crossings.map((st) => ({
+        id: st.c.id,
+        kind: st.c.kind,
+        road: st.c.roadName,
+        at: [st.c.x, st.c.z],
+        phase: st.phase,
+        boom: r1(st.boomAngle),
+        need: st.need,
+        mounted: crossingVisuals.has(st.c.id),
+      })),
+      stops: RAIL_STOPS.map((s) => ({ id: s.id, name: s.name, s: r1(s.s) })),
+    };
+  }
+
+  /**
+   * Debug: puts a train on the line now, `lead` seconds before crossing / stop `at` (an id) or
+   * at arc length `at`, running in `dir` (default: towards Żywiec).
+   */
+  public debugSpawn(opts: { at?: string | number; dir?: 1 | -1; lead?: number; kmh?: number } = {}): void {
+    const dir = opts.dir ?? 1;
+    const v = (opts.kmh ?? VMAX * 3.6) / 3.6;
+    let s = RAIL_PATH.length / 2;
+    if (typeof opts.at === 'number') s = opts.at;
+    else if (typeof opts.at === 'string') {
+      const c = this.crossings.find((st) => st.c.id === opts.at)?.c.s ?? RAIL_STOPS.find((st) => st.id === opts.at || st.name === opts.at)?.s;
+      if (c !== undefined) s = c;
+    }
+    this.launch(dir, s - dir * v * (opts.lead ?? 0), v);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Model
+  // ---------------------------------------------------------------------------
+
+  /** A three-car regional electric unit (Koleje Śląskie colours), each car a few merged meshes. */
+  private buildTrain(): { glass: THREE.MeshStandardMaterial; beam: THREE.Mesh } {
+    const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.12, metalness: 0.7, emissive: 0xffe2a8, emissiveIntensity: 0 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 3 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 2.2 });
+    painted.name = 'train-body';
+    glass.name = 'train-glass';
+
+    const col = new THREE.Color();
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, rx = 0): THREE.BufferGeometry => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rx) g.rotateX(rx);
+      g.translate(x, y, z);
+      g.deleteAttribute('uv');
+      col.setHex(color);
+      const n = g.attributes.position.count;
+      const c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      return g;
+    };
+    const plain = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0): THREE.BufferGeometry => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rx) g.rotateX(rx);
+      g.translate(x, y, z);
+      return g;
+    };
+
+    const L = CAR_LENGTH;
+    const WHITE = 0xe9ecef;
+    const NAVY = 0x1f3a6e;
+    const YELLOW = 0xf2b705;
+    const ROOF = 0x8b9199;
+    const DARK = 0x1c1f24;
+    for (let k = 0; k < CAR_COUNT; k++) {
+      const car = new THREE.Group();
+      const body: THREE.BufferGeometry[] = [
+        box(2.86, 2.5, L - 0.5, 0, 2.3, 0, WHITE),
+        box(2.9, 0.5, L - 0.5, 0, 1.2, 0, NAVY),
+        box(2.9, 0.16, L - 0.5, 0, 1.56, 0, YELLOW),
+        box(2.55, 0.3, L - 1.2, 0, 3.68, 0, ROOF),
+        box(2.3, 0.55, L - 6, 0, 0.68, 0, DARK),
+      ];
+      const windows: THREE.BufferGeometry[] = [plain(2.9, 0.86, L - 4.4, 0, 2.72, 0)];
+      for (const dz of [-L * 0.27, L * 0.27]) body.push(box(2.92, 2.05, 1.35, 0, 2.12, dz, YELLOW));
+      for (const bz of [-BOGIE_HALF, BOGIE_HALF]) {
+        body.push(box(2.3, 0.62, 3.2, 0, 0.36, bz, DARK));
+        // Wheels showing below the skirt
+        for (const wz of [-1.05, 1.05]) body.push(box(2.0, 0.84, 0.84, 0, 0.12, bz + wz, 0x2a2a2e));
+      }
+      if (k < CAR_COUNT - 1) body.push(box(2.3, 2.3, 0.9, 0, 2.25, L / 2 + 0.1, DARK));
+      // Driving cabs at both outer ends: raked nose, windscreen, lamps
+      const cabEnd = k === 0 ? -1 : k === CAR_COUNT - 1 ? 1 : 0;
+      const head: THREE.BufferGeometry[] = [];
+      const tail: THREE.BufferGeometry[] = [];
+      if (cabEnd !== 0) {
+        const zEnd = (cabEnd * (L - 0.5)) / 2;
+        body.push(box(2.8, 1.5, 1.1, 0, 1.75, zEnd + cabEnd * 0.4, YELLOW));
+        windows.push(plain(2.5, 1.05, 0.5, 0, 2.95, zEnd + cabEnd * 0.2, -cabEnd * 0.32));
+        // Three-lamp headlight pattern at the front, two red tail lamps at the rear
+        const lamps = cabEnd < 0 ? head : tail;
+        for (const lx of [-0.95, 0.95]) lamps.push(plain(0.3, 0.2, 0.1, lx, 1.45, zEnd + cabEnd * 0.97));
+        if (cabEnd < 0) head.push(plain(0.3, 0.2, 0.1, 0, 3.55, zEnd - 0.2));
+      }
+      // Pantograph on the middle car, raised to the contact wire (5.5 m above the rail top)
+      if (k === 1) {
+        body.push(box(1.3, 0.12, 1.6, 0, 3.9, 0, DARK));
+        body.push(box(0.08, 1.75, 0.08, 0, 4.7, 0.35, DARK, 0.45));
+        body.push(box(0.08, 1.0, 0.08, 0, 5.05, -0.05, DARK, -0.6));
+        body.push(box(1.7, 0.07, 0.3, 0, 5.45, -0.05, DARK));
+      }
+      const bodyMesh = new THREE.Mesh(mergeGeometries(body)!, painted);
+      bodyMesh.castShadow = true;
+      car.add(bodyMesh);
+      car.add(new THREE.Mesh(mergeGeometries(windows)!, glass));
+      if (head.length) car.add(new THREE.Mesh(mergeGeometries(head)!, headMat));
+      if (tail.length) car.add(new THREE.Mesh(mergeGeometries(tail)!, tailMat));
+      this.cars.push(car);
+      this.trainGroup.add(car);
+    }
+
+    // Headlight beam on the track ahead (shown after dark and in fog): a faint additive cone
+    const beamGeo = new THREE.ConeGeometry(1.8, 26, 12, 1, true);
+    beamGeo.rotateX(Math.PI / 2); // tip towards +Z, then moved so the tip sits at the lamps
+    beamGeo.translate(0, 0, -13);
+    const beam = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    beam.position.set(0, 1.6, -(CAR_LENGTH - 0.5) / 2 - 0.6);
+    beam.visible = false;
+    beam.name = 'train-headlight-beam';
+    this.cars[0].add(beam);
+
+    const parts = 4;
+    for (let i = 0; i < CAR_COUNT * parts; i++) {
+      this.trainBoxes.push({ minX: 1e9, maxX: 1e9, minZ: 1e9, maxZ: 1e9, label: 'train' });
+    }
+    return { glass, beam };
   }
 }

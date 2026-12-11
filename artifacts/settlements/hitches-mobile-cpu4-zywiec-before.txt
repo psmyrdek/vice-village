@@ -1,0 +1,15 @@
+Hitches (zywiec): 13 in 7380 frames / 131.2 s; frame ms p50 16.9 p90 20.9 p99 28 max 242.9; over 50 ms 14, over 100 ms 4
+  tile-build                8x  total 515.3 ms  max 88 ms
+  chunk-build               4x  total 504.6 ms  max 192.3 ms
+  debug-tool                1x  total 242.9 ms  max 242.9 ms
+  sections (avg / max ms per frame): render 10.91/38.7, villagers 1.04/12.7, colliders 0.53/3.4, traffic 0.37/8.5, hud 0.34/5, physics:car 0.18/3, world 0.17/40.4, streaming 0.13/40.3, skyTraffic 0.06/1, lakeLife 0.05/3.1
+  - 242.9 ms (js 12.4, median 16.6)  |  debug-tool  |  @13064 ms frame 290  |  car 1341.5,3064 0 km/h  |  render 9.8 villagers 1 colliders 0.7  |  debug autopilot setup 226.7ms  |  long tasks 228 ms
+  - 192.3 ms (js 64.5, median 28.9)  |  chunk-build  |  @7973 ms frame 8  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 39.3 world 39.3 render 15.1 villagers 5.1 hud 0.8 train 0.6  |  tile 2_3 high 39.3ms; chunk 0_3 41.3ms; chunk 0_2 21.8ms; chunk 1_3 62.3ms  |  +1 programs  |  +1 textures  |  long tasks 66/62 ms
+  - 126.4 ms (js 44.6, median 26.8)  |  chunk-build  |  @7699 ms frame 5  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 31.3 world 31.3 render 9.8 hud 0.9 traffic 0.8 lakeLife 0.5  |  tile 1_2 high 31.2ms; chunk 2_2 78.5ms  |  long tasks 79 ms
+  - 101.5 ms (js 19.1, median 16.7)  |  chunk-build  |  @37706 ms frame 1749  |  car 790.1,3056.3 188 km/h  |  render 11.3 world 6.1 streaming 5.9 physics:car 0.5  |  tile -2_4 mid 1.3ms; tile 2_4 mid 1.4ms; tile 3_1 far 2.2ms; tile 3_2 far 1ms; chunk -1_2 61.4ms; chunk -1_3 19.9ms  |  long tasks 61 ms
+  - 88 ms (js 85.6, median 28.9)  |  tile-build  |  @8166 ms frame 9  |  car 1341.5,3064 0 km/h  |  [apply]  |  render 38.7 streaming 28.9 world 28.9 villagers 9.4 colliders 0.9 traffic 0.9  |  tile 0_4 high 28.9ms  |  +1 programs  |  +3 textures  |  long tasks 86 ms
+  - 84.4 ms (js 46.6, median 27.1)  |  chunk-build  |  @7889 ms frame 7  |  car 1341.5,3064 0 km/h  |  [apply]  |  world 33.2 streaming 33.1 render 9.8 hud 1.4  |  tile 0_3 high 33.1ms; chunk 2_3 33.3ms
+  - 74.5 ms (js 68.1, median 25.9)  |  tile-build  |  @7564 ms frame 3  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 39.3 world 39.3 render 8.7 skyTraffic 1 weather 0.7  |  tile 1_3 high 35.3ms  |  long tasks 72 ms
+  - 63.8 ms (js 58.1, median 27.1)  |  tile-build  |  @7825 ms frame 6  |  car 1341.5,3064 0 km/h  |  [apply]  |  world 40.4 streaming 40.3 render 7.7 villagers 4.4 traffic 0.5 hud 0.5  |  tile 2_2 high 40.3ms  |  +1 textures  |  long tasks 59 ms
+1 scene(s) in 139.6 s from https://psmyrdek.github.io/vice-village/
+

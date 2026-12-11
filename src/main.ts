@@ -352,6 +352,7 @@ class ViceVillageGame {
 
   // Per-frame scratch (the frame loop refills these in place: no young-gen churn per frame)
   private readonly parkedScratch: THREE.Vector3[] = [];
+  private readonly railObstaclesScratch: Array<{ x: number; z: number }> = [];
   private readonly allCollidersScratch: ColliderBox[] = [];
   private readonly soundRightVec = new THREE.Vector3();
 
@@ -429,6 +430,8 @@ class ViceVillageGame {
     };
     this.world.trails.onTexturesReady = uploadTrailTextures;
     uploadTrailTextures(this.world.trails.textures);
+    // The railway's ballast, used by every streamed track cell
+    uploadTrailTextures(this.world.rail.textures);
     await nextFrame();
 
     this.traffic = new TrafficSystem();
@@ -1101,6 +1104,11 @@ class ViceVillageGame {
       getJump: () => (this.relocation ? { kind: this.relocation.kind, phase: this.relocation.phase, veil: Math.round(this.relocation.veil * 100) / 100, held: Math.round(this.relocation.held * 100) / 100, flight: this.relocation.flight } : null),
       isMasked: () => this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
       getTrailScenery: () => this.world.trails,
+      getRail: () => ({
+        state: () => this.crossing.debugState(),
+        track: () => this.world.rail.stats(),
+        spawn: (opts) => this.crossing.debugSpawn(opts),
+      }),
       setMapView: (open: boolean, zoom?: number, cx?: number, cz?: number) => this.hud.setMapView(open, zoom, cx, cz),
       getColliders: (x: number, z: number, radius: number) =>
         this.world.getActiveColliders(x, z, []).filter((c) => x >= c.minX - radius && x <= c.maxX + radius && z >= c.minZ - radius && z <= c.maxZ + radius)
@@ -2711,7 +2719,20 @@ class ViceVillageGame {
     if (this.activeVehicle !== 'car') parked.push(this.carPhysics.state.position);
     if (this.activeVehicle !== 'roadbike') parked.push(this.roadBikePhysics.state.position);
     if (this.activeVehicle !== 'mtb') parked.push(this.mtbBikePhysics.state.position);
-    this.crossing.update(dt);
+    // Line 139: the timetable, the train (it brakes and sounds its horn for anything on the
+    // track: the player and the vehicles nobody is in) and every level crossing
+    const railObstacles = this.railObstaclesScratch;
+    railObstacles.length = 0;
+    const moverPos = this.getActiveState().position;
+    railObstacles.push(moverPos, ...parked, ...this.villagers.getWalkers());
+    this.crossing.update(dt, {
+      hour: this.timeOfDayHours,
+      night: isNight,
+      fog: this.weather.fogDensity,
+      x: moverPos.x,
+      z: moverPos.z,
+      obstacles: railObstacles,
+    });
     const trainSound = this.crossing.getTrainSound();
     if (trainSound) {
       const { gain, pan } = this.soundAt(trainSound.x, trainSound.z, 38);
@@ -2756,7 +2777,7 @@ class ViceVillageGame {
     const allColliders = this.allCollidersScratch;
     allColliders.length = 0;
     this.world.getActiveColliders(activePos.x, activePos.z, allColliders);
-    for (const c of this.crossing.getColliders()) allColliders.push(c);
+    for (const c of this.crossing.getColliders(activePos.x, activePos.z)) allColliders.push(c);
     // Villagers walk round the static solids (the list so far), then are solid for every mover
     this.updateVillagers(dt, allColliders);
     for (const c of this.traffic.getDynamicColliders()) allColliders.push(c);

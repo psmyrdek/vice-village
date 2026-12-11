@@ -27,11 +27,35 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
   - Buildings are not the gap: LiDAR measured 96% of chunk footprints, and houses per km of road are about the same (49 core, 45 outside).
   - What's missing is everything around them. Outside the core there are 0 NPC cars, 0 lamps, 0 km of pavement, no crossings, bus stops, town signs or rail, and villagers are thinned and gone at night.
 - [ ] **WP-A Streets and roadside furniture**: pavements and kerbs, lamps and their lights, crossings, bus stops, town signs, delineators and guardrails, map-wide. Data in sidecar files `public/chunks/f_*.json`. Output: `artifacts/streets-furniture/`.
-- [ ] **WP-B Settlements and buildings**: real building sizes (removes the 22×18 m clamp), archetypes (blok, church, hall, school, shed), basin POIs and landmarks, Przegibek side streets, localities. Owns `fetch-basin-osm.mjs` and `c_*.json`. Output: `artifacts/settlements/`.
+- [x] **WP-B Settlements and buildings**, merged as `adfdf60`:
+  - real building sizes and 7 archetypes (house, blok, public, hall, retail, garage, church), classified from OSM tags and LiDAR;
+  - 97 side streets in the Przegibek corridor (13.8 km);
+  - 258 POIs via `getPoisNear()` in `basinPois.ts`;
+  - localities from OSM village boundaries.
+  - Medal routes unchanged. `basinRoadIndex.json` was regenerated at merge to keep the junction fix's main-road and bridge flags.
+  - Open: Żywiec centre (the cathedral and the castle) lies south of the playable area. Międzybrodzie Kobiernickie isn't reached. Some deep, tall untagged buildings may come out as halls.
 - [ ] **WP-C Life**: NPC traffic over the whole road network, villagers without the core limits, lake and sky life at every real place. It will plug into WP-A (lamps, bus stops) and WP-B (POIs) at merge. Output: `artifacts/life-map-wide/`.
-- [ ] **WP-D Railway line 139**: the whole line to Żywiec, every level crossing, a train running the full line, and the minimap. Output: `artifacts/rail-139/`.
+- [x] **WP-D Railway line 139**, merged as `df65f23`:
+  - 4.76 km of track and overhead line across the map, the Pietrzykowice halt, and an OSM-accurate core crossing (half barriers) plus a field crossing with signs only;
+  - a full-line train with a timetable and night lights;
+  - `getLevelCrossings()` / `isCrossingClosed()` for traffic.
+  - Open: movers ride through the ballast 16–30 cm low. Rail bridges can't be walked on. The line doesn't reach the dam or the corridor (that's the real geography).
 - The terrain agent also took over grass, bushes and reeds outside the core, solid real-species chunk trees, and the `TERRAIN_BODY` core blend.
 - **Merge order:** terrain, then WP-B (data), then WP-A, then WP-D, then WP-C (consumes the A and B APIs). Each package adds exactly one step to `WorldStreamer.buildChunkScene`, between houses (3) and signs (5).
+
+
+## Handoffs (2026-12-11, context rotation)
+
+Long-running agents were checkpointed (WIP commit plus `artifacts/<task>/HANDOFF.md`) and handed to fresh agents in the same worktrees:
+- **Real relief and forest:** `worktree-agent-ae34312f01c72e6cd`, notes in `artifacts/real-relief/HANDOFF.md`.
+  - Built: 25 m NMT terrain map-wide, height fog, a real-relief horizon, map-wide land cover, `ForestStreamer` (LiDAR crowns, species, colliders), map-wide grass, bushes and reeds, and the lower lake level corrected to -21.8 m.
+  - Fresh agent: also put the **core** on real terrain (rule 6), merge main, move the rail tree clearance into `ForestStreamer`, re-drive the medals.
+- **WP-A streets:** `worktree-agent-a4adcd841e9320b49`, notes in `artifacts/streets-furniture/HANDOFF.md`.
+  - Built: 64.7 km of pavements outside the core, about 2,500 lamps, 144 crossings, 84 bus stops, 96 town signs, guardrails.
+  - Fresh agent: merge main, re-run the furniture data, take the after captures.
+- **WP-C life:** `worktree-agent-adf0859c445f15345`, notes in `artifacts/life-map-wide/HANDOFF.md`.
+  - Built: traffic over the whole network, villagers without the core limits, lake and sky life at the real places.
+  - Fresh agent: merge main, wire in WP-B's POIs, take captures, drive the Odcinki.
 
 ## Next
 
