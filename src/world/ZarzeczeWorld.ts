@@ -97,19 +97,31 @@ export class ZarzeczeWorld {
   private riversAndBridges!: RiverBridgeResult;
   private scene: THREE.Scene;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, initX = 0, initZ = 0) {
     this.scene = scene;
     this.setupLights();
-    this.buildTerrain();
+    this.buildTerrain(initX, initZ);
+  }
+
+  /**
+   * Builds the Zarzecze core scenery in small frame-yielded slices so the loading screen
+   * spinner and progress bar stay smooth on mobile CPUs instead of freezing in one long task.
+   */
+  public async buildScenery(
+    yieldFrame: () => Promise<void>,
+    onProgress?: (fraction: number) => void
+  ): Promise<void> {
     this.skyline = buildBeskidySkyline();
     this.group.add(this.skyline.group);
     this.buildLakeAndMarina();
     this.riversAndBridges = buildRiversAndCoreBridges();
     this.group.add(this.riversAndBridges.group);
-    // Jezioro Międzybrodzkie and the turnaround at Przełęcz Przegibek
     const przegibek = buildPrzegibekScenery();
     this.group.add(przegibek.group);
     this.colliders.push(...przegibek.colliders);
+    onProgress?.(0.2);
+    await yieldFrame();
+
     // The MTB trails down from the pass: their ribbons follow the terrain tiles' detail, their
     // trees and posts are solid (getActiveColliders), their jump lips hop like speed bumps
     this.trails = new MtbTrailsScenery();
@@ -117,21 +129,41 @@ export class ZarzeczeWorld {
     this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
     this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));
     for (const lip of TRAIL_LIPS) this.speedBumps.push({ x: lip.x, z: lip.z, radius: lip.radius });
-    // The wał between Zarzecze and the lake
+    onProgress?.(0.45);
+    await yieldFrame();
+
+    // The wał between Zarzecze and the lake, roads & railroad
     this.group.add(buildZarzeczeEmbankment());
     this.buildRoads();
     this.buildRailroad();
+    onProgress?.(0.68);
+    await yieldFrame();
+
     this.buildBuildings();
     // Boisko przy ul. Sportowej — turf, goals, fences, dugouts, bleachers, floodlights
     const pitch = buildFootballPitch();
     this.group.add(pitch.group);
     this.colliders.push(...pitch.colliders);
     this.windowMaterials.push(...pitch.lightMaterials);
+    onProgress?.(0.84);
+    await yieldFrame();
+
     this.buildStreetLamps();
     this.buildTrees();
     this.buildStreetNameSigns();
     this.buildTownSigns();
     this.freezeStaticScenery();
+    onProgress?.(1);
+  }
+
+  /** Number of initial terrain tiles still queued to build. */
+  public get terrainQueueRemaining(): number {
+    return this.streamer.terrainQueueRemaining;
+  }
+
+  /** Drains queued terrain tiles for up to `budgetMs` ms; returns how many remain. */
+  public drainInitialTerrain(budgetMs: number): number {
+    return this.streamer.drainTerrainQueue(budgetMs);
   }
 
   /**
@@ -243,9 +275,9 @@ export class ZarzeczeWorld {
     this.scene.add(this.sunDisc);
   }
 
-  private buildTerrain(): void {
+  private buildTerrain(initX: number, initZ: number): void {
     // Chunked LOD terrain & on-demand outer lake-basin streaming (800 m tiles)
-    this.streamer = new WorldStreamer(createTerrainMaterial());
+    this.streamer = new WorldStreamer(createTerrainMaterial(), initX, initZ);
     this.group.add(this.streamer.group);
   }
 
@@ -594,6 +626,48 @@ export class ZarzeczeWorld {
       }
     }
 
+    // Spatial grid over ROADS & colliders so the 6 000+ tree checks run in O(N) instead of O(N²)
+    const GRID_CELL = 32;
+    const roadGrid = new Map<string, typeof ROADS>();
+    for (const r of ROADS) {
+      const pad = r.width * 0.5 + 7.5;
+      const gx0 = Math.floor((Math.min(r.x1, r.x2) - pad) / GRID_CELL);
+      const gx1 = Math.floor((Math.max(r.x1, r.x2) + pad) / GRID_CELL);
+      const gz0 = Math.floor((Math.min(r.z1, r.z2) - pad) / GRID_CELL);
+      const gz1 = Math.floor((Math.max(r.z1, r.z2) + pad) / GRID_CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const k = `${gx},${gz}`;
+          let list = roadGrid.get(k);
+          if (!list) {
+            list = [];
+            roadGrid.set(k, list);
+          }
+          list.push(r);
+        }
+      }
+    }
+    const colliderGrid = new Map<string, ColliderBox[]>();
+    const indexCollider = (c: ColliderBox): void => {
+      const pad = 3.0;
+      const gx0 = Math.floor((c.minX - pad) / GRID_CELL);
+      const gx1 = Math.floor((c.maxX + pad) / GRID_CELL);
+      const gz0 = Math.floor((c.minZ - pad) / GRID_CELL);
+      const gz1 = Math.floor((c.maxZ + pad) / GRID_CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const k = `${gx},${gz}`;
+          let list = colliderGrid.get(k);
+          if (!list) {
+            list = [];
+            colliderGrid.set(k, list);
+          }
+          list.push(c);
+        }
+      }
+    };
+    for (const c of this.colliders) indexCollider(c);
+
     // Real tree positions: canopy detected in the GUGiK orthophoto (see zarzeczeTrees.json),
     // so woods, stream gullies and garden trees stand where they do in Zarzecze.
     for (const [x, z, conifer] of REAL_TREES) {
@@ -601,10 +675,31 @@ export class ZarzeczeWorld {
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
-      if (this.isTooCloseToRoad(x, z, 7.5)) continue;
+      const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
+      const nearRoads = roadGrid.get(cellKey);
+      if (nearRoads) {
+        let hitRoad = false;
+        for (const r of nearRoads) {
+          if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.width / 2 + 7.5) {
+            hitRoad = true;
+            break;
+          }
+        }
+        if (hitRoad) continue;
+      }
       if (this.isTooCloseToRail(x, z, 6.5)) continue;
       if (this.isTooCloseToRiver(x, z, 3.0)) continue;
-      if (this.isInsideCollider(x, z, 3.0)) continue;
+      const nearCols = colliderGrid.get(cellKey);
+      if (nearCols) {
+        let hitCol = false;
+        for (const c of nearCols) {
+          if (x >= c.minX - 3.0 && x <= c.maxX + 3.0 && z >= c.minZ - 3.0 && z <= c.maxZ + 3.0) {
+            hitCol = true;
+            break;
+          }
+        }
+        if (hitCol) continue;
+      }
 
       const species = pickTreeSpecies(x, z, {
         conifer: conifer === 1 || rand() > 0.9,
@@ -621,13 +716,15 @@ export class ZarzeczeWorld {
         z <= WORLD_BOUNDS.maxZ + 20
       ) {
         const half = species === 'oak' || species === 'willow' ? 0.7 : species === 'birch' || species === 'apple' ? 0.35 : 0.5;
-        this.colliders.push({
+        const box: ColliderBox = {
           minX: x - half,
           maxX: x + half,
           minZ: z - half,
           maxZ: z + half,
           label: 'Drzewo',
-        });
+        };
+        this.colliders.push(box);
+        indexCollider(box);
       }
     }
 
@@ -809,14 +906,6 @@ export class ZarzeczeWorld {
     return false;
   }
 
-  private isTooCloseToRoad(x: number, z: number, minClearance: number): boolean {
-    for (const r of ROADS) {
-      const d = pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2);
-      if (d < r.width / 2 + minClearance) return true;
-    }
-    return false;
-  }
-
   private isTooCloseToRail(x: number, z: number, minClearance: number): boolean {
     for (const rail of OSM_RAILWAYS) {
       for (let i = 0; i < rail.points.length - 1; i++) {
@@ -835,15 +924,6 @@ export class ZarzeczeWorld {
         const [x1, z1] = river.points[i];
         const [x2, z2] = river.points[i + 1];
         if (pointToSegmentDistance(x, z, x1, z1, x2, z2) < clearance) return true;
-      }
-    }
-    return false;
-  }
-
-  private isInsideCollider(x: number, z: number, pad: number): boolean {
-    for (const c of this.colliders) {
-      if (x >= c.minX - pad && x <= c.maxX + pad && z >= c.minZ - pad && z <= c.maxZ + pad) {
-        return true;
       }
     }
     return false;

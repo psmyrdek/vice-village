@@ -252,12 +252,24 @@ export class WorldStreamer {
     for (const t of this.terrainTiles.values()) fn(t.cx, t.cz, t.lod);
   }
 
-  constructor(terrainMat: THREE.MeshStandardMaterial) {
+  constructor(terrainMat: THREE.MeshStandardMaterial, initX = 0, initZ = 0) {
     this.terrainMat = terrainMat;
     this.group.add(this.terrainGroup);
     this.group.add(this.contentGroup);
-    // Synchronously build initial terrain around origin (0, 0) before first frame
-    this.update(0, 0, true);
+    // Queue initial terrain tiles & start chunk fetches around the actual spawn/resume spot
+    // (boot() drains the terrain queue in frame-budgeted slices so the loading spinner stays smooth).
+    this.update(initX, initZ, false);
+  }
+
+  /** Number of terrain tiles still queued to build. */
+  public get terrainQueueRemaining(): number {
+    return this.tileQueue.length;
+  }
+
+  /** Drains queued terrain tiles for up to `budgetMs` ms and returns how many remain. */
+  public drainTerrainQueue(budgetMs: number): number {
+    this.processTerrainQueue(false, budgetMs);
+    return this.tileQueue.length;
   }
 
   /** Returns colliders from currently loaded outer-basin chunks near (x, z). */
@@ -366,11 +378,11 @@ export class WorldStreamer {
     this.tileQueue = queue;
   }
 
-  private processTerrainQueue(unlimited: boolean): void {
+  private processTerrainQueue(unlimited: boolean, budgetMs = 5): void {
     if (this.tileQueue.length === 0) return;
     const start = performance.now();
     while (this.tileQueue.length > 0) {
-      if (!unlimited && performance.now() - start > 5) break; // 5 ms frame budget for scenery
+      if (!unlimited && performance.now() - start > budgetMs) break; // frame budget for scenery
       const spec = this.tileQueue.shift()!;
       const key = `${spec.cx}_${spec.cz}`;
       const cur = this.terrainTiles.get(key);

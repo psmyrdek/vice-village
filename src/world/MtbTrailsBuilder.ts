@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStatic } from './sceneGraph';
 import {
   CHUNK_SIZE,
   ColliderBox,
@@ -15,6 +16,7 @@ import {
   MTB_TRAILS,
   type MtbTrail,
   TRAIL_HALF,
+  isInTrailArea,
   nearestTrail,
   pointOnTrail,
   trailGroundAt,
@@ -65,6 +67,23 @@ interface TreeCell {
 }
 
 const chunkKey = (x: number, z: number): string => `${Math.floor(x / CHUNK_SIZE)}_${Math.floor(z / CHUNK_SIZE)}`;
+
+/** Chunks that contain any MTB trail ribbon, tree or trailhead prop (built lazily when entered). */
+const TRAIL_CHUNK_KEYS: ReadonlySet<string> = (() => {
+  const keys = new Set<string>();
+  const mark = (x: number, z: number): void => {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) keys.add(`${cx + dx}_${cz + dz}`);
+    }
+  };
+  mark(PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]);
+  for (const t of MTB_TRAILS) {
+    for (let i = 0; i < t.xs.length; i++) mark(t.xs[i], t.zs[i]);
+  }
+  return keys;
+})();
 
 /** Height of the drawn terrain tile at (x, z) at a level of detail (same lattice and triangle split as WorldStreamer's tiles). */
 function makeTileMeshY(): (x: number, z: number, lod: Lod) => number {
@@ -301,6 +320,9 @@ export class MtbTrailsScenery {
   private wetness = -1;
   private readonly tileMeshY = makeTileMeshY();
   private readonly chunkLod = new Map<string, Lod | null>();
+  private built = false;
+  /** Called once when the trails build lazily so main.ts can initTexture() their canvas maps. */
+  public onTexturesReady?: (textures: THREE.Texture[]) => void;
 
   constructor() {
     const dirt = makeDirtTexture();
@@ -315,6 +337,12 @@ export class MtbTrailsScenery {
       polygonOffsetUnits: -2,
     });
     this.dirtMat.name = 'mtb-trail-dirt';
+  }
+
+  /** Builds trail ribbons, forest, trailhead & posts on demand (skipped at boot when far away). */
+  public ensureBuilt(): void {
+    if (this.built) return;
+    this.built = true;
     for (const t of MTB_TRAILS) this.buildRibbon(t);
     this.buildForest();
     this.buildTrailhead();
@@ -323,6 +351,12 @@ export class MtbTrailsScenery {
     for (const piece of this.pieces) piece.mesh.visible = false;
     for (const list of this.propsByChunk.values()) for (const o of list) o.visible = false;
     for (const cell of this.treeCells) for (const m of cell.meshes) m.visible = false;
+    freezeStatic(this.group);
+    this.onTexturesReady?.(this.textures);
+    // Apply any tile LODs recorded before the lazy build ran
+    for (const [key, lod] of this.chunkLod.entries()) {
+      this.applyTileLod(key, lod);
+    }
   }
 
   // ---------------------------------------------------------------------------------------- ribbon
@@ -762,6 +796,14 @@ export class MtbTrailsScenery {
     const key = `${cx}_${cz}`;
     if (this.chunkLod.get(key) === lod) return;
     this.chunkLod.set(key, lod);
+    if (!this.built) {
+      if (lod !== null && TRAIL_CHUNK_KEYS.has(key)) this.ensureBuilt();
+      return;
+    }
+    this.applyTileLod(key, lod);
+  }
+
+  private applyTileLod(key: string, lod: Lod | null): void {
     for (const piece of this.pieces) {
       if (piece.key !== key) continue;
       piece.mesh.visible = lod !== null;
@@ -794,6 +836,10 @@ export class MtbTrailsScenery {
 
   /** Solid boxes near (x, z): tree trunks, posts, arches, rails (within `pad` m, at most 48). */
   public collect(x: number, z: number, pad: number, out: ColliderBox[]): void {
+    if (!this.built) {
+      if (!isInTrailArea(x, z)) return;
+      this.ensureBuilt();
+    }
     const r = Math.min(pad, 48) + 2;
     for (let cx = Math.floor((x - r) / COLLIDER_CELL); cx <= Math.floor((x + r) / COLLIDER_CELL); cx++) {
       for (let cz = Math.floor((z - r) / COLLIDER_CELL); cz <= Math.floor((z + r) / COLLIDER_CELL); cz++) {
@@ -805,6 +851,7 @@ export class MtbTrailsScenery {
 
   /** Every solid box of the trails (debug checks). */
   public allColliders(): ColliderBox[] {
+    this.ensureBuilt();
     const out: ColliderBox[] = [];
     for (const list of this.colliderGrid.values()) out.push(...list);
     return out;

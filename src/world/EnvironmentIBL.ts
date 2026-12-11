@@ -74,25 +74,36 @@ const PALETTES: Record<EnvPreset, SkyPalette> = {
  * all share realistic outdoor reflections.
  */
 export class EnvironmentIBL {
+  private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
-  private readonly maps: Record<EnvPreset, THREE.Texture>;
+  private readonly maps: Partial<Record<EnvPreset, THREE.Texture>> = {};
+  private pmrem: THREE.PMREMGenerator | null = null;
   private activePreset: EnvPreset = 'day';
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+    this.renderer = renderer;
     this.scene = scene;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-
-    this.maps = {
-      day: this.bake(pmrem, PALETTES.day),
-      sunset: this.bake(pmrem, PALETTES.sunset),
-      night: this.bake(pmrem, PALETTES.night),
-      overcast: this.bake(pmrem, PALETTES.overcast),
-    };
-
-    pmrem.dispose();
-    this.scene.environment = this.maps.day;
+    // Bake only the daytime map at boot; sunset / night / overcast bake lazily on first need
+    // so mobile startup does not pay 4x PMREM cubemap passes upfront.
+    this.scene.environment = this.getMap('day');
     this.scene.environmentIntensity = 0.85;
+  }
+
+  private getMap(preset: EnvPreset): THREE.Texture {
+    const cached = this.maps[preset];
+    if (cached) return cached;
+    if (!this.pmrem) {
+      this.pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.pmrem.compileEquirectangularShader();
+    }
+    const tex = this.bake(this.pmrem, PALETTES[preset]);
+    this.maps[preset] = tex;
+    // Free the generator once all four presets have been baked
+    if (Object.keys(this.maps).length === 4) {
+      this.pmrem.dispose();
+      this.pmrem = null;
+    }
+    return tex;
   }
 
   private bake(pmrem: THREE.PMREMGenerator, p: SkyPalette): THREE.Texture {
@@ -174,7 +185,7 @@ export class EnvironmentIBL {
 
     if (next !== this.activePreset) {
       this.activePreset = next;
-      this.scene.environment = this.maps[next];
+      this.scene.environment = this.getMap(next);
     }
 
     // Smooth intensity scaling: wet surfaces & daylight reflect strongly, night stays moody

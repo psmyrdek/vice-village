@@ -1,0 +1,176 @@
+{
+  "scene": {
+    "intro": true,
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": true,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      14.38,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.28,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -814.03,
+        16.98,
+        682.11
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "render": {
+      "fps": 1,
+      "jsMs": 60.8,
+      "jsMsMax": 60.8,
+      "frame": 12,
+      "calls": 929,
+      "triangles": 1305062,
+      "geometries": 499,
+      "textures": 58
+    }
+  },
+  "eval": {
+    "now": 5943,
+    "measures": [
+      [
+        "0-ctor",
+        281
+      ],
+      [
+        "1-buildScenery",
+        2220
+      ],
+      [
+        "1a-skyLakeRiverPrzegibek",
+        115
+      ],
+      [
+        "1b-mtbTrails",
+        7
+      ],
+      [
+        "1c-roadsRail",
+        1093
+      ],
+      [
+        "1d-buildingsPitch",
+        114
+      ],
+      [
+        "1e-treesSignsFreeze",
+        382
+      ],
+      [
+        "2-entities",
+        107
+      ],
+      [
+        "3-systems",
+        33
+      ],
+      [
+        "4-terrainTiles",
+        410
+      ],
+      [
+        "5-waitAssets",
+        0
+      ],
+      [
+        "6-waitStream",
+        0
+      ],
+      [
+        "7-prepareFirstFrame",
+        943
+      ]
+    ],
+    "frozen": {
+      "count": 1415,
+      "drift": []
+    }
+  }
+}

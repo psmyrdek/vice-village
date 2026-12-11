@@ -178,15 +178,15 @@ class ViceVillageGame {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
 
-  private world: ZarzeczeWorld;
-  private traffic: TrafficSystem;
-  private skyTraffic: SkyTrafficSystem;
-  private carModel: NissanSkyline;
-  private carPhysics: CarPhysics;
-  private roadBikeModel: Bicycle;
-  private mtbBikeModel: Bicycle;
-  private roadBikePhysics: BikePhysics;
-  private mtbBikePhysics: BikePhysics;
+  private world!: ZarzeczeWorld;
+  private traffic!: TrafficSystem;
+  private skyTraffic!: SkyTrafficSystem;
+  private carModel!: NissanSkyline;
+  private carPhysics!: CarPhysics;
+  private roadBikeModel!: Bicycle;
+  private mtbBikeModel!: Bicycle;
+  private roadBikePhysics!: BikePhysics;
+  private mtbBikePhysics!: BikePhysics;
   private bikeSlots: BikeSlot[] = [];
   private activeVehicle: VehicleMode = 'car';
   // On foot
@@ -216,9 +216,9 @@ class ViceVillageGame {
   private boatExitHint: string | null = null;
   private boatExitCheck = 0;
   private wasInWater = false;
-  private audio: AudioManager;
-  private hud: HudManager;
-  private speedLines: SpeedLinesFx;
+  private audio!: AudioManager;
+  private hud!: HudManager;
+  private speedLines!: SpeedLinesFx;
   /** Odkrycia: places found so far (saved), and the same list as the maps draw it. */
   private readonly discoveries = new DiscoveryTracker();
   /** "Where am I": computed once a frame for the active mover, read by the HUD and the debug state. */
@@ -248,22 +248,26 @@ class ViceVillageGame {
   private runMarksRev = -1;
   private shownFinish: RunSite | null = null;
   private readonly discoveryTarget: HudDiscoveryTarget = { id: '', name: '', distance: 0, relAngle: 0 };
-  private weather: WeatherSystem;
-  private envIbl: EnvironmentIBL;
-  private mood: MoodFilter;
-  private vegetation: Vegetation;
+  private weather!: WeatherSystem;
+  private envIbl!: EnvironmentIBL;
+  private mood!: MoodFilter;
+  private vegetation!: Vegetation;
   private spawnPose: SpawnPose;
 
   private keys = new Set<string>();
   private readonly mobile = new MobileControls();
   private started = false;
-  private crossing: LevelCrossingTrain;
+  private crossing!: LevelCrossingTrain;
   private ready = false;
   private introCinema = false;
+  private introCamElapsed = 0;
+  private static readonly INTRO_SWEEP_DURATION = 2.4;
   private welcomeShown = false;
   private sessionSaveTimer = 0;
   private lastSavedSession: { vehicle: VehicleMode; x: number; z: number } | null = null;
   private savingSession = false;
+  private restoredSession = false;
+  private loopRunning = false;
 
   // Scratch objects for aligning meshes to the terrain slope
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
@@ -281,10 +285,11 @@ class ViceVillageGame {
   private camFov = 60;
   private camRoll = 0;
   private camKick = 0; // 0..1, set on impact, decays
+  private camViewOffset = 0;
   private readonly camCollision = new ChaseCameraCollision();
   private teleportAnim: TeleportAnim | null = null;
-  private teleportRing: THREE.Mesh;
-  private teleportRingMat: THREE.MeshBasicMaterial;
+  private teleportRing!: THREE.Mesh;
+  private teleportRingMat!: THREE.MeshBasicMaterial;
   private readonly interiorCamPos = new THREE.Vector3();
   private readonly interiorCamLook = new THREE.Vector3();
 
@@ -301,8 +306,8 @@ class ViceVillageGame {
   private readonly maxSkidMarks = 160;
   private skidMarks: THREE.Mesh[] = [];
   private skidMarkIndex = 0;
-  private skidMarkGeo: THREE.PlaneGeometry;
-  private skidMarkMat: THREE.MeshBasicMaterial;
+  private skidMarkGeo!: THREE.PlaneGeometry;
+  private skidMarkMat!: THREE.MeshBasicMaterial;
   private lastSkidPos = new THREE.Vector2(Infinity, Infinity);
 
   // Per-frame scratch (the frame loop refills these in place: no young-gen churn per frame)
@@ -350,11 +355,41 @@ class ViceVillageGame {
 
     // Street name plates upload their atlas as they are built (core now, chunks as they stream)
     setStreetSignTextureInit((tex) => this.renderer.initTexture(tex));
-    // Build Zarzecze world, AI traffic & Nissan Skyline GT-R R34
-    this.world = new ZarzeczeWorld(this.scene);
+
+    // Resolve the actual initial spawn/resume spot BEFORE building WorldStreamer so the right
+    // terrain ring and chunks load first instead of building (0, 0) and discarding it on frame 1.
+    this.spawnPose = computeBeskidzkaSpawn();
+    const saved = !new URLSearchParams(window.location.search).has('intro') ? progress.doc.session : null;
+    const initPos = saved
+      ? clampToPlayableArea(saved.x, saved.z, { x: saved.x, z: saved.z })
+      : { x: this.spawnPose.x, z: this.spawnPose.z };
+
+    // Kick off all async downloads immediately (terrain textures, initial chunks, car GLB,
+    // landcover map) so they download in parallel while static geometry is built in slices.
+    this.world = new ZarzeczeWorld(this.scene, initPos.x, initPos.z);
     this.scene.add(this.world.group);
-    // The trails' dirt, boards and plates upload now, not on the frame they first come into view
-    for (const tex of this.world.trails.textures) this.renderer.initTexture(tex);
+
+    this.carModel = new NissanSkyline(this.renderer);
+    this.scene.add(this.carModel.root);
+
+    this.vegetation = new Vegetation(this.scene);
+  }
+
+  /**
+   * Staged async initialization: yields between heavy geometry / terrain slices so the mobile
+   * loading spinner and progress bar stay smooth instead of freezing in one long main-thread task.
+   */
+  public async init(onProgress: (fraction: number, status?: string) => void): Promise<void> {
+    await this.world.buildScenery(nextFrame, (f) => {
+      onProgress(0.08 + f * 0.28, 'Budowanie okolicy…');
+    });
+    // The trails' dirt, boards and plates upload as soon as they are built (lazily near Przegibek)
+    const uploadTrailTextures = (textures: THREE.Texture[]): void => {
+      for (const tex of textures) this.renderer.initTexture(tex);
+    };
+    this.world.trails.onTexturesReady = uploadTrailTextures;
+    uploadTrailTextures(this.world.trails.textures);
+    await nextFrame();
 
     this.traffic = new TrafficSystem();
     this.scene.add(this.traffic.group);
@@ -382,9 +417,6 @@ class ViceVillageGame {
     this.skyTraffic = new SkyTrafficSystem();
     this.scene.add(this.skyTraffic.group);
 
-    this.carModel = new NissanSkyline(this.renderer);
-    this.scene.add(this.carModel.root);
-
     this.roadBikeModel = new Bicycle('road', this.renderer);
     this.roadBikeModel.setRiderVisible(false);
     this.scene.add(this.roadBikeModel.root);
@@ -393,7 +425,6 @@ class ViceVillageGame {
     this.mtbBikeModel.setRiderVisible(false);
     this.scene.add(this.mtbBikeModel.root);
 
-    this.spawnPose = computeBeskidzkaSpawn();
     this.carPhysics = new CarPhysics();
     this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
 
@@ -433,6 +464,9 @@ class ViceVillageGame {
       depthWrite: false,
     });
 
+    onProgress(0.44, 'Przygotowanie pojazdów…');
+    await nextFrame();
+
     this.audio = new AudioManager();
     this.hud = new HudManager(this.locator);
     this.speedLines = new SpeedLinesFx(this.scene, QUALITY.name === 'mobile');
@@ -469,10 +503,7 @@ class ViceVillageGame {
     };
     this.weather.onLightning = (intensity, delay) => this.audio.playThunder(intensity, delay);
 
-    // Grass, bushes & reeds (built once the landcover map has loaded)
-    this.vegetation = new Vegetation(this.scene);
-
-    // Scene-wide dynamic sky PMREM reflections (water, windows, roofs, wet asphalt, vehicles)
+    // Scene-wide dynamic sky PMREM reflections (day baked now; other presets bake lazily)
     this.envIbl = new EnvironmentIBL(this.renderer, this.scene);
 
     // Weather-driven cinematic colour grade (post-process)
@@ -480,7 +511,23 @@ class ViceVillageGame {
 
     this.bindEvents();
     this.installCrashHandler();
-    this.animate();
+    onProgress(0.52, 'Wczytywanie terenu…');
+    await nextFrame();
+
+    // Drain initial terrain tiles around spawn/resume in frame-budgeted slices so the
+    // loading spinner never freezes while terrain meshes are generated.
+    const totalTiles = Math.max(1, this.world.terrainQueueRemaining);
+    while (this.world.terrainQueueRemaining > 0) {
+      this.world.drainInitialTerrain(18);
+      const done = totalTiles - this.world.terrainQueueRemaining;
+      onProgress(0.52 + 0.24 * (done / totalTiles), 'Wczytywanie terenu…');
+      await nextFrame();
+    }
+  }
+
+  /** True while outer-basin chunks or terrain tiles are still loading. */
+  public get isStreaming(): boolean {
+    return this.world.isStreaming;
   }
 
   /** Odkrycia: card, chime and map markers when a place is found. */
@@ -774,35 +821,92 @@ class ViceVillageGame {
     }
   }
 
-  /** Called by the boot sequence once assets are in and the scene has rendered. */
+  /**
+   * Prepares the exact opening frame behind the still-opaque loading screen:
+   *  - restores any saved session (or primes the level-crossing intro pose),
+   *  - compiles both day & night shader variants (awaited, then lights restored cleanly),
+   *  - renders 2 warmup frames so textures, shadow maps & post-process targets are ready
+   *    before the loading screen fades away.
+   */
+  public async prepareFirstFrame(): Promise<void> {
+    this.restoredSession = this.restoreSavedSession();
+    if (!this.restoredSession) {
+      const cs = this.carPhysics.state;
+      this.carModel.root.position.copy(cs.position);
+      this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
+      this.introCinema = Boolean(LEVEL_CROSSINGS[0]);
+      this.introCamElapsed = 0;
+      // Prime camera parameters to the exact opening hero perspective so frame 1 never cuts
+      if (this.introCinema) {
+        this.camBack = 6.4;
+        this.camHeight = 2.15;
+        this.camRight = -2.2;
+        this.camLookAhead = 6.5;
+        this.camLookY = 1.05;
+        this.camLookRight = 0;
+      } else {
+        this.camBack = 8.2;
+        this.camHeight = 3.5;
+        this.camRight = 0;
+        this.camLookAhead = 5.2;
+        this.camLookY = 1.15;
+        this.camLookRight = 0;
+      }
+      this.camHeading = cs.heading;
+      this.world.update(0, this.timeOfDayHours, cs.position);
+    }
+
+    // Place the camera at its opening pose before compiling shaders & rendering warmup frames
+    this.updateCamera(0, 0, []);
+    this.camera.updateMatrixWorld();
+
+    await this.prewarmLightShaderVariants();
+    // The route guidance was visible only so the prewarm compiled it
+    this.runGuide.hideAll();
+
+    // Render two silent warmup frames behind the loading screen so GPU uploads & shadow passes
+    // finish before the screen fades out (no first-frame hitch or dark/night flash).
+    this.clock.getDelta();
+    this.frame(0);
+    await nextFrame();
+    this.frame(0);
+  }
+
+  /** Called by the boot sequence once shaders & warmup frames are done, right before reveal. */
   public markReady(): void {
     this.ready = true;
     this.started = true;
-    this.prewarmLightShaderVariants();
-    // The route guidance was visible only so the prewarm compiled it
-    this.runGuide.hideAll();
-    // Resume from the last saved vehicle & location instead of a fresh start when available
-    if (this.restoreSavedSession()) {
+    // Reset clock & frame timer so the very first visible frame starts cleanly at dt ≈ 0
+    this.clock.getDelta();
+    this.lastFrameAt = performance.now();
+
+    if (this.restoredSession) {
       this.introCinema = false;
       this.hud.setIntroActive(false);
       this.hud.setCinemaBars(false);
       this.hud.show();
       this.hud.setRadioStatus(this.audio.getRadioStatus());
       this.welcomeShown = true;
-      return;
-    }
-    // Keep touch driving available throughout the opening; other HUD elements wait.
-    this.crossing.begin(this.spawnPose.heading);
-    if (LEVEL_CROSSINGS[0]) {
-      this.introCinema = true;
-      this.hud.setIntroActive(true);
-      this.hud.show();
-      this.hud.setCinemaBars(true);
     } else {
-      this.hud.show();
-      this.hud.setRadioStatus(this.audio.getRadioStatus());
-      this.welcomeShown = true;
-      this.hud.showWelcome();
+      // Keep touch driving available throughout the opening; other HUD elements wait.
+      this.crossing.begin(this.spawnPose.heading);
+      if (LEVEL_CROSSINGS[0]) {
+        this.introCinema = true;
+        this.introCamElapsed = 0;
+        this.hud.setIntroActive(true);
+        this.hud.show();
+        this.hud.setCinemaBars(true);
+      } else {
+        this.hud.show();
+        this.hud.setRadioStatus(this.audio.getRadioStatus());
+        this.welcomeShown = true;
+        this.hud.showWelcome();
+      }
+    }
+
+    if (!this.loopRunning) {
+      this.loopRunning = true;
+      this.animate();
     }
   }
 
@@ -810,6 +914,16 @@ class ViceVillageGame {
   private endIntro(showWelcome: boolean): void {
     if (!this.introCinema) return;
     this.introCinema = false;
+    this.introCamElapsed = ViceVillageGame.INTRO_SWEEP_DURATION;
+    if (!showWelcome) {
+      // Debug skipIntro(): snap straight to the normal chase framing
+      this.camBack = 8.2;
+      this.camHeight = 3.5;
+      this.camRight = 0;
+      this.camLookAhead = 5.2;
+      this.camLookY = 1.15;
+      this.camLookRight = 0;
+    }
     this.hud.setIntroActive(false);
     this.hud.setCinemaBars(false);
     this.hud.show();
@@ -1003,7 +1117,7 @@ class ViceVillageGame {
    * too, where rendering would only build a program the first time the object is drawn,
    * which on a phone is a frozen frame in the middle of the drive.
    */
-  private prewarmLightShaderVariants(): void {
+  private async prewarmLightShaderVariants(): Promise<void> {
     const lamps = this.world.streetPointLights;
     const wasDark = this.autoLightsDark;
     const setLights = (on: boolean): void => {
@@ -1013,22 +1127,29 @@ class ViceVillageGame {
       this.mtbBikeModel.setHeadlights(on);
     };
     const restore = (): void => {
-      // Back to whatever the light sensor says; the next world.update() re-syncs lamps.
+      // Back to whatever the light sensor says before the first visible frame is drawn.
+      for (const pl of lamps) pl.visible = wasDark;
       this.autoLightsDark = wasDark;
       this.carModel.setHeadlights(wasDark);
       this.roadBikeModel.setHeadlights(wasDark);
       this.mtbBikeModel.setHeadlights(wasDark);
     };
-    // compile() reads the lights when it is called, so each variant is set up just before its call
-    // ... and it builds programs for the bound render target: the scene goes to the composer's
+    // compileAsync() reads the lights when called and builds programs for the bound render
+    // target (MoodFilter's MSAA sceneTarget). Await both variants BEFORE revealing the scene
+    // so the intro never stalls on shader compilation or flashes night lighting.
     const prevTarget = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(this.mood.sceneTarget);
-    setLights(false);
-    const day = this.renderer.compileAsync(this.scene, this.camera);
-    setLights(true);
-    const night = this.renderer.compileAsync(this.scene, this.camera);
-    this.renderer.setRenderTarget(prevTarget);
-    void Promise.allSettled([day, night]).then(restore);
+    try {
+      this.renderer.setRenderTarget(this.mood.sceneTarget);
+      setLights(false);
+      await this.renderer.compileAsync(this.scene, this.camera);
+      setLights(true);
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } catch (err) {
+      console.warn('prewarmLightShaderVariants failed:', err);
+    } finally {
+      this.renderer.setRenderTarget(prevTarget);
+      restore();
+    }
   }
 
   /**
@@ -1951,23 +2072,6 @@ class ViceVillageGame {
     const isBike = this.isOnBike();
     const camMode = this.effectiveCameraMode();
 
-    if (!this.started) {
-      this.camCollision.reset();
-      this.carModel.setInteriorView(false);
-      this.roadBikeModel.setPovView(false);
-      this.mtbBikeModel.setPovView(false);
-      // Gentle showcase orbit around the Nissan Skyline GT-R R34 on ul. Beskidzka
-      const angle = elapsed * 0.35;
-      this.camera.position.set(
-        s.position.x + Math.sin(angle) * 7.8,
-        s.position.y + 3.1,
-        s.position.z + Math.cos(angle) * 7.8
-      );
-      this.camera.lookAt(s.position.x, s.position.y + 0.9, s.position.z);
-      this.camHeading = s.heading;
-      return;
-    }
-
     // Target car-local camera offsets so every camera switch flows smoothly along the car's
     // own axis (higher/lower & closer/further) with zero world-space velocity lag.
     let tBack: number;
@@ -1977,7 +2081,31 @@ class ViceVillageGame {
     let tLookY: number;
     let tLookRight = 0;
 
-    if (this.activeVehicle === 'foot') {
+    // Smooth cinematic opening glide: starts on a grounded low rear-left 3/4 hero angle
+    // framing the Skyline and the flashing level crossing ahead, then eases into chase view
+    // with zero cut or snap. Speeds up gently if the player accelerates early.
+    const inIntroSweep =
+      this.introCinema &&
+      this.activeVehicle === 'car' &&
+      camMode === 'chase' &&
+      this.introCamElapsed < ViceVillageGame.INTRO_SWEEP_DURATION;
+    if (inIntroSweep) {
+      const rate = Math.abs(s.speedKmh) > 3 ? 2.0 : 1.0;
+      if (this.started) {
+        this.introCamElapsed = Math.min(
+          ViceVillageGame.INTRO_SWEEP_DURATION,
+          this.introCamElapsed + dt * rate
+        );
+      }
+      const p = this.introCamElapsed / ViceVillageGame.INTRO_SWEEP_DURATION;
+      const u = 1 - Math.pow(1 - p, 3); // cubic ease-out
+      const chaseBack = 8.2 + (s.speedKmh / 160) * 1.1;
+      tBack = THREE.MathUtils.lerp(6.4, chaseBack, u);
+      tHeight = THREE.MathUtils.lerp(2.15, 3.5, u);
+      tRight = THREE.MathUtils.lerp(-2.2, 0, u);
+      tLookAhead = THREE.MathUtils.lerp(6.5, 5.2, u);
+      tLookY = THREE.MathUtils.lerp(1.05, 1.15, u);
+    } else if (this.activeVehicle === 'foot') {
       // Over-the-shoulder follow, pulled back a little when running and higher when swimming
       const swim = this.walker.pose === 'swim';
       const close = camMode === 'close';
@@ -2039,8 +2167,9 @@ class ViceVillageGame {
       tLookY = 1.15;
     }
 
-    // Smooth frame-rate-independent glide between camera modes in car-local space
-    const alpha = 1 - Math.exp(-dt * 9.5);
+    // Smooth frame-rate-independent glide between camera modes in car-local space.
+    // During the opening sweep or warmup frames (dt === 0), follow the eased curve directly.
+    const alpha = !this.started || inIntroSweep ? 1 : 1 - Math.exp(-dt * 9.5);
     this.camBack = THREE.MathUtils.lerp(this.camBack, tBack, alpha);
     this.camHeight = THREE.MathUtils.lerp(this.camHeight, tHeight, alpha);
     this.camRight = THREE.MathUtils.lerp(this.camRight, tRight, alpha);
@@ -2271,8 +2400,9 @@ class ViceVillageGame {
     });
   }
 
-  private frame(): void {
-    this.debug?.onFrameStart?.();
+  private frame(forcedDt?: number): void {
+    const recordDebug = forcedDt === undefined;
+    if (recordDebug) this.debug?.onFrameStart?.();
 
     // Hold the frame rate on phones: fewer pixels when frames run long, more when there is room
     const frameAt = performance.now();
@@ -2286,7 +2416,7 @@ class ViceVillageGame {
       this.mood.setSize(window.innerWidth, window.innerHeight, nextRatio);
     }
 
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const dt = forcedDt !== undefined ? forcedDt : Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
@@ -2620,12 +2750,21 @@ class ViceVillageGame {
     this.camera.updateMatrixWorld();
     this.vegetation.update(dt, elapsed, this.camera, this.weather.wind);
     // Portrait thumbs occupy the lower part of the screen. Lift the chase view
-    // above them, while hood/interior and cinematic cameras keep their framing.
+    // above them (including during the intro, where touch controls are already shown),
+    // and damp smoothly so switching modes or leaving the intro never jolts vertically.
     const viewWidth = window.innerWidth, viewHeight = window.innerHeight;
     const cameraMode = this.effectiveCameraMode();
-    const viewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.introCinema && !this.teleportAnim
+    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.teleportAnim
       && (cameraMode === 'chase' || cameraMode === 'close')
       ? Math.round(viewHeight * (viewHeight < 700 ? .14 : .06)) : 0;
+    if (!this.started) {
+      this.camViewOffset = targetViewOffset;
+    } else {
+      const k = 1 - Math.exp(-dt * 6);
+      this.camViewOffset += (targetViewOffset - this.camViewOffset) * k;
+      if (Math.abs(targetViewOffset - this.camViewOffset) < 0.5) this.camViewOffset = targetViewOffset;
+    }
+    const viewOffset = Math.round(this.camViewOffset);
     const currentView = this.camera.view;
     if (viewOffset > 0) {
       if (!currentView?.enabled || currentView.offsetY !== viewOffset || currentView.fullWidth !== viewWidth || currentView.fullHeight !== viewHeight) {
@@ -2643,7 +2782,7 @@ class ViceVillageGame {
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     this.carModel.renderMirrors(this.renderer, this.scene);
     this.mood.render();
-    this.debug?.onFrame?.();
+    if (recordDebug) this.debug?.onFrame?.();
   }
 }
 
@@ -2673,36 +2812,48 @@ async function boot(): Promise<void> {
   };
 
   const manager = THREE.DefaultLoadingManager;
+  let assetsReady = false;
   const assetsLoaded = new Promise<void>((resolve) => {
-    manager.onLoad = () => resolve();
+    manager.onLoad = () => {
+      assetsReady = true;
+      resolve();
+    };
   });
   manager.onProgress = (_url, loaded, total) => {
-    setProgress(0.15 + 0.75 * (loaded / total), 'Wczytywanie okolicy…');
+    setProgress(0.52 + 0.36 * (loaded / total), 'Wczytywanie okolicy…');
   };
   manager.onError = (url) => console.warn(`Asset failed to load: ${url}`);
 
-  // Building the world blocks the main thread, so get the loading screen on screen first
+  // Get the loading screen painted before doing any heavy setup
   setProgress(0.05, 'Przygotowanie trasy…');
-  await nextFrame();
   await nextFrame();
 
   const game = new ViceVillageGame();
+  await game.init(setProgress);
+
   // Debug and screenshot API (window.__vv): always in the dev server, in a production build
   // only with ?debug in the URL. scripts/shot.mjs drives it; AGENTS.md describes it.
   const debugApi = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || new URLSearchParams(location.search).has('debug')
     ? installDebugApi(game.createDebugHost())
     : null;
-  setProgress(0.15, 'Wczytywanie okolicy…');
 
-  // A stalled download must not lock the player out forever
-  const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 45000));
-  await Promise.race([assetsLoaded, timeout]);
+  // Wait for remaining downloads (car GLB, landcover, terrain textures) with a safety timeout
+  if (!assetsReady) {
+    setProgress(0.78, 'Wczytywanie okolicy…');
+    const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 45000));
+    await Promise.race([assetsLoaded, timeout]);
+  }
 
-  // The first frames with all models in the scene compile shaders and upload textures
-  setProgress(0.94, 'Ostatnie przygotowania…');
-  for (let i = 0; i < 5; i++) {
+  // Wait briefly for initial streamed chunks around spawn/resume so they don't pop during the intro
+  const streamDeadline = performance.now() + 4000;
+  while (game.isStreaming && performance.now() < streamDeadline) {
     await nextFrame();
   }
+
+  // Compile both day & night shader variants and render warmup frames BEHIND the loading screen
+  setProgress(0.94, 'Ostatnie przygotowania…');
+  await nextFrame();
+  await game.prepareFirstFrame();
 
   setProgress(1, 'Ruszamy!');
   game.markReady();

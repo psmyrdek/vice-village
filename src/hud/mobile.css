@@ -7,6 +7,10 @@
 .touch-ui body { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch-ui #mobile-controls { display: block; position: absolute; inset: 0; pointer-events: none; }
 .touch-ui .cinema-bars { z-index: 19; }
+/* On touch screens the bottom already has the steering/pedal controls and subtle gradient;
+   keep a sleek top letterbox bar and hide the bottom black band so it never cuts across buttons. */
+.touch-ui .cinema-bar.top { height: max(36px, calc(env(safe-area-inset-top) + 18px)); }
+.touch-ui .cinema-bar.bottom { display: none; }
 .intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
 .touch-ui #radio-banner, .touch-ui #help-btn, .touch-ui #hud-gauge, .touch-ui #hud-plate { display: none; }
 .touch-ui .hud-top-left { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 146px); padding: 0; gap: 0; }

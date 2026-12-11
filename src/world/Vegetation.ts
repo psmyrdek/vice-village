@@ -30,7 +30,7 @@ import realTrees from './zarzeczeTrees.json';
  */
 
 const HALF = TERRAIN_SIZE / 2;
-const MASK_RES = 2048;
+const MASK_RES = QUALITY.name === 'mobile' ? 1024 : 2048;
 const MASK_PX_PER_M = MASK_RES / TERRAIN_SIZE;
 const LANDCOVER_URL = 'textures/zarzecze-landcover.png';
 
