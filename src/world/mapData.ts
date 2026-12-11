@@ -455,12 +455,13 @@ const LANDMARK_STYLE: Record<string, { color: string; icon: string }> = {
  * ("przystań „Flauta”"), `sign` the signboard / plate lettering.
  */
 export const VENUES = {
-  marina: { id: 'way-1165572779', name: 'Przystań KŻ „Flauta”', short: 'Flauta', sign: 'KŻ FLAUTA' },
-  lakeHotel: { id: 'way-198142437', name: 'Hotel Malediwy Beskidzkie', short: 'Malediwy Beskidzkie', sign: 'MALEDIWY BESKIDZKIE' },
-  hillHotel: { id: 'way-101854042', name: 'Hotel Panorama Podbeskidzia', short: 'Panorama Podbeskidzia', sign: 'PANORAMA PODBESKIDZIA' },
-  danceHall: { id: 'way-198143300', name: 'Klub „Sztama”', short: 'Sztama', sign: 'SZTAMA' },
-  lakeBar: { id: 'node-5485080783', name: 'Bar „Pod Wiosłem”', short: 'Pod Wiosłem', sign: 'POD WIOSŁEM' },
-  fishFry: { id: 'node-5485080784', name: 'Smażalnia „U Szwagra”', short: 'U Szwagra', sign: 'U SZWAGRA' },
+  marina: { id: 'way-1165572779', name: 'Przystań żeglarska', short: 'Przystań żeglarska', sign: 'PRZYSTAŃ ŻEGLARSKA' },
+  lakeHotel: { id: 'way-198142437', name: 'Hotel Wypoczynek', short: 'Wypoczynek', sign: 'HOTEL WYPOCZYNEK' },
+  hillHotel: { id: 'way-101854042', name: 'Panorama Podbeskidzia', short: 'Panorama Podbeskidzia', sign: 'PANORAMA PODBESKIDZIA' },
+  danceHall: { id: 'way-198143300', name: 'Szałas', short: 'Szałas', sign: 'SZAŁAS' },
+  lakeBar: { id: 'node-5485080783', name: 'Tawerna', short: 'Tawerna', sign: 'TAWERNA' },
+  fishFry: { id: 'node-5485080784', name: 'Smażalnia', short: 'Smażalnia', sign: 'SMAŻALNIA' },
+  cemetery: { id: 'way-381328878', name: 'Cmentarz', short: 'Cmentarz', sign: 'CMENTARZ' },
 } as const;
 
 const VENUE_NAME_BY_ID = new Map<string, string>(Object.values(VENUES).map((v) => [v.id, v.name]));

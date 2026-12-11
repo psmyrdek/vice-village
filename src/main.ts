@@ -1461,7 +1461,7 @@ class ViceVillageGame {
         this.pedestrian.root.rotation.set(0, 0, 0);
         if (this.isDark()) this.boatModel.setNavLights(true);
         this.setMode('boat');
-        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: płyń. Hamulec: zwolnij i cofnij. Strzałki: ster.' : `Łódź KŻ „${VENUES.marina.short}”: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź`, 4200);
+        this.hud.showToast(this.mobile.isEnabled ? 'Prawy pedał: płyń. Hamulec: zwolnij i cofnij. Strzałki: ster.' : `${VENUES.marina.name}: W gaz, S wsteczny, A/D ster • F przy pomoście: wysiądź`, 4200);
       }
       return;
     }

@@ -33,7 +33,7 @@ const at = (id: string): readonly [number, number] => LANDMARK_POSITION_FIX[id];
 export const DISCOVERIES: readonly Discovery[] = [
   { id: 'osp', name: 'Remiza OSP Zarzecze', x: -240, z: 236, radius: 45, access: 'land', landmark: 'way-198736242' },
   { id: 'kosciol', name: 'Kościół Wszystkich Świętych', x: 285, z: -30, radius: 40, access: 'land', landmark: 'way-91377550' },
-  { id: 'kaplica', name: 'Kaplica cmentarna', x: -480, z: -178, radius: 40, access: 'land', landmark: 'way-381328878' },
+  { id: 'kaplica', name: VENUES.cemetery.name, x: -480, z: -178, radius: 40, access: 'land', landmark: VENUES.cemetery.id },
   { id: 'szkola', name: 'Szkoła w Zarzeczu', x: -460, z: 125, radius: 45, access: 'land', landmark: 'way-198734990' },
   { id: 'szalas', name: VENUES.danceHall.name, x: 78, z: -12, radius: 40, access: 'land', landmark: VENUES.danceHall.id },
   // The pitch (100 x 64 m apron, centre spot included) and the clubhouse north-east of it

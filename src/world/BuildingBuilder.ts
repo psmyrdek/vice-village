@@ -1097,7 +1097,7 @@ function buildHalnyClubHero(
   g.add(rail);
 
   // Club signboard (name from VENUES)
-  const signTex = createSignTexture('#0c4a6e', '#ffffff', VENUES.marina.sign, 'KLUB ŻEGLARSKI • ZARZECZE', '#38bdf8');
+  const signTex = createSignTexture('#0c4a6e', '#ffffff', VENUES.marina.sign, 'ZARZECZE • JEZIORO ŻYWIECKIE', '#38bdf8');
   const signMat = new THREE.MeshStandardMaterial({
     map: signTex,
     emissive: 0xffffff,
