@@ -33,6 +33,8 @@ export interface HitchContext {
   phase: string;
   calls: number;
   triangles: number;
+  /** Streaming scheduler: jobs queued, and the frame's streaming ms against its budget. */
+  stream: string;
 }
 
 export interface HitchRecord {
@@ -92,9 +94,14 @@ export class HitchRecorder {
   private last = { programs: 0, textures: 0, geometries: 0 };
   private dropped = 0;
 
+  /** Frames spent behind a jump's veil (nothing drawn: not counted in the frame times). */
+  private masked = { frames: 0, ms: 0, long: 0 };
+  private prevPhase = 'play';
+
   constructor(
     private readonly gpu: () => { programs: number; textures: number; geometries: number },
-    private readonly context: () => HitchContext
+    private readonly context: () => HitchContext,
+    private readonly phase: () => string = () => 'play'
   ) {
     recorder = this;
     this.last = gpu();
@@ -139,6 +146,7 @@ export class HitchRecorder {
   /** The frame's work is done (after its draw calls): keep its numbers for frameStart() to judge. */
   frameEnd(): void {
     this.prevJsMs = performance.now() - this.start;
+    this.prevPhase = this.phase();
     this.frames++;
     for (const [k, v] of this.sectionNow) {
       this.sectionTotal.set(k, (this.sectionTotal.get(k) ?? 0) + v);
@@ -157,6 +165,13 @@ export class HitchRecorder {
 
   private judge(interval: number): void {
     if (this.taskObserver) this.noteTasks(this.taskObserver.takeRecords());
+    if (this.prevPhase === 'mask') {
+      // Behind a jump's veil nothing is drawn: the frozen frame cannot stutter
+      this.masked.frames++;
+      this.masked.ms += interval;
+      if (interval > this.thresholdMs) this.masked.long++;
+      return;
+    }
     if (this.intervals.length < 200000) this.intervals.push(interval);
     const sorted = Array.from(this.recent.subarray(0, this.recentN)).sort((a, b) => a - b);
     const median = sorted.length ? sorted[sorted.length >> 1] : interval;
@@ -191,6 +206,7 @@ export class HitchRecorder {
   reset(): void {
     this.records = [];
     this.intervals = [];
+    this.masked = { frames: 0, ms: 0, long: 0 };
     this.frames = 0;
     this.dropped = 0;
     this.since = performance.now();
@@ -231,6 +247,7 @@ export class HitchRecorder {
       over: { '33ms': iv.filter((v) => v > 33.4).length, '50ms': iv.filter((v) => v > 50).length, '100ms': iv.filter((v) => v > 100).length, '250ms': iv.filter((v) => v > 250).length },
       hitches: this.records.length,
       dropped: this.dropped,
+      masked: { frames: this.masked.frames, seconds: round(this.masked.ms / 1000, 2), over50ms: this.masked.long },
       byPhase,
       byCause: Object.fromEntries(Object.entries(byCause).sort((a, b) => b[1].totalMs - a[1].totalMs)),
       sections,
@@ -243,6 +260,7 @@ export class HitchRecorder {
 export function brief(r: HitchRecord): string {
   const parts = [`${r.ms} ms (js ${r.jsMs}, median ${r.medianMs})`, r.cause, `@${Math.round(r.t)} ms frame ${r.frame}`, `${r.ctx.mover} ${r.ctx.pos[0]},${r.ctx.pos[2]} ${r.ctx.speedKmh} km/h`];
   if (r.ctx.phase !== 'play') parts.push(`[${r.ctx.phase}]`);
+  if (r.ctx.stream) parts.push(`stream ${r.ctx.stream}`);
   if (r.sections.length) parts.push(r.sections.map(([k, v]) => `${k} ${v}`).join(' '));
   if (r.events.length) parts.push(r.events.map((e) => `${e.kind} ${e.detail}${e.ms ? ` ${e.ms}ms` : ''}`).join('; '));
   if (r.programs > 0) parts.push(`+${r.programs} programs`);

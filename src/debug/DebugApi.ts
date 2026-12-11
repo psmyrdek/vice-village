@@ -147,6 +147,10 @@ export interface DebugHost {
   /** MTB trails: the full map's jump to the trailhead (arrives on the MTB), whether a map jump is still flying, the trails' scenery. */
   trailJump?(): void;
   isJumping?(): boolean;
+  /** The jump under way (main.ts relocate()): kind, phase ('cover' | 'hold' | 'reveal'), veil 0..1, seconds held, flight. */
+  getJump?(): { kind: string; phase: string; veil: number; held: number; flight: boolean } | null;
+  /** A jump holds the view frosted and undrawn while the destination is built. */
+  isMasked?(): boolean;
   getTrailScenery?(): MtbTrailsScenery;
   /** The game objects the feature switches and hitch sections hook into (src/debug/gameFeatures.ts). */
   featureTargets?(): GameFeatureTargets;
@@ -247,14 +251,18 @@ export function installDebugApi(host: DebugHost) {
       dpr: host.getQuality().pixelRatio,
       features: featureString(),
       scene: sceneLabel,
-      phase: applying > 0 ? 'apply' : host.isIntro() ? 'intro' : 'play',
+      phase: framePhase(),
       calls: lastRender.calls,
       triangles: lastRender.triangles,
+      stream: host.featureTargets?.().world.debugParts().scheduler.brief ?? '',
     };
   };
+  /** 'apply' while a scene moves the player, 'mask' while a jump holds the view (nothing drawn). */
+  const framePhase = (): string => (applying > 0 ? 'apply' : host.isMasked?.() ? 'mask' : host.isIntro() ? 'intro' : 'play');
   const hitchRec = new HitchRecorder(
     () => ({ programs: host.renderer.info.programs?.length ?? 0, textures: host.renderer.info.memory.textures, geometries: host.renderer.info.memory.geometries }),
-    hitchContext
+    hitchContext,
+    framePhase
   );
   const isDev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
   const hitchSession = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -875,6 +883,28 @@ export function installDebugApi(host: DebugHost) {
      */
     /** The map jump (double-click and confirm on the full map): the car flies to (x, z). Unlike a `pos` jump it ends a run. */
     mapJump: (x: number, z: number) => host.mapJump(num(x, 'x'), num(z, 'z')),
+    /** Whether a jump (map jump, trails jump, Backspace, resumed save) is still under way. */
+    isJumping: (): boolean => host.isJumping?.() ?? false,
+    /** The jump under way: `{ kind, phase: 'cover' | 'hold' | 'reveal', veil, held, flight }`, or null. */
+    jump: () => host.getJump?.() ?? null,
+    /**
+     * Streaming scheduler (src/world/StreamScheduler.ts): jobs queued by kind, the next ones in
+     * order, budget per frame and how much of it was used (avg / max), overruns, jobs forced
+     * (solid work the mover reached), finished jobs by kind with their total and worst slice,
+     * the trails' scenery and the soft-appearance counters. `{ reset: true }` starts counting
+     * again; `{ budget: ms }` sets the per-frame budget (null: the quality tier's).
+     */
+    stream: (opts: { reset?: boolean; budget?: number | null } = {}) => {
+      const parts = host.featureTargets?.().world.debugParts();
+      if (!parts) return null;
+      if (opts.budget !== undefined) parts.scheduler.budgetMs = opts.budget === null ? parts.defaultBudgetMs : num(opts.budget, 'budget');
+      return {
+        ...parts.scheduler.report(!!opts.reset),
+        appear: { ...parts.streamer.appearStats, trailsInFog: parts.trails.appearedInFog },
+        trails: { pending: parts.trails.pendingJobs, ...parts.trails.stats },
+        jump: host.getJump?.() ?? null,
+      };
+    },
     /** Full map: `map(true)` opens it (following the player), `map(true, zoom, x, z)` at a zoom (CSS px per metre, default 0.45) centred on (x, z); `map(false)` closes it. */
     map: (open = true, zoom?: number, x?: number, z?: number) => {
       host.setMapView(open, zoom, x, z);

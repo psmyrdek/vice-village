@@ -17,7 +17,7 @@ import {
   getShoreXAtZ,
   getBridgeDeckHeight,
   getTerrainHeight,
-  isOnJunctionArea,
+  isOnAnyJunction,
   isPointInFootballPitch,
   isPointInLake,
   pointToSegmentDistance,
@@ -33,6 +33,7 @@ import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
 import { isNearEmbankment } from './zarzeczeEmbankment';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
+import { StreamScheduler } from './StreamScheduler';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
@@ -98,6 +99,8 @@ export class ZarzeczeWorld {
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: BeskidySkylineResult;
   private streamer!: WorldStreamer;
+  /** Every lazy build of the world (tiles, chunks, the trails' scenery) runs through this. */
+  public readonly scheduler = new StreamScheduler();
   /** MTB trails from Przełęcz Przegibek: ribbons, forest, trailhead (MtbTrailsBuilder.ts). */
   public trails!: MtbTrailsScenery;
   private riversAndBridges!: RiverBridgeResult;
@@ -130,7 +133,7 @@ export class ZarzeczeWorld {
 
     // The MTB trails down from the pass: their ribbons follow the terrain tiles' detail, their
     // trees and posts are solid (getActiveColliders), their jump lips hop like speed bumps
-    this.trails = new MtbTrailsScenery();
+    this.trails = new MtbTrailsScenery(this.scheduler);
     this.group.add(this.trails.group);
     this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
     this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));
@@ -162,14 +165,37 @@ export class ZarzeczeWorld {
     onProgress?.(1);
   }
 
-  /** Number of initial terrain tiles still queued to build. */
+  /** Number of streaming jobs (tiles, chunks, trails scenery) still queued. */
   public get terrainQueueRemaining(): number {
-    return this.streamer.terrainQueueRemaining;
+    return this.scheduler.size;
   }
 
-  /** Drains queued terrain tiles for up to `budgetMs` ms; returns how many remain. */
+  /** Runs streaming jobs for up to `budgetMs` ms (loading screen); returns how many remain. */
   public drainInitialTerrain(budgetMs: number): number {
-    return this.streamer.drainTerrainQueue(budgetMs);
+    return this.scheduler.runFor(budgetMs);
+  }
+
+  /**
+   * The frame's streaming work (StreamScheduler): within its own budget, or `budgetMs` while
+   * the view is masked for a jump.
+   */
+  /** A jump runs: streamed content is put in place at once instead of rising into view. */
+  public setInstantAppear(on: boolean): void {
+    this.streamer.instantAppear = on;
+  }
+
+  public stream(budgetMs?: number): void {
+    this.scheduler.run(budgetMs);
+  }
+
+  /**
+   * Whether the world around (x, z) is built far enough to be shown: no tile, chunk or trails
+   * job and no chunk download left within `radius` m. A masked jump waits for this before it
+   * reveals the view (what lies farther is past the fog, and streams in after).
+   */
+  public isReadyAround(x: number, z: number, radius: number): boolean {
+    if (this.streamer.downloadsWithin(x, z, radius) > 0) return false;
+    return this.scheduler.pendingWithin(x, z, radius) === 0;
   }
 
   /**
@@ -283,7 +309,7 @@ export class ZarzeczeWorld {
 
   private buildTerrain(initX: number, initZ: number): void {
     // Chunked LOD terrain & on-demand outer lake-basin streaming (800 m tiles)
-    this.streamer = new WorldStreamer(createTerrainMaterial(), initX, initZ);
+    this.streamer = new WorldStreamer(createTerrainMaterial(), this.scheduler, initX, initZ);
     this.group.add(this.streamer.group);
   }
 
@@ -686,7 +712,7 @@ export class ZarzeczeWorld {
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
       // Junction corners (core and streamed) reach past both roads' edges with their fillets
-      if (isOnJunctionArea(x, z, 3)) continue;
+      if (isOnAnyJunction(x, z, 3)) continue;
       const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
       const nearRoads = roadGrid.get(cellKey);
       if (nearRoads) {
@@ -957,7 +983,11 @@ export class ZarzeczeWorld {
   }
 
   public update(elapsedTime: number, timeOfDayHours: number, carPos: THREE.Vector3): void {
-    // 0. Stream chunked terrain & outer lake-basin chunks around player, animate river flow
+    // 0. Plan chunked terrain & outer lake-basin chunks around player (built by stream()), animate river flow
+    const fog = this.scene.fog;
+    const reach = fog instanceof THREE.Fog ? fog.far : 620;
+    this.streamer.fogReach = reach;
+    this.scheduler.fogReach = reach;
     this.streamer.update(carPos.x, carPos.z);
     this.riversAndBridges.update(elapsedTime);
 
@@ -1076,6 +1106,9 @@ export class ZarzeczeWorld {
   public debugParts() {
     return {
       streamer: this.streamer,
+      scheduler: this.scheduler,
+      defaultBudgetMs: QUALITY.streamBudgetMs,
+      trails: this.trails,
       skyline: this.skyline,
       sunLight: this.sunLight,
       farShadowLight: this.farShadowLight,

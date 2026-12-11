@@ -24,6 +24,12 @@ export interface QualityTier {
   readonly trafficShadowDistance: number;
   /** Rear-view mirror render target size (interior camera). */
   readonly mirrorSize: readonly [number, number];
+  /** Streaming work per frame in play (StreamScheduler, ms); doubled while something in fog reach waits. */
+  readonly streamBudgetMs: number;
+  /** Streaming work per frame while a map jump masks the view (nothing else is drawn then). */
+  readonly maskBudgetMs: number;
+  /** Taps of the frosted-glass blur that masks a map jump (MoodFilter). */
+  readonly veilTaps: number;
 }
 
 const DESKTOP: QualityTier = {
@@ -38,6 +44,9 @@ const DESKTOP: QualityTier = {
   bloomScale: 0.5,
   trafficShadowDistance: 260,
   mirrorSize: [1024, 256],
+  streamBudgetMs: 4,
+  maskBudgetMs: 28,
+  veilTaps: 24,
 };
 
 const MOBILE: QualityTier = {
@@ -55,6 +64,9 @@ const MOBILE: QualityTier = {
   bloomScale: 0.25,
   trafficShadowDistance: 120,
   mirrorSize: [512, 128],
+  streamBudgetMs: 3,
+  maskBudgetMs: 40,
+  veilTaps: 12,
 };
 
 function isHandheld(): boolean {

@@ -1,0 +1,8 @@
+[
+  { "name": "core-road", "vehicle": "car", "pos": [-418, 700], "snap": true, "time": 15.3, "weather": "clear", "ui": false, "cam": null },
+  { "name": "core-aerial", "pos": [-418, 700], "cam": [-300, 78, 900], "look": [-418, 1, 750], "time": 15.3, "weather": "clear", "ui": false },
+  { "name": "zywiec-road", "vehicle": "car", "pos": [2600, 2400], "snap": true, "time": 15.3, "weather": "clear", "ui": false, "cam": null },
+  { "name": "dam-aerial", "vehicle": "car", "pos": [2468, -2984], "snap": true, "cam": [2300, 120, -2700], "look": [2468, 0, -3100], "time": 15.3, "weather": "clear", "ui": false },
+  { "name": "trailhead", "vehicle": "mtb", "pos": [-3277, -8217, -90], "time": 15.3, "weather": "clear", "ui": false, "cam": null },
+  { "name": "trails-aerial", "vehicle": "mtb", "pos": [-3277, -8217, -90], "cam": [-3200, 110, -8350], "look": [-3050, 0, -8050], "time": 15.3, "weather": "clear", "ui": false }
+]

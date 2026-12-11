@@ -1,0 +1,204 @@
+[
+ {
+  "name": "approach",
+  "eval": {
+   "seconds": 271,
+   "trailsQueuedAtDistance": 4558,
+   "stream": {
+    "trails": {
+     "pending": 0,
+     "trees": 2378,
+     "colliders": 2558,
+     "pieces": 17,
+     "treeMeshes": 27
+    },
+    "done": {
+     "chunk": {
+      "done": 7,
+      "ms": 79.9,
+      "maxSliceMs": 3.5,
+      "maxJobMs": 26.6
+     },
+     "tile:high": {
+      "done": 33,
+      "ms": 851.2,
+      "maxSliceMs": 4.9,
+      "maxJobMs": 40.7
+     },
+     "tile:mid": {
+      "done": 83,
+      "ms": 116.3,
+      "maxSliceMs": 1,
+      "maxJobMs": 2.9
+     },
+     "tile:far": {
+      "done": 94,
+      "ms": 39.1,
+      "maxSliceMs": 0.9,
+      "maxJobMs": 1.8
+     }
+    },
+    "forced": 0,
+    "usedMs": {
+     "avg": 0.1,
+     "max": 7.4,
+     "last": 0
+    }
+   },
+   "pos": [
+    -3279.58,
+    327.58,
+    -8249.95
+   ]
+  },
+  "hitches": {
+   "seconds": 270.6,
+   "frames": 16237,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.4,
+    "p99": 17.9,
+    "max": 22.8
+   },
+   "over": {
+    "33ms": 0,
+    "50ms": 0,
+    "100ms": 0,
+    "250ms": 0
+   },
+   "hitches": 0,
+   "dropped": 0,
+   "masked": {
+    "frames": 0,
+    "seconds": 0,
+    "over50ms": 0
+   },
+   "byPhase": {},
+   "byCause": {},
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 5.81,
+     "maxMs": 12.7
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.34,
+     "maxMs": 2.2
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.23,
+     "maxMs": 1.2
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.23,
+     "maxMs": 1.5
+    },
+    {
+     "name": "physics:car",
+     "avgMs": 0.2,
+     "maxMs": 1.7
+    },
+    {
+     "name": "streaming",
+     "avgMs": 0.08,
+     "maxMs": 7.4
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.04,
+     "maxMs": 1.4
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.04,
+     "maxMs": 7
+    },
+    {
+     "name": "world",
+     "avgMs": 0.04,
+     "maxMs": 1.3
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.04,
+     "maxMs": 0.9
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.02,
+     "maxMs": 0.9
+    },
+    {
+     "name": "weather",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0.01,
+     "maxMs": 0.9
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "train",
+     "avgMs": 0.01,
+     "maxMs": 0.9
+    },
+    {
+     "name": "mood",
+     "avgMs": 0.01,
+     "maxMs": 0.9
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.7
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.8
+    }
+   ],
+   "worst": []
+  }
+ }
+]

@@ -108,7 +108,12 @@ const LOOKS: Record<'day' | 'sunset' | 'night' | 'overcast' | 'rain' | 'storm' |
 };
 
 const GRADE_SHADER = {
+  defines: { VEIL_TAPS: QUALITY.veilTaps },
   uniforms: {
+    // The frosted-glass veil over a map jump (0 = none): blur, colour drained, fog colour
+    uVeil: { value: 0 },
+    uVeilColor: { value: new THREE.Vector3(0.6, 0.7, 0.8) },
+    uAspect: { value: 16 / 9 },
     tDiffuse: { value: null as THREE.Texture | null },
     uExposure: { value: 1 },
     uSaturation: { value: 1 },
@@ -138,6 +143,9 @@ const GRADE_SHADER = {
     uniform vec3 uHighlightTint;
     uniform float uGrain;
     uniform float uTime;
+    uniform float uVeil;
+    uniform vec3 uVeilColor;
+    uniform float uAspect;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -148,7 +156,24 @@ const GRADE_SHADER = {
 
     void main() {
       // Input is already tone mapped and sRGB encoded (runs after OutputPass)
-      vec3 c = texture2D(tDiffuse, vUv).rgb * uExposure;
+      vec3 c;
+      if (uVeil > 0.002) {
+        // Frosted glass: a disc of taps on a golden-angle spiral, turned per pixel (the
+        // noise reads as frost, never as banding), wider as the veil thickens
+        float ang = hash(gl_FragCoord.xy * 0.73 + 11.0) * 6.2831853;
+        vec2 rad = vec2(0.034 / uAspect, 0.034) * uVeil;
+        vec3 acc = texture2D(tDiffuse, vUv).rgb;
+        for (int i = 0; i < VEIL_TAPS; i++) {
+          float fi = float(i) + 0.5;
+          float a = ang + fi * 2.39996323;
+          vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / float(VEIL_TAPS)) * rad;
+          acc += texture2D(tDiffuse, clamp(vUv + o, vec2(0.001), vec2(0.999))).rgb;
+        }
+        c = acc / float(VEIL_TAPS + 1);
+      } else {
+        c = texture2D(tDiffuse, vUv).rgb;
+      }
+      c *= uExposure;
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
 
       // Split toning: coloured shadows, tinted highlights
@@ -176,6 +201,12 @@ const GRADE_SHADER = {
       // Fine animated grain, strongest in the midtones
       float g = hash(gl_FragCoord.xy + fract(uTime) * 517.0) - 0.5;
       c += g * uGrain * (1.0 - abs(luma - 0.45) * 1.2);
+
+      if (uVeil > 0.002) {
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(c, vec3(l), 0.45 * uVeil);
+        c = mix(c, uVeilColor, 0.32 * uVeil);
+      }
 
       gl_FragColor = vec4(c, 1.0);
     }
@@ -220,10 +251,29 @@ export class MoodFilter {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
+    this.gradePass.uniforms.uAspect.value = size.x / Math.max(1, size.y);
     this.composer.addPass(this.gradePass);
   }
 
+  /**
+   * The veil over a map jump: 0 = clear, 1 = fully frosted and tinted towards `color` (the
+   * fog's colour, so it follows the hour and the weather).
+   */
+  public setVeil(amount: number, color: THREE.Color): void {
+    const u = this.gradePass.uniforms;
+    u.uVeil.value = amount;
+    const c = this.veilColor.copy(color).convertLinearToSRGB();
+    (u.uVeilColor.value as THREE.Vector3).set(c.r, c.g, c.b);
+  }
+
+  public get veil(): number {
+    return this.gradePass.uniforms.uVeil.value as number;
+  }
+
+  private readonly veilColor = new THREE.Color();
+
   public setSize(width: number, height: number, pixelRatio: number): void {
+    this.gradePass.uniforms.uAspect.value = width / Math.max(1, height);
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
     // composer.setSize just pushed the full effective size into every pass; keep the

@@ -1,0 +1,351 @@
+[
+ {
+  "name": "zywiec",
+  "eval": [
+   {
+    "id": "zywiec",
+    "best": 123.5,
+    "medal": "silver",
+    "phase": "idle"
+   }
+  ],
+  "hitches": {
+   "seconds": 130.1,
+   "frames": 7781,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.2,
+    "p99": 18.4,
+    "max": 94.2
+   },
+   "over": {
+    "33ms": 8,
+    "50ms": 2,
+    "100ms": 0,
+    "250ms": 0
+   },
+   "hitches": 2,
+   "dropped": 0,
+   "byPhase": {
+    "apply": 1,
+    "play": 1
+   },
+   "byCause": {
+    "tile-build": {
+     "count": 1,
+     "totalMs": 94.2,
+     "maxMs": 94.2
+    },
+    "debug-tool": {
+     "count": 1,
+     "totalMs": 88.3,
+     "maxMs": 88.3
+    }
+   },
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 3.09,
+     "maxMs": 22.9
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.42,
+     "maxMs": 3.6
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.22,
+     "maxMs": 3.3
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.14,
+     "maxMs": 0.6
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.11,
+     "maxMs": 0.3
+    },
+    {
+     "name": "physics:car",
+     "avgMs": 0.05,
+     "maxMs": 0.3
+    },
+    {
+     "name": "world",
+     "avgMs": 0.04,
+     "maxMs": 12.7
+    },
+    {
+     "name": "streaming",
+     "avgMs": 0.03,
+     "maxMs": 12.6
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.02,
+     "maxMs": 0.2
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.02,
+     "maxMs": 0.2
+    },
+    {
+     "name": "train",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "weather",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mood",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.1
+    }
+   ],
+   "worst": [
+    "94.2 ms (js 22.1, median 16.9)  |  tile-build  |  @2100 ms frame 1  |  car 1341.5,3064 0 km/h  |  [apply]  |  world 12.7 streaming 12.6 hud 3.3 render 2  |  tile 1_3 high 11.5ms; chunk 0_2 8.8ms; chunk 0_3 18.3ms; chunk 2_3 13ms; chunk 2_2 12.1ms; chunk 1_3 15.1ms",
+    "88.3 ms (js 3.4, median 16.6)  |  debug-tool  |  @7150 ms frame 299  |  car 1341.5,3064 0 km/h  |  render 2.1  |  debug autopilot setup 83.8ms  |  long tasks 84 ms"
+   ]
+  }
+ },
+ {
+  "name": "przegibek",
+  "eval": [
+   {
+    "id": "przegibek",
+    "best": 375.2,
+    "medal": "gold",
+    "phase": "idle"
+   }
+  ],
+  "hitches": {
+   "seconds": 382.4,
+   "frames": 22859,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.3,
+    "p99": 17.8,
+    "max": 307.8
+   },
+   "over": {
+    "33ms": 3,
+    "50ms": 2,
+    "100ms": 1,
+    "250ms": 1
+   },
+   "hitches": 2,
+   "dropped": 0,
+   "byPhase": {
+    "apply": 1,
+    "play": 1
+   },
+   "byCause": {
+    "scenery-build": {
+     "count": 1,
+     "totalMs": 307.8,
+     "maxMs": 307.8
+    },
+    "debug-tool": {
+     "count": 1,
+     "totalMs": 62.5,
+     "maxMs": 62.5
+    }
+   },
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 2.38,
+     "maxMs": 24.7
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.1,
+     "maxMs": 0.4
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.08,
+     "maxMs": 0.8
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.08,
+     "maxMs": 3.1
+    },
+    {
+     "name": "physics:roadbike",
+     "avgMs": 0.06,
+     "maxMs": 0.7
+    },
+    {
+     "name": "world",
+     "avgMs": 0.03,
+     "maxMs": 276.2
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.03,
+     "maxMs": 2
+    },
+    {
+     "name": "streaming",
+     "avgMs": 0.02,
+     "maxMs": 276.1
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.02,
+     "maxMs": 0.2
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "train",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "weather",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "mood",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "physics:car",
+     "avgMs": 0,
+     "maxMs": 0
+    }
+   ],
+   "worst": [
+    "307.8 ms (js 306.2, median 17.2)  |  scenery-build  |  @132845 ms frame 2  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  world 276.2 streaming 276.1 render 24.7 hud 1.6 colliders 0.8 physics:roadbike 0.7  |  tile -4_-11 high 14.8ms; scenery mtb trails 258.8ms  |  +2 programs  |  +2 textures  |  long tasks 307 ms",
+    "62.5 ms (js 3.7, median 16.7)  |  debug-tool  |  @138095 ms frame 299  |  roadbike -2421.7,-8419.5 0 km/h  |  render 2.5  |  debug autopilot setup 57.8ms  |  long tasks 57 ms"
+   ]
+  }
+ }
+]

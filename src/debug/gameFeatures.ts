@@ -142,6 +142,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   toggleVisible('skyline', () => [parts.skyline.group]);
 
   hook(parts.streamer, 'update', { section: 'streaming' });
+  hook(parts.scheduler, 'run', { section: 'streaming' });
   onFeature('chunks', () => parts.streamer.debugRefresh());
   onFeature('farTerrain', () => parts.streamer.debugRefresh());
 

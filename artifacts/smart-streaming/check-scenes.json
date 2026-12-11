@@ -1,0 +1,5 @@
+[
+  { "name": "oczkowska-krakowska-x-road", "time": 13.5, "weather": "fog", "ui": false, "vehicle": "roadbike", "pos": [4090.1, -669.3, 8], "cam": [4090.3, 28.3, -663.3], "look": [4088.1, 26.8, -683.2], "fov": 60 },
+  { "name": "oczkowska-krakowska-x-aerial", "time": 13.5, "weather": "clear", "ui": false, "vehicle": "roadbike", "pos": [4090.1, -669.3, 8], "cam": [4072.6, 50.5, -662.6], "look": [4088.1, 26.5, -683.2], "fov": 55 },
+  { "name": "zywiec-road", "vehicle": "car", "pos": [2600, 2400], "snap": true, "time": 15.3, "weather": "clear", "ui": false, "cam": null, "eval": "__vv.frozen()" }
+]

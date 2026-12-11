@@ -1,0 +1,356 @@
+[
+ {
+  "name": "zywiec",
+  "eval": [
+   {
+    "id": "zywiec",
+    "best": 123.8,
+    "medal": "silver",
+    "phase": "idle"
+   }
+  ],
+  "hitches": {
+   "seconds": 130.7,
+   "frames": 7826,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.3,
+    "p99": 17.6,
+    "max": 127.6
+   },
+   "over": {
+    "33ms": 5,
+    "50ms": 4,
+    "100ms": 2,
+    "250ms": 0
+   },
+   "hitches": 4,
+   "dropped": 0,
+   "masked": {
+    "frames": 0,
+    "seconds": 0,
+    "over50ms": 0
+   },
+   "byPhase": {
+    "apply": 2,
+    "play": 2
+   },
+   "byCause": {
+    "gpu-or-idle": {
+     "count": 2,
+     "totalMs": 176.3,
+     "maxMs": 114
+    },
+    "shader-compile": {
+     "count": 1,
+     "totalMs": 127.6,
+     "maxMs": 127.6
+    },
+    "debug-tool": {
+     "count": 1,
+     "totalMs": 71.2,
+     "maxMs": 71.2
+    }
+   },
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 2.55,
+     "maxMs": 109.4
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.4,
+     "maxMs": 4.1
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.15,
+     "maxMs": 2.3
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.1,
+     "maxMs": 0.4
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.09,
+     "maxMs": 0.4
+    },
+    {
+     "name": "physics:car",
+     "avgMs": 0.04,
+     "maxMs": 0.4
+    },
+    {
+     "name": "streaming",
+     "avgMs": 0.03,
+     "maxMs": 16
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.01,
+     "maxMs": 0.3
+    },
+    {
+     "name": "world",
+     "avgMs": 0.01,
+     "maxMs": 1.1
+    },
+    {
+     "name": "train",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.01,
+     "maxMs": 0.1
+    },
+    {
+     "name": "weather",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "mood",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.1
+    }
+   ],
+   "worst": [
+    "127.6 ms (js 126.7, median 16.7)  |  shader-compile  |  @6193 ms frame 4  |  car 1341.5,3064 0 km/h  |  [apply]  |  stream 61 jobs, 16.0/8.0 ms  |  render 109.4 streaming 16  |  chunk chunk:1_3 (forced) 15.9ms  |  +1 programs  |  +1 textures  |  long tasks 127 ms",
+    "114 ms (js 2.2, median 16.7)  |  gpu-or-idle  |  @6560 ms frame 20  |  car 1341.5,3064 0 km/h  |  [apply]  |  stream 0 jobs, 0.0/4.0 ms  |  render 1.6",
+    "71.2 ms (js 2.8, median 16.7)  |  debug-tool  |  @11410 ms frame 306  |  car 1341.5,3064 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 2  |  debug autopilot setup 59.8ms  |  long tasks 60 ms",
+    "62.3 ms (js 2.4, median 16.7)  |  gpu-or-idle  |  @32991 ms frame 1599  |  car 925.6,3021.1 176 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 1.7"
+   ]
+  }
+ },
+ {
+  "name": "przegibek",
+  "eval": [
+   {
+    "id": "przegibek",
+    "best": 375.4,
+    "medal": "gold",
+    "phase": "idle"
+   }
+  ],
+  "hitches": {
+   "seconds": 382.3,
+   "frames": 22939,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.3,
+    "p99": 17.6,
+    "max": 65.6
+   },
+   "over": {
+    "33ms": 1,
+    "50ms": 1,
+    "100ms": 0,
+    "250ms": 0
+   },
+   "hitches": 1,
+   "dropped": 0,
+   "masked": {
+    "frames": 0,
+    "seconds": 0,
+    "over50ms": 0
+   },
+   "byPhase": {
+    "play": 1
+   },
+   "byCause": {
+    "debug-tool": {
+     "count": 1,
+     "totalMs": 65.6,
+     "maxMs": 65.6
+    }
+   },
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 2.53,
+     "maxMs": 8
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.11,
+     "maxMs": 0.7
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.08,
+     "maxMs": 0.8
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.07,
+     "maxMs": 1.6
+    },
+    {
+     "name": "physics:roadbike",
+     "avgMs": 0.06,
+     "maxMs": 0.6
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.03,
+     "maxMs": 1.9
+    },
+    {
+     "name": "streaming",
+     "avgMs": 0.02,
+     "maxMs": 9.6
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.02,
+     "maxMs": 0.3
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.01,
+     "maxMs": 0.3
+    },
+    {
+     "name": "world",
+     "avgMs": 0.01,
+     "maxMs": 1.6
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "train",
+     "avgMs": 0.01,
+     "maxMs": 0.2
+    },
+    {
+     "name": "weather",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mood",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.2
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.1
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.1
+    }
+   ],
+   "worst": [
+    "65.6 ms (js 3.3, median 16.7)  |  debug-tool  |  @142454 ms frame 312  |  roadbike -2421.7,-8419.5 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 2.8  |  debug autopilot setup 57.4ms  |  long tasks 57 ms"
+   ]
+  }
+ }
+]

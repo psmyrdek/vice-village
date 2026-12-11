@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { hitchEvent } from '../debug/hitches';
 import { freezeStatic } from './sceneGraph';
+import { type JobStep, type StreamJob, StreamScheduler } from './StreamScheduler';
 import {
   CHUNK_SIZE,
   ColliderBox,
@@ -38,6 +38,14 @@ import TRAIL_DATA from './mtbTrails.json';
  *    goes through, a car does not).
  * Scenery that stands on the exact terrain (trees, posts) is shown only while its tile is at
  * high detail; beyond that it is past the fog anyway.
+ *
+ * Nothing is built at load. The first time a terrain tile of the trails' area exists (a far
+ * tile, about 4 km out) or a mover is in the area, the work is queued on the StreamScheduler
+ * as jobs that run in slices, nearest first: the forest's layout (all trunks solid), its
+ * instanced meshes per 400 m cell, each trail's ribbon a piece at a time, the trailhead, and
+ * each trail's posts and crossings. Riding up, it is all done long before the pass; a map jump
+ * builds it while the view is masked. A mover inside the area with solid work still queued
+ * gets it finished at once (never a tree that is not solid yet).
  */
 
 type Lod = 'high' | 'mid' | 'far';
@@ -85,6 +93,37 @@ const TRAIL_CHUNK_KEYS: ReadonlySet<string> = (() => {
   }
   return keys;
 })();
+
+/** The rectangle every trail, its forest and the trailhead lie in (jobs are ordered by distance to their area). */
+const NETWORK_BOX = (() => {
+  let minX = PRZEGIBEK_SUMMIT[0] - 60;
+  let maxX = PRZEGIBEK_SUMMIT[0] + 60;
+  let minZ = PRZEGIBEK_SUMMIT[1] - 60;
+  let maxZ = PRZEGIBEK_SUMMIT[1] + 60;
+  for (const t of MTB_TRAILS) {
+    for (let i = 0; i < t.xs.length; i++) {
+      minX = Math.min(minX, t.xs[i] - 30);
+      maxX = Math.max(maxX, t.xs[i] + 30);
+      minZ = Math.min(minZ, t.zs[i] - 30);
+      maxZ = Math.max(maxZ, t.zs[i] + 30);
+    }
+  }
+  return { minX, minZ, maxX, maxZ };
+})();
+
+function trailBox(t: MtbTrail): { minX: number; minZ: number; maxX: number; maxZ: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < t.xs.length; i++) {
+    minX = Math.min(minX, t.xs[i] - 30);
+    maxX = Math.max(maxX, t.xs[i] + 30);
+    minZ = Math.min(minZ, t.zs[i] - 30);
+    maxZ = Math.max(maxZ, t.zs[i] + 30);
+  }
+  return { minX, minZ, maxX, maxZ };
+}
 
 /** Height of the drawn terrain tile at (x, z) at a level of detail (same lattice and triangle split as WorldStreamer's tiles). */
 function makeTileMeshY(): (x: number, z: number, lod: Lod) => number {
@@ -321,11 +360,29 @@ export class MtbTrailsScenery {
   private wetness = -1;
   private readonly tileMeshY = makeTileMeshY();
   private readonly chunkLod = new Map<string, Lod | null>();
-  private built = false;
-  /** Called once when the trails build lazily so main.ts can initTexture() their canvas maps. */
+  /** Jobs queued (once, on the first approach). */
+  private planned = false;
+  /** Solid jobs (they add colliders) not finished yet. */
+  private readonly solidJobs = new Set<string>();
+  /** Every trails job not finished yet. */
+  private readonly jobs = new Set<string>();
+  /** Debug: pieces of scenery that went live within the fog's reach of the mover (unmasked, that is a pop). */
+  public appearedInFog = 0;
+  /** While a map jump masks the view the movers are held: solid work waits for the scheduler. */
+  public holdForcing = false;
+  /** Called with canvas maps as the lazy build makes them, so main.ts can initTexture() them. */
   public onTexturesReady?: (textures: THREE.Texture[]) => void;
+  // Forest geometry and materials, made up front so the shader prewarm compiles them
+  private readonly trunkGeo: THREE.CylinderGeometry;
+  private readonly spruceGeo: THREE.ConeGeometry;
+  private readonly beechGeo: THREE.IcosahedronGeometry;
+  private readonly trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b24, roughness: 0.92 });
+  private readonly spruceMat = new THREE.MeshStandardMaterial({ color: 0x1f4f30, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
+  private readonly beechMat = new THREE.MeshStandardMaterial({ color: 0x4f7a2c, roughness: 0.88, flatShading: true });
+  /** Hidden stand-ins for every material the build will use (compile() walks hidden objects). */
+  private readonly prewarm = new THREE.Group();
 
-  constructor() {
+  constructor(private readonly scheduler: StreamScheduler) {
     const dirt = makeDirtTexture();
     this.textures.push(dirt);
     this.dirtMat = new THREE.MeshStandardMaterial({
@@ -338,44 +395,127 @@ export class MtbTrailsScenery {
       polygonOffsetUnits: -2,
     });
     this.dirtMat.name = 'mtb-trail-dirt';
+    this.trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 3.2, 5, 1, true);
+    this.trunkGeo.translate(0, 1.3, 0);
+    this.spruceGeo = new THREE.ConeGeometry(2.0, 7.2, 7, 1, true);
+    this.spruceGeo.translate(0, 5.6, 0);
+    this.beechGeo = new THREE.IcosahedronGeometry(2.7, 0);
+    this.beechGeo.scale(1, 1.15, 1);
+    this.beechGeo.translate(0, 5.6, 0);
+
+    // Stand-ins: the ribbon, a plain and an instanced mesh of each forest and timber material,
+    // a textured plate. Hidden, never drawn; only there so the boot's compile() builds the
+    // programs before the trails ever show (a phone stalls on a program built mid-ride).
+    const tiny = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    const ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    ribbonGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
+    ribbonGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9), 3));
+    ribbonGeo.computeVertexNormals();
+    // Programs differ by whether the mesh takes shadows: a stand-in for each case
+    const stand = (mesh: THREE.Mesh): void => {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.prewarm.add(mesh);
+      const plain = mesh.clone();
+      plain.receiveShadow = false;
+      this.prewarm.add(plain);
+    };
+    stand(new THREE.Mesh(ribbonGeo, this.dirtMat));
+    for (const mat of [this.trunkMat, this.spruceMat, this.beechMat]) stand(new THREE.InstancedMesh(tiny, mat, 1));
+    for (const mat of [this.woodMat, this.darkWoodMat]) stand(new THREE.Mesh(tiny, mat));
+    const plateTex = new THREE.CanvasTexture(document.createElement('canvas'));
+    stand(new THREE.Mesh(tiny, new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.7 })));
+    stand(new THREE.Mesh(tiny, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })));
+    this.prewarm.visible = false;
+    this.prewarm.name = 'mtb-trails-prewarm';
+    this.group.add(this.prewarm);
   }
 
-  /** Builds trail ribbons, forest, trailhead & posts on demand (skipped at boot when far away). */
-  public ensureBuilt(): void {
-    if (this.built) return;
-    this.built = true;
-    const t0 = performance.now();
-    for (const t of MTB_TRAILS) this.buildRibbon(t);
-    this.buildForest();
-    this.buildTrailhead();
-    for (const t of MTB_TRAILS) this.buildPostsAndCrossings(t);
-    // Nothing shows until the terrain tile under it is there (setTileLod)
-    for (const piece of this.pieces) piece.mesh.visible = false;
-    for (const list of this.propsByChunk.values()) for (const o of list) o.visible = false;
-    for (const cell of this.treeCells) for (const m of cell.meshes) m.visible = false;
-    freezeStatic(this.group);
-    this.onTexturesReady?.(this.textures);
-    // Apply any tile LODs recorded before the lazy build ran
-    for (const [key, lod] of this.chunkLod.entries()) {
-      this.applyTileLod(key, lod);
+  /**
+   * Queues the trails' jobs on the scheduler (once). They run nearest first within the frame's
+   * budget; solid ones (forest layout, trailhead, posts) carry colliders.
+   */
+  private plan(): void {
+    if (this.planned) return;
+    this.planned = true;
+    const add = (id: string, box: { minX: number; minZ: number; maxX: number; maxZ: number }, solid: boolean, start: () => JobStep, rank = 0, forceByArea = solid): void => {
+      this.jobs.add(id);
+      if (solid) this.solidJobs.add(id);
+      const job: StreamJob = {
+        id,
+        kind: `trails:${id.split(':')[1]}`,
+        event: 'scenery',
+        ...box,
+        solid: forceByArea,
+        rank,
+        start: () => this.tracked(id, start()),
+      };
+      this.scheduler.add(job);
+    };
+    const s = PRZEGIBEK_SUMMIT;
+    // Each job ends (or is dropped) by itself; all are built nearest first
+    // The forest's area is one rectangle round every trail, far coarser than where its trees
+    // stand: it is forced only by collect(), when a mover is really on the trails
+    add('trails:forest', NETWORK_BOX, true, () => this.buildForest(), 0, false);
+    add('trails:trailhead', { minX: s[0] - 60, minZ: s[1] - 60, maxX: s[0] + 60, maxZ: s[1] + 60 }, true, () => this.buildTrailhead(), 1);
+    for (const t of MTB_TRAILS) {
+      add(`trails:ribbon:${t.id}`, trailBox(t), false, () => this.buildRibbon(t), 2);
+      add(`trails:posts:${t.id}`, trailBox(t), true, () => this.buildPostsAndCrossings(t), 3);
     }
-    hitchEvent('scenery', 'mtb trails', performance.now() - t0);
+  }
+
+  /** Runs a job's steps and keeps the lists of what is still to come. */
+  private *tracked(id: string, it: JobStep): JobStep {
+    yield* it;
+    this.jobs.delete(id);
+    this.solidJobs.delete(id);
+  }
+
+  /** Everything built now (debug checks; a player never needs this). */
+  public ensureBuilt(): void {
+    this.plan();
+    // The forest's layout queues its cells' jobs as it ends: go round until nothing is left
+    for (let guard = 0; this.jobs.size > 0 && guard < 8; guard++) this.scheduler.finishWhere((job) => this.jobs.has(job.id));
+  }
+
+  /** Jobs of the trails still queued (debug). */
+  public get pendingJobs(): number {
+    return this.jobs.size;
+  }
+
+  /** A piece of scenery goes live: shown as its tile's detail says, frozen, counted if it appeared in view. */
+  private goLive(obj: THREE.Object3D, key: string, showAt: 'any' | 'high'): void {
+    const lod = this.chunkLod.get(key) ?? null;
+    obj.visible = showAt === 'any' ? lod !== null : lod === 'high';
+    freezeStatic(obj);
+    if (obj.visible) {
+      const [cx, cz] = key.split('_').map(Number);
+      const x = this.scheduler.moverX;
+      const z = this.scheduler.moverZ;
+      const d = Math.hypot(Math.max(cx * CHUNK_SIZE - x, 0, x - (cx + 1) * CHUNK_SIZE), Math.max(cz * CHUNK_SIZE - z, 0, z - (cz + 1) * CHUNK_SIZE));
+      if (d < this.scheduler.fogReach) this.appearedInFog++;
+    }
   }
 
   // ---------------------------------------------------------------------------------------- ribbon
 
-  private buildRibbon(t: MtbTrail): void {
+  /** A trail's ribbon, a piece at a time from the top (each piece goes live when it is done). */
+  private *buildRibbon(t: MtbTrail): JobStep {
     const p = { x: 0, z: 0, nx: 0, nz: 0 };
     // Sections every RIBBON_STEP m, broken where the trail is on the road and split by chunk
     type Sec = { s: number; x: number; z: number; nx: number; nz: number };
+    const pieces: Array<{ secs: Sec[]; key: string }> = [];
     let run: Sec[] = [];
     let runKey = '';
     const flush = (): void => {
-      if (run.length >= 2) this.addRibbonPiece(t, run, runKey);
+      if (run.length >= 2) pieces.push({ secs: run, key: runKey });
       run = [];
     };
     const onRoad = (s: number): boolean => t.road.some(([a, b]) => s >= a - 0.2 && s <= b + 0.2);
+    let n = 0;
     for (let s = 0; s <= t.length + 1e-3; s += RIBBON_STEP) {
+      if (++n % 400 === 0) yield;
       const sc = Math.min(s, t.length);
       if (onRoad(sc)) {
         flush();
@@ -394,6 +534,7 @@ export class MtbTrailsScenery {
       runKey = key;
     }
     flush();
+    for (const piece of pieces) yield* this.addRibbonPiece(t, piece.secs, piece.key);
   }
 
   /** Lateral offsets of one cross-section: toe, edge, ..., edge, toe (left to right). */
@@ -418,7 +559,7 @@ export class MtbTrailsScenery {
     return [-tl, -halfL, -halfL * 0.5, 0, halfR * 0.5, halfR, tr];
   }
 
-  private addRibbonPiece(t: MtbTrail, secs: Array<{ s: number; x: number; z: number; nx: number; nz: number }>, key: string): void {
+  private *addRibbonPiece(t: MtbTrail, secs: Array<{ s: number; x: number; z: number; nx: number; nz: number }>, key: string): JobStep {
     const COLS = 7;
     const n = secs.length;
     const pos: Record<Lod, Float32Array> = { high: new Float32Array(n * COLS * 3), mid: new Float32Array(n * COLS * 3), far: new Float32Array(n * COLS * 3) };
@@ -426,6 +567,7 @@ export class MtbTrailsScenery {
     const col = new Float32Array(n * COLS * 3);
     const index: number[] = [];
     for (let i = 0; i < n; i++) {
+      if (i % 8 === 7) yield;
       const sec = secs[i];
       const lats = this.sectionCols(t, sec);
       for (let c = 0; c < COLS; c++) {
@@ -467,8 +609,16 @@ export class MtbTrailsScenery {
     mesh.name = `mtb-trail-${t.id}`;
     mesh.receiveShadow = true;
     mesh.userData.trail = t.id;
+    const piece: RibbonPiece = { mesh, key, pos, lod: 'high' };
+    // Heights for the tile's detail as it is now (setTileLod keeps it in step from here on)
+    const lod = this.chunkLod.get(key) ?? null;
+    if (lod && lod !== 'high') {
+      piece.lod = lod;
+      (geo.getAttribute('position').array as Float32Array).set(pos[lod]);
+    }
     this.group.add(mesh);
-    this.pieces.push({ mesh, key, pos, lod: 'high' });
+    this.pieces.push(piece);
+    this.goLive(mesh, key, 'any');
   }
 
   // ---------------------------------------------------------------------------------------- forest
@@ -483,7 +633,11 @@ export class MtbTrailsScenery {
     this.colliderCount++;
   }
 
-  private buildForest(): void {
+  /**
+   * The forest's layout in slices (a seeded walk down every trail: the same trees every time,
+   * every trunk solid as soon as it is placed), then one job per 400 m cell for its meshes.
+   */
+  private *buildForest(): JobStep {
     const rand = seeded(1337);
     const keepOut = ((TRAIL_DATA as unknown as { keepOut?: number[][] }).keepOut ?? []).map(([x, z, r]) => ({ x, z, r }));
     const [sx, sz] = PRZEGIBEK_SUMMIT;
@@ -503,8 +657,10 @@ export class MtbTrailsScenery {
     type Tree = { x: number; y: number; z: number; s: number; rot: number; beech: boolean };
     const cells = new Map<string, Tree[]>();
     const p = { x: 0, z: 0, nx: 0, nz: 0 };
+    let steps = 0;
     for (const t of MTB_TRAILS) {
       for (let s = 0; s < t.length; s += 2.5) {
+        if (++steps % 12 === 0) yield;
         pointOnTrail(t, s, p);
         for (const side of [-1, 1]) {
           for (const [lo, hi, prob] of [[2.6, 7, 0.6], [7, 26, 0.55]] as const) {
@@ -534,23 +690,33 @@ export class MtbTrailsScenery {
         }
       }
     }
-    const trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 3.2, 5, 1, true);
-    trunkGeo.translate(0, 1.3, 0);
-    const spruceGeo = new THREE.ConeGeometry(2.0, 7.2, 7, 1, true);
-    spruceGeo.translate(0, 5.6, 0);
-    const beechGeo = new THREE.IcosahedronGeometry(2.7, 0);
-    beechGeo.scale(1, 1.15, 1);
-    beechGeo.translate(0, 5.6, 0);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b24, roughness: 0.92 });
-    const spruceMat = new THREE.MeshStandardMaterial({ color: 0x1f4f30, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-    const beechMat = new THREE.MeshStandardMaterial({ color: 0x4f7a2c, roughness: 0.88, flatShading: true });
+    for (const [key, trees] of cells) {
+      const [cx, cz] = key.split(',').map(Number);
+      const id = `trails:trees:${key}`;
+      this.jobs.add(id);
+      this.scheduler.add({
+        id,
+        kind: 'trails:trees',
+        event: 'scenery',
+        minX: cx * TREE_CELL,
+        minZ: cz * TREE_CELL,
+        maxX: (cx + 1) * TREE_CELL,
+        maxZ: (cz + 1) * TREE_CELL,
+        rank: 1,
+        start: () => this.tracked(id, this.buildTreeCell(key, cx, cz, trees)),
+      });
+    }
+  }
+
+  /** The instanced trunks and crowns of one forest cell. */
+  private *buildTreeCell(key: string, cx: number, cz: number, trees: Array<{ x: number; y: number; z: number; s: number; rot: number; beech: boolean }>): JobStep {
+    const { trunkGeo, spruceGeo, beechGeo, trunkMat, spruceMat, beechMat } = this;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const v = new THREE.Vector3();
     const sc = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
-    for (const [key, trees] of cells) {
-      const [cx, cz] = key.split(',').map(Number);
+    {
       const spruces = trees.filter((tr) => !tr.beech);
       const beeches = trees.filter((tr) => tr.beech);
       const meshes: THREE.InstancedMesh[] = [];
@@ -578,14 +744,15 @@ export class MtbTrailsScenery {
         crown.castShadow = true;
         meshes.push(crown);
       }
+      const centre = chunkKey((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL);
       for (const mesh of meshes) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
         mesh.receiveShadow = true;
         mesh.name = 'mtb-forest';
         this.group.add(mesh);
+        this.goLive(mesh, centre, 'high');
       }
-      const centre = chunkKey((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL);
       this.treeCells.push({ key, chunk: centre, cx: (cx + 0.5) * TREE_CELL, cz: (cz + 0.5) * TREE_CELL, meshes });
     }
   }
@@ -605,6 +772,7 @@ export class MtbTrailsScenery {
     if (!list) this.propsByChunk.set(key, (list = []));
     list.push(obj);
     this.group.add(obj);
+    this.goLive(obj, key, 'high');
   }
 
   private readonly woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4f2a, roughness: 0.85 });
@@ -616,6 +784,7 @@ export class MtbTrailsScenery {
     if (!mat) {
       const tex = makePlateTexture(t);
       this.textures.push(tex);
+      this.onTexturesReady?.([tex]);
       mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
       this.plateMats.set(t.id, mat);
     }
@@ -627,7 +796,7 @@ export class MtbTrailsScenery {
     return getTerrainHeight(x, z);
   }
 
-  private buildTrailhead(): void {
+  private *buildTrailhead(): JobStep {
     // Board: north-east of the landing spot, facing it
     const bx = TRAILHEAD_SPAWN.x + 12;
     const bz = TRAILHEAD_SPAWN.z - 13;
@@ -642,6 +811,8 @@ export class MtbTrailsScenery {
     }
     const tex = makeBoardTexture();
     this.textures.push(tex);
+    this.onTexturesReady?.([tex]);
+    yield;
     const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
     const panel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.55, 0.1), [this.woodMat, this.woodMat, this.woodMat, this.woodMat, face, this.woodMat]);
     panel.position.set(0, 2.15, 0.08);
@@ -684,6 +855,7 @@ export class MtbTrailsScenery {
       arch.add(marker);
       this.addProp(arch, p.x, p.z);
       gates.push([p.x + p.nx * 1.6, p.z + p.nz * 1.6, p.x - p.nx * 1.6, p.z - p.nz * 1.6]);
+      yield;
     }
     // Rail fence between the arches (and on past the outer ones): cars stay on the pad
     gates.sort((a, b) => a[1] - b[1]);
@@ -740,7 +912,7 @@ export class MtbTrailsScenery {
   }
 
   /** Name posts every ~260 m, and bollards with rails where the trail meets the road. */
-  private buildPostsAndCrossings(t: MtbTrail): void {
+  private *buildPostsAndCrossings(t: MtbTrail): JobStep {
     const p = { x: 0, z: 0, nx: 0, nz: 0 };
     const nearRoad = (s: number, m: number): boolean => t.road.some(([a, b]) => s > a - m && s < b + m);
     const post = (s: number, side: number): void => {
@@ -769,6 +941,7 @@ export class MtbTrailsScenery {
     for (let s = 120; s < t.length - 60; s += 260) {
       if (nearRoad(s, 40)) continue;
       post(s, s % 520 < 260 ? 1 : -1);
+      yield;
     }
     // Where the trail meets the road: bollards a bike passes between (1.66 m) and rails either
     // side out to the trees, on each side of the carriageway it touches; a name post beside them
@@ -788,6 +961,7 @@ export class MtbTrailsScenery {
         }
         const off = Math.min(t.length - 1, Math.max(1, s + dir * 4));
         if (!nearRoad(off, 0.5)) post(off, 1);
+        yield;
       }
     }
   }
@@ -799,10 +973,7 @@ export class MtbTrailsScenery {
     const key = `${cx}_${cz}`;
     if (this.chunkLod.get(key) === lod) return;
     this.chunkLod.set(key, lod);
-    if (!this.built) {
-      if (lod !== null && TRAIL_CHUNK_KEYS.has(key)) this.ensureBuilt();
-      return;
-    }
+    if (!this.planned && lod !== null && TRAIL_CHUNK_KEYS.has(key)) this.plan();
     this.applyTileLod(key, lod);
   }
 
@@ -839,9 +1010,13 @@ export class MtbTrailsScenery {
 
   /** Solid boxes near (x, z): tree trunks, posts, arches, rails (within `pad` m, at most 48). */
   public collect(x: number, z: number, pad: number, out: ColliderBox[]): void {
-    if (!this.built) {
+    if (!this.planned) {
       if (!isInTrailArea(x, z)) return;
-      this.ensureBuilt();
+      this.plan();
+    }
+    // A mover in the area: what is solid must be there now (not while a jump holds the movers)
+    if (this.solidJobs.size > 0 && !this.holdForcing && isInTrailArea(x, z)) {
+      this.scheduler.finishWhere((job) => this.solidJobs.has(job.id));
     }
     const r = Math.min(pad, 48) + 2;
     for (let cx = Math.floor((x - r) / COLLIDER_CELL); cx <= Math.floor((x + r) / COLLIDER_CELL); cx++) {

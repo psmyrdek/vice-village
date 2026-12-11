@@ -290,8 +290,27 @@ interface JunctionArea {
 const JUNCTION_CELL = 16;
 const junctionGrid = new Map<string, JunctionArea[]>();
 const junctionAreasByOwner = new Map<string, Array<{ area: JunctionArea; keys: string[] }>>();
+/**
+ * Every junction of the streamed basin's layout, loaded or not (basinRoadNetwork()). Scenery
+ * placement keeps off them (trees, sign posts) wherever the chunk is that draws them, so a chunk
+ * is laid out the same whichever of its neighbours stream first; the movers' "on the road" tests
+ * read only what is registered live (a chunk's junctions go live with its roads).
+ */
+const junctionLayoutGrid = new Map<string, JunctionArea[]>();
+
+/** Adds a basin junction to the placement layout (not to the movers' road tests). */
+export function registerJunctionLayout(poly: Array<[number, number]>): void {
+  addJunctionArea(junctionLayoutGrid, poly);
+}
 
 export function registerJunctionArea(owner: string, poly: Array<[number, number]>): void {
+  const { area, keys } = addJunctionArea(junctionGrid, poly);
+  const owned = junctionAreasByOwner.get(owner);
+  if (owned) owned.push({ area, keys });
+  else junctionAreasByOwner.set(owner, [{ area, keys }]);
+}
+
+function addJunctionArea(grid: Map<string, JunctionArea[]>, poly: Array<[number, number]>): { area: JunctionArea; keys: string[] } {
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
@@ -309,14 +328,12 @@ export function registerJunctionArea(owner: string, poly: Array<[number, number]
     for (let cz = Math.floor((minZ - 2) / JUNCTION_CELL); cz <= Math.floor((maxZ + 2) / JUNCTION_CELL); cz++) {
       const k = `${cx},${cz}`;
       keys.push(k);
-      const list = junctionGrid.get(k);
+      const list = grid.get(k);
       if (list) list.push(area);
-      else junctionGrid.set(k, [area]);
+      else grid.set(k, [area]);
     }
   }
-  const owned = junctionAreasByOwner.get(owner);
-  if (owned) owned.push({ area, keys });
-  else junctionAreasByOwner.set(owner, [{ area, keys }]);
+  return { area, keys };
 }
 
 export function unregisterJunctionAreas(owner: string): void {
@@ -354,8 +371,10 @@ function junctionSignedDistance(a: JunctionArea, x: number, z: number): number {
  * none is within ~2 m.
  */
 export function junctionAreaGap(x: number, z: number): number {
-  const list = junctionGrid.get(`${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`);
-  if (!list) return Infinity;
+  // Placement: live areas and the basin's layout alike
+  const key = `${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`;
+  const list = [...(junctionGrid.get(key) ?? []), ...(junctionLayoutGrid.get(key) ?? [])];
+  if (!list.length) return Infinity;
   let gap = Infinity;
   for (const a of list) {
     if (x < a.minX - 2 || x > a.maxX + 2 || z < a.minZ - 2 || z > a.maxZ + 2) continue;
@@ -364,9 +383,18 @@ export function junctionAreaGap(x: number, z: number): number {
   return gap;
 }
 
-/** True on a junction polygon's asphalt, or within `margin` metres of its edge. */
+/** True on a live junction polygon's asphalt (core, loaded chunks), or within `margin` metres of its edge. */
 export function isOnJunctionArea(x: number, z: number, margin = 0): boolean {
-  const list = junctionGrid.get(`${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`);
+  return onJunctionIn(junctionGrid, x, z, margin);
+}
+
+/** Scenery placement: on any junction, live or in the basin's layout (see junctionLayoutGrid). */
+export function isOnAnyJunction(x: number, z: number, margin = 0): boolean {
+  return onJunctionIn(junctionGrid, x, z, margin) || onJunctionIn(junctionLayoutGrid, x, z, margin);
+}
+
+function onJunctionIn(grid: Map<string, JunctionArea[]>, x: number, z: number, margin: number): boolean {
+  const list = grid.get(`${Math.floor(x / JUNCTION_CELL)},${Math.floor(z / JUNCTION_CELL)}`);
   if (!list) return false;
   for (const a of list) {
     if (x < a.minX - margin || x > a.maxX + margin || z < a.minZ - margin || z > a.maxZ + margin) continue;

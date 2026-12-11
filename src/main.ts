@@ -69,23 +69,55 @@ type BikeMode = 'roadbike' | 'mtb';
 /** Something the player can get into with F while on foot. */
 type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
 
-interface TeleportAnim {
-  /** What arrives: the active land mover (car, road bike, MTB or walker) or MTB on trailhead jump. */
-  mover: 'car' | 'roadbike' | 'mtb' | 'foot';
+type RelocationKind = 'jump' | 'trails' | 'reset' | 'resume';
+
+/** A jump under way (see ViceVillageGame.relocate()). */
+interface Relocation {
+  kind: RelocationKind;
+  /** Desktop map jumps: the camera lifts off before the frost closes and comes down after. */
+  flight: boolean;
+  phase: 'cover' | 'hold' | 'reveal';
+  /** Seconds in the current phase. */
   t: number;
-  duration: number;
-  moved: boolean;
-  startCam: THREE.Vector3;
-  startLook: THREE.Vector3;
-  startX: number;
-  startY: number;
-  startZ: number;
+  /** How frosted the view is (0..1). */
+  veil: number;
+  /** The veil when the cover began (a jump taken over mid-reveal frosts over from there). */
+  veilFrom: number;
+  /** A fully frosted frame was drawn: the hold may begin. */
+  coverDone: boolean;
+  /** The mover is at the destination. */
+  arrived: boolean;
+  /** Seconds spent waiting for the world. */
+  held: number;
+  /** The expanding ring at touchdown (map jumps). */
+  ring: boolean;
   destX: number;
   destY: number;
   destZ: number;
   destHeading: number;
+  /** Puts the mover at the destination (once, when the view is covered). */
+  arrive: (r: Relocation) => void;
+  /** Called once the world around the destination is built, before the reveal. */
+  settle?: (r: Relocation) => void;
+  startX: number;
+  startY: number;
+  startZ: number;
+  startHeading: number;
+  /** Camera pose the flight leaves from (cover) or comes down from (reveal). */
+  fromPos: THREE.Vector3;
+  fromQuat: THREE.Quaternion;
   cruiseAlt: number;
 }
+
+/** How long the view takes to frost over / clear (s): with the desktop map jump's flight, and in place. */
+const RELOC_COVER_FLIGHT = 0.5;
+const RELOC_COVER_PLACE = 0.22;
+const RELOC_REVEAL_FLIGHT = 0.8;
+const RELOC_REVEAL_PLACE = 0.45;
+/** The world within this of the destination is built before the view clears (the fog ends at 620 m). */
+const RELOC_READY_RADIUS = 900;
+/** Longest wait behind the veil (s); what is missing then streams in as usual. */
+const RELOC_HOLD_CAP = QUALITY.name === 'mobile' ? 5 : 3.5;
 
 /** Camera modes each way of moving supports (C cycles through them). */
 const CAMERA_MODES: Record<VehicleMode, CameraMode[]> = {
@@ -293,7 +325,9 @@ class ViceVillageGame {
   private camKick = 0; // 0..1, set on impact, decays
   private camViewOffset = 0;
   private readonly camCollision = new ChaseCameraCollision();
-  private teleportAnim: TeleportAnim | null = null;
+  private relocation: Relocation | null = null;
+  /** The canvas was resized while a jump holds the view: draw the frosted frame once more. */
+  private redrawHeld = false;
   private teleportRing!: THREE.Mesh;
   private teleportRingMat!: THREE.MeshBasicMaterial;
   private readonly interiorCamPos = new THREE.Vector3();
@@ -523,15 +557,20 @@ class ViceVillageGame {
     onProgress(0.52, 'Wczytywanie terenu…');
     await nextFrame();
 
-    // Drain initial terrain tiles around spawn/resume in frame-budgeted slices so the
-    // loading spinner never freezes while terrain meshes are generated.
+    // Build the world around spawn/resume (terrain tiles, chunks as their files arrive, the
+    // trails' scenery if it is near) in frame-budgeted slices so the loading spinner never freezes.
     const totalTiles = Math.max(1, this.world.terrainQueueRemaining);
     while (this.world.terrainQueueRemaining > 0) {
       this.world.drainInitialTerrain(18);
-      const done = totalTiles - this.world.terrainQueueRemaining;
-      onProgress(0.52 + 0.24 * (done / totalTiles), 'Wczytywanie terenu…');
+      const done = Math.max(0, totalTiles - this.world.terrainQueueRemaining);
+      onProgress(0.52 + 0.24 * Math.min(1, done / totalTiles), 'Wczytywanie terenu…');
       await nextFrame();
     }
+  }
+
+  /** Boot: streaming work while the loading screen is up (chunks whose files arrive late). */
+  public pumpStreaming(budgetMs: number): void {
+    this.world.stream(budgetMs);
   }
 
   /** True while outer-basin chunks or terrain tiles are still loading. */
@@ -811,7 +850,7 @@ class ViceVillageGame {
 
   /** Persists the active vehicle & world position into the versioned save (every ~7 s & on exit). */
   private saveSession(flushNow = false): void {
-    if (this.savingSession || !this.started || this.introCinema || this.teleportAnim) return;
+    if (this.savingSession || !this.started || this.introCinema || this.relocation) return;
     const s = this.getActiveState();
     const prev = this.lastSavedSession;
     if (
@@ -885,6 +924,16 @@ class ViceVillageGame {
   public markReady(): void {
     this.ready = true;
     this.started = true;
+    // A resumed save (or any start) whose surroundings did not finish behind the loading screen
+    // (a slow connection): the view opens frosted and clears when the world is there, as a jump does
+    const p = this.getActiveState().position;
+    if (!this.world.isReadyAround(p.x, p.z, RELOC_READY_RADIUS)) {
+      this.relocate({ kind: 'resume', destX: p.x, destZ: p.z, destY: p.y, destHeading: this.getActiveState().heading, arrive: () => undefined });
+      const r = this.relocation!;
+      r.veil = 1;
+      r.veilFrom = 1;
+      r.flight = false;
+    }
     // Reset clock & frame timer so the very first visible frame starts cleanly at dt ≈ 0
     this.clock.getDelta();
     this.lastFrameAt = performance.now();
@@ -984,6 +1033,7 @@ class ViceVillageGame {
       setWeather: (state: WeatherState) => this.weather.forceState(state),
       setVehicle: (mode: string) => this.debugSetVehicle(mode as VehicleMode),
       teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
+        this.finishRelocation(); // a debug scene puts the player down at once
         let h = heading ?? this.getActiveState().heading;
         if (snapToRoad) {
           const road = findNearestRoadPoint(x, z, h);
@@ -1045,7 +1095,9 @@ class ViceVillageGame {
       },
       mapJump: (x: number, z: number) => this.startCarTeleport(x, z),
       trailJump: () => this.startTrailheadJump(),
-      isJumping: () => this.teleportAnim !== null,
+      isJumping: () => this.relocation !== null,
+      getJump: () => (this.relocation ? { kind: this.relocation.kind, phase: this.relocation.phase, veil: Math.round(this.relocation.veil * 100) / 100, held: Math.round(this.relocation.held * 100) / 100, flight: this.relocation.flight } : null),
+      isMasked: () => this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
       getTrailScenery: () => this.world.trails,
       setMapView: (open: boolean, zoom?: number, cx?: number, cz?: number) => this.hud.setMapView(open, zoom, cx, cz),
       getColliders: (x: number, z: number, radius: number) =>
@@ -1106,6 +1158,7 @@ class ViceVillageGame {
   /** Debug: switch mover the way a player would, by getting out and walking over to the next one. */
   private debugSetVehicle(mode: VehicleMode): boolean {
     if (!this.started) return false;
+    this.finishRelocation();
     if (this.activeVehicle === mode) return true;
     const t = this.clock.elapsedTime;
     if (this.activeVehicle !== 'foot') {
@@ -1221,6 +1274,7 @@ class ViceVillageGame {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.mood.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+      this.redrawHeld = true;
     });
 
     // Unlock Web Audio on the player's first interaction (browsers block autoplay before a gesture)
@@ -1443,6 +1497,8 @@ class ViceVillageGame {
 
   /** F: get into whatever is in reach, or out of the current vehicle. */
   private interact(): void {
+    // No getting in or out while a jump carries the player (the mover is held, the view frosted)
+    if (this.relocation) return;
     const elapsed = this.clock.elapsedTime;
     if (this.activeVehicle === 'foot') {
       const found = this.findInteraction();
@@ -1589,9 +1645,9 @@ class ViceVillageGame {
     return { x: road.x, z: road.z, heading: road.heading };
   }
 
-  /** Launches a 3-phase animated sky-swoop teleport to (tx, tz), keeping the active land mover. */
+  /** The map's jump to (tx, tz), keeping the active land mover (see relocate()). */
   private startCarTeleport(tx: number, tz: number): void {
-    if (!this.started || this.teleportAnim) return;
+    if (!this.started) return;
 
     // A boat cannot land on a road: leave it floating and switch to the car.
     // Every land mover (car, road bike, MTB, on foot) stays active across the jump.
@@ -1601,8 +1657,26 @@ class ViceVillageGame {
       this.boatPhysics.reset(bs.position.x, bs.position.z, bs.heading, this.clock.elapsedTime);
       this.setMode('car');
     }
+    this.haltActiveMover();
 
-    const mover = this.activeVehicle as 'car' | 'roadbike' | 'mtb' | 'foot';
+    // Flown in, not driven: places here only count after some real travel, and a run's clock stops
+    this.discoveries.noteJump();
+    this.runs.noteJump('jump');
+    this.achievements.noteRelocate();
+    const pose = this.resolveTeleportPose(tx, tz);
+    this.relocate({
+      kind: 'jump',
+      destX: pose.x,
+      destZ: pose.z,
+      destY: getRoadSurfaceHeight(pose.x, pose.z),
+      destHeading: pose.heading,
+      arrive: (r) => this.placeActiveMover(r.destX, r.destZ, r.destHeading),
+    });
+  }
+
+  /** Brings the active land mover to rest where it is (before a jump takes it away). */
+  private haltActiveMover(): void {
+    const mover = this.activeVehicle;
     if (mover === 'car') {
       this.stopCar();
     } else if (mover === 'roadbike' || mover === 'mtb') {
@@ -1610,56 +1684,47 @@ class ViceVillageGame {
       const bs = physics.state;
       physics.reset(bs.position.x, bs.position.z, bs.heading);
       model.bodyGroup.rotation.set(0, 0, 0);
-    } else {
+    } else if (mover === 'foot') {
       const ws = this.walker.state;
       this.walker.reset(ws.position.x, ws.position.z, ws.heading, this.clock.elapsedTime);
     }
-    this.keys.clear();
-    this.mobile.reset();
+  }
 
-    // Flown in, not driven: places here only count after some real travel, and a run's clock stops
-    this.discoveries.noteJump();
-    this.runs.noteJump('jump');
-    this.achievements.noteRelocate();
-    const start = this.getActiveState().position;
-    const pose = this.resolveTeleportPose(tx, tz);
-    const destY = getRoadSurfaceHeight(pose.x, pose.z);
-    const hopDist = Math.hypot(pose.x - start.x, pose.z - start.z);
-    const cruiseAlt = Math.max(start.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135);
-
-    const startLook = new THREE.Vector3(start.x, start.y + 1.0, start.z);
-    this.teleportAnim = {
-      mover,
-      t: 0,
-      duration: 1.65,
-      moved: false,
-      startCam: this.camera.position.clone(),
-      startLook,
-      startX: start.x,
-      startY: start.y,
-      startZ: start.z,
-      destX: pose.x,
-      destY,
-      destZ: pose.z,
-      destHeading: pose.heading,
-      cruiseAlt,
-    };
-    this.carModel.setInteriorView(false);
-    this.roadBikeModel.setPovView(false);
-    this.mtbBikeModel.setPovView(false);
-    this.speedLines.reset();
-    this.teleportRing.visible = false;
+  /** Puts the active mover (car, bike, walker or boat) at a pose, at rest, its model with it. */
+  private placeActiveMover(x: number, z: number, heading: number): void {
+    const t = this.clock.elapsedTime;
+    const mover = this.activeVehicle;
+    if (mover === 'roadbike' || mover === 'mtb') {
+      const { physics, model } = this.bikeParts(mover);
+      physics.reset(x, z, heading);
+      const bs = physics.state;
+      model.root.position.copy(bs.position);
+      this.setSlopeAlignedRotation(model.root, bs.groundNormal, bs.heading);
+    } else if (mover === 'foot') {
+      this.walker.reset(x, z, heading, t);
+      const ws = this.walker.state;
+      this.pedestrian.root.position.copy(ws.position);
+      this.pedestrian.root.rotation.y = ws.heading;
+    } else if (mover === 'boat') {
+      this.boatPhysics.reset(x, z, heading, t);
+    } else {
+      this.carPhysics.reset(x, z, heading);
+      this.audio.resetDriving();
+      const cs = this.carPhysics.state;
+      this.carModel.root.position.copy(cs.position);
+      this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
+    }
   }
 
   /**
    * The full map's jump to the MTB trails (Gibki Park at Przełęcz Przegibek), and Backspace on
-   * them: the same swoop as the car's jump, but the player arrives on the MTB at the trailhead,
-   * facing the start arches. Whatever the player was in stays where it was, as a map jump leaves
-   * a bike or the boat (the car is parked, the road bike stands on its stand, the boat drifts),
-   * and the MTB comes along from wherever it was.
+   * them: the player arrives on the MTB at the trailhead, facing the start arches. Whatever the
+   * player was in stays where it was, as a map jump leaves a bike or the boat (the car is
+   * parked, the road bike stands on its stand, the boat drifts), and the MTB comes along from
+   * wherever it was.
    */
   private startTrailheadJump(): void {
-    if (!this.started || this.teleportAnim) return;
+    if (!this.started) return;
     const t = this.clock.elapsedTime;
     if (this.activeVehicle === 'boat') {
       const bs = this.boatPhysics.state;
@@ -1672,166 +1737,239 @@ class ViceVillageGame {
       this.roadBikePhysics.reset(bs.position.x, bs.position.z, bs.heading);
       this.placeParkedBike('roadbike', false);
     }
-    const start = this.getActiveState().position.clone();
     const { model } = this.bikeParts('mtb');
     model.setRiderVisible(true);
     model.bodyGroup.rotation.set(0, 0, 0);
     if (this.isDark()) model.setHeadlights(true);
     if (this.activeVehicle !== 'mtb') this.setMode('mtb');
-    this.keys.clear();
-    this.mobile.reset();
     // Flown in, not ridden: places count after real travel, and a run's clock stops
     this.discoveries.noteJump();
     this.runs.noteJump('jump');
     this.achievements.noteRelocate();
     const destY = getTerrainHeight(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + getRaisedSurfaceLift(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + ROAD_SURFACE_LIFT.secondary;
-    const hopDist = Math.hypot(TRAILHEAD_SPAWN.x - start.x, TRAILHEAD_SPAWN.z - start.z);
-    this.teleportAnim = {
-      mover: 'mtb',
+    this.relocate({
+      kind: 'trails',
+      destX: TRAILHEAD_SPAWN.x,
+      destZ: TRAILHEAD_SPAWN.z,
+      destY,
+      destHeading: TRAILHEAD_SPAWN.heading,
+      // The MTB, whatever was active when the jump began (a jump can be retargeted mid-way)
+      arrive: (r) => {
+        if (this.activeVehicle !== 'mtb') this.setMode('mtb');
+        this.placeActiveMover(r.destX, r.destZ, r.destHeading);
+      },
+    });
+  }
+
+  /**
+   * Every jump goes through here: the map's jump, the jump to the trails, Backspace, and a
+   * resumed save whose spot was not built in time behind the loading screen.
+   *
+   * 1. cover: the view frosts over (MoodFilter veil). On desktop a map jump first lifts the
+   *    camera off into the sky, the old swoop; on a phone, and for Backspace anywhere, it frosts
+   *    over in place (no long flight over a half-built valley on a phone GPU).
+   * 2. hold: the mover is put down at the destination and held there, nothing is drawn (the
+   *    frosted last frame stays on screen) and the world around the destination is built at
+   *    the masked budget, until nothing within READY_RADIUS is left (at most HOLD_CAP).
+   *    NPC traffic and villagers keep running, so the street is lived in when the view clears.
+   * 3. reveal: the view clears as the camera comes down to the mover (desktop map jump) or
+   *    settles behind it; control comes back at the end.
+   *
+   * A new jump while one runs takes over its destination: during cover it just flies on,
+   * during hold the mover goes to the new place at once and the wait starts again, during
+   * reveal the view frosts over again from where it is.
+   */
+  private relocate(spec: {
+    kind: RelocationKind;
+    destX: number;
+    destZ: number;
+    destY: number;
+    destHeading: number;
+    arrive: (r: Relocation) => void;
+    settle?: (r: Relocation) => void;
+  }): void {
+    this.keys.clear();
+    this.mobile.reset();
+    this.speedLines.reset();
+    const flight = (spec.kind === 'jump' || spec.kind === 'trails') && QUALITY.name === 'desktop';
+    const cur = this.relocation;
+    if (cur) {
+      Object.assign(cur, spec, { arrived: false, ring: spec.kind === 'jump' || spec.kind === 'trails' });
+      if (cur.phase === 'hold') {
+        cur.t = 0;
+        this.arriveRelocation(cur);
+      } else if (cur.phase === 'reveal') {
+        this.endTouchdown(cur);
+        cur.phase = 'cover';
+        cur.flight = false;
+        cur.t = 0;
+        cur.coverDone = false;
+        cur.veilFrom = cur.veil;
+      }
+      return;
+    }
+    const start = this.getActiveState().position;
+    const hopDist = Math.hypot(spec.destX - start.x, spec.destZ - start.z);
+    this.relocation = {
+      ...spec,
+      flight,
+      phase: 'cover',
       t: 0,
-      duration: 1.65,
-      moved: false,
-      startCam: this.camera.position.clone(),
-      startLook: new THREE.Vector3(start.x, start.y + 1.0, start.z),
+      veil: 0,
+      veilFrom: 0,
+      coverDone: false,
+      arrived: false,
+      ring: spec.kind === 'jump' || spec.kind === 'trails',
+      held: 0,
       startX: start.x,
       startY: start.y,
       startZ: start.z,
-      destX: TRAILHEAD_SPAWN.x,
-      destY,
-      destZ: TRAILHEAD_SPAWN.z,
-      destHeading: TRAILHEAD_SPAWN.heading,
-      cruiseAlt: Math.max(start.y, destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135),
+      startHeading: this.camHeading,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      cruiseAlt: Math.max(start.y, spec.destY) + THREE.MathUtils.clamp(68 + hopDist * 0.035, 72, 135),
     };
-    this.carModel.setInteriorView(false);
-    this.roadBikeModel.setPovView(false);
-    this.mtbBikeModel.setPovView(false);
-    this.speedLines.reset();
+    if (flight) {
+      this.carModel.setInteriorView(false);
+      this.roadBikeModel.setPovView(false);
+      this.mtbBikeModel.setPovView(false);
+    }
     this.teleportRing.visible = false;
   }
 
-  /** Advances the 3-phase camera swoop, streams destination chunks, and plays the touchdown ring. */
-  private updateTeleportAnim(dt: number, elapsed: number): void {
-    const anim = this.teleportAnim;
-    if (!anim) return;
+  /** The mover goes to the destination (the view is covered): held there until the reveal. */
+  private arriveRelocation(r: Relocation): void {
+    r.arrive(r);
+    r.arrived = true;
+    this.camHeading = r.destHeading;
+    this.camCollision.reset();
+    this.world.update(this.clock.elapsedTime, this.timeOfDayHours, this.getActiveState().position);
+  }
 
-    anim.t += dt;
-    const smooth = (u: number) => {
+  /** Camera pose at `eye` looking at `target`, as Camera.lookAt makes it. */
+  private lookQuat(eye: THREE.Vector3, target: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+    this.relocMat.lookAt(eye, target, this.camera.up);
+    return out.setFromRotationMatrix(this.relocMat);
+  }
+
+  private readonly relocMat = new THREE.Matrix4();
+  private readonly relocEye = new THREE.Vector3();
+  private readonly relocTarget = new THREE.Vector3();
+  private readonly relocQuat = new THREE.Quaternion();
+
+  /** Advances the jump: the camera, the veil, the wait for the world; ends it when the view is clear. */
+  private updateRelocation(dt: number, elapsed: number, colliders: ColliderBox[]): void {
+    const r = this.relocation;
+    if (!r) return;
+    r.t += dt;
+    const smooth = (u: number): number => {
       const c = THREE.MathUtils.clamp(u, 0, 1);
       return c * c * (3 - 2 * c);
     };
 
-    const t1 = 0.45; // ascent end
-    const t2 = 1.08; // glide end
-    const t3 = anim.duration; // descent end
-
-    const fwdX = -Math.sin(anim.destHeading);
-    const fwdZ = -Math.cos(anim.destHeading);
-    const endCamX = anim.destX - fwdX * 8.2;
-    const endCamY = anim.destY + 3.5;
-    const endCamZ = anim.destZ - fwdZ * 8.2;
-    const endLookX = anim.destX + fwdX * 5.0;
-    const endLookY = anim.destY + 1.15;
-    const endLookZ = anim.destZ + fwdZ * 5.0;
-
-    const hiStartX = anim.startX + Math.sin(this.camHeading) * 20;
-    const hiStartZ = anim.startZ + Math.cos(this.camHeading) * 20;
-    const hiEndX = anim.destX - fwdX * 22;
-    const hiEndZ = anim.destZ - fwdZ * 22;
-
-    if (anim.t < t1) {
-      // Phase 1: Ascent into aerial view
-      const k = smooth(anim.t / t1);
-      this.camera.position.set(
-        THREE.MathUtils.lerp(anim.startCam.x, hiStartX, k),
-        THREE.MathUtils.lerp(anim.startCam.y, anim.cruiseAlt, k),
-        THREE.MathUtils.lerp(anim.startCam.z, hiStartZ, k)
-      );
-      this.camera.lookAt(
-        THREE.MathUtils.lerp(anim.startLook.x, anim.startX, k),
-        THREE.MathUtils.lerp(anim.startLook.y, anim.startY, k),
-        THREE.MathUtils.lerp(anim.startLook.z, anim.startZ, k)
-      );
-      this.camFov = THREE.MathUtils.lerp(60, 72, k);
-    } else if (anim.t < t2) {
-      // Phase 2: Teleport car & glide across the valley
-      if (!anim.moved) {
-        anim.moved = true;
-        if (anim.mover === 'mtb' || anim.mover === 'roadbike') {
-          const { physics, model } = this.bikeParts(anim.mover);
-          physics.reset(anim.destX, anim.destZ, anim.destHeading);
-          const bs = physics.state;
-          model.root.position.copy(bs.position);
-          this.setSlopeAlignedRotation(model.root, bs.groundNormal, bs.heading);
-          this.world.update(elapsed, this.timeOfDayHours, bs.position);
-        } else if (anim.mover === 'foot') {
-          this.walker.reset(anim.destX, anim.destZ, anim.destHeading, elapsed);
-          const ws = this.walker.state;
-          this.pedestrian.root.position.copy(ws.position);
-          this.pedestrian.root.rotation.y = ws.heading;
-          this.world.update(elapsed, this.timeOfDayHours, ws.position);
-        } else {
-          this.carPhysics.reset(anim.destX, anim.destZ, anim.destHeading);
-          this.audio.resetDriving();
-          const cs = this.carPhysics.state;
-          this.carModel.root.position.copy(cs.position);
-          this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
-          this.world.update(elapsed, this.timeOfDayHours, cs.position);
-        }
+    if (r.phase === 'cover') {
+      const dur = r.flight ? RELOC_COVER_FLIGHT : RELOC_COVER_PLACE;
+      const k = smooth(r.t / dur);
+      // Flight: the frost closes over the second half of the lift-off
+      const v = r.flight ? smooth((r.t - dur * 0.3) / (dur * 0.7)) : k;
+      r.veil = r.veilFrom + (1 - r.veilFrom) * v;
+      if (r.flight) {
+        this.relocEye.set(r.startX + Math.sin(r.startHeading) * 20, r.cruiseAlt, r.startZ + Math.cos(r.startHeading) * 20);
+        this.lookQuat(this.relocEye, this.relocTarget.set(r.startX, r.startY, r.startZ), this.relocQuat);
+        this.camera.position.lerpVectors(r.fromPos, this.relocEye, k);
+        this.camera.quaternion.slerpQuaternions(r.fromQuat, this.relocQuat, k);
+        this.camFov = THREE.MathUtils.lerp(60, 72, k);
+      } else {
+        this.updateCamera(dt, elapsed, colliders);
       }
-      const k = smooth((anim.t - t1) / (t2 - t1));
-      const arc = Math.sin(k * Math.PI) * 18;
-      this.camera.position.set(
-        THREE.MathUtils.lerp(hiStartX, hiEndX, k),
-        anim.cruiseAlt + arc,
-        THREE.MathUtils.lerp(hiStartZ, hiEndZ, k)
-      );
-      this.camera.lookAt(
-        THREE.MathUtils.lerp(anim.startX, anim.destX, k),
-        THREE.MathUtils.lerp(anim.startY, anim.destY, k),
-        THREE.MathUtils.lerp(anim.startZ, anim.destZ, k)
-      );
-      this.camFov = 72;
+      if (r.t >= dur) {
+        // One frame fully frosted is drawn before anything is held (it stays on screen)
+        r.veil = 1;
+        if (r.coverDone) {
+          r.phase = 'hold';
+          r.t = 0;
+          if (!r.arrived) this.arriveRelocation(r);
+        }
+        r.coverDone = true;
+      }
+    } else if (r.phase === 'hold') {
+      r.veil = 1;
+      r.held += dt;
+      const ready = this.world.isReadyAround(r.destX, r.destZ, RELOC_READY_RADIUS);
+      if (ready || r.t >= RELOC_HOLD_CAP) {
+        r.settle?.(r);
+        r.phase = 'reveal';
+        r.t = 0;
+        this.camHeading = r.destHeading;
+        this.camCollision.reset();
+        // Where a flight comes down from: high behind the destination, looking at it
+        const fwdX = -Math.sin(r.destHeading);
+        const fwdZ = -Math.cos(r.destHeading);
+        r.fromPos.set(r.destX - fwdX * 22, r.cruiseAlt, r.destZ - fwdZ * 22);
+        this.lookQuat(r.fromPos, this.relocTarget.set(r.destX, r.destY, r.destZ), r.fromQuat);
+      }
     } else {
-      // Phase 3: Swoop down behind the Skyline R34 with soft arrival drop & expanding ground ring
-      const u = THREE.MathUtils.clamp((anim.t - t2) / (t3 - t2), 0, 1);
-      const k = 1 - Math.pow(1 - u, 3); // snappy ease-out descent
-      this.camera.position.set(
-        THREE.MathUtils.lerp(hiEndX, endCamX, k),
-        THREE.MathUtils.lerp(anim.cruiseAlt, endCamY, k),
-        THREE.MathUtils.lerp(hiEndZ, endCamZ, k)
-      );
-      this.camera.lookAt(
-        THREE.MathUtils.lerp(anim.destX, endLookX, k),
-        THREE.MathUtils.lerp(anim.destY, endLookY, k),
-        THREE.MathUtils.lerp(anim.destZ, endLookZ, k)
-      );
-      this.camFov = THREE.MathUtils.lerp(72, 60, k);
-
-      // Gentle car drop onto its suspension + expanding arrival ring
-      const drop = Math.max(0, 1 - u * 1.4);
-      if (anim.mover === 'car') this.carModel.bodyGroup.position.y = drop * drop * 0.55;
-      this.teleportRing.visible = true;
-      this.teleportRing.position.set(anim.destX, anim.destY + 0.14, anim.destZ);
-      const ringScale = 0.7 + u * 2.6;
-      this.teleportRing.scale.set(ringScale, 1, ringScale);
-      this.teleportRingMat.opacity = Math.sin(u * Math.PI) * 0.75;
+      const dur = r.flight ? RELOC_REVEAL_FLIGHT : RELOC_REVEAL_PLACE;
+      const u = THREE.MathUtils.clamp(r.t / dur, 0, 1);
+      r.veil = 1 - smooth(r.t / (r.flight ? dur * 0.7 : dur));
+      // The chase pose the camera ends in (any mover, any camera mode)
+      this.updateCamera(dt, elapsed, colliders);
+      if (r.flight) {
+        const k = 1 - Math.pow(1 - u, 3); // snappy ease-out descent
+        this.camera.position.lerpVectors(r.fromPos, this.camera.position, k);
+        this.camera.quaternion.slerpQuaternions(r.fromQuat, this.camera.quaternion, k);
+        this.camFov = THREE.MathUtils.lerp(72, 60, k);
+        // The car settles onto its suspension
+        const drop = Math.max(0, 1 - u * 1.4);
+        if (this.activeVehicle === 'car') this.carModel.bodyGroup.position.y = drop * drop * 0.55;
+      } else {
+        // Settles down behind the mover from a little above
+        this.camera.position.y += (1 - u) * (1 - u) * 1.6;
+      }
+      if (r.ring) {
+        this.teleportRing.visible = true;
+        this.teleportRing.position.set(r.destX, r.destY + 0.14, r.destZ);
+        const ringScale = 0.7 + u * 2.6;
+        this.teleportRing.scale.set(ringScale, 1, ringScale);
+        this.teleportRingMat.opacity = Math.sin(u * Math.PI) * 0.75;
+      }
+      if (u >= 1) this.finishRelocation();
     }
 
-    if (Math.abs(this.camera.fov - this.camFov) > 0.01) {
+    if (r.flight && Math.abs(this.camera.fov - this.camFov) > 0.01) {
       this.camera.fov = this.camFov;
       this.camera.updateProjectionMatrix();
     }
+  }
 
-    // Control comes back once the ground around the arrival has streamed in (at most 6 s more)
-    if (anim.t >= t3 && !(this.world.isStreaming && anim.t < t3 + 6)) {
-      if (anim.mover === 'car') this.carModel.bodyGroup.position.y = 0;
-      this.teleportRing.visible = false;
-      this.camHeading = anim.destHeading;
-      this.teleportAnim = null;
-      this.camCollision.reset();
-      this.saveSession(true);
-      this.hud.showToast(`Przeskoczono: ${this.locator.locate(anim.destX, anim.destZ).title}`, 2200);
+  private endTouchdown(r: Relocation): void {
+    this.teleportRing.visible = false;
+    if (r.flight && this.activeVehicle === 'car') this.carModel.bodyGroup.position.y = 0;
+  }
+
+  /** The view is clear: control comes back (also: a debug scene ends a jump at once). */
+  private finishRelocation(): void {
+    const r = this.relocation;
+    if (!r) return;
+    if (!r.arrived) this.arriveRelocation(r);
+    this.endTouchdown(r);
+    this.relocation = null;
+    if (r.flight) {
+      this.camFov = 60;
+      this.camera.fov = 60;
+      this.camera.updateProjectionMatrix();
     }
+    this.camHeading = r.destHeading;
+    this.camCollision.reset();
+    this.world.trails.holdForcing = false;
+    this.mood.setVeil(0, this.veilColor());
+    this.saveSession(true);
+    if (r.kind === 'jump' || r.kind === 'trails') this.hud.showToast(`Przeskoczono: ${this.locator.locate(r.destX, r.destZ).title}`, 2200);
+  }
+
+  /** The veil's colour: the fog's (sky at the horizon), so it follows the hour and the weather. */
+  private veilColor(): THREE.Color {
+    return this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : (this.scene.background as THREE.Color);
   }
 
   /** Backspace: send whatever the player is using back home (on the MTB trails: back up to the trailhead). */
@@ -1843,30 +1981,51 @@ class ViceVillageGame {
         return;
       }
     }
-    this.keys.clear();
-    this.mobile.reset();
     this.camCollision.reset();
     this.discoveries.noteJump();
     this.runs.noteJump('reset');
     this.achievements.noteRelocate();
-    const t = this.clock.elapsedTime;
-    if (this.activeVehicle === 'car') {
-      this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
-      this.audio.resetDriving();
-    } else if (this.isOnBike()) {
-      const slot = this.bikeSlots[this.activeVehicle === 'roadbike' ? 0 : 1];
-      if (slot) this.bikePhysics.reset(slot.x, slot.z, slot.heading);
-    } else if (this.activeVehicle === 'boat') {
-      this.boatPhysics.reset(this.boatMooring.x, this.boatMooring.z, this.boatMooring.heading, t);
+    const mover = this.activeVehicle;
+    let x: number;
+    let z: number;
+    let h: number;
+    let settle: ((r: Relocation) => void) | undefined;
+    if (mover === 'car') {
+      ({ x, z, heading: h } = this.spawnPose);
+    } else if (mover === 'roadbike' || mover === 'mtb') {
+      const slot = this.bikeSlots[mover === 'roadbike' ? 0 : 1];
+      const cur = this.bikePhysics.state;
+      ({ x, z, heading: h } = slot ?? { x: cur.position.x, z: cur.position.z, heading: cur.heading });
+    } else if (mover === 'boat') {
+      ({ x, z, heading: h } = this.boatMooring);
     } else {
+      // On foot: back beside the car, on the side clear of colliders (looked for once the
+      // ground there is built, at the reveal)
       const cs = this.carPhysics.state;
-      const [x, z] = this.findStepOutSpot(cs.position.x, cs.position.z, cs.heading, [
-        [-1.65, 0.25],
-        [1.65, 0.25],
-        [0, 3.3],
-      ]);
-      this.walker.reset(x, z, cs.heading, t);
+      [x, z] = this.offsetPose(cs.position.x, cs.position.z, cs.heading, -1.65, 0.25);
+      h = cs.heading;
+      settle = (r) => {
+        const c = this.carPhysics.state;
+        const [sx, sz] = this.findStepOutSpot(c.position.x, c.position.z, c.heading, [
+          [-1.65, 0.25],
+          [1.65, 0.25],
+          [0, 3.3],
+        ]);
+        r.destX = sx;
+        r.destZ = sz;
+        this.placeActiveMover(sx, sz, c.heading);
+      };
     }
+    this.haltActiveMover();
+    this.relocate({
+      kind: 'reset',
+      destX: x,
+      destZ: z,
+      destY: getTerrainHeight(x, z),
+      destHeading: h,
+      arrive: (r) => this.placeActiveMover(r.destX, r.destZ, r.destHeading),
+      settle,
+    });
   }
 
   private getActiveState(): CarState {
@@ -1883,7 +2042,7 @@ class ViceVillageGame {
   }
 
   private readInput(dt: number): BikeInput {
-    const blocked = !this.started || this.hud.inputBlocked || this.mobile.menuOpen || this.teleportAnim !== null;
+    const blocked = !this.started || this.hud.inputBlocked || this.mobile.menuOpen || this.relocation !== null;
     const touch = this.mobile.readInput(dt, blocked);
     if (blocked) {
       return { throttle: 0, brake: 0, steer: 0, handbrake: false, sprint: false };
@@ -2610,7 +2769,11 @@ class ViceVillageGame {
     }
 
     let impact = 0;
-    if (this.activeVehicle === 'car') {
+    // While a jump waits behind the veil the mover stays exactly where it was put down
+    const moverHeld = this.relocation?.phase === 'hold';
+    if (moverHeld) {
+      // held: no physics, nothing moves (the view is frosted and not drawn)
+    } else if (this.activeVehicle === 'car') {
       this.carPhysics.surfaceGrip = this.weather.gripFactor;
       impact = this.carPhysics.update(dt, input, allColliders, this.world.speedBumps);
 
@@ -2700,7 +2863,7 @@ class ViceVillageGame {
     const s = this.getActiveState();
 
     // Odkrycia: wherever the player is, in whatever they move (not during the opening or a map jump)
-    const live = this.started && !this.introCinema && this.teleportAnim === null;
+    const live = this.started && !this.introCinema && this.relocation === null;
     this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
     this.updateRuns(dt, elapsed, s, live);
     this.updateAchievements(dt, s, live);
@@ -2762,6 +2925,11 @@ class ViceVillageGame {
 
     // World & audio & HUD updates
     this.world.update(elapsed, this.timeOfDayHours, s.position);
+    // Streaming work (StreamScheduler): its own small budget, a large one while a jump holds the
+    // view frosted (nothing else is drawn then); solid work is not forced while movers are held
+    this.world.trails.holdForcing = moverHeld;
+    this.world.setInstantAppear(this.relocation !== null);
+    this.world.stream(moverHeld ? QUALITY.maskBudgetMs : undefined);
     this.weather.update(dt, elapsed, this.camera, this.timeOfDayHours);
     this.envIbl.update(
       this.timeOfDayHours,
@@ -2839,8 +3007,9 @@ class ViceVillageGame {
       this.hud.setDiscoveryTarget(hudTarget);
     }
 
-    if (this.teleportAnim) {
-      this.updateTeleportAnim(dt, elapsed);
+    if (this.relocation) {
+      this.updateRelocation(dt, elapsed, allColliders);
+      this.mood.setVeil(this.relocation?.veil ?? 0, this.veilColor());
     } else {
       this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
@@ -2862,7 +3031,7 @@ class ViceVillageGame {
     // and damp smoothly so switching modes or leaving the intro never jolts vertically.
     const viewWidth = window.innerWidth, viewHeight = window.innerHeight;
     const cameraMode = this.effectiveCameraMode();
-    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.teleportAnim
+    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.relocation?.flight
       && (cameraMode === 'chase' || cameraMode === 'close')
       ? Math.round(viewHeight * (viewHeight < 700 ? .14 : .06)) : 0;
     if (!this.started) {
@@ -2888,8 +3057,13 @@ class ViceVillageGame {
       this.weather.fogDensity
     );
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
-    this.carModel.renderMirrors(this.renderer, this.scene);
-    this.mood.render();
+    // While a jump holds, the frosted frame drawn last stays on screen: the GPU and the frame's
+    // time go to building the destination (a resize clears the canvas: draw once then)
+    if (this.relocation?.phase !== 'hold' || this.redrawHeld) {
+      this.redrawHeld = false;
+      this.carModel.renderMirrors(this.renderer, this.scene);
+      this.mood.render();
+    }
     if (recordDebug) this.debug?.onFrame?.();
   }
 }
@@ -2955,6 +3129,7 @@ async function boot(): Promise<void> {
   // Wait briefly for initial streamed chunks around spawn/resume so they don't pop during the intro
   const streamDeadline = performance.now() + 4000;
   while (game.isStreaming && performance.now() < streamDeadline) {
+    game.pumpStreaming(24);
     await nextFrame();
   }
 

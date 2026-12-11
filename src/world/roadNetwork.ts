@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OSM_POLYLINES, pointToSegmentDistance, registerJunctionArea, widenForDrift } from './mapData';
+import { OSM_POLYLINES, pointToSegmentDistance, registerJunctionLayout, widenForDrift } from './mapData';
 import basinRoadIndex from './basinRoadIndex.json';
 
 /**
@@ -780,6 +780,24 @@ export interface SurfaceOptions {
  * draw call with the shared asphalt material.
  */
 export function buildRoadSurfaceGeometry(layout: RoadLayout, roads: NetworkRoad[], opts: SurfaceOptions): THREE.BufferGeometry | null {
+  const out = { geo: null as THREE.BufferGeometry | null };
+  const it = buildRoadSurfaceSteps(layout, roads, opts, out);
+  while (!it.next().done) {
+    // all at once
+  }
+  return out.geo;
+}
+
+/**
+ * buildRoadSurfaceGeometry() in slices for the streaming scheduler: a step per road and per
+ * junction, the same vertices in the same order; the geometry is left in `out.geo`.
+ */
+export function* buildRoadSurfaceSteps(
+  layout: RoadLayout,
+  roads: NetworkRoad[],
+  opts: SurfaceOptions,
+  out: { geo: THREE.BufferGeometry | null }
+): Generator<unknown, void, unknown> {
   const acc = new SurfaceAccumulator();
   const { centrelines: pts } = layout;
   const nodeOf = new Map<RoadArm, RoadNode>();
@@ -792,9 +810,11 @@ export function buildRoadSurfaceGeometry(layout: RoadLayout, roads: NetworkRoad[
     return node.kind === 'junction' && node.arms.length >= 3 && node.arms.some((a) => a.pi !== pi && roads[a.pi].painted);
   };
 
-  pts.forEach((line, pi) => {
+  for (let pi = 0; pi < pts.length; pi++) {
+    const line = pts[pi];
     const road = roads[pi];
-    if (line.length < 2 || road.render === false || (opts.includeRoad && !opts.includeRoad(pi))) return;
+    if (line.length < 2 || road.render === false || (opts.includeRoad && !opts.includeRoad(pi))) continue;
+    yield;
     const ground = opts.groundForRoad(pi);
     const h = road.width / 2;
 
@@ -901,13 +921,14 @@ export function buildRoadSurfaceGeometry(layout: RoadLayout, roads: NetworkRoad[
         }
       }
     }
-  });
+  }
 
   // Junction polygons: fan around the node through the exact ribbon end vertices
   const NONE: [number, number, number, number] = [0, 0, 0, 0];
   for (const node of layout.nodes) {
     const boundary = node.boundary;
     if (node.kind !== 'junction' || boundary.length < 3 || (opts.includeNode && !opts.includeNode(node))) continue;
+    yield;
     const ground = opts.groundForNode(node);
     let vert = (x: number, z: number, seam = false) => acc.vertex(x, z, ground, 0.5, 0, NONE, seam);
     // A painted road straight through (two opposite painted arms with no side street between)
@@ -974,7 +995,8 @@ export function buildRoadSurfaceGeometry(layout: RoadLayout, roads: NetworkRoad[
     }
   }
 
-  return acc.vertexCount > 0 ? acc.toGeometry() : null;
+  yield;
+  out.geo = acc.vertexCount > 0 ? acc.toGeometry() : null;
 }
 
 /** Core road layout, computed once: RoadBuilder draws it, Vegetation keeps grass off it. */
@@ -1029,10 +1051,10 @@ export function basinRoadNetwork(): BasinRoadNetwork {
     bridge.push((flags & 2) !== 0);
   }
   basinNetwork = { layout: computeRoadLayout(roads), roads, bridge, byKey };
-  // Every junction of the basin is asphalt for the movers' "on the road" tests, tree and sign
-  // placement, whichever chunk draws it
+  // Every junction of the basin keeps trees and sign posts off it, whichever chunk draws it;
+  // for the movers it becomes asphalt when the chunk that draws it goes live (WorldStreamer)
   for (const node of basinNetwork.layout.nodes) {
-    if (node.kind === 'junction' && node.boundary.length >= 3) registerJunctionArea('basin', node.boundary);
+    if (node.kind === 'junction' && node.boundary.length >= 3) registerJunctionLayout(node.boundary);
   }
   return basinNetwork;
 }

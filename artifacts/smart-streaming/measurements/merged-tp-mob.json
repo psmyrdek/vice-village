@@ -1,0 +1,282 @@
+[
+ {
+  "eval": {
+   "jumps": [
+    {
+     "name": "zywiec",
+     "controlMs": 1295,
+     "streamingAtControl": false,
+     "settledMs": 1296,
+     "hitches": 0,
+     "pos": [
+      2604,
+      71.84,
+      2489
+     ],
+     "vehicle": "car",
+     "onRoad": true,
+     "terrainY": 71.74
+    },
+    {
+     "name": "dam",
+     "controlMs": 1269,
+     "streamingAtControl": true,
+     "settledMs": 5783,
+     "hitches": 0,
+     "pos": [
+      2468,
+      6.1,
+      -2984
+     ],
+     "vehicle": "car",
+     "onRoad": true,
+     "terrainY": 6
+    },
+    {
+     "name": "oczkow",
+     "controlMs": 1187,
+     "streamingAtControl": false,
+     "settledMs": 1187,
+     "hitches": 0,
+     "pos": [
+      4206.88,
+      33.17,
+      -803.62
+     ],
+     "vehicle": "car",
+     "onRoad": true,
+     "terrainY": 33.07
+    },
+    {
+     "name": "trails",
+     "controlMs": 997,
+     "streamingAtControl": false,
+     "settledMs": 998,
+     "hitches": 0,
+     "pos": [
+      -3276.7,
+      327.45,
+      -8216.5
+     ],
+     "vehicle": "mtb",
+     "onRoad": true,
+     "terrainY": 327.35
+    },
+    {
+     "name": "zarzecze",
+     "controlMs": 969,
+     "streamingAtControl": true,
+     "settledMs": 1031,
+     "hitches": 0,
+     "pos": [
+      -416.41,
+      9.23,
+      685.5
+     ],
+     "vehicle": "mtb",
+     "onRoad": true,
+     "terrainY": 9.13
+    },
+    {
+     "name": "pietrzykowice",
+     "controlMs": 1051,
+     "streamingAtControl": true,
+     "settledMs": 1152,
+     "hitches": 0,
+     "pos": [
+      1478.9,
+      7.98,
+      3010.96
+     ],
+     "vehicle": "mtb",
+     "onRoad": true,
+     "terrainY": 7.88
+    },
+    {
+     "name": "tresna",
+     "controlMs": 1123,
+     "streamingAtControl": true,
+     "settledMs": 1488,
+     "hitches": 0,
+     "pos": [
+      1640.96,
+      97.77,
+      -1610.84
+     ],
+     "vehicle": "mtb",
+     "onRoad": true,
+     "terrainY": 97.67
+    }
+   ],
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.4,
+    "p99": 18,
+    "max": 34.8
+   },
+   "over": {
+    "33ms": 1,
+    "50ms": 0,
+    "100ms": 0,
+    "250ms": 0
+   },
+   "hitches": 0,
+   "byCause": {},
+   "worst": []
+  },
+  "hitches": {
+   "seconds": 34,
+   "frames": 1916,
+   "thresholdMs": 50,
+   "frameMs": {
+    "p50": 16.7,
+    "p90": 17.4,
+    "p99": 18,
+    "max": 34.8
+   },
+   "over": {
+    "33ms": 1,
+    "50ms": 0,
+    "100ms": 0,
+    "250ms": 0
+   },
+   "hitches": 0,
+   "dropped": 0,
+   "masked": {
+    "frames": 253,
+    "seconds": 6.23,
+    "over50ms": 10
+   },
+   "byPhase": {},
+   "byCause": {},
+   "sections": [
+    {
+     "name": "render",
+     "avgMs": 7.26,
+     "maxMs": 15.8
+    },
+    {
+     "name": "streaming",
+     "avgMs": 2.31,
+     "maxMs": 50.9
+    },
+    {
+     "name": "colliders",
+     "avgMs": 0.41,
+     "maxMs": 1.8
+    },
+    {
+     "name": "villagers",
+     "avgMs": 0.4,
+     "maxMs": 7
+    },
+    {
+     "name": "traffic",
+     "avgMs": 0.24,
+     "maxMs": 1.3
+    },
+    {
+     "name": "hud",
+     "avgMs": 0.11,
+     "maxMs": 1
+    },
+    {
+     "name": "physics:mtb",
+     "avgMs": 0.07,
+     "maxMs": 1.7
+    },
+    {
+     "name": "world",
+     "avgMs": 0.05,
+     "maxMs": 4.4
+    },
+    {
+     "name": "lakeLife",
+     "avgMs": 0.04,
+     "maxMs": 0.9
+    },
+    {
+     "name": "physics:car",
+     "avgMs": 0.03,
+     "maxMs": 0.9
+    },
+    {
+     "name": "skyTraffic",
+     "avgMs": 0.03,
+     "maxMs": 0.8
+    },
+    {
+     "name": "physics:boat",
+     "avgMs": 0.03,
+     "maxMs": 0.8
+    },
+    {
+     "name": "train",
+     "avgMs": 0.02,
+     "maxMs": 0.9
+    },
+    {
+     "name": "carVisuals",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "weather",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "waterFx",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "mood",
+     "avgMs": 0.01,
+     "maxMs": 0.7
+    },
+    {
+     "name": "skyline",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "tyreSmoke",
+     "avgMs": 0.01,
+     "maxMs": 0.8
+    },
+    {
+     "name": "grass",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "mud",
+     "avgMs": 0,
+     "maxMs": 0.8
+    },
+    {
+     "name": "speedLines",
+     "avgMs": 0,
+     "maxMs": 0.6
+    },
+    {
+     "name": "ibl",
+     "avgMs": 0,
+     "maxMs": 0.7
+    },
+    {
+     "name": "audio",
+     "avgMs": 0,
+     "maxMs": 0.7
+    },
+    {
+     "name": "mirrors",
+     "avgMs": 0,
+     "maxMs": 0.4
+    }
+   ],
+   "worst": []
+  }
+ }
+]
