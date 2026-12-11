@@ -12,19 +12,17 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
 - [x] `8a51acf` Real buildings (height, roof form, roof colour), core trees and core ground maps from GUGiK LiDAR and orthophoto. Raw data in `data-raw/lidar/` (328 MB, gitignored). `artifacts/lidar-world/`
 - [x] `6944d59` Seamless road junctions: one asphalt surface, kerb fillets, trimmed markings, kostka kerb returns, for core and streamed roads. `artifacts/road-junctions/`
 - [x] `a887eb9` One sliced streaming scheduler and masked teleports (frost, then hold, then reveal). The 1 s MTB freeze is gone. `artifacts/smart-streaming/`
+- [x] `b18d655` Zapora w Tresnej rebuilt on real LiDAR ground (5 m NMT grid around the dam): the real 6.7 m crest, a dam body with paved and rip-rap faces and a spillway chute, flush roads and bridges, crest and chute railings. `artifacts/fix-tresna-dam/`. The stopped session's uncommitted dam edits were saved in the scratchpad (`tresna-wip/`) and removed from the checkout; this commit replaces them.
 - [x] `d4fe009`, `3fafedf`, `b7f983d` AGENTS.md rule 6: same quality across the whole map, density follows the real place, no core/outside split in code
 
 ## In progress (agents running)
 
-- [ ] **Tresna dam area**: branch `worktree-agent-aac6f2d89bd493ced`. Covers the dam body, a realistic crest height (about 11.5 m), graded approaches (ul. Żywiecka, ul. Spacerowa, the bridges), and steps, slabs and sand gaps. It may change Przegibek medal times. Output goes to `artifacts/fix-tresna-dam/`.
-  - It takes over a stopped session's uncommitted edits, which still sit in the main checkout: `src/world/RiverAndBridgeBuilder.ts`, `src/world/przegibekCorridor.ts`, `artifacts/fix-tresna-dam/`. A copy is in the scratchpad (`tresna-wip/wip.patch`).
-  - **At merge**, set those uncommitted files aside (save them as a patch, don't delete them) before squash-merging the branch.
 - [ ] **Real relief, forest and skyline across the whole map**: branch `worktree-agent-ae34312f01c72e6cd`.
   - Replaces the coarse basin elevation (EU-DEM, about 153 m cells) with ≤ 25–30 m real terrain.
   - Adds forest and landcover outside the core.
   - Rebuilds the horizon skyline so near ridges hide Skrzyczne.
   - Reports RMS height error before and after, and medal times. Output goes to `artifacts/real-relief/`.
-  - **Merge after the Tresna branch**: both touch terrain near the dam.
+  - The Tresna fix is already on main. This branch must merge `main` first: `sampleBasinDem()` in `elevation.ts` now blends the dam's LiDAR grid on top.
 - [ ] **Audit of core vs outside quality gaps** (read-only, no branch). It produces a ranked gap list and 2–4 independent work packages, with screenshots in the scratchpad `audit/`.
 
 ## Next
@@ -52,6 +50,7 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
   - Chatting groups sometimes spawn as one person.
   - Villagers make no sounds.
   - Check the villagers seen walking on grass slopes outside villages, in a user screenshot near the Przegibek side.
+- [ ] Tresna: the stilling basin below the dam should be water at -21.5 m (it is a dry valley today; it needs a second water level in `isPointInLake` / `getWaterFloorY`). The Żywiec loop roads have small smoothing kinks, left alone to keep the `zywiec` medal. The tower on the upstream face uses the generic house style.
 - [ ] Hitch telemetry found that a chunk's content mount was one big frame (10–92 ms). The streaming scheduler now slices it, but re-check `--hitches` after the relief merge.
 
 ## Useful pointers
