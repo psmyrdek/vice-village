@@ -2173,10 +2173,10 @@ class ViceVillageGame {
       tLookAhead = -bike.povLookLocal.z;
       tLookY = bike.povLookLocal.y;
     } else if (camMode === 'hood') {
-      tBack = isBike ? -0.25 : -0.95;
-      tHeight = isBike ? 1.56 : 1.12;
+      tBack = isBike ? -0.36 : -0.95;
+      tHeight = isBike ? (this.activeVehicle === 'mtb' ? 1.54 : 1.48) : 1.12;
       tLookAhead = 22;
-      tLookY = isBike ? 1.35 : 1.02;
+      tLookY = isBike ? 1.32 : 1.02;
     } else if (camMode === 'close') {
       tBack = isBike ? 3.2 : 5.6;
       tHeight = isBike ? 1.65 : 2.35;
@@ -2201,15 +2201,42 @@ class ViceVillageGame {
     this.camLookY = THREE.MathUtils.lerp(this.camLookY, tLookY, alpha);
     this.camLookRight = THREE.MathUtils.lerp(this.camLookRight, tLookRight, alpha);
 
-    // Show cockpit interior / bike POV whenever in interior mode; on bikes also hide the
-    // rider's head & torso in hood view and while the camera glides past camBack < 0.85 so
-    // switching close -> hood/POV -> chase never flies through the inside of the helmet/head.
+    // Body-aware bike camera arc: when transitioning past the rider's head/helmet
+    // (close -> hood -> POV -> chase), lift smoothly over the helmet instead of flying
+    // through the inside of the rider's head.
+    let bikeArcLift = 0;
+    const headTopY = this.activeVehicle === 'mtb' ? 1.78 : 1.62;
+    const clearY = headTopY + 0.24;
+    if (isBike) {
+      const distToTarget = Math.abs(this.camBack - tBack);
+      const inTransit = distToTarget > 0.06 || (camMode === 'interior' && Math.abs(this.camHeight - tHeight) > 0.06);
+      if (inTransit && this.camBack > -0.26 && this.camBack < 0.95) {
+        // Smooth bell curve peaking directly over the rider's head/shoulders (z ≈ 0.22)
+        const u = THREE.MathUtils.clamp((this.camBack + 0.26) / 1.21, 0, 1);
+        const bell = Math.sin(u * Math.PI);
+        // Taper the arc out smoothly as the camera arrives at its final POV eye position
+        const settle = camMode === 'interior' ? THREE.MathUtils.smoothstep(distToTarget, 0.02, 0.22) : 1;
+        bikeArcLift = bell * bell * settle;
+      }
+    }
+    const effectiveCamHeight = isBike
+      ? Math.max(this.camHeight, THREE.MathUtils.lerp(this.camHeight, clearY, bikeArcLift))
+      : this.camHeight;
+
+    // Show cockpit interior / bike POV only once the camera actually settles at the eye
+    // (or while still inside the helmet envelope on frame 1 of leaving POV).
     const inCarInterior = this.activeVehicle === 'car' && camMode === 'interior';
     const inBikePov = isBike && camMode === 'interior';
-    const hideBikeBody = isBike && (camMode === 'interior' || camMode === 'hood' || this.camBack < 0.85);
+    const settledBikePov =
+      inBikePov &&
+      Math.abs(this.camBack - tBack) < 0.08 &&
+      Math.abs(this.camHeight - tHeight) < 0.1;
+    const insideRiderHead =
+      isBike && this.camBack > -0.22 && this.camBack < 0.42 && effectiveCamHeight < headTopY;
+    const bikePovHidden = settledBikePov || insideRiderHead;
     this.carModel.setInteriorView(inCarInterior);
-    this.roadBikeModel.setPovView(this.activeVehicle === 'roadbike' && hideBikeBody);
-    this.mtbBikeModel.setPovView(this.activeVehicle === 'mtb' && hideBikeBody);
+    this.roadBikeModel.setPovView(this.activeVehicle === 'roadbike' && bikePovHidden);
+    this.mtbBikeModel.setPovView(this.activeVehicle === 'mtb' && bikePovHidden);
     this.hud.setSpeedPanelHidden(inCarInterior);
 
     // Shortest-angle heading follow: tightly locked to vehicle axis in hood/interior,
@@ -2248,7 +2275,7 @@ class ViceVillageGame {
 
     const camX = s.position.x - fwdX * this.camBack + rightX * this.camRight;
     const camZ = s.position.z - fwdZ * this.camBack + rightZ * this.camRight;
-    let camY = s.position.y + this.camHeight + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
+    let camY = s.position.y + effectiveCamHeight + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
 
     // Never let exterior chase cameras dip into a hillside behind the vehicle
     if (this.camBack > 1.5) {
