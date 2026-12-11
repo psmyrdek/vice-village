@@ -16,7 +16,7 @@ await build({
   bundle:true, platform:'node', format:'esm', outfile, loader:{'.png':'empty'}
 });
 globalThis.__VV_ROOT = process.cwd();
-const { LoopRace, LOOPS, progress, RunTracker, RUN_SITES, mergeDocs } = await import(outfile);
+const { LoopRace, LOOPS, dailyCup, progress, RunTracker, RUN_SITES, mergeDocs } = await import(outfile);
 const race = new LoopRace();
 for (const loop of LOOPS) {
   race.start(loop);
@@ -67,3 +67,14 @@ for(const site of RUN_SITES){
   assert.equal(tracker.medalOf(id),'gold');
 }
 console.log(RUN_SITES.length,'record, slower and faster runs passed');
+
+assert.equal(dailyCup().points,9);
+assert.equal(progress.stat('max.cupMedals'),3);
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate()+1);
+assert.equal(dailyCup(tomorrow).points,0);
+for(let day=1;day<=28;day++) {
+  const { legs } = dailyCup(new Date(2026,1,day));
+  assert.equal(new Set(legs.map(l=>l.site.run.mover)).size,3);
+}
+console.log('Daily medals, rotation and rollover passed');

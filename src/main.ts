@@ -713,7 +713,7 @@ class ViceVillageGame {
     const race = this.loopRace;
     if (race.route && !FEATURES.loops) race.start(null);
     if (live && race.active && race.update(dt, s.position.x, s.position.z, drowned)) {
-      if (!race.active) this.play.finish();
+      if (!race.active) { this.play.finish(); this.achievements.check(false); }
       this.audio.playRunTone(!race.active ? race.record ? 'record' : 'finish' : race.index === 1 ? 'start' : 'checkpoint');
     }
     if (!race.active) this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);

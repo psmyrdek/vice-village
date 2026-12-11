@@ -54,6 +54,7 @@ export interface SaveDoc {
   /** Odkrycia: place id -> who found it and when (ms). */
   discoveries: Record<string, { mover: string; at: number }>;
   /** Odcinki: best time per run (s), the route revision it was set on, most medal points ever held. */
+  cup: { day: number; best: Record<string, number> };
   loops: Record<string, number>;
   runs: { splits: Record<string, number[]>; best: Record<string, number>; rev: Record<string, string>; earned: number };
   /** The car's paint (CAR_PAINTS id) and when it was chosen (the later choice wins a merge). */
@@ -90,7 +91,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 export function freshDoc(): SaveDoc {
-  return { v: SAVE_VERSION, discoveries: {}, loops: {}, runs: { splits: {}, best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
+  return { v: SAVE_VERSION, discoveries: {}, cup: { day: 0, best: {} }, loops: {}, runs: { splits: {}, best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
 }
 
 /** Keeps the fields this version understands with the right types; unknown fields stay as they are. */
@@ -101,6 +102,10 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
     for (const [id, d] of Object.entries(raw.discoveries)) {
       if (isObj(d) && finite(d.at)) doc.discoveries[id] = { mover: typeof d.mover === 'string' ? d.mover : 'car', at: d.at };
     }
+  }
+  if (isObj(raw.cup) && finite(raw.cup.day) && isObj(raw.cup.best)) {
+    doc.cup.day = raw.cup.day;
+    for (const [id,t] of Object.entries(raw.cup.best)) if (finite(t) && t > 0) doc.cup.best[id] = t;
   }
   if (isObj(raw.loops)) for (const [id,t] of Object.entries(raw.loops)) if (finite(t) && t > 0) doc.loops[id] = t;
   if (isObj(raw.runs)) {
@@ -165,6 +170,10 @@ export function mergeDocs(into: SaveDoc, other: SaveDoc): SaveDoc {
   for (const [id, d] of Object.entries(other.discoveries)) {
     const mine = into.discoveries[id];
     if (!mine || d.at < mine.at) into.discoveries[id] = { mover: d.mover, at: d.at };
+  }
+  if (other.cup.day > into.cup.day) into.cup = { day: other.cup.day, best: {} };
+  if (other.cup.day === into.cup.day) {
+    for (const [id,t] of Object.entries(other.cup.best)) into.cup.best[id] = Math.min(t, into.cup.best[id] ?? Infinity);
   }
   for (const [id,t] of Object.entries(other.loops)) into.loops[id] = Math.min(t, into.loops[id] ?? Infinity);
   for (const [id, t] of Object.entries(other.runs.best)) {

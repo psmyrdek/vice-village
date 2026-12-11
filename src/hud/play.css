@@ -30,3 +30,6 @@
 .play-panel [data-run] b { grid-column:3; }
 .play-panel [data-run] i { grid-row:span 2; align-self:center; }
 .play-panel [data-run] svg { width:28px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.play-entry b span { display:block; font-size:12px; color:#ffcb54; }
+.play-entry b { text-align:right; }
+.touch-ui .play-panel nav button { font-size:12px; padding:0 3px; }
