@@ -1,0 +1,11 @@
+import { build } from 'esbuild';
+import * as fs from 'node:fs';
+const root = process.cwd();
+const bundled = await build({ stdin: { contents: "import './scripts/terrain-data-node.mjs'; export * from './src/world/mapData.ts'; export { MTB_TRAILS } from './src/world/mtbTrails.ts'", resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' });
+globalThis.__VV_ROOT = root;
+globalThis.M = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+globalThis.writeFileSync = fs.writeFileSync; globalThis.readFileSync = fs.readFileSync;
+let src = process.argv[2]; if (src.startsWith('@')) src = fs.readFileSync(src.slice(1), 'utf8').replace(/^import .*$/mg, '');
+process.argv.splice(2, 1);
+const f = new Function('M', 'return (async()=>{' + src + '})()');
+await f(M);
