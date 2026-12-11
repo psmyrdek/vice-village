@@ -15,16 +15,15 @@ To resume on any machine:
 
 ### Open packages
 
-- [ ] **WP-C Life map-wide**: branch `wip/life-map-wide` (`d801423`), main merged up to `fd2e7bf`. Next steps with exact commands: `artifacts/life-map-wide/HANDOFF.md` (Checkpoint 3).
-  - Done: map-wide traffic (`trafficNetwork.ts`, rewritten `TrafficSystem.ts`), villagers without core limits, lake and sky life at the real places, `lifePlaces.ts` wired to WP-B POIs and WP-A lamps / bus stops / pavements, cars yield at zebras, honour rail gates, drive one-way carriageways in their flow, roundabouts counter-clockwise, Zadziele beach fixed, sunk-van fix (`getWheelSurfaceY()`: every car on its four tyre contacts, `wheelGap` in `__vv.traffic()`).
-  - To do: full Odcinki drive with traffic on against main's new medal times; the Przegibek stop at 567 m near (-2305,-8544) is not reproduced alone, only in the full eight-run sequence (suspects: something left by earlier runs, a guardrail in `BRIDGE_BARRIERS` that `__vv.colliders` doesn't list); wheel-gap sweep on the graded ground (target < 5 cm); soak; split-carriageway check; perf vs a main baseline; after captures; README; one squashed `feat(life): …` commit.
-- [ ] **MTB trails downhill** (user request: the four trails traverse instead of descending; build new shapes with more real downhill): branch `wip/mtb-downhill` (`ba575be`). Next steps: `artifacts/mtb-downhill/HANDOFF.md`.
-  - Done: before metrics (`stats-before.json`: 66–78 % of length descends > 6 %, 16–28 % near-flat, drop 174–193 m over 1.3–1.8 km), before captures, `src/world/trailStats.ts` + `scripts/trail-report.mjs`, `build-mtb-trails.mjs` rewritten around a downhill-only cost.
-  - Finding: the pass is a saddle; the reachable drop without climbing is ~150–190 m, so the fix is shorter, steeper lines with road ends nearer the pass. Designs: szus DH straight down the fall line (~25 %), agrafki technical switchbacks down the 40 % face, listonosz all-mountain via the road crossing at s 10060, maslo flow with berms (~11 %).
-  - To do: the planner fails on listonosz's second leg (houses block the slope; end it at road s 9760–9800 or drop the crossing); tune until all four pass the no-climb / ≤ 60 m flat checks; wire `__vv.trailStats()`; rebuild routes, drive all four, update `MEASURED`; after captures, mobile hitch run, road-check, README with rule-7 cases.
+None: both were finished on the Mac Studio and merged on 2026-12-11 (see Done). The worktrees are removed.
 
 ## Done (merged into main)
 
+- [x] **WP-C Life map-wide**, merged as `4a0c43e`: map-wide traffic (`trafficNetwork.ts`), villagers without core limits, lake and sky life at the real places, cars yield at zebras, honour rail gates and one-way flow, four-wheel NPC pose. All 8 Odcinki driven with traffic on (Przegibek stop gone, 413 s gold). Traffic 0.13–0.28 ms a frame; villagers cheaper. `__vv.colliders()` lists guardrails. Output: `artifacts/life-map-wide/`.
+  - Open: wheel gap over 5 cm at 3 of 10 places from twisted road beds at junction mouths (Tresna ul. Górska 2151,-2362: 0.31 m; ul. Żywiecka 2697,-2595; core ul. Wesoła 19,-379), for `roadGrading.ts`; fewer walkers on kostka on Beskidzka (201/372, was 498/660); the autopilot never overtakes, so slow NPC cars can cost the car runs tens of seconds.
+- [x] **MTB trails downhill**, merged as `1deaf63`: four new fall-line trails (84–96 % of length descends > 6 %, flat 1–13 %), new medals szus 55.4, agrafki 61.4, listonosz 92.1, maslo 112.4 s, `__vv.trailStats()`, `scripts/trail-report.mjs`; ForestStreamer no longer leaves trees on roads and trails at forest-unit edges. Output: `artifacts/mtb-downhill/`.
+  - Open: szus and agrafki average 18.6 / 18.3 % (just over the 10–18 % band); agrafki has one hairpin plus S-bends (the face is ~50 m high); night, rain and road bike not re-tested on the new lines; more `scenery-build` hitches on a phone descent (faster through the same streaming).
+- [x] **Lighter grass**, merged as `21a7bb6`: 6 blades a tuft (mobile 4), flowers and seed stalks only near the camera. Grass triangles in a meadow: desktop 1.64 → 0.93 M, mobile 0.42 → 0.21 M. Trees, bushes, reeds unchanged. `artifacts/lighter-grass/`.
 - [x] `19294c0` Villagers on foot: procedural, instanced, react to vehicles. Night, rain and mobile versions. `artifacts/village-life/`
 - [x] `8fc2eaf` 26 debug feature switches, stutter (hitch) telemetry, 2× faster river carving. `artifacts/feature-switches/`
 - [x] `4577168` Villagers documented in AGENTS.md, plus a `villagers` feature switch
