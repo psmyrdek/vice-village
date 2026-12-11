@@ -1,6 +1,6 @@
 # Vice Village: open work
 
-Last updated: 2026-12-11, checked against `main` at `3d4d466` (every item below was re-verified that day; fixed ones were removed).
+Last updated: 2026-12-11, checked against `main` at `384c978`.
 
 How the work runs: each feature is built by an agent in its own git worktree (under `~/worktrees`). When it reports, its work is checked (`npm run build`, `npm run shot`, `node scripts/road-check.mjs`, `__vv.treeCheck()`, before/after captures in `artifacts/<task>/`), squash-merged into `main`, and the worktree and branch are removed. Long agents are rotated: WIP commit plus `artifacts/<task>/HANDOFF.md`, then a fresh agent continues. Binding rules: `AGENTS.md` (World Consistency rules 1–7, especially **rule 6: no quality difference between the Zarzecze core and the rest of the map**).
 
@@ -10,19 +10,12 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 
 ### 1. Bugs a player meets in normal play
 
-- [ ] **NPC car 6.8 m off the ground** at Pietrzykowice, ul. Łączki (641, 3101), near the south edge of the map (`__vv.traffic()` wheelGap). Floating or misplaced car; find out why.
-- [ ] **Black rectangle over the dam**: fixed-camera views over Zapora w Tresnej (cam 2250,140,-2780, mover on the upstream face at 2400,-2990) are mostly covered by a black rectangle, also with `skyline=0`. Possibly an underwater overlay or a mirror quad. Not bisected yet; check whether the game camera shows it too.
-- [ ] **Phone map jumps**:
-  - the frost frame at night in a storm is almost black (`setVeil()` in `MoodFilter.ts` tints towards the fog colour);
-  - the cyan touchdown ring shows as a wide band behind the car during the reveal (`updateRelocation()` in `main.ts`);
-  - the "Wysiądź" button stays visible during a jump but does nothing (`MobileControls.updateContext()` doesn't hide it; the held mover reads as stopped).
 - [ ] **Villagers**:
   - changing the time on the spot keeps the day crowd (15 at night against 6 wanted, still 14 after 600 frames): surplus villagers only leave when far away or behind the camera (`Villagers.ts` ~927–934);
   - they can clip through fences when leaving a spot (`leaveSpot()` sideways path is never tested against colliders; `avoid()` only looks ahead);
   - chatting groups of one (Żywiec Sienkiewicza: 3 of 3 groups; Pietrzykowice 3 of 7): `trySpawnAtSpot` stops at the crowd target or skips blocked members.
-- [ ] **NPC cars float over twisted road beds** at junction mouths: Tresna ul. Żywiecka 0.35 m at (2708,-2610), ul. Nad Jeziorem 0.125 m at (2195,-2292); core stays at 0.03–0.04 m. The player's car stands on the same ground. Same root as the road-bed items in 2 (`roadGrading.ts`). Sweep: `artifacts/life-map-wide/scripts/wheel-gap-sweep.js`.
+- [ ] **NPC cars float over twisted road beds** at junction mouths: Tresna ul. Żywiecka 0.35 m at (2708,-2610), ul. Nad Jeziorem 0.125 m at (2195,-2292); also ul. Piękna 0.135 m at (-2174,-8360) and ul. Plażowa 0.155 m at (2241,-2132); core stays at 0.03–0.04 m. The player's car stands on the same ground. Same root as the road-bed items in 2 (`roadGrading.ts`). Sweep: `artifacts/life-map-wide/scripts/wheel-gap-sweep.js`.
 - [ ] **Thin green lines across the asphalt** at core ul. Plażowa (450,35), the ul. Beskidzka junction (0,30) and ul. Bielska (1235,-7561). (The Tresna stripe is gone.)
-- [ ] **Desktop jump stutter**: jumping back into the core at (-245, 246) still uploads textures in one frame (145 ms, 5 textures); another 100 ms at (1644,-1624). Warm them up at load (`renderer.initTexture()`).
 - [ ] **MTB szus at night in a storm** got stuck twice about 4 m before the finish (774 of 778 m, ~10 s, 2 autopilot unsticks); 73 s against 55.4 s in the clear. agrafki in the same conditions and szus on the road bike finish cleanly.
 
 ### 2. Visible quality and polish
@@ -36,6 +29,10 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 - [ ] **Splitter islands**: noses are pointed, no bollards or C-9 signs; the HUD probably says "kostka" on grass islands (their raised strips aren't marked soft, `roadIslands.ts` ~313).
 - [ ] **Krakowska bridge deck** is widened by twice its bend and runs straight instead of following it (`bridgeBend()` in `mapData.ts`).
 - [ ] **Tresna**: the stilling basin below the dam should be water at -21.5 m (dry today; needs a second water level in `isPointInLake` / `getWaterFloorY`); the tower on the upstream face uses the generic house style; the Żywiec loop roads have small smoothing kinks (left alone to keep the `zywiec` medal).
+- [ ] **Under the Pietrzykowice viaduct** (ul. Łączki, 641,3096): the viaduct's piers aren't solid, and lamps and posts are skipped for the 12 m under the deck (furniture still treats the deck's outline as deck); `Runs.ts` and the route surface label do too (no route passes under one). A debug placement or jump there heading along the viaduct lands on the deck.
+- [ ] **Bloom has no NaN guard**: one NaN pixel from any shader blacks out the screen (`__vv.nanCheck()` and road-check `badNormals` catch the known cause; a guard costs a full-screen pass). `nanCheck` hasn't been swept over the whole map.
+- [ ] **Late texture uploads after a jump**: content streamed after the reveal (a chunk beyond the hold's 900 m, a grass window rebuilt ~2 s after arrival) uploads in drawn frames inside its job; GPU cost not measured. The 100 ms frame at (1644,-1624) did not reproduce as a texture problem.
+- [ ] **Phone jumps, unverified**: the 0.25 s fade-back of the touch controls on a real device / WebKit; the frost at dusk in rain.
 - [ ] **Villagers make no sounds** (`src/audio/` has only AudioManager and CarAudio).
 
 ### 3. Data, design and tooling notes
@@ -50,6 +47,10 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 
 ## Done (merged into main)
 
+- `384c978` **Movers under a viaduct** stand on the ground (the 6.8 m NPC car at ul. Łączki): height queries take the mover's level, bridge rails pass movers beneath. `artifacts/npc-car-floating/`
+- `2944165` **Jump texture warm-up**: no texture uploaded by a draw in a visible frame over nine jumps (desktop 38 → 0, mobile 29 → 0), `warmScene()`, named uploads in hitch records. `artifacts/jump-texture-warm/`
+- `62f9277` **Phone map jumps**: pale frost at night, ring only on the desktop flight, no dead touch controls during a jump. `artifacts/phone-jumps/`
+- `97e032a` **Black block below the dam**: zero normals on asphalt (NaN through bloom), `__vv.nanCheck()`, road-check `badNormals` 585 → 0. `artifacts/dam-black-rect/`
 - `4a0c43e` **Life map-wide**: map-wide traffic (`trafficNetwork.ts`, one-way flow, zebras, rail gates, four-wheel pose), villagers without core limits, lake and sky life at the real places. `artifacts/life-map-wide/`
 - `1deaf63` **MTB trails downhill**: four new fall-line trails, new medals, `__vv.trailStats()`, no trees left on roads and trails at forest-unit edges. `artifacts/mtb-downhill/`
 - `21a7bb6` **Lighter grass**: grass triangles in a meadow desktop 1.64 → 0.93 M, mobile 0.42 → 0.21 M. `artifacts/lighter-grass/`
@@ -70,6 +71,7 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 
 ## Useful pointers
 
-- Debug and screenshots: `npm run shot -- --help`, `__vv.state()`, `__vv.features()`, `__vv.hitches()`, `__vv.stream()`, `__vv.jump()`, `__vv.villagers()`, `__vv.traffic()`, `__vv.colliders()`, `__vv.chunkCost()`, `__vv.tileCost()`, `__vv.trailStats()`.
+- Parallel agents share one git stash across worktrees: tell them not to use `git stash` (two swapped their changes that way on 2026-12-11).
+- Debug and screenshots: `npm run shot -- --help`, `__vv.nanCheck()`, `__vv.state()`, `__vv.features()`, `__vv.hitches()`, `__vv.stream()`, `__vv.jump()`, `__vv.villagers()`, `__vv.traffic()`, `__vv.colliders()`, `__vv.chunkCost()`, `__vv.tileCost()`, `__vv.trailStats()`.
 - Hitch records: `.vv-debug/hitches/` (gitignored).
 - Research notes on "Sete Colinas" (the GTA-style Lisbon game this round was inspired by): <https://gtalisbon.vercel.app>, and the open-source VILA <https://github.com/DiogoSalvador09/vilagta>.
