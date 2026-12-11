@@ -1,0 +1,159 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -3288,
+      -8215
+    ],
+    "snap": true,
+    "cam": [
+      -3100,
+      120,
+      -8000
+    ],
+    "look": [
+      -3288,
+      0,
+      -8215
+    ],
+    "time": 13,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -3287.77,
+      315.98,
+      -8214.95
+    ],
+    "headingDeg": 346.5,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 315.88,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "summit",
+      "title": "Przełęcz Przegibek",
+      "detail": "663 m n.p.m."
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -3100,
+        120,
+        -8000
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "zapora",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 99,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 3,
+      "desired": 2.8,
+      "ringRadius": 700,
+      "perKm": 3.42,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 3
+      }
+    },
+    "render": {
+      "fps": 61,
+      "jsMs": 7,
+      "jsMsMax": 12.1,
+      "frame": 561,
+      "calls": 322,
+      "triangles": 3095312,
+      "geometries": 678,
+      "textures": 72
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "box": null,
+    "hits": [],
+    "badNormals": 0,
+    "meshes": []
+  }
+}

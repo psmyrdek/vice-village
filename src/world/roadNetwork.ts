@@ -1263,12 +1263,28 @@ export class SurfaceAccumulator {
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
     geo.setAttribute('roadMark', new THREE.BufferAttribute(new Float32Array(this.mark), 4));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    // Area-weighted vertex normals (what computeVertexNormals does, without its per-vertex objects)
-    const nrm = new Float32Array(p.length);
+    // Area-weighted vertex normals (what computeVertexNormals does, without its per-vertex
+    // objects), summed in doubles from the Float32 positions the GPU will draw. tri() turned
+    // every triangle up from the double-precision corners; a sliver a fraction of a millimetre
+    // wide (a ribbon piece ending a hair short of a junction) can flip over once its corners
+    // are rounded to Float32 (~0.25 mm at 2.5 km from the origin), so the winding is checked
+    // again here and such a triangle is turned up as well.
+    const raw = new Float64Array(p.length);
     for (let t = 0; t < idx.length; t += 3) {
+      let b0 = idx[t + 1];
+      let c0 = idx[t + 2];
       const a = idx[t] * 3;
-      const b = idx[t + 1] * 3;
-      const c = idx[t + 2] * 3;
+      let b = b0 * 3;
+      let c = c0 * 3;
+      let ny = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]);
+      if (ny < 0) {
+        idx[t + 1] = c0;
+        idx[t + 2] = b0;
+        [b0, c0] = [c0, b0];
+        b = b0 * 3;
+        c = c0 * 3;
+        ny = -ny;
+      }
       const e1x = p[b] - p[a];
       const e1y = p[b + 1] - p[a + 1];
       const e1z = p[b + 2] - p[a + 2];
@@ -1276,27 +1292,20 @@ export class SurfaceAccumulator {
       const e2y = p[c + 1] - p[a + 1];
       const e2z = p[c + 2] - p[a + 2];
       const nx = e1y * e2z - e1z * e2y;
-      const ny = e1z * e2x - e1x * e2z;
       const nz = e1x * e2y - e1y * e2x;
-      nrm[a] += nx;
-      nrm[a + 1] += ny;
-      nrm[a + 2] += nz;
-      nrm[b] += nx;
-      nrm[b + 1] += ny;
-      nrm[b + 2] += nz;
-      nrm[c] += nx;
-      nrm[c + 1] += ny;
-      nrm[c + 2] += nz;
+      // A triangle standing on edge (corners on one line seen from above, at different
+      // heights: the triangulator leaves them on straight outlines) covers no ground; its
+      // sideways normal would only tilt the shading of the road round it
+      if (ny < 0.5 * Math.hypot(nx, ny, nz)) continue;
+      for (const v of [a, b, c]) {
+        raw[v] += nx;
+        raw[v + 1] += ny;
+        raw[v + 2] += nz;
+      }
     }
-    for (let i = 0; i < nrm.length; i += 3) {
-      const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1;
-      nrm[i] /= l;
-      nrm[i + 1] /= l;
-      nrm[i + 2] /= l;
-    }
-    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     // Ribbon ends and junction outlines are separate vertices on the same spots (their markings
-    // differ). Weld their normals: shading then runs on across every seam as on one mesh.
+    // differ). Weld their normals: shading then runs on across every seam as on one mesh. The
+    // welded normal sums the area-weighted normals, so a sliver weighs as little as its area.
     const sum = new Map<number, number[]>();
     const key = (i: number) => (Math.round(p[i] * 100) + 2e6) * 4e6 + (Math.round(p[i + 2] * 100) + 2e6);
     for (const v of this.seams) {
@@ -1304,21 +1313,31 @@ export class SurfaceAccumulator {
       const k = key(i);
       const acc = sum.get(k);
       if (acc) {
-        acc[0] += nrm[i];
-        acc[1] += nrm[i + 1];
-        acc[2] += nrm[i + 2];
-        acc[3]++;
-      } else sum.set(k, [nrm[i], nrm[i + 1], nrm[i + 2], 1]);
+        acc[0] += raw[i];
+        acc[1] += raw[i + 1];
+        acc[2] += raw[i + 2];
+      } else sum.set(k, [raw[i], raw[i + 1], raw[i + 2]]);
     }
     for (const v of this.seams) {
       const i = v * 3;
       const acc = sum.get(key(i))!;
-      if (acc[3] < 2) continue;
-      const l = Math.hypot(acc[0], acc[1], acc[2]) || 1;
-      nrm[i] = acc[0] / l;
-      nrm[i + 1] = acc[1] / l;
-      nrm[i + 2] = acc[2] / l;
+      raw[i] = acc[0];
+      raw[i + 1] = acc[1];
+      raw[i + 2] = acc[2];
     }
+    // A road surface faces up. A vertex no triangle with any area reaches gets straight up:
+    // a zero normal would turn NaN in the shader's normalize() and blank every triangle on the
+    // vertex, and the bloom pass smears a single NaN pixel into a black block over the screen.
+    const nrm = new Float32Array(p.length);
+    for (let i = 0; i < nrm.length; i += 3) {
+      const l = Math.hypot(raw[i], raw[i + 1], raw[i + 2]);
+      if (l > 0 && raw[i + 1] > 0) {
+        nrm[i] = raw[i] / l;
+        nrm[i + 1] = raw[i + 1] / l;
+        nrm[i + 2] = raw[i + 2] / l;
+      } else nrm[i + 1] = 1;
+    }
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     geo.computeBoundingSphere();
     return geo;
   }

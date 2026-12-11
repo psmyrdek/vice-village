@@ -1,0 +1,149 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      2400,
+      -2975
+    ],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2459.58,
+      6.99,
+      -3002.35
+    ],
+    "headingDeg": 24.7,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -1.8,
+    "location": "ul. Żywiecka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Żywiecka",
+      "detail": "Zapora w Tresnej • Tresna"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2462.99,
+        10.48,
+        -2994.92
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "zapora"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 2,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 16,
+      "desired": 15.7,
+      "ringRadius": 700,
+      "perKm": 2.28,
+      "byArea": {
+        "core": 0,
+        "basin": 6,
+        "corridor": 0,
+        "belowDam": 10
+      }
+    },
+    "render": {
+      "fps": 11.2,
+      "jsMs": 4.7,
+      "jsMsMax": 6.7,
+      "frame": 250,
+      "calls": 282,
+      "triangles": 820147,
+      "geometries": 543,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "box": null,
+    "hits": [],
+    "badNormals": 0,
+    "meshes": []
+  }
+}

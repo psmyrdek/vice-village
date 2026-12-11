@@ -30,6 +30,10 @@ import { liftFromStrips } from './mapData';
  *   oneway                carriageways the lane model made one-way (informational)
  *   splits                two-way roads parting into a carriageway pair (informational)
  *   regionFailures        polygon booleans that could not be resolved (drawn as plain outlines)
+ *   badNormals            drawn asphalt vertices whose normal is not finite, zero or not facing
+ *                         up (y < 0.5): the shader's normalize() turns a zero normal into NaN,
+ *                         every triangle on the vertex shades NaN and the bloom pass smears it
+ *                         into a black block over the screen
  * and along every drawn pavement (kerb cross-sections every ~2.5 m, lowered kerbs skipped where
  * a class is about full height):
  *   kerbGap               ground shows between the asphalt edge and the kerb (no verge is ever
@@ -177,9 +181,18 @@ function terrainMeshHeight(cache: Map<number, number>, x: number, z: number): nu
   return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
-function checkGeometry(geo: THREE.BufferGeometry, terrain: Places, seams: Places, cache: Map<number, number>): void {
+function checkGeometry(geo: THREE.BufferGeometry, terrain: Places, seams: Places, cache: Map<number, number>, normals: Places): void {
   const p = geo.getAttribute('position').array as ArrayLike<number>;
   const idx = geo.index!.array as ArrayLike<number>;
+  const nrm = geo.getAttribute('normal').array as ArrayLike<number>;
+  const used = new Uint8Array(p.length / 3);
+  for (let t = 0; t < idx.length; t++) used[idx[t]] = 1;
+  for (let v = 0; v < used.length; v++) {
+    if (!used[v]) continue;
+    const [nx, ny, nz] = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]];
+    const l = Math.hypot(nx, ny, nz);
+    if (!Number.isFinite(l) || l < 0.5 || ny / l < 0.5) normals.add(p[v * 3], p[v * 3 + 2], 1, `(${nx.toFixed(2)}, ${ny.toFixed(2)}, ${nz.toFixed(2)})`);
+  }
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t] * 3;
     const b = idx[t + 1] * 3;
@@ -229,6 +242,7 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
   const steps = new Places();
   const fillets = new Places();
   const kinks = new Places();
+  const normals = new Places();
   const cross: Crossfall = { road: new Places(), steep: new Places(), pavement: new Places(), samples: 0, hist: [0, 0, 0, 0, 0], worst: 0 };
   const cache = new Map<number, number>();
   let oneway = 0;
@@ -331,19 +345,19 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
     if (mode === 'legacy') {
       const out = { geo: null as THREE.BufferGeometry | null };
       run(buildRoadSurfaceSteps(layout, roads, opt, out));
-      if (out.geo) checkGeometry(out.geo, terrain, steps, cache);
+      if (out.geo) checkGeometry(out.geo, terrain, steps, cache, normals);
       out.geo?.dispose();
     } else if (net.name === 'core') {
       const out = { geo: null as THREE.BufferGeometry | null };
       run(buildRoadAreaSteps(areas, [{ minX: -1e5, minZ: -1e5, maxX: 1e5, maxZ: 1e5 }], opt, out));
-      if (out.geo) checkGeometry(out.geo, terrain, steps, cache);
+      if (out.geo) checkGeometry(out.geo, terrain, steps, cache, normals);
       out.geo?.dispose();
     } else {
       for (const key of AVAILABLE_CHUNKS) {
         const [cx, cz] = key.split('_').map(Number);
         const out = { geo: null as THREE.BufferGeometry | null };
         run(buildRoadAreaSteps(areas, chunkSquares(areas, cx, cz, CHUNK_SIZE, AVAILABLE_CHUNKS), { ...opt, includeRibbon: (pi) => homeChunk(roads[pi]) === key && !roads[pi].ring }, out));
-        if (out.geo) checkGeometry(out.geo, terrain, steps, cache);
+        if (out.geo) checkGeometry(out.geo, terrain, steps, cache, normals);
         out.geo?.dispose();
       }
     }
@@ -399,6 +413,8 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       islands,
       islandsWithoutStrips: islandStrips.list.length,
       regionFailures: failures,
+      badNormals: normals.list.length,
+      badNormalsSamples: normals.samples,
       pavementSections,
       ...Object.fromEntries(Object.entries(pave).flatMap(([k, p]) => [[k, p.list.length], [`${k}Samples`, p.samples]])),
     },
@@ -409,6 +425,7 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       junctionsWithoutFillet: top(fillets),
       kerbKinks: top(kinks),
       heightSteps: top(steps),
+      badNormals: top(normals),
       crossfall: top(cross.road),
       crossfallOver7: top(cross.steep),
       pavementCrossfall: top(cross.pavement),

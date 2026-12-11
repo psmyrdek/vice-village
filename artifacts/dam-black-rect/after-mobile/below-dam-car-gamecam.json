@@ -1,0 +1,149 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      2470,
+      -3150
+    ],
+    "snap": true,
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2456.72,
+      0.3,
+      -3146.04
+    ],
+    "headingDeg": 16.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0.2,
+    "location": "ul. Spacerowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Spacerowa",
+      "detail": "Tresna"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2459.07,
+        3.8,
+        -3138.18
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "zapora"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 4,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 16,
+      "desired": 15.8,
+      "ringRadius": 700,
+      "perKm": 2.23,
+      "byArea": {
+        "core": 0,
+        "basin": 6,
+        "corridor": 0,
+        "belowDam": 10
+      }
+    },
+    "render": {
+      "fps": 11.8,
+      "jsMs": 7.2,
+      "jsMsMax": 10.6,
+      "frame": 290,
+      "calls": 287,
+      "triangles": 834311,
+      "geometries": 580,
+      "textures": 69
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "box": null,
+    "hits": [],
+    "badNormals": 0,
+    "meshes": []
+  }
+}

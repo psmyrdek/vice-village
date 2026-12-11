@@ -1,0 +1,247 @@
+[
+ {
+  "name": "reported",
+  "pos": [
+   2400,
+   -2990
+  ],
+  "cam": [
+   2250,
+   140,
+   -2780
+  ],
+  "look": [
+   2450,
+   5,
+   -3000
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "reported-noskyline",
+  "pos": [
+   2400,
+   -2990
+  ],
+  "cam": [
+   2250,
+   140,
+   -2780
+  ],
+  "look": [
+   2450,
+   5,
+   -3000
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "features": "skyline=0",
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "reported-mover-look",
+  "features": "all=1",
+  "pos": [
+   2400,
+   -2990
+  ],
+  "cam": [
+   2250,
+   140,
+   -2780
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "reported-foot",
+  "vehicle": "foot",
+  "pos": [
+   2400,
+   -2990,
+   0
+  ],
+  "cam": [
+   2250,
+   140,
+   -2780
+  ],
+  "look": [
+   2450,
+   5,
+   -3000
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "dam-face-foot-gamecam",
+  "vehicle": "foot",
+  "pos": [
+   2400,
+   -2990,
+   0
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "dam-crest-car-gamecam",
+  "vehicle": "car",
+  "pos": [
+   2400,
+   -2975
+  ],
+  "snap": true,
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "dam-boat-upstream-gamecam",
+  "vehicle": "boat",
+  "pos": [
+   2400,
+   -2930,
+   0
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "below-dam-car-gamecam",
+  "vehicle": "car",
+  "pos": [
+   2470,
+   -3150
+  ],
+  "snap": true,
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": null,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "below-dam-junction-car-gamecam",
+  "vehicle": "car",
+  "pos": [
+   2530,
+   -3860
+  ],
+  "snap": true,
+  "cam": null,
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "below-dam-junction-fixed",
+  "vehicle": "car",
+  "pos": [
+   2530,
+   -3860
+  ],
+  "snap": true,
+  "cam": [
+   2470,
+   40,
+   -3820
+  ],
+  "look": [
+   2505,
+   -18,
+   -3895
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "ctrl-core-lake-fixed",
+  "vehicle": "car",
+  "pos": [
+   455,
+   300
+  ],
+  "snap": true,
+  "cam": [
+   700,
+   150,
+   300
+  ],
+  "look": [
+   1000,
+   0,
+   0
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "ctrl-miedzybrodzkie-fixed",
+  "vehicle": "car",
+  "pos": [
+   2300,
+   -4200
+  ],
+  "snap": true,
+  "cam": [
+   2200,
+   150,
+   -4000
+  ],
+  "look": [
+   2400,
+   0,
+   -4500
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ },
+ {
+  "name": "ctrl-przegibek-fixed",
+  "vehicle": "car",
+  "pos": [
+   -3288,
+   -8215
+  ],
+  "snap": true,
+  "cam": [
+   -3100,
+   120,
+   -8000
+  ],
+  "look": [
+   -3288,
+   0,
+   -8215
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "eval": "__vv.nanCheck()"
+ }
+]

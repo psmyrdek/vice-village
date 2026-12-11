@@ -20,6 +20,7 @@ import { measureRoadSteps } from '../world/roadSteps';
 import { roadGradingNodes, roadGradingStats } from '../world/roadGrading';
 import { roadCheck } from '../world/roadCheck';
 import { treeCheck } from '../world/treeCheck';
+import { QUALITY } from '../quality';
 import type { PlayerLocation } from '../world/StreetLocator';
 import type { StreetSignInfo } from '../world/StreetSigns';
 import { countFrozen, findFrozenDrift } from '../world/sceneGraph';
@@ -948,6 +949,85 @@ export function installDebugApi(host: DebugHost) {
      */
     treeCheck: (x: number, z: number, radius = 50, worst = 10) =>
       treeCheck(host.scene, num(x, 'x'), num(z, 'z'), num(radius, 'radius'), worst),
+    /**
+     * Non-finite pixels in the view: draws the scene from the current camera (fixed or game) into
+     * a float target with the tier's MSAA, as the mood filter's HDR target, and counts pixels whose
+     * colour is NaN or infinite. One such pixel is enough for the bloom pass to smear it into a
+     * black block over much of the screen. `box` is their extent in canvas pixels (top-left
+     * origin); `hits` names what draws the first `pick` of them (raycast: object path, material,
+     * point). `badNormals` counts drawn vertices with a zero or non-finite normal (the shader's
+     * normalize() turns those into NaN) and names the meshes. Must be `{ pixels: 0, badNormals: 0 }`.
+     */
+    nanCheck: (pick = 4) => {
+      const T = host.THREE;
+      const r = host.renderer;
+      const size = r.getDrawingBufferSize(new T.Vector2());
+      const W = size.x;
+      const H = size.y;
+      const rt = new T.WebGLRenderTarget(W, H, { type: T.FloatType, samples: QUALITY.msaaSamples });
+      const prev = r.getRenderTarget();
+      r.setRenderTarget(rt);
+      r.clear();
+      r.render(host.scene, host.camera);
+      r.setRenderTarget(prev);
+      const buf = new Float32Array(W * H * 4);
+      r.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+      rt.dispose();
+      const px: Array<[number, number]> = [];
+      let box: [number, number, number, number] | null = null;
+      for (let i = 0; i < W * H; i++) {
+        if (Number.isFinite(buf[i * 4]) && Number.isFinite(buf[i * 4 + 1]) && Number.isFinite(buf[i * 4 + 2])) continue;
+        const x = i % W;
+        const y = H - 1 - Math.floor(i / W);
+        px.push([x, y]);
+        box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)] : [x, y, x, y];
+      }
+      const pathOf = (o: THREE_NS.Object3D | null) => {
+        const names: string[] = [];
+        for (let q = o; q && names.length < 5; q = q.parent) names.push(q.name || q.type);
+        return names.join(' < ');
+      };
+      const rc = new T.Raycaster();
+      const hits = px.slice(0, Math.max(0, pick)).map(([x, y]) => {
+        rc.setFromCamera(new T.Vector2(((x + 0.5) / W) * 2 - 1, 1 - ((y + 0.5) / H) * 2), host.camera);
+        const h = rc.intersectObject(host.scene, true).find((i) => i.object.visible);
+        const mat = h && (h.object as THREE_NS.Mesh).material;
+        return h
+          ? { x, y, object: pathOf(h.object), material: Array.isArray(mat) ? 'multi' : mat?.name ?? '', point: h.point.toArray().map((v) => round(v)) }
+          : { x, y, object: null };
+      });
+      // Vertex normals a triangle with any area uses
+      const meshes: Array<{ object: string; vertices: number }> = [];
+      let badNormals = 0;
+      host.scene.traverseVisible((o) => {
+        const g = (o as THREE_NS.Mesh).geometry as THREE_NS.BufferGeometry | undefined;
+        const n = g?.getAttribute?.('normal');
+        const p = g?.getAttribute?.('position');
+        if (!(o as THREE_NS.Mesh).isMesh || !n || !p) return;
+        const idx = g!.index;
+        const tris = idx ? idx.count / 3 : p.count / 3;
+        const v = new T.Vector3();
+        const e1 = new T.Vector3();
+        const e2 = new T.Vector3();
+        const bad = new Set<number>();
+        for (let t = 0; t < tris; t++) {
+          const ids = [0, 1, 2].map((k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k));
+          v.fromBufferAttribute(p, ids[0]);
+          e1.fromBufferAttribute(p, ids[1]).sub(v);
+          e2.fromBufferAttribute(p, ids[2]).sub(v);
+          if (e1.cross(e2).lengthSq() === 0) continue;
+          for (const i of ids) {
+            const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i));
+            if (!(l > 1e-6)) bad.add(i);
+          }
+        }
+        if (bad.size) {
+          badNormals += bad.size;
+          meshes.push({ object: pathOf(o), vertices: bad.size });
+        }
+      });
+      return { pixels: px.length, box, hits, badNormals, meshes: meshes.slice(0, 10) };
+    },
     /** Solid boxes the movers collide with within `radius` m (default 10) of (x, z): `{ minX, maxX, minZ, maxZ, label }`. */
     colliders: (x: number, z: number, radius = 10) => host.getColliders(num(x, 'x'), num(z, 'z'), num(radius, 'radius')),
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */

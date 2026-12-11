@@ -1,0 +1,158 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      2300,
+      -4200
+    ],
+    "snap": true,
+    "cam": [
+      2200,
+      150,
+      -4000
+    ],
+    "look": [
+      2400,
+      0,
+      -4500
+    ],
+    "time": 13,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2465.52,
+      -17.01,
+      -4086.75
+    ],
+    "headingDeg": 354.1,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -17.01,
+    "location": "Czernichów",
+    "place": {
+      "kind": "offroad",
+      "title": "Czernichów",
+      "detail": "ul. Łąkowa • 20 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        2200,
+        150,
+        -4000
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "zapora"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 13,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 16,
+      "desired": 38
+    },
+    "traffic": {
+      "count": 13,
+      "desired": 13.4,
+      "ringRadius": 700,
+      "perKm": 2.07,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 13
+      }
+    },
+    "render": {
+      "fps": 11.2,
+      "jsMs": 3.1,
+      "jsMsMax": 3.3,
+      "frame": 464,
+      "calls": 537,
+      "triangles": 2338048,
+      "geometries": 681,
+      "textures": 79
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "box": null,
+    "hits": [],
+    "badNormals": 0,
+    "meshes": []
+  }
+}
