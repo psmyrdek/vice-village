@@ -2062,10 +2062,13 @@ export class Bicycle {
     this.divePitch = THREE.MathUtils.lerp(this.divePitch, targetPitch, Math.min(1, dt * 10));
     this.bodyGroup.rotation.x = this.divePitch + pitch;
 
-    // Wheelie / stoppie: pivot about the contact patch of the wheel that stays down
+    // Wheelie / stoppie: pivot about the grounded wheel's axle (0, wheelRadius, pivotZ)
+    // so the bottom of the tyre stays flush with y = 0 at every pitch angle instead of sinking.
     const pivotZ = pitch >= 0 ? this.rearAxleZ : this.frontAxleZ;
-    this.bodyGroup.position.y += pivotZ * Math.sin(pitch);
-    this.bodyGroup.position.z = pivotZ * (1 - Math.cos(pitch));
+    const sinP = Math.sin(pitch);
+    const cosP = Math.cos(pitch);
+    this.bodyGroup.position.y += this.wheelRadius * (1 - cosP) + pivotZ * sinP;
+    this.bodyGroup.position.z = pivotZ * (1 - cosP) - this.wheelRadius * sinP;
 
     // Rear red LED tail light (brighter when braking or headlights on)
     this.lights.tailLightMat.emissiveIntensity = braking
