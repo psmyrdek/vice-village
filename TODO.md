@@ -6,7 +6,7 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
 
 ## Machine handoff (2026-12-11): MacBook → Mac Studio
 
-Work moved to the Mac Studio (`ssh 100.82.247.31`), fresh clone at `~/dev/vice-village-studio`. The older clone at `~/dev/vice-village` there (branch `perf/scene-graph-matrices`, 42 uncommitted changes incl. traffic `.glb` models) was left untouched.
+Work moved to the Mac Studio (`ssh 100.82.247.31`), clone at `~/dev/vice-village`. The older clone there (branch `perf/scene-graph-matrices`: an early version of the scene-graph and iOS perf work, since merged, plus decimated traffic `.glb` models that `a912013` replaced with cars built in code) was deleted on 2026-12-11, along with its worktrees.
 
 To resume on any machine:
 1. `git clone https://github.com/psmyrdek/vice-village && cd vice-village && npm install`
