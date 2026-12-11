@@ -1,20 +1,30 @@
 import * as THREE from 'three';
 import {
+  BASIN_BRIDGES,
   BASIN_RIVERS,
-  DAM_POLYGON,
   OsmBridge,
   ROAD_SURFACE_LIFT,
-  PRZEGIBEK_ROUTE,
   ZARZECZE_BRIDGES,
   computeTerrainHeight,
+  damChuteRailLine,
   damLineZ,
   getBridgeDeckProfileY,
   getDamCrestY,
   getRailBridgeProfileY,
   getTerrainHeight,
+  isPointInLake,
+  offsetPolyline,
   riverWaterHalfWidth,
   riverWaterSurfaceY,
 } from './mapData';
+import {
+  DAM_CREST_LINE,
+  DAM_RAIL_OFFSET,
+  chuteSignedDistance,
+  damRipRapWeight,
+  damUpstreamPavingWeight,
+} from './tresnaDam';
+import { SPILLWAY_BRIDGE } from './tresnaNmt';
 
 export interface RiverBridgeResult {
   group: THREE.Group;
@@ -512,44 +522,363 @@ export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
   return g;
 }
 
+/** Canvas texture of `n` random stones on `base` (rip-rap, paving joints are drawn separately). */
+function createStoneTexture(base: string, cols: string[], n: number, rMin: number, rMax: number, seed0: number): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  let seed = seed0;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < n; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const rx = rMin + rand() * (rMax - rMin);
+    const ry = rx * (0.55 + rand() * 0.4);
+    const a = rand() * Math.PI;
+    // Drawn on every wrap so the tile repeats without seams
+    for (const ox of [-S, 0, S]) {
+      for (const oy of [-S, 0, S]) {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(x + ox + 1, y + oy + 1.5, rx, ry, a, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y + oy, rx, ry, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Weathered concrete slabs with joints every `S / 4` texels. */
+function createSlabTexture(base: string, joint: string, seed0: number): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  let seed = seed0;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  // Stains and wear
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = `rgba(${rand() < 0.5 ? '40,40,36' : '255,255,248'},${0.03 + rand() * 0.05})`;
+    ctx.beginPath();
+    ctx.arc(rand() * S, rand() * S, 3 + rand() * 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = joint;
+  ctx.lineWidth = 2;
+  for (let k = 0; k <= 4; k++) {
+    const v = (k * S) / 4;
+    ctx.beginPath();
+    ctx.moveTo(v, 0);
+    ctx.lineTo(v, S);
+    ctx.moveTo(0, v);
+    ctx.lineTo(S, v);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Cell of the terrain lattice the streamed high-LOD tiles use (WorldStreamer: 800 m / 160). */
+const DRAPE_CELL = 5;
+
 /**
- * Builds Zapora w Tresnej (Tresna Dam) on the northern edge of Jezioro Żywieckie: a concrete body
- * under the crest road (DW 948), reaching down to the Soła valley below the dam. Its top sits just
- * under the level crest road bed (see przegibekCorridor.ts), so the road runs on top of it.
+ * A surface laid on the terrain over [minX, maxX] x [minZ, maxZ]: vertices on the terrain
+ * mesh's own 5 m lattice (same heights, same diagonal as THREE.PlaneGeometry), lifted `lift`,
+ * so it lies parallel to the ground instead of cutting through its facets. `weight` (0..1) is
+ * the vertex alpha: cells with no weight are left out, edges fade over one cell. `uvScale`
+ * metres per texture repeat, in world x / z.
+ */
+function buildTerrainDrape(
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  weight: (x: number, z: number) => number,
+  mat: THREE.Material,
+  lift: number,
+  uvScale: number
+): THREE.Mesh | null {
+  const x0 = Math.floor(minX / DRAPE_CELL) * DRAPE_CELL;
+  const z0 = Math.floor(minZ / DRAPE_CELL) * DRAPE_CELL;
+  const nx = Math.ceil((maxX - x0) / DRAPE_CELL);
+  const nz = Math.ceil((maxZ - z0) / DRAPE_CELL);
+  const W = new Float32Array((nx + 1) * (nz + 1));
+  for (let j = 0; j <= nz; j++) {
+    for (let i = 0; i <= nx; i++) W[j * (nx + 1) + i] = Math.max(0, Math.min(1, weight(x0 + i * DRAPE_CELL, z0 + j * DRAPE_CELL)));
+  }
+  const vIndex = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const vert = (i: number, j: number): number => {
+    const k = j * (nx + 1) + i;
+    if (vIndex[k] >= 0) return vIndex[k];
+    const x = x0 + i * DRAPE_CELL;
+    const z = z0 + j * DRAPE_CELL;
+    vIndex[k] = pos.length / 3;
+    pos.push(x, getTerrainHeight(x, z) + lift, z);
+    col.push(1, 1, 1, W[k]);
+    uv.push(x / uvScale, z / uvScale);
+    return vIndex[k];
+  };
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i;
+      if (W[a] + W[a + 1] + W[a + nx + 1] + W[a + nx + 2] < 0.02) continue;
+      // A (i, j), B (i, j + 1), C (i + 1, j + 1), D (i + 1, j): split along B-D like the terrain
+      const A = vert(i, j);
+      const B = vert(i, j + 1);
+      const C = vert(i + 1, j + 1);
+      const D = vert(i + 1, j);
+      idx.push(A, B, D, B, C, D);
+    }
+  }
+  if (idx.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function drapeMaterial(map: THREE.Texture, color: number, roughness: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    map,
+    color,
+    roughness,
+    vertexColors: true, // alpha only (see buildTerrainDrape)
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+}
+
+/**
+ * Boxes swept along a polyline at `off` across it (left of travel positive), from y0 to y1 above
+ * `yAt` at each vertex, mitred at the bends; plus `posts` (spacing, size, height) standing on it.
+ */
+class LineSweep {
+  readonly pos: number[] = [];
+  readonly idx: number[] = [];
+
+  private quad(a: number[], b: number[], c: number[], d: number[]): void {
+    const i = this.pos.length / 3;
+    this.pos.push(...a, ...b, ...c, ...d);
+    this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+
+  sweep(line: Array<[number, number]>, ys: number[], halfW: number, y0: number, y1: number): void {
+    const inner = offsetPolyline(line, -halfW);
+    const outer = offsetPolyline(line, halfW);
+    const p = (q: [number, number], y: number) => [q[0], y, q[1]];
+    for (let k = 0; k < line.length - 1; k++) {
+      const [ia, ib, oa, ob] = [inner[k], inner[k + 1], outer[k], outer[k + 1]];
+      const [ya, yb] = [ys[k], ys[k + 1]];
+      this.quad(p(oa, ya + y1), p(ob, yb + y1), p(ib, yb + y1), p(ia, ya + y1)); // top
+      this.quad(p(oa, ya + y0), p(oa, ya + y1), p(ia, ya + y1), p(ia, ya + y0)); // start cap (hidden mostly)
+      this.quad(p(ib, yb + y0), p(ib, yb + y1), p(ob, yb + y1), p(ob, yb + y0)); // end cap
+      this.quad(p(ia, ya + y0), p(ia, ya + y1), p(ib, yb + y1), p(ib, yb + y0)); // right side
+      this.quad(p(ob, yb + y0), p(ob, yb + y1), p(oa, ya + y1), p(oa, ya + y0)); // left side
+    }
+  }
+
+  posts(line: Array<[number, number]>, yAt: (x: number, z: number) => number, spacing: number, size: number, h: number): void {
+    for (let k = 0; k < line.length - 1; k++) {
+      const [ax, az] = line[k];
+      const [bx, bz] = line[k + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.round(len / spacing));
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const x = ax + (bx - ax) * t;
+        const z = az + (bz - az) * t;
+        const y = yAt(x, z);
+        const r = size / 2;
+        const c = (sx: number, sz: number, yy: number) => [x + sx * r, yy, z + sz * r];
+        this.quad(c(-1, -1, y + h), c(-1, 1, y + h), c(1, 1, y + h), c(1, -1, y + h));
+        this.quad(c(-1, -1, y), c(-1, -1, y + h), c(1, -1, y + h), c(1, -1, y));
+        this.quad(c(1, 1, y), c(1, 1, y + h), c(-1, 1, y + h), c(-1, 1, y));
+        this.quad(c(-1, 1, y), c(-1, 1, y + h), c(-1, -1, y + h), c(-1, -1, y));
+        this.quad(c(1, -1, y), c(1, -1, y + h), c(1, 1, y + h), c(1, 1, y));
+      }
+    }
+  }
+
+  mesh(mat: THREE.Material, castShadow: boolean): THREE.Mesh {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geo.setIndex(this.idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    return m;
+  }
+}
+
+/** Splits a polyline into pieces at most `step` m long (so swept rails follow the ground). */
+function densify(line: Array<[number, number]>, step: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [line[0]];
+  for (let k = 1; k < line.length; k++) {
+    const [ax, az] = line[k - 1];
+    const [bx, bz] = line[k];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step));
+    for (let i = 1; i <= n; i++) out.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
+  }
+  return out;
+}
+
+/**
+ * Builds Zapora w Tresnej (Tresna Dam) on the northern edge of Jezioro Żywieckie. The dam's body
+ * is the ground itself: the GUGiK LiDAR terrain (tresnaNmt.ts) holds the earth dam, its berm and
+ * the spillway chute, and the upstream face is the plane in tresnaDam.ts. This adds what that
+ * ground is made of and what stands on it (all registered where movers meet them, see
+ * BRIDGE_BARRIERS): the concrete paving of the upstream face, the rip-rap of the downstream face,
+ * the concrete chute, the crest's parapet and railing, the chute's railing along ul. Spacerowa
+ * and the spillway's gates under the road bridge.
  */
 function buildTresnaDam(): THREE.Group {
   const g = new THREE.Group();
-  if (DAM_POLYGON.length < 3 || PRZEGIBEK_ROUTE.length < 2) return g;
+  g.name = 'zapora-w-tresnej';
+  const crestY = getDamCrestY();
+  if (DAM_CREST_LINE.length < 2 || crestY <= 0) return g;
 
-  // Crest = route vertices on the dam body: past the spillway bridge, up to the west abutment
-  const crest = PRZEGIBEK_ROUTE.filter(([x, z]) => x >= 2150 && x <= 2442 && z <= -3040 && z >= -3125);
-  const topY = getDamCrestY() - 0.25;
-  const bottomY = -48;
-  const bodyWidth = 15;
-  for (let i = 0; i < crest.length - 1; i++) {
-    const [x0, z0] = crest[i];
-    const [x1, z1] = crest[i + 1];
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (len < 0.5) continue;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth, topY - bottomY, len + 1.2), sharedConcreteMat);
-    body.position.set((x0 + x1) / 2, (topY + bottomY) / 2, (z0 + z1) / 2);
-    body.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    body.receiveShadow = true;
-    body.castShadow = true;
-    g.add(body);
+  // Surfaces laid on the ground
+  const paving = buildTerrainDrape(
+    2150, 2460, -3145, -3010,
+    damUpstreamPavingWeight,
+    drapeMaterial(createSlabTexture('#a9a79f', 'rgba(70,70,66,0.55)', 4711), 0xffffff, 0.9),
+    0.05,
+    16
+  );
+  const ripRap = buildTerrainDrape(
+    2150, 2470, -3240, -3090,
+    damRipRapWeight,
+    drapeMaterial(
+      createStoneTexture('#4c4842', ['#5e5850', '#6f6a60', '#3f3b36', '#7a7469', '#55504a'], 420, 6, 13, 2207),
+      0xffffff,
+      0.97
+    ),
+    0.05,
+    7
+  );
+  const chute = buildTerrainDrape(
+    2340, 2500, -3230, -2980,
+    (x, z) => {
+      const d = chuteSignedDistance(x, z);
+      return d > 2 ? 1 : d < -4 ? 0 : (d + 4) / 6;
+    },
+    drapeMaterial(createSlabTexture('#9d9a92', 'rgba(60,60,56,0.5)', 1907), 0xffffff, 0.85),
+    0.06,
+    12
+  );
+  for (const m of [paving, ripRap, chute]) if (m) g.add(m);
+
+  // Crest: concrete parapet on the reservoir side, steel railing on the valley side
+  const crestLine = densify(DAM_CREST_LINE, 6);
+  const parapet = new LineSweep();
+  const steel = new LineSweep();
+  const lakeLine = offsetPolyline(crestLine, DAM_RAIL_OFFSET);
+  const valleyLine = offsetPolyline(crestLine, -DAM_RAIL_OFFSET);
+  const yOn = (line: Array<[number, number]>) => line.map(([x, z]) => getTerrainHeight(x, z));
+  const lakeY = yOn(lakeLine);
+  parapet.sweep(lakeLine, lakeY, 0.18, -0.3, 0.75);
+  steel.sweep(lakeLine, lakeY, 0.05, 1.0, 1.08);
+  steel.posts(lakeLine, getTerrainHeight, 2.4, 0.08, 1.04);
+  const valleyY = yOn(valleyLine);
+  parapet.sweep(valleyLine, valleyY, 0.15, -0.3, 0.22);
+  steel.sweep(valleyLine, valleyY, 0.05, 1.0, 1.08);
+  steel.sweep(valleyLine, valleyY, 0.04, 0.55, 0.61);
+  steel.posts(valleyLine, getTerrainHeight, 2.4, 0.08, 1.04);
+
+  // Railing on the chute's east wall, on the ul. Spacerowa bench
+  const rail = densify(damChuteRailLine(), 4);
+  const railY = yOn(rail);
+  parapet.sweep(rail, railY, 0.15, -0.4, 0.25);
+  steel.sweep(rail, railY, 0.05, 1.0, 1.08);
+  steel.sweep(rail, railY, 0.04, 0.55, 0.61);
+  steel.posts(rail, getTerrainHeight, 2.4, 0.08, 1.04);
+
+  // Spillway gates under the road bridge: a steel panel in each bay between the bridge's piers,
+  // holding the reservoir (0 m) above the chute floor, a little downstream of the deck's axis
+  const spill = BASIN_BRIDGES.find((b) => b.id === SPILLWAY_BRIDGE.id);
+  const gates = new LineSweep();
+  if (spill && spill.points.length >= 2) {
+    const p0 = spill.points[0];
+    const p1 = spill.points[spill.points.length - 1];
+    const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const piers = Math.max(2, Math.floor(len / 22) + 1); // as forEachBridgePier
+    // Downstream (chute) side of the axis: the side the chute polygon lies on
+    const ux = (p1[0] - p0[0]) / len;
+    const uz = (p1[1] - p0[1]) / len;
+    const mx = (p0[0] + p1[0]) / 2;
+    const mz = (p0[1] + p1[1]) / 2;
+    const side = chuteSignedDistance(mx + uz * 8, mz - ux * 8) > chuteSignedDistance(mx - uz * 8, mz + ux * 8) ? 1 : -1;
+    const off = side * 2.2;
+    for (let k = 0; k < piers - 1; k++) {
+      const ta = k / (piers - 1) + 1.6 / len;
+      const tb = (k + 1) / (piers - 1) - 1.6 / len;
+      const a: [number, number] = [p0[0] + (p1[0] - p0[0]) * ta + uz * off, p0[1] + (p1[1] - p0[1]) * ta - ux * off];
+      const b: [number, number] = [p0[0] + (p1[0] - p0[0]) * tb + uz * off, p0[1] + (p1[1] - p0[1]) * tb - ux * off];
+      // Down to the lowest ground along the bay and just downstream of it (the chute's floor)
+      let sill = -1;
+      for (let q = 0; q <= 8; q++) {
+        const x = a[0] + ((b[0] - a[0]) * q) / 8;
+        const z = a[1] + ((b[1] - a[1]) * q) / 8;
+        sill = Math.min(sill, computeTerrainHeight(x, z), computeTerrainHeight(x + uz * side * 4, z - ux * side * 4));
+      }
+      sill -= 0.5;
+      gates.sweep([a, b], [0, 0], 0.25, sill, 1.4);
+      // Ribs on the downstream skin
+      for (let r = 1; r < 6; r++) {
+        const t = r / 6;
+        const rx = a[0] + (b[0] - a[0]) * t + uz * side * 0.3;
+        const rz = a[1] + (b[1] - a[1]) * t - ux * side * 0.3;
+        gates.sweep([[rx - ux * 0.15, rz - uz * 0.15], [rx + ux * 0.15, rz + uz * 0.15]], [0, 0], 0.18, sill, 1.4);
+      }
+    }
   }
 
-  // Spillway piers on the downstream face
-  for (let k = 1; k <= 5; k++) {
-    const p = crest[Math.floor((k * (crest.length - 1)) / 6)];
-    if (!p) continue;
-    const pierH = topY - bottomY - 3;
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.2, pierH, 6), sharedDarkConcreteMat);
-    pier.position.set(p[0], bottomY + pierH / 2, p[1] - 9.5);
-    pier.castShadow = true;
-    g.add(pier);
-  }
-
+  // Double sided: the swept boxes are thin and seen from every side
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0xa3a199, roughness: 0.9, side: THREE.DoubleSide });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.38, side: THREE.DoubleSide });
+  const gateMat = new THREE.MeshStandardMaterial({ color: 0x3e5560, roughness: 0.55, metalness: 0.55, side: THREE.DoubleSide });
+  g.add(parapet.mesh(concreteMat, true));
+  g.add(steel.mesh(steelMat, false));
+  if (gates.pos.length) g.add(gates.mesh(gateMat, true));
   return g;
 }
 
@@ -564,7 +893,8 @@ function splitAtDam(pts: Array<[number, number]>): Array<Array<[number, number]>
   const runs: Array<Array<[number, number]>> = [];
   let cur: Array<[number, number]> = [];
   for (const p of pts) {
-    if (isOnDam(p[0], p[1])) {
+    // Over the dam, and where the river runs inside a lake (its water is the lake's)
+    if (isOnDam(p[0], p[1]) || isPointInLake(p[0], p[1])) {
       if (cur.length >= 2) runs.push(cur);
       cur = [];
     } else cur.push(p);

@@ -1,0 +1,4 @@
+[
+  { "name": "mobile-bridge", "vehicle": "roadbike", "pos": [2450, -3022, 205], "time": 15, "weather": "clear" },
+  { "name": "mobile-spacerowa", "vehicle": "roadbike", "pos": [2489, -3040, 153], "time": 15, "weather": "clear" }
+]

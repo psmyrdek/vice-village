@@ -27,6 +27,15 @@ export {
   isBelowDam,
 } from './przegibekCorridor';
 import { TRAIL_PLAY_HALF, initTrailSurfaces, nearestTrail, trailLiftAt, trailSurfaceAt } from './mtbTrails';
+import { damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
+import basinRoadIndex from './basinRoadIndex.json';
+import {
+  CHUTE_EAST_WALL,
+  DAM_CREST_LINE,
+  DAM_RAIL_OFFSET,
+  applyDamUpstreamFace,
+  isDryDamCrest,
+} from './tresnaDam';
 export { TRAIL_PLAY_HALF } from './mtbTrails';
 export const sampleDemHeightSafe = sampleDemHeight;
 
@@ -548,10 +557,8 @@ export function isPointInLake(x: number, z: number): boolean {
   if (getBridgeDeckHeight(x, z) !== null) {
     return false;
   }
-  // Tresna dam crest roadway
-  if (x >= 2110 && x <= 2450 && z >= -3130 && z <= -3005) {
-    return false;
-  }
+  // Zapora w Tresnej: the crest and the dry part of its paved upstream face
+  if (isDryDamCrest(x, z)) return false;
   if (isBelowDam(x, z)) {
     // Jezioro Międzybrodzkie: deep enough water, not the DW 948 embankment along its shore
     return signedLowerLakeDistance(x, z) > 3 && computeTerrainHeight(x, z) < LOWER_LAKE_LEVEL - 0.2;
@@ -647,6 +654,8 @@ export const LEVEL_CROSSINGS: LevelCrossing[] =
 export const SHORE_Y = 0.12;
 /** Width (m) of the bank where the real DEM height blends down to the water's edge. */
 const BANK_WIDTH = 30;
+/** Bank ease on the LiDAR ground around Zapora w Tresnej (tresnaNmt.ts), where the bank is real. */
+const NMT_BANK_WIDTH = 4;
 /** Dry land never drops below this, so the lake water plane cannot flood low meadows. */
 const MIN_LAND_Y = 0.3;
 const LAKEBED_DEPTH = 2.6;
@@ -1215,7 +1224,8 @@ export function computeTerrainHeight(x: number, z: number): number {
   }
   const pw = roadBedWeight(x, z);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
-  return h;
+  // The paved upstream face of Zapora w Tresnej (a plane the 5 m NMT cells only approximate)
+  return applyDamUpstreamFace(x, z, h);
 }
 
 /** Below Zapora w Tresnej: Soła valley and Jezioro Międzybrodzkie, around their own water level. */
@@ -1243,7 +1253,9 @@ function naturalTerrainHeight(x: number, z: number): number {
     return SHORE_Y - d * d * (3 - 2 * d) * LAKEBED_DEPTH;
   }
   const rawLand = Math.max(MIN_LAND_Y, sampleDemHeight(x, z));
-  const t = Math.min(1, -dist / BANK_WIDTH);
+  // On the dam's LiDAR ground the real bank is in the data: only a short ease to the water
+  const bankWidth = BANK_WIDTH + (NMT_BANK_WIDTH - BANK_WIDTH) * damNmtWeight(x, z);
+  const t = Math.min(1, -dist / bankWidth);
   const bankH = SHORE_Y + (rawLand - SHORE_Y) * t * t * (3 - 2 * t);
   const carve = riverCarveDepth(x, z);
   return carve > 0 ? Math.max(-1.1, bankH - carve) : bankH;
@@ -1259,6 +1271,39 @@ initRoadBedProfile(naturalTerrainHeight);
 const LOOP_FLAT_HALF = 6.5;
 const LOOP_BLEND = 22;
 const LOOP_REACH = LOOP_FLAT_HALF + LOOP_BLEND;
+/** Steepest grade the loop bed allows (shoreline loop roads). */
+const LOOP_MAX_GRADE = 0.09;
+/**
+ * Steepest grade for the streets levelled on the dam's LiDAR ground: their surface is measured
+ * (village streets up the hillsides of Tresna are steeper than the shore roads), the bed only
+ * levels them across and rounds the 5 m cells.
+ */
+const DAM_STREET_MAX_GRADE = 0.2;
+
+/**
+ * Streets on the LiDAR ground around Zapora w Tresnej that the loop bed does not hold (ul.
+ * Spacerowa on its bench beside the spillway chute, the village streets of Tresna): levelled
+ * across like the loop roads, but only where the NMT is (the part of each way inside the grid).
+ */
+const DAM_GRID_STREETS: Array<Array<[number, number]>> = (() => {
+  const loopNames = new Set(RADAR_LOOP_ROADS.map((r) => r.name));
+  const out: Array<Array<[number, number]>> = [];
+  for (const [name, , pts] of basinRoadIndex as unknown as Array<[string, number, number[][], number?]>) {
+    if (loopNames.has(name)) continue;
+    let run: Array<[number, number]> = [];
+    for (const p of pts) {
+      if (damNmtWeight(p[0], p[1]) > 0) run.push([p[0], p[1]]);
+      else {
+        if (run.length >= 2) out.push(run);
+        run = [];
+      }
+    }
+    if (run.length >= 2) out.push(run);
+  }
+  return out;
+})();
+/** Loop bed blend on the LiDAR ground around Zapora w Tresnej (tresnaNmt.ts). */
+const NMT_LOOP_BLEND = 8;
 const LOOP_HASH_CELL = 50;
 
 interface LoopSeg {
@@ -1270,6 +1315,8 @@ interface LoopSeg {
   by: number;
   /** On a river bridge chain: the chain and its arc length at a / b (see RIVER_BRIDGE_CHAINS). */
   chain: RiverBridgeChain | null;
+  /** A street levelled only on the dam's LiDAR ground (see DAM_GRID_STREETS): fades out with it. */
+  damOnly: boolean;
   sa: number;
   sb: number;
 }
@@ -1292,6 +1339,8 @@ function initLoopRoadBed(): void {
   const vz: number[] = [];
   const vy: number[] = [];
   const locked: boolean[] = [];
+  /** Vertex of a DAM_GRID_STREETS way (not of a loop road). */
+  const damVert: boolean[] = [];
   const edges: Array<[number, number, number]> = [];
   const adj: number[][] = [];
 
@@ -1313,6 +1362,7 @@ function initLoopRoadBed(): void {
       locked.push(false);
     }
     adj.push([]);
+    damVert.push(false);
     return id;
   };
 
@@ -1333,6 +1383,27 @@ function initLoopRoadBed(): void {
       adj[v].push(u);
       vName[u] ??= r.name;
       vName[v] ??= r.name;
+    }
+  }
+
+  // 1a. The streets on the dam's LiDAR ground (see DAM_GRID_STREETS)
+  for (const pts of DAM_GRID_STREETS) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.2) continue;
+      const fresh0 = vertIndex.get(`${Math.round(x0 * 2)},${Math.round(z0 * 2)}`) === undefined;
+      const u = getVert(x0, z0);
+      if (fresh0) damVert[u] = true;
+      const fresh1 = vertIndex.get(`${Math.round(x1 * 2)},${Math.round(z1 * 2)}`) === undefined;
+      const v = getVert(x1, z1);
+      if (fresh1) damVert[v] = true;
+      if (u === v) continue;
+      rawEdges.push([u, v]);
+      edges.push([u, v, len]);
+      adj[u].push(v);
+      adj[v].push(u);
     }
   }
 
@@ -1399,32 +1470,35 @@ function initLoopRoadBed(): void {
 
   // 2. Relax longitudinal grade (<= 9%) across the connected road graph, pulling high hillside
   //    points down toward lakeside / dam anchors so shoreline roads never climb sheer cliffs
-  const maxGrade = 0.09;
-  for (let iter = 0; iter < 40; iter++) {
-    let changed = false;
-    for (let i = 0; i < edges.length; i++) {
-      const [u, v, len] = edges[i];
-      const maxDiff = maxGrade * len;
-      if (vy[u] - vy[v] > maxDiff) {
-        if (!locked[u]) {
-          vy[u] = vy[v] + maxDiff;
-          changed = true;
-        } else if (!locked[v]) {
-          vy[v] = vy[u] - maxDiff;
-          changed = true;
-        }
-      } else if (vy[v] - vy[u] > maxDiff) {
-        if (!locked[v]) {
-          vy[v] = vy[u] + maxDiff;
-          changed = true;
-        } else if (!locked[u]) {
-          vy[u] = vy[v] - maxDiff;
-          changed = true;
+  const relaxGrades = (onlyDamGrid: boolean): void => {
+    for (let iter = 0; iter < 40; iter++) {
+      let changed = false;
+      for (let i = 0; i < edges.length; i++) {
+        const [u, v, len] = edges[i];
+        if (onlyDamGrid && damNmtWeight(vx[u], vz[u]) <= 0 && damNmtWeight(vx[v], vz[v]) <= 0) continue;
+        const maxDiff = (damVert[u] || damVert[v] ? DAM_STREET_MAX_GRADE : LOOP_MAX_GRADE) * len;
+        if (vy[u] - vy[v] > maxDiff) {
+          if (!locked[u]) {
+            vy[u] = vy[v] + maxDiff;
+            changed = true;
+          } else if (!locked[v]) {
+            vy[v] = vy[u] - maxDiff;
+            changed = true;
+          }
+        } else if (vy[v] - vy[u] > maxDiff) {
+          if (!locked[v]) {
+            vy[v] = vy[u] + maxDiff;
+            changed = true;
+          } else if (!locked[u]) {
+            vy[u] = vy[v] - maxDiff;
+            changed = true;
+          }
         }
       }
+      if (!changed) break;
     }
-    if (!changed) break;
-  }
+  };
+  relaxGrades(false);
 
   // 3. Light smoothing pass on unlocked vertices for clean vertical curves
   const tmp = new Float64Array(vy.length);
@@ -1441,6 +1515,11 @@ function initLoopRoadBed(): void {
     }
     for (let i = 0; i < vy.length; i++) vy[i] = tmp[i];
   }
+  // The smoothing averages neighbours whatever the edge length, so a short edge can end up
+  // steeper than the limit (a kerb-like kink where two ways meet): limit the grade once more on
+  // the dam's LiDAR ground (elsewhere the loop beds, and the Odcinki medal times measured on
+  // them, are left as they were)
+  relaxGrades(true);
 
   // Bed under a river bridge chain runs straight between the chain's ends (see RIVER_BRIDGE_CHAINS)
   for (const chain of RIVER_BRIDGE_CHAINS) {
@@ -1484,6 +1563,7 @@ function initLoopRoadBed(): void {
       ay: onBridge ? bedAt(ca.s) : vy[u],
       by: onBridge ? bedAt(cb.s) : vy[v],
       chain: onBridge ? ca.chain : null,
+      damOnly: damVert[u] || damVert[v],
       sa: onBridge ? ca.s : 0,
       sb: onBridge ? cb.s : 0,
     });
@@ -1515,7 +1595,12 @@ function loopRoadBedWeight(x: number, z: number): number {
   // Every way within reach pulls the ground toward its own bed, the nearest by far the most.
   // Taking only the nearest way made the ground step by metres wherever two ways at different
   // heights are equally near (inside and around roundabouts, beside junctions).
-  const reach2 = LOOP_REACH * LOOP_REACH;
+  // On the dam's LiDAR ground the NMT already has the real cuttings and embankments: the bed
+  // only levels the carriageway (see NMT_LOOP_BLEND), and leaves the spillway open
+  const q = damNmtWeight(x, z);
+  const blend = LOOP_BLEND + (NMT_LOOP_BLEND - LOOP_BLEND) * q;
+  const reach = LOOP_FLAT_HALF + blend;
+  const reach2 = reach * reach;
   let maxW = 0;
   let sumW = 0;
   let sumY = 0;
@@ -1533,9 +1618,11 @@ function loopRoadBedWeight(x: number, z: number): number {
     const d = Math.sqrt(d2);
     let f = 1;
     if (d > LOOP_FLAT_HALF) {
-      const u = (d - LOOP_FLAT_HALF) / LOOP_BLEND;
+      const u = (d - LOOP_FLAT_HALF) / blend;
       f = 1 - u * u * (3 - 2 * u);
     }
+    if (seg.damOnly) f *= q;
+    if (f <= 0) continue;
     if (f > maxW) maxW = f;
     const w = f / ((d2 + 1) * (d2 + 1));
     sumW += w;
@@ -1550,7 +1637,7 @@ function loopRoadBedWeight(x: number, z: number): number {
   if (maxW <= 0 || sumW <= 0) return 0;
   lastLoopBedY = sumY / sumW;
   lastLoopUnderBridge = sumUnder / sumW;
-  return maxW;
+  return q > 0 ? maxW * (1 - spillwayOpenWeight(x, z)) : maxW;
 }
 
 // The wał of Zarzecze stands on the finished ground (see zarzeczeEmbankment.ts); its crest
@@ -1750,6 +1837,43 @@ export interface BridgeBarrierSegment {
 }
 
 /**
+ * `pts` moved `off` metres to the left of its direction of travel (negative: right), each vertex
+ * along the mean of its two segments' normals (mitred, so parallel offsets keep their spacing).
+ */
+export function offsetPolyline(pts: ReadonlyArray<readonly [number, number]>, off: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const p = pts[i];
+    // Left normal of a segment heading (dx, dz) is (dz, -dx) / len in this world (+x east, +z south)
+    const n1 = i > 0 ? segNormal(a, p) : segNormal(p, b);
+    const n2 = i < pts.length - 1 ? segNormal(p, b) : n1;
+    let nx = n1[0] + n2[0];
+    let nz = n1[1] + n2[1];
+    const nl = Math.hypot(nx, nz) || 1;
+    nx /= nl;
+    nz /= nl;
+    const mitre = Math.max(0.5, nx * n1[0] + nz * n1[1]);
+    out.push([p[0] + (nx * off) / mitre, p[1] + (nz * off) / mitre]);
+  }
+  return out;
+}
+
+function segNormal(a: readonly [number, number], b: readonly [number, number]): [number, number] {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const l = Math.hypot(dx, dz) || 1;
+  return [dz / l, -dx / l];
+}
+
+/** Railing along the top of the Tresna spillway chute's east wall, on the ul. Spacerowa bench. */
+export function damChuteRailLine(): Array<[number, number]> {
+  // The wall runs downstream (north-west): its right-hand side is the bench, away from the chute
+  return offsetPolyline(CHUTE_EAST_WALL.slice(0, 13), -1.3);
+}
+
+/**
  * Oriented line-segment collision barriers for all road & railroad bridge guardrails/trusses
  * across the basin (exact match with `buildBridgeMesh` in RiverAndBridgeBuilder.ts).
  */
@@ -1794,6 +1918,31 @@ export const BRIDGE_BARRIERS: BridgeBarrierSegment[] = (() => {
       });
     }
   }
+  // Zapora w Tresnej: guard rails on both crest edges (the lake side's parapet, the valley
+  // side's railing), joined to the spillway bridge's own rails, and the railing on the top of
+  // the chute's east wall along ul. Spacerowa (all drawn by buildTresnaDam)
+  const seg = (ax: number, az: number, bx: number, bz: number, halfThick: number) => {
+    const pad = halfThick + 1.5;
+    out.push({
+      ax,
+      az,
+      bx,
+      bz,
+      halfThick,
+      minX: Math.min(ax, bx) - pad,
+      maxX: Math.max(ax, bx) + pad,
+      minZ: Math.min(az, bz) - pad,
+      maxZ: Math.max(az, bz) + pad,
+    });
+  };
+  for (const side of [-1, 1]) {
+    const line = offsetPolyline(DAM_CREST_LINE, side * DAM_RAIL_OFFSET);
+    for (let k = 0; k < line.length - 1; k++) seg(line[k][0], line[k][1], line[k + 1][0], line[k + 1][1], 0.22);
+    const join = offsetPolyline(DAM_CREST_LINE.slice(0, 2), side * 4.86);
+    seg(join[0][0], join[0][1], line[0][0], line[0][1], 0.22);
+  }
+  const chuteRail = damChuteRailLine();
+  for (let k = 0; k < chuteRail.length - 1; k++) seg(chuteRail[k][0], chuteRail[k][1], chuteRail[k + 1][0], chuteRail[k + 1][1], 0.15);
   return out;
 })();
 

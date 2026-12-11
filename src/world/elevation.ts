@@ -1,11 +1,13 @@
 import demData from './zarzeczeElevation.json';
 import basinDemData from './basinElevation.json';
 import { blendCorridorDem } from './przegibekCorridor';
+import { blendDamNmt } from './tresnaNmt';
 
 /**
  * Real Digital Elevation Model of Zarzecze (EU-DEM 25 m), see scripts/fetch-elevation.mjs,
  * seamlessly blended into the wider Jezioro Żywieckie basin DEM (scripts/fetch-basin-elevation.mjs),
- * which is refined by a 25 m DEM along the Przegibek corridor (przegibekCorridor.ts).
+ * which is refined by a 25 m DEM along the Przegibek corridor (przegibekCorridor.ts) and by the
+ * GUGiK LiDAR around Zapora w Tresnej (tresnaNmt.ts).
  * Heights are metres above the Jezioro Żywieckie water surface (water level = 0.0).
  * World axes: +X east, +Z south. `heights` is row-major, row 0 = minZ (north), col 0 = minX (west).
  */
@@ -49,8 +51,9 @@ function sampleBasinDem(x: number, z: number): number {
   const bottom =
     BASIN.heights[i + BASIN.cols] + (BASIN.heights[i + BASIN.cols + 1] - BASIN.heights[i + BASIN.cols]) * tx;
   // Not clamped at the lake level: below Zapora w Tresnej the Soła valley lies lower. The
-  // 25 m Przegibek corridor DEM refines the coarse grid along that route.
-  return blendCorridorDem(x, z, top + (bottom - top) * tz);
+  // 25 m Przegibek corridor DEM refines the coarse grid along that route, and the 1 m LiDAR
+  // (5 m cells) the dam itself and its approaches (tresnaNmt.ts).
+  return blendDamNmt(x, z, blendCorridorDem(x, z, top + (bottom - top) * tz));
 }
 
 /** Jezioro Żywieckie water surface in metres above sea level (world Y = 0). */

@@ -318,7 +318,9 @@ export class ZarzeczeWorld {
     // Naturally clips against the closed shoreline terrain all around Zarzecze, Tresna, Oczków & Żywiec!
     const waterW = 4800;
     const waterD = 6100;
-    const waterGeo = new THREE.PlaneGeometry(waterW, waterD, 48, 64);
+    // 10 m columns: the plane's north edge follows the dam line closely enough that its bend at
+    // the spillway (up to 59 m of z over 32 m of x) leaves no water over the chute below it
+    const waterGeo = new THREE.PlaneGeometry(waterW, waterD, 480, 64);
     waterGeo.rotateX(-Math.PI / 2);
     // Stop the plane at the downstream face of Zapora w Tresnej: the Soła valley below the dam
     // lies lower than this lake and must not show its water

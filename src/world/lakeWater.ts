@@ -25,7 +25,7 @@ const plane: WaterPlane = {
   baseY: -0.35,
   width: 4800,
   depth: 6100,
-  segX: 48,
+  segX: 480,
   segZ: 64,
 };
 

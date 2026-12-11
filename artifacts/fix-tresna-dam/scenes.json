@@ -1,0 +1,151 @@
+[
+  {
+    "name": "user-bridge",
+    "vehicle": "roadbike",
+    "pos": [
+      2450,
+      -3022,
+      205
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "east-approach",
+    "vehicle": "roadbike",
+    "pos": [
+      2500,
+      -2895,
+      16
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "spacerowa-to-dam",
+    "vehicle": "roadbike",
+    "pos": [
+      2489,
+      -3040,
+      153
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "crest-west",
+    "vehicle": "roadbike",
+    "pos": [
+      2390,
+      -3096,
+      96
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "west-abutment",
+    "vehicle": "roadbike",
+    "pos": [
+      2168,
+      -3175,
+      216
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "aerial-se",
+    "vehicle": "roadbike",
+    "pos": [
+      2440,
+      -3045
+    ],
+    "cam": [
+      2620,
+      140,
+      -2860
+    ],
+    "look": [
+      2330,
+      0,
+      -3070
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "aerial-downstream",
+    "vehicle": "roadbike",
+    "pos": [
+      2330,
+      -3180
+    ],
+    "cam": [
+      2330,
+      70,
+      -3380
+    ],
+    "look": [
+      2330,
+      0,
+      -3080
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "aerial-west",
+    "vehicle": "roadbike",
+    "pos": [
+      2200,
+      -3140
+    ],
+    "cam": [
+      2050,
+      90,
+      -3250
+    ],
+    "look": [
+      2300,
+      0,
+      -3080
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "night-crest",
+    "vehicle": "roadbike",
+    "pos": [
+      2300,
+      -3106,
+      270
+    ],
+    "time": 21.5,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  {
+    "name": "fog-bridge",
+    "vehicle": "roadbike",
+    "pos": [
+      2450,
+      -3022,
+      205
+    ],
+    "time": 9,
+    "weather": "fog",
+    "ui": false,
+    "cam": null
+  }
+]

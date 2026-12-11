@@ -36,6 +36,8 @@ import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './Stre
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 import { FEATURES, tagFeature } from '../debug/features';
 import { type JobStep, StreamScheduler } from './StreamScheduler';
+import { isOnDamStructure } from './tresnaDam';
+import { damNmtWeight } from './tresnaNmt';
 
 interface ChunkRoadData {
   id: string;
@@ -478,7 +480,11 @@ export class WorldStreamer {
         const y = heights[i];
 
         const lakeDist = signedLakeDistance(wx, wz);
-        const sand = THREE.MathUtils.smoothstep(lakeDist, -16, -6);
+        // Around Zapora w Tresnej the LiDAR ground has the real shore: paved dam face, rocks and
+        // the road's verges, not a beach. Sand only right at the waterline there.
+        const sand =
+          THREE.MathUtils.smoothstep(lakeDist, -16, -6) *
+          (1 - damNmtWeight(wx, wz) * THREE.MathUtils.smoothstep(y, 0.7, 1.6));
         const lakebed = THREE.MathUtils.smoothstep(lakeDist, 1, 9);
 
         const ix = i % row;
@@ -845,6 +851,8 @@ export class WorldStreamer {
       // Don't duplicate trees inside Zarzecze's orthophoto tree dataset
       if (tx >= -1150 && tx <= 550 && tz >= -1150 && tz <= 1150) continue;
       if (isPointInLake(tx, tz) || signedLakeDistance(tx, tz) > -10) continue;
+      // Nothing grows on Zapora w Tresnej's paved and rip-rap faces or in its spillway chute
+      if (isOnDamStructure(tx, tz)) continue;
       // Keep clear of all roads (including across chunk borders), rivers, and buildings
       let blocked = false;
       for (const s of clearSegs) {

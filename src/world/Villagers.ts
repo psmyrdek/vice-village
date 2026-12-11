@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limbSegment, loft } from '../vehicle/CharacterParts';
 import { QUALITY } from '../quality';
@@ -940,6 +941,8 @@ export class VillagerSystem {
 
   private placeAllowed(x: number, z: number, night: boolean, lamps: readonly THREE.Vector3[]): boolean {
     if (isPointInLake(x, z)) return false;
+    // Not on Zapora w Tresnej's faces or in its spillway chute (the crest road's verges are fine)
+    if (isOnDamStructure(x, z)) return false;
     const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
     if (!inBasin) return false; // the Przegibek corridor gets hikers only (see trySpawnWalker)
     if (night) {

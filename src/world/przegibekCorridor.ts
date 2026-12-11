@@ -1,5 +1,6 @@
 import lakeBasinMeta from './lakeBasinMeta.json';
 import przegibekData from './przegibekElevation.json';
+import { damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
 
 /**
  * The Przegibek corridor: the one playable road outside the Jezioro Żywieckie basin rectangle.
@@ -219,8 +220,18 @@ const BLEND = 30;
 const REACH = FLAT_HALF + BLEND;
 /** Steepest grade the bed profile allows (real ul. Bielska tops out around 10-12 %). */
 const MAX_GRADE = 0.11;
-/** Lowest dam crest road height above Jezioro Żywieckie. */
+/**
+ * Lowest dam crest road height above Jezioro Żywieckie. The crest itself is taken from the
+ * ground (the LiDAR NMT, tresnaNmt.ts): the road on Zapora w Tresnej lies 6.6-6.8 m above the
+ * reservoir in the GUGiK scan (348.05 m ASL over 341.31 m), so this floor only guards bad data.
+ */
 const DAM_CREST_MIN_Y = 6;
+/**
+ * Inside the dam's LiDAR grid (damNmtWeight) the natural ground already holds the real road
+ * benches, cuttings and embankments: the bed only levels the carriageway and its verges.
+ */
+const NMT_FLAT_HALF = 7;
+const NMT_BLEND = 8;
 /** Summit pad: flat radius, then the same cut / fill blend. */
 const PAD_BLEND = 26;
 
@@ -292,15 +303,20 @@ export function getDamCrestY(): number {
  */
 export function initRoadBedProfile(naturalHeight: (x: number, z: number) => number): void {
   if (profileReady || SEG_COUNT < 1) return;
-  crestY = Math.max(DAM_CREST_MIN_Y, naturalHeight(ROUTE[0][0], ROUTE[0][1]));
-  // Crest = from the start to the dam's west abutment (first vertex past x 2216)
+  // Crest = from the start to the dam's west abutment (first vertex past x 2216). The start is
+  // the spillway bridge (ground under it lies far below the deck): the crest height is the
+  // median ground under the earth dam's own crest road, past the bridge.
   let crestEnd = 0;
+  const crestGround: number[] = [];
   for (let i = 0; i <= SEG_COUNT; i++) {
+    if (i >= 2) crestGround.push(naturalHeight(ROUTE[i][0], ROUTE[i][1]));
     if (ROUTE[i][0] <= 2216) {
       crestEnd = segS[i];
       break;
     }
   }
+  crestGround.sort((a, b) => a - b);
+  crestY = Math.max(DAM_CREST_MIN_Y, crestGround.length ? crestGround[crestGround.length >> 1] : 0);
   const n = profile.length;
   const fixed = new Uint8Array(n);
   for (let k = 0; k < n; k++) {
@@ -309,6 +325,10 @@ export function initRoadBedProfile(naturalHeight: (x: number, z: number) => numb
       profile[k] = crestY;
       fixed[k] = 1;
     } else {
+      // On the dam's LiDAR ground the road surface is measured: take it over the offline profile
+      const [px, pz] = routePointAt(s);
+      const q = damNmtWeight(px, pz);
+      if (q > 0) profile[k] += (naturalHeight(px, pz) - profile[k]) * q;
       profile[k] = Math.max(profile[k], LOWER_LAKE_LEVEL + 3.5);
     }
   }
@@ -342,6 +362,19 @@ export function initRoadBedProfile(naturalHeight: (x: number, z: number) => numb
 
 const smooth01 = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/** Point on the route at arc length s. */
+function routePointAt(s: number): [number, number] {
+  let lo = 0;
+  let hi = SEG_COUNT;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (segS[mid] <= s) lo = mid;
+    else hi = mid;
+  }
+  const t = Math.max(0, Math.min(1, (s - segS[lo]) / (segLen[lo] || 1)));
+  return [ROUTE[lo][0] + (ROUTE[lo + 1][0] - ROUTE[lo][0]) * t, ROUTE[lo][1] + (ROUTE[lo + 1][1] - ROUTE[lo][1]) * t];
+}
+
 let bedY = 0;
 
 /**
@@ -371,7 +404,11 @@ export function roadBedWeight(x: number, z: number): number {
         sA = segS[i] + t * L;
       }
     }
-    if (dA < REACH) {
+    // Narrower bed on the dam's LiDAR ground (see NMT_FLAT_HALF)
+    const q = damNmtWeight(x, z);
+    const flat = FLAT_HALF + (NMT_FLAT_HALF - FLAT_HALF) * q;
+    const blend = BLEND + (NMT_BLEND - BLEND) * q;
+    if (dA < flat + blend) {
       // Nearest point on a different leg B (far along the road although close in space)
       let dB = Infinity;
       let sB = 0;
@@ -390,12 +427,12 @@ export function roadBedWeight(x: number, z: number): number {
         }
       }
       const hA = profileAt(sA);
-      const wA = 1 - smooth01((dA - FLAT_HALF) / BLEND);
-      if (dB < REACH) {
+      const wA = 1 - smooth01((dA - flat) / blend);
+      if (dB < flat + blend) {
         const hB = profileAt(sB);
-        const wB = 1 - smooth01((dB - FLAT_HALF) / BLEND);
-        const ea = Math.max(0, dA - FLAT_HALF);
-        const eb = Math.max(0, dB - FLAT_HALF);
+        const wB = 1 - smooth01((dB - flat) / blend);
+        const ea = Math.max(0, dA - flat);
+        const eb = Math.max(0, dB - flat);
         const q = ea + eb > 0 ? ea / (ea + eb) : 0;
         h = hA + (hB - hA) * q;
         w = Math.max(wA, wB);
@@ -403,6 +440,8 @@ export function roadBedWeight(x: number, z: number): number {
         h = hA;
         w = wA;
       }
+      // The spillway under the first bridge stays open (gates, chute: see SPILLWAY_BRIDGE)
+      if (w > 0) w *= 1 - spillwayOpenWeight(x, z);
     }
   }
   // Level turnaround pad at the pass
