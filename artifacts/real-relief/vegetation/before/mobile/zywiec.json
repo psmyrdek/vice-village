@@ -1,0 +1,128 @@
+{
+  "scene": {
+    "pos": [
+      2600,
+      2700,
+      0
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2533.31,
+      60.02,
+      2715.16
+    ],
+    "headingDeg": 0,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 60.02,
+    "location": "ul. Jodłowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Jodłowa",
+      "detail": "Żywiec"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2533.31,
+        62.27,
+        2719.46
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 3,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 16
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 7.1,
+      "jsMsMax": 24.5,
+      "frame": 261,
+      "calls": 202,
+      "triangles": 837594,
+      "geometries": 674,
+      "textures": 69
+    }
+  }
+}

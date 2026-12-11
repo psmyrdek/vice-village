@@ -30,13 +30,14 @@ const pngArg = process.argv.indexOf('--png');
 const PNG_OUT = pngArg > 0 ? process.argv[pngArg + 1] : null;
 
 const bundled = await build({
-  stdin: { contents: "export * from './src/world/mapData.ts'", resolveDir: root, loader: 'ts' },
+  stdin: { contents: "import './scripts/terrain-data-node.mjs'; export * from './src/world/mapData.ts'", resolveDir: root, loader: 'ts' },
   bundle: true,
   format: 'esm',
   platform: 'node',
   write: false,
   logLevel: 'error',
 });
+globalThis.__VV_ROOT = root;
 const M = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 
 // ---------------------------------------------------------------- the slope as a grid
@@ -200,7 +201,7 @@ class Heap {
  * Cheapest line from (x, z) leaving in direction `dir0` to (gx, gz) arriving in a direction within
  * one step of `gdir` (or any, when null). Returns the cell centres.
  */
-function plan(spec, x, z, dir0, gx, gz, gdir, goalR = 0) {
+function plan(spec, x, z, dir0, gx, gz, gdir, goalR = 0, runIn = false, gTol = 3) {
   const start = cellAt(x, z);
   const goal = cellAt(gx, gz);
   const S = N * ND;
@@ -221,8 +222,10 @@ function plan(spec, x, z, dir0, gx, gz, gdir, goalR = 0) {
     const st = heap.pop();
     const c = (st / ND) | 0;
     const d = st % ND;
-    const atGoal = goalR > 0 ? Math.hypot(cx(c) - gx, cz(c) - gz) <= goalR : c === goal;
-    if (atGoal && (gdir === null || Math.abs(((d - gdir + ND + ND / 2) % ND) - ND / 2) <= 3)) {
+    // Within goalR of the goal (before a road's run-in not below it: the straight run-in from
+    // there to the verge must not climb)
+    const atGoal = goalR > 0 ? Math.hypot(cx(c) - gx, cz(c) - gz) <= goalR && (!runIn || H[c] >= H[goal] - 0.3) : c === goal;
+    if (atGoal && (gdir === null || Math.abs(((d - gdir + ND + ND / 2) % ND) - ND / 2) <= gTol)) {
       found = st;
       break;
     }
@@ -405,24 +408,27 @@ function swirl(pts, cfg, existingLines) {
  */
 const TRAILS = [
   {
-    // Blue: long sweeping traverse over the southern slope, the gentlest grade, tabletops
+    // Blue: long sweeping traverse over the southern slope, the gentlest grade, tabletops. The
+    // real (NMT) slope below its start is steeper than the old EU-DEM one: the band reaches -20 %
+    // and it may pass the trails laid before it closer (4 m)
     id: 'maslo',
     name: 'Jak po Maśle',
     level: 'blue',
     start: [-3250, -8196],
     out: [1, 0.35],
-    legs: [{ road: 9120, side: -1 }],
-    gMin: -0.15, gMax: 0.015, target: -0.085, tol: 0.035, wg: 0.6, maxTurn: 2, turnCost: 3, keepOff: 6, roadShy: 3, smooth: 30, bermFactor: 1.8,
+    legs: [{ road: 9195, side: -1 }],
+    gMin: -0.2, gMax: 0.015, target: -0.085, tol: 0.035, wg: 0.6, maxTurn: 2, turnCost: 3, keepOff: 4, roadShy: 3, smooth: 30, bermFactor: 1.8,
     swirl: { amp: 14, wave: 125, amp2: 4, wave2: 68, phase: 0.4 },
   },
   {
-    // Black: across to the top of the steep face over the valley road, then tight switchbacks
+    // Black: across to the top of the steep face over the valley road (within 80 m of it), then
+    // tight switchbacks
     id: 'agrafki',
     name: 'Agrafki Cioci Gieni',
     level: 'black',
     start: [-3248, -8213],
     out: [1, 0],
-    legs: [{ wp: [-2330, -8085] }, { road: 9310, side: -1 }],
+    legs: [{ wp: [-2330, -8085], r: 80 }, { road: 9330, side: -1 }],
     gMin: -0.2, gMax: 0.015, target: -0.13, tol: 0.05, wg: 0.5, maxTurn: 2, turnCost: 0.2, keepOff: 6, roadShy: 1.5, steepBonus: 1.5, smooth: 8, bermFactor: 2.5,
     swirl: { amp: 16, wave: 95, amp2: 4.5, wave2: 54, phase: 1.9 },
   },
@@ -433,18 +439,23 @@ const TRAILS = [
     level: 'red',
     start: [-3250, -8230],
     out: [1, -0.3],
-    legs: [{ road: 9500, side: -1 }],
+    legs: [{ road: 9420, side: -1 }],
     gMin: -0.32, gMax: 0.015, target: -0.2, tol: 0.06, wg: 0.4, maxTurn: 1, turnCost: 10, keepOff: 6, roadShy: 1.5, smooth: 30, bermFactor: 1,
     swirl: { amp: 14, wave: 135, amp2: 4, wave2: 75, phase: 3.1 },
   },
   {
-    // Red: cuts the hairpins of the road, over it three times
+    // Red: cuts the hairpins of the road. On the real (NMT) relief the road's upper loop is cut
+    // into the hillside with its downhill side facing the summit (the hollow below the pass), so
+    // a crossing there would climb onto the road and up its cutting on the far side. The line
+    // instead runs down the valley between the upper hairpin legs and crosses the lower legs,
+    // each from its uphill side: over the road at the hairpin below the valley, over it again on
+    // the next leg down, and out onto the road further down
     id: 'listonosz',
     name: 'Skrót Listonosza',
     level: 'red',
     start: [-3256, -8250],
     out: [0.35, -1],
-    legs: [{ road: 11850, side: -1 }, { road: 11470, side: 1 }, { road: 10060, side: -1 }],
+    legs: [{ wp: [-3045, -8385], r: 25 }, { road: 10060, side: -1 }, { road: 9800, side: 1 }, { road: 9550, side: -1 }],
     gMin: -0.25, gMax: 0.015, target: -0.11, tol: 0.045, wg: 0.5, maxTurn: 2, turnCost: 1.5, keepOff: 6, roadShy: 1.0, smooth: 30, bermFactor: 1.6,
     swirl: { amp: 12, wave: 105, amp2: 3.5, wave2: 58, phase: 5.0 },
   },
@@ -481,18 +492,43 @@ for (const spec of ORDER.map((id) => TRAILS.find((t) => t.id === id))) {
     if (legs[k].wp) {
       // A point the line passes on its way (any direction)
       const [wx, wz] = legs[k].wp;
-      const leg = plan(spec, x, z, dir, wx, wz, null, 30);
+      const leg = plan(spec, x, z, dir, wx, wz, null, legs[k].r ?? 30);
       for (const p of leg.pts.slice(1)) pts.push(p);
       [x, z] = leg.pts[leg.pts.length - 1];
       dir = leg.dir;
       continue;
     }
     const c = crossingAt(legs[k].road, x, z, legs[k].side);
+    // A trail meets the road from its uphill side: the run-in from the verge onto the graded
+    // carriageway, and the run-out on the far side, never climb (a climb there becomes a raised
+    // bench along the road: the surface is held non-increasing, mtbTrails.ts)
+    {
+      const yIn = M.getTerrainHeight(c.inX, c.inZ);
+      const yRoad = M.getTerrainHeight(c.x, c.z);
+      const yOut = M.getTerrainHeight(c.outX, c.outZ);
+      if (yIn < yRoad - 0.3) throw new Error(`${spec.id}: run-in at road s ${legs[k].road} climbs ${(yRoad - yIn).toFixed(1)} m onto the road (side ${legs[k].side})`);
+      if (!last && yOut > yRoad + 0.3) throw new Error(`${spec.id}: run-out at road s ${legs[k].road} climbs ${(yOut - yRoad).toFixed(1)} m off the road`);
+    }
     // Search to the run-in on this side: square to the road where the line crosses it, from any
     // direction where it ends there (the run-in then turns it onto the verge)
-    const gdir = last ? null : dirOf(-c.nx, -c.nz);
-    const leg = plan(spec, x, z, dir, c.inX, c.inZ, gdir, last ? 4 : 0);
+    const gdir = last || legs[k].anyDir ? null : dirOf(-c.nx, -c.nz);
+    // A crossing is reached nearly square to the road (within one step, 22°) at a point LEAD m
+    // out from the run-in, then runs straight in: the approach, the run-in and the gap between
+    // the bollards at the verge are one straight line a rider holds
+    const LEAD = 8;
+    const lead = !last && !legs[k].anyDir;
+    if (lead) {
+      const yLead = M.getTerrainHeight(c.inX + c.nx * LEAD, c.inZ + c.nz * LEAD);
+      if (yLead < M.getTerrainHeight(c.inX, c.inZ) - 0.3) throw new Error(`${spec.id}: approach to road s ${legs[k].road} climbs`);
+    }
+    const gx = lead ? c.inX + c.nx * LEAD : c.inX;
+    const gz = lead ? c.inZ + c.nz * LEAD : c.inZ;
+    const leg = plan(spec, x, z, dir, gx, gz, gdir, last ? 4 : legs[k].r ?? 0, true, lead ? 1 : 3);
     for (const p of leg.pts.slice(1)) pts.push(p);
+    if (lead) {
+      fixedPts.push(pts.length - 1);
+      pts.push([c.inX, c.inZ]);
+    }
     // Straight run-in, over the road (a crossing) or onto its verge (the end)
     fixedPts.push(pts.length - 1);
     const vergeIn = [c.x + c.nx * (ROAD_HALF + 1), c.z + c.nz * (ROAD_HALF + 1)];

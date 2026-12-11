@@ -1,0 +1,139 @@
+{
+  "scene": {
+    "pos": [
+      420,
+      -124,
+      90
+    ],
+    "vehicle": "foot",
+    "cam": [
+      540,
+      25,
+      -40
+    ],
+    "look": [
+      460,
+      0,
+      -124
+    ],
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      420,
+      2.57,
+      -124
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.57,
+    "location": "Przystań żeglarska",
+    "place": {
+      "kind": "offroad",
+      "title": "Przystań żeglarska",
+      "detail": "Zarzecze • ul. Plażowa • 20 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        540,
+        25,
+        -40
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "halny"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 23,
+      "desired": 34
+    },
+    "render": {
+      "fps": 59.5,
+      "jsMs": 5.8,
+      "jsMsMax": 16.2,
+      "frame": 136,
+      "calls": 1018,
+      "triangles": 3358314,
+      "geometries": 790,
+      "textures": 73
+    }
+  }
+}

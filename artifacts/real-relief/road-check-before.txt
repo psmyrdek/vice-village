@@ -1,0 +1,55 @@
+road check (area, 3202 ms)
+  ribbonOverlap                0
+  ribbonOverlapM2              0
+  markingsCrossing             0
+  terrainAboveAsphalt          0
+  terrainAboveAsphaltSamples   0
+  junctionsWithoutFillet       56
+  kerbKinks                    33
+  heightSteps                  505
+  crossfall                    2519
+  crossfallSamples             13284
+  crossfallOver7               1717
+  crossfallWorstPct            63.4
+  crossfallSampled             26831
+  crossfallUnder2              9208
+  crossfall2to4                4339
+  crossfall4to7                4274
+  crossfall7to10               2546
+  crossfallOver10              6464
+  pavementCrossfall            3367
+  pavementCrossfallSamples     29591
+  oneway                       34
+  splits                       10
+  islands                      12
+  islandsWithoutStrips         0
+  regionFailures               0
+  pavementSections             32796
+  kerbGap                      0
+  kerbGapSamples               0
+  kerbOverAsphalt              0
+  kerbOverAsphaltSamples       0
+  pavementBelowRoad            2
+  pavementBelowRoadSamples     3
+  kerbFloating                 1
+  kerbFloatingSamples          1
+  kerbBuried                   0
+  kerbBuriedSamples            0
+  terrainAbovePavement         1
+  terrainAbovePavementSamples  1
+  pavementMoverMismatch        25
+  pavementMoverMismatchSamples 63
+  pavementCrossSlope           194
+  pavementCrossSlopeSamples    1506
+  junctionsWithoutFillet: (-857,2859) capped (467,3129) capped (-612,2333) capped (502,3144) capped (1895,2089) capped (2489,-2981) capped (-1247,1619) capped (1351,2967) …
+  kerbKinks: (-857,2859) chord 20° (-1000,-7533) edge 19° (-1896,-7894) edge 34° (2505,2177) edge 15° (4226,-729) edge 20° (-612,2333) chord 36° (467,3129) chord 27° (321,3020) chord 26° …
+  heightSteps: (4233,-755) -0.20 m/m (-1892,-7914) -0.17 m/m (2241,-2132) -0.17 m/m (-1917,-7910) -0.18 m/m (2425,2059) -0.16 m/m (-800,1904) 0.15 m/m (4034,-1066) -0.18 m/m (4604,-1419) 0.19 m/m …
+  crossfall: (-1685,-7748) 57.4 % w 7.3 m ul. Jędrusi (1411,-1141) 17.7 % w 6.8 m (3862,-346) 6.9 % w 6.8 m ul. Nad Jeziorem (-950,1838) 10.5 % w 6.8 m ul. Modrzewiowa (2328,1500) 19.9 % w 10.0 m ul. Krakowska (3894,-384) 13.8 % w 6.8 m ul. Nad Jeziorem (-1669,-7723) 53.6 % w 7.3 m ul. Jędrusi (241,1788) 10.8 % w 10.0 m ul. Wesoła …
+  crossfallOver7: (-1685,-7748) 57.4 % w 7.3 m ul. Jędrusi (1411,-1141) 17.7 % w 6.8 m (3975,1167) 7.7 % w 6.8 m ul. Mieszka I (-952,1833) 10.0 % w 6.8 m ul. Modrzewiowa (3894,-384) 13.8 % w 6.8 m ul. Nad Jeziorem (-1669,-7723) 53.6 % w 7.3 m ul. Jędrusi (235,1759) 11.6 % w 10.0 m ul. Wesoła (1551,-1260) 25.6 % w 6.8 m ul. Barabaszów …
+  pavementCrossfall: (-947,1836) 13.0 % (246,1787) 9.8 % (1415,-1140) 17.5 % (2186,-2265) 19.2 % (3859,-348) 5.7 % (3908,-410) 18.1 % (-1677,-7742) 57.4 % (240,1757) 11.1 % …
+  islands: (477,3107) grass 91 m² (1277,2961) grass 70 m² (517,3128) grass 62 m² (1902,2149) grass 58 m² (1329,3017) grass 56 m² (1322,2937) grass 55 m² (1354,2953) grass 33 m² (1915,2077) kostka 27 m² …
+  pavementBelowRoad: (568,3109) 8 cm (2445,-3047) 88 cm
+  kerbFloating: (2445,-3047) foot 58 cm over
+  terrainAbovePavement: (2140,-2570) 2 cm
+  pavementMoverMismatch: (4054,1189) 4 cm (-915,-7442) 4 cm (2216,2071) 7 cm (2632,-2632) 15 cm (2447,-3314) 8 cm (4225,-730) 4 cm (4331,-1012) 6 cm (424,-67) 4 cm …
+  pavementCrossSlope: (253,-463) 8 % (364,-670) 11 % (1268,-3311) 23 % (-934,-822) 9 % (2435,-3339) 9 % (-964,-802) 15 % (1473,-1150) 24 % (2943,-2476) 9 % …

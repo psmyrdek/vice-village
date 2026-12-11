@@ -14,6 +14,10 @@ import type { CarState } from '../vehicle/CarPhysics';
 import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
 import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
+import { basinRoadNetwork, coreRoadNetwork } from '../world/roadNetwork';
+import { PRZEGIBEK_ROUTE } from '../world/przegibekCorridor';
+import { measureRoadSteps } from '../world/roadSteps';
+import { roadGradingNodes, roadGradingStats } from '../world/roadGrading';
 import { roadCheck } from '../world/roadCheck';
 import { treeCheck } from '../world/treeCheck';
 import type { PlayerLocation } from '../world/StreetLocator';
@@ -906,6 +910,7 @@ export function installDebugApi(host: DebugHost) {
         ...parts.scheduler.report(!!opts.reset),
         appear: { ...parts.streamer.appearStats, trailsInFog: parts.trails.appearedInFog },
         trails: { pending: parts.trails.pendingJobs, ...parts.trails.stats },
+        forest: parts.forest.stats,
         jump: host.getJump?.() ?? null,
       };
     },
@@ -934,6 +939,25 @@ export function installDebugApi(host: DebugHost) {
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
     pilot: () => pilotStatus(),
     runRoute: (id: string, step = 5) => host.getRunRoute(id, Math.max(0.5, num(step, 'step'))),
+    /**
+     * Holds the active mover still (a bike's brakes, a car's handbrake) until `brakeHold(false)` or an
+     * `autopilot(...)` takes the controls: what a player does in a start gate on a slope, so the
+     * scripted drives wait out the countdown (artifacts/round-4/scripts/drive-runs.js).
+     */
+    brakeHold: (on: boolean) => {
+      pilot = null;
+      // A car's brake key reverses from a standstill and a boat's backs it off: the car holds the
+      // handbrake, a bike its brakes (they hold it on a slope, BikePhysics), on foot and on the
+      // water nothing is pressed
+      host.overrides.input = on
+        ? () => {
+            const v = host.getVehicle();
+            const bike = v === 'roadbike' || v === 'mtb';
+            return { throttle: 0, brake: bike ? 1 : 0, steer: 0, handbrake: v === 'car', sprint: false };
+          }
+        : null;
+      return on;
+    },
     /**
      * Drives the active mover along a run's route (or any `points` polyline) with the real controls
      * and physics: steers at a point ahead on the line, brakes for the bends it sees coming
@@ -1104,6 +1128,82 @@ export function installDebugApi(host: DebugHost) {
      * `{ id, name, level, length, drop, grade: [steepest, most uphill] over 10 m of the surface,
      * climb, features }` and the scenery `{ trees, colliders, pieces, treeMeshes }`.
      */
+    /**
+     * Roads against the ground they lie on: every `step` m (default 4) along the streamed basin
+     * roads and the Przegibek road within `r` m of (x, z) (default: the mover, 600 m), a ray down
+     * hits the drawn road surface and the drawn terrain tile. `sunk` counts samples where the
+     * tile is above the road (terrain pokes through), `floating` where the road is more than
+     * 0.6 m above the tile; the worst of each with its place. Only what is built now is checked,
+     * against the high (5 m) tiles only. __vv.roadSteps() checks every road of the map at once.
+     */
+    roadTileCheck: (x?: number, z?: number, r = 600, step = 4) => {
+      const T = host.THREE;
+      const st = host.getState();
+      const cx = x ?? st.position.x;
+      const cz = z ?? st.position.z;
+      const roads: THREE_NS.Object3D[] = [];
+      const tiles: THREE_NS.Object3D[] = [];
+      host.scene.traverse((o) => {
+        if (!o.visible) return;
+        if (o.name === 'road-surface') roads.push(o);
+        // The road lies on the 5 m ground: a coarser tile (a distant level of detail, or a
+        // placeholder still waiting for its high tile) is not what it is checked against
+        if (o.name === 'terrain-tile-high') tiles.push(o);
+      });
+      const ray = new T.Raycaster();
+      const down = new T.Vector3(0, -1, 0);
+      // Every road the game draws: the core's, every chunk's and the Przegibek road
+      const lines: number[][][] = [...coreRoadNetwork().roads, ...basinRoadNetwork().roads].map((rd) => rd.points);
+      lines.push(PRZEGIBEK_ROUTE);
+      let samples = 0;
+      let sunk = 0;
+      let floating = 0;
+      let worstSunk: unknown = null;
+      let worstFloat: unknown = null;
+      let minGap = Infinity;
+      let maxGap = -Infinity;
+      for (const pts of lines) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          const len = Math.hypot(bx - ax, bz - az);
+          for (let s = 0; s < len; s += step) {
+            const px = ax + ((bx - ax) * s) / len;
+            const pz = az + ((bz - az) * s) / len;
+            if (Math.hypot(px - cx, pz - cz) > r) continue;
+            if (getBridgeDeckHeight(px, pz) !== null) continue;
+            ray.set(new T.Vector3(px, 2000, pz), down);
+            const hr = ray.intersectObjects(roads, false)[0];
+            const ht = ray.intersectObjects(tiles, false)[0];
+            if (!hr || !ht) continue;
+            samples++;
+            const gap = hr.point.y - ht.point.y;
+            if (gap < minGap) minGap = gap;
+            if (gap > maxGap) maxGap = gap;
+            if (gap < -0.005) {
+              sunk++;
+              if (!worstSunk || gap < (worstSunk as { gap: number }).gap) worstSunk = { gap: round(gap, 3), x: round(px, 1), z: round(pz, 1) };
+            }
+            if (gap > 0.6) {
+              floating++;
+              if (!worstFloat || gap > (worstFloat as { gap: number }).gap) worstFloat = { gap: round(gap, 3), x: round(px, 1), z: round(pz, 1) };
+            }
+          }
+        }
+      }
+      return { samples, sunk, floating, minGap: round(minGap, 3), maxGap: round(maxGap, 3), worstSunk, worstFloat };
+    },
+    /**
+     * Longitudinal smoothness of every road on the map (roadSteps.ts), built or not: per road the
+     * largest height step and second difference ("kink") every `step` m (default 5) of the drawn
+     * surface, counts over 0.1 / 0.2 / 0.4 m, the worst roads, and the graded bed's stats
+     * (roadGrading.ts: ways, nodes, init ms, baked, max cut / fill). `{ x, z, r }` limits it to a
+     * circle; `{ nodes: [x, z, r] }` lists the bed's nodes there instead.
+     */
+    roadSteps: (opts: { step?: number; x?: number; z?: number; r?: number; top?: number; nodes?: [number, number, number?] } = {}) => {
+      if (opts.nodes) return roadGradingNodes(opts.nodes[0], opts.nodes[1], opts.nodes[2] ?? 20);
+      return { ...measureRoadSteps(opts), grading: { ...roadGradingStats } };
+    },
     trails: () => {
       const p = { x: 0, z: 0, nx: 0, nz: 0 };
       const list = MTB_TRAILS.map((t) => {

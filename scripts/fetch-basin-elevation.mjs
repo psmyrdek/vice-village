@@ -1,3 +1,10 @@
+// SUPERSEDED by scripts/fetch-relief.mjs + scripts/bake-relief.mjs (GUGiK NMT at 25 m over every
+// streamed terrain tile, the Przegibek profile and the Jezioro Międzybrodzkie level measured on
+// it). Kept for reference: running it would put the old EU-DEM corridor patch and profile back.
+if (!process.argv.includes('--legacy')) {
+  console.error('fetch-basin-elevation.mjs is superseded: run node scripts/fetch-relief.mjs && node scripts/bake-relief.mjs (or pass --legacy).');
+  process.exit(1);
+}
 // Generates real DEM data (EU-DEM 25 m via api.opentopodata.org) for everything outside the
 // high-res Zarzecze core:
 //   - src/world/basinElevation.json: coarse (~155 m) grid over the Jezioro Żywieckie basin and the

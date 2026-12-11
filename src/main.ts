@@ -47,6 +47,7 @@ import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
 import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
+import { installHeightFog } from './world/heightFog';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
 import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute } from './hud/HudManager';
@@ -376,6 +377,7 @@ class ViceVillageGame {
     // textured quad, so the canvas' multisampling never influences a single pixel.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     installMobileShadowFilter(); // before the first shader is compiled
+    installHeightFog();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.shadowMap.enabled = true;
@@ -414,7 +416,8 @@ class ViceVillageGame {
     this.carModel = new NissanSkyline(this.renderer);
     this.scene.add(this.carModel.root);
 
-    this.vegetation = new Vegetation(this.scene);
+    this.vegetation = new Vegetation(this.scene, this.world.scheduler);
+    this.vegetation.setSolidsSource((x, z) => this.world.getStreamedSolids(x, z));
   }
 
   /**
@@ -2946,6 +2949,7 @@ class ViceVillageGame {
     );
 
     // World & audio & HUD updates
+    this.world.viewPos.copy(this.camera.position);
     this.world.update(elapsed, this.timeOfDayHours, s.position);
     // Streaming work (StreamScheduler): its own small budget, a large one while a jump holds the
     // view frosted (nothing else is drawn then); solid work is not forced while movers are held

@@ -1,0 +1,7 @@
+[
+ {"name":"crossfall-core-plazowa","pos":[456,45,18],"snap":true,"vehicle":"car","time":14,"weather":"clear","ui":false},
+ {"name":"crossfall-core-plazowa-across","pos":[452,28,18],"snap":true,"vehicle":"foot","cam":[470,6,20],"look":[440,2,30],"fov":60,"time":14,"weather":"clear","ui":false},
+ {"name":"crossfall-tresna-plazowa","pos":[2340,-2226,211],"snap":true,"vehicle":"car","time":14,"weather":"clear","ui":false},
+ {"name":"crossfall-zadziele-wakacyjna","pos":[2603,327,253],"snap":true,"vehicle":"car","time":14,"weather":"clear","ui":false},
+ {"name":"tresna-green-stripe","pos":[2632,-2628,250],"snap":true,"vehicle":"car","cam":[2600,32,-2600],"look":[2632,21,-2630],"time":14,"weather":"clear","ui":false}
+]

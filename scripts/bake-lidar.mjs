@@ -7,7 +7,7 @@
 //      colour from the orthophoto. form: 0 flat, 1 gable, 2 hip; ridgeAxis: 0 along the footprint's
 //      `w` side, 1 along `d`. Footprints LiDAR does not confirm (no raised surface there) get no `l`
 //      and keep the procedural fallback.
-//   2. Trees: src/world/zarzeczeTrees.json = [x, z, conifer, height, crownRadius] for every crown
+//   2. Trees: public/terrain/zarzeczeTrees.json = [x, z, conifer, height, crownRadius] for every crown
 //      found as a local maximum of NMPT − NMT outside building footprints, where the orthophoto is
 //      vegetation-coloured (Zarzecze core).
 //   3. Ground: public/textures/zarzecze-landcover.png (R field, G woodland, B built-up) and
@@ -23,7 +23,7 @@ import { RAW_DIR, ROOT, TILE, fitAffine, gameToPL, tileKey } from './lidar-commo
 
 const OSM_PATH = join(ROOT, 'src/world/osmZarzecze.json');
 const CHUNK_DIR = join(ROOT, 'public/chunks');
-const TREES_PATH = join(ROOT, 'src/world/zarzeczeTrees.json');
+const TREES_PATH = join(ROOT, 'public/terrain/zarzeczeTrees.json');
 const LC_PATH = join(ROOT, 'public/textures/zarzecze-landcover.png');
 const TINT_PATH = join(ROOT, 'public/textures/zarzecze-tint.png');
 
@@ -568,34 +568,6 @@ async function bakeGround(r, footprints) {
 }
 
 // ---------------------------------------------------------------------------
-// Elevation check: LiDAR NMT against the shipped EU-DEM lattice (report only)
-// ---------------------------------------------------------------------------
-
-function compareElevation(r) {
-  const dem = JSON.parse(readFileSync(join(ROOT, 'src/world/zarzeczeElevation.json'), 'utf8'));
-  const step = (dem.maxX - dem.minX) / (dem.size - 1);
-  const diffs = [];
-  for (let row = 1; row < dem.size - 1; row++) {
-    for (let col = 1; col < dem.size - 1; col++) {
-      const x = dem.minX + col * step, z = dem.minZ + row * step;
-      const gc = Math.floor(x + TERRAIN_HALF), gr = Math.floor(z + TERRAIN_HALF);
-      const t = r.dtm[gr * G + gc];
-      if (!Number.isFinite(t)) continue;
-      const lidar = t - dem.lakeElevM;
-      if (dem.heights[row * dem.size + col] <= 0.01 && lidar < 1) continue; // lake
-      diffs.push(lidar - dem.heights[row * dem.size + col]);
-    }
-  }
-  diffs.sort((a, b) => a - b);
-  const abs = diffs.map(Math.abs).sort((a, b) => a - b);
-  const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-  console.log(
-    `NMT − EU-DEM at ${diffs.length} lattice points: mean ${mean.toFixed(2)} m, ` +
-      `|Δ| median ${percentile(abs, 0.5).toFixed(2)} m, p90 ${percentile(abs, 0.9).toFixed(2)} m, max ${abs[abs.length - 1].toFixed(2)} m`
-  );
-}
-
-// ---------------------------------------------------------------------------
 
 const osm = JSON.parse(readFileSync(OSM_PATH, 'utf8'));
 // Core footprints are fitted in the same frame as the basin ones (see the header of measureBuilding)
@@ -617,7 +589,6 @@ for (const f of chunkFiles) {
 console.log(`basin chunks: ${chunkMeasured}/${chunkTotal} footprints confirmed by LiDAR`);
 
 const rasters = await buildCoreRasters();
-compareElevation(rasters);
 const coreAll = [...osm.buildings, ...chunkBuildings.filter((b) => Math.abs(b.x) < TERRAIN_HALF + 30 && Math.abs(b.z) < TERRAIN_HALF + 30)];
 const footprints = footprintMask(coreAll, 1.0);
 

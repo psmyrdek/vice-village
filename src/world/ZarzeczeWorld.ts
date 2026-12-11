@@ -48,14 +48,15 @@ import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
 import { createWaterMaterial } from './ProceduralSurfaces';
 import { registerLakeWaterPlane } from './lakeWater';
-import realTrees from './zarzeczeTrees.json';
+import { terrainData } from './terrainData';
 
 /** LiDAR crowns (scripts/bake-lidar.mjs): [x, z, conifer (1) or deciduous (0), height m, crown radius m] */
-const REAL_TREES = realTrees as Array<[number, number, number, number, number]>;
+const REAL_TREES = terrainData().trees;
 import { buildZarzeczeBuildings } from './BuildingBuilder';
 import { StreetSignInfo, buildStreetSigns, findJunctionSigns } from './StreetSigns';
 import { buildFootballPitch } from './FootballPitchBuilder';
-import { BeskidySkylineResult, buildBeskidySkyline } from './BeskidySkyline';
+import { DistantReliefResult, buildDistantRelief } from './DistantRelief';
+import { ForestStreamer } from './ForestStreamer';
 
 interface Sailboat {
   group: THREE.Group;
@@ -112,7 +113,10 @@ export class ZarzeczeWorld {
   private readonly lampDist: number[] = [];
   private readonly lampOrder: number[] = [];
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
-  private skyline!: BeskidySkylineResult;
+  private skyline!: DistantReliefResult;
+  private forest!: ForestStreamer;
+  /** Camera position of the frame (forest levels of detail); the mover's until main.ts sets it. */
+  public readonly viewPos = new THREE.Vector3(Number.NaN, 0, 0);
   private streamer!: WorldStreamer;
   /** Every lazy build of the world (tiles, chunks, the trails' scenery) runs through this. */
   public readonly scheduler = new StreamScheduler();
@@ -137,7 +141,7 @@ export class ZarzeczeWorld {
     yieldFrame: () => Promise<void>,
     onProgress?: (fraction: number) => void
   ): Promise<void> {
-    this.skyline = buildBeskidySkyline();
+    this.skyline = buildDistantRelief();
     this.group.add(this.skyline.group);
     this.buildLakeAndMarina();
     this.riversAndBridges = buildRiversAndCoreBridges();
@@ -152,6 +156,9 @@ export class ZarzeczeWorld {
     // trees and posts are solid (getActiveColliders), their jump lips hop like speed bumps
     this.trails = new MtbTrailsScenery(this.scheduler);
     this.group.add(this.trails.group);
+    // Woods and measured trees everywhere outside the core, solid like the core's (ForestStreamer.ts)
+    this.forest = new ForestStreamer(this.scheduler);
+    this.group.add(this.forest.group);
     this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
     this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));
     for (const lip of TRAIL_LIPS) this.speedBumps.push({ x: lip.x, z: lip.z, radius: lip.radius });
@@ -223,6 +230,7 @@ export class ZarzeczeWorld {
     const moving = new Set<THREE.Object3D>([
       this.skyline.group, // follows the player
       this.streamer.group, // tiles and chunks come and go; each is frozen as it is built
+      this.forest.group, // forest tiles likewise
       this.rail.group, // the railway's cells too (their barrier booms move)
       this.waterMesh,
       ...this.sailboats.map((b) => b.group), // bob on the waves
@@ -237,6 +245,11 @@ export class ZarzeczeWorld {
    * Returns only colliders near (x, z) from Zarzecze core + currently loaded streamed chunks,
    * keeping per-frame collision checks lightweight across the entire lake basin.
    */
+  /** Solid boxes of the streamed chunks around (x, z) (their houses among them): Vegetation's masks. */
+  public getStreamedSolids(x: number, z: number): ColliderBox[] {
+    return this.streamer.getStreamedColliders(x, z);
+  }
+
   public getActiveColliders(x: number, z: number, out: ColliderBox[] = []): ColliderBox[] {
     const pad = 160;
     out.length = 0;
@@ -246,6 +259,7 @@ export class ZarzeczeWorld {
       }
     }
     this.trails.collect(x, z, pad, out);
+    this.forest.collect(x, z, pad, out);
     this.rail.collect(x, z, pad, out);
     const streamed = this.streamer.getStreamedColliders(x, z);
     for (const c of streamed) {
@@ -321,7 +335,8 @@ export class ZarzeczeWorld {
       new THREE.SphereGeometry(18, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xfff3b0, depthWrite: false, fog: false })
     );
-    this.sunDisc.renderOrder = -15;
+    // Before the distant relief (DistantRelief.ts), which hides it behind the real ridges
+    this.sunDisc.renderOrder = -40;
     this.scene.add(this.sunDisc);
   }
 
@@ -786,6 +801,8 @@ export class ZarzeczeWorld {
     this.streamer.fogReach = reach;
     this.scheduler.fogReach = reach;
     this.streamer.update(carPos.x, carPos.z);
+    const view = Number.isFinite(this.viewPos.x) ? this.viewPos : carPos;
+    this.forest?.update(carPos.x, carPos.z, view.x, view.z);
     this.rail?.update(carPos.x, carPos.z);
     this.riversAndBridges.update(elapsedTime);
 
@@ -854,7 +871,7 @@ export class ZarzeczeWorld {
       this.scene.fog.color.copy(skyColor);
     }
 
-    // 5. Update 360° Beskidy horizon skyline (day/night tint, Skrzyczne beacon, Góra Żar lights)
+    // 5. Distant relief: Skrzyczne beacon, Góra Żar lights
     this.skyline.update(elapsedTime, dayFactor, skyColor, carPos);
 
     const totalSunIntensity = 0.2 + dayFactor * 1.55;
@@ -921,6 +938,7 @@ export class ZarzeczeWorld {
       scheduler: this.scheduler,
       defaultBudgetMs: QUALITY.streamBudgetMs,
       trails: this.trails,
+      forest: this.forest,
       skyline: this.skyline,
       sunLight: this.sunLight,
       farShadowLight: this.farShadowLight,

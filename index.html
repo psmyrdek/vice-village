@@ -11,6 +11,12 @@
     </style>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/hud/mobile.css" />
+      <!-- Ground data read before the first frame (src/world/terrainData.ts): downloads alongside the bundle -->
+    <link rel="preload" href="terrain/reliefElevation.json" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/coreNmt.json" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/tresnaDamNmt.json" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/zarzeczeTrees.json" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/roadGrading.json" as="fetch" crossorigin />
   </head>
   <body>
     <div id="game-root"></div>

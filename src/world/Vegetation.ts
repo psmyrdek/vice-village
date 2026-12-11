@@ -13,34 +13,76 @@ import {
   RADAR_LOCAL_ROADS,
   RADAR_LOOP_ROADS,
   ROADS,
-  TERRAIN_SEGMENTS,
   TERRAIN_SIZE,
+  TERRAIN_TILE_BOUNDS,
   getShoreXAtZ,
   getTerrainHeight,
   signedLakeDistance,
 } from './mapData';
-import { coreRoadNetwork } from './roadNetwork';
+import type { ColliderBox } from './mapData';
+import { LOWER_LAKE_LEVEL, LOWER_LAKE_POLYGON, PRZEGIBEK_ROUTE, signedLowerLakeDistance } from './przegibekCorridor';
+import { forEachTrailSegment } from './mtbTrails';
+import { isOnDamStructure } from './tresnaDam';
+import { loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
+import { freezeStatic, unfreeze } from './sceneGraph';
+import type { StreamJob, StreamScheduler } from './StreamScheduler';
+import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import { EMBANKMENT_FOOTPRINT } from './zarzeczeEmbankment';
-import realTrees from './zarzeczeTrees.json';
+import { terrainData } from './terrainData';
 
 /**
- * Low-poly vegetation for Zarzecze, built from the landcover map once it has loaded:
+ * Low-poly vegetation for the whole map, by distance from the camera:
  *  - grass tufts / crop stubble / wildflowers that follow the camera (1 draw call, GPU-placed),
- *  - instanced bushes & undergrowth (1 draw call + shadow pass),
- *  - reed clumps along the Jezioro Żywieckie shore (1 draw call).
+ *    reading their ground height and masks from a window that follows the camera;
+ *  - instanced bushes, hedges & undergrowth, one mesh per 300 m cell near the camera;
+ *  - reed stands along both lakes' shores, one mesh per cell that has shore.
+ * The masks (roads, buildings, rails, rivers, lakes; field / woodland / built-up land) are
+ * rasterised for each window and cell as sliced jobs on the StreamScheduler. The land cover is
+ * the core's LiDAR + orthophoto map inside Zarzecze and the map-wide one (basinLandcover.ts)
+ * everywhere else, so the same rules place the same vegetation in the core, the streamed basin,
+ * the Przegibek corridor and below the dam.
  */
 
 const HALF = TERRAIN_SIZE / 2;
-const MASK_RES = QUALITY.name === 'mobile' ? 1024 : 2048;
-const MASK_PX_PER_M = MASK_RES / TERRAIN_SIZE;
 const LANDCOVER_URL = 'textures/zarzecze-landcover.png';
+/** The terrain meshes' vertex spacing (core lattice and streamed high-detail tiles alike). */
+const LATTICE = 5;
+
+/**
+ * The grass reads its ground and masks from a window that follows the camera: GRASS_WIN metres
+ * square, rebuilt (in slices, on the StreamScheduler) once the camera is WIN_RECENTRE metres from
+ * its centre. GRASS_REACH is how far the tufts reach (rings plus the mobile tier's lead).
+ */
+const GRASS_WIN = 400;
+const GRASS_PPM = QUALITY.name === 'mobile' ? 0.5 : 1;
+const WIN_SNAP = 20;
+const GRASS_REACH = QUALITY.name === 'mobile' ? 90 : 95;
+const WIN_RECENTRE = GRASS_WIN / 2 - GRASS_REACH - 25;
+/** Bushes and reeds: built per VEG_CELL cell within VEG_RADIUS of the camera, dropped VEG_DROP beyond. */
+const VEG_CELL = 300;
+const VEG_RADIUS = QUALITY.name === 'mobile' ? 420 : 600;
+const VEG_DROP = 150;
+const CELL_MARGIN = 10;
+const CELL_PPM = QUALITY.name === 'mobile' ? 1024 / 2400 : 2048 / 2400;
+/**
+ * The old core-wide pass placed 2400 bushes over the core's 5.57 km² (its cap was what limited
+ * it): the same density per cell, from the same number of attempts per square metre.
+ */
+const BUSHES_PER_CELL = Math.round((2400 * VEG_CELL * VEG_CELL) / ((TERRAIN_SIZE - 40) ** 2));
+const BUSH_ATTEMPTS = Math.round((220000 * VEG_CELL * VEG_CELL) / ((TERRAIN_SIZE - 40) ** 2));
+/**
+ * Reeds: the old pass put 520 stands on the core's 2.4 km of shore (0.22 a metre, in patches).
+ * A cell tries REED_ATTEMPTS random points and keeps REED_KEEP of those in the 9 m shore band.
+ */
+const REED_ATTEMPTS = 6000;
+const REED_KEEP = 0.52;
 
 /** Sand strip width (m) west of the shoreline that stays bare. */
 const SAND_WIDTH = 11;
 /** Grass-free shoulder (m) on each side of a road. */
 const ROAD_SHOULDER = 1.5;
 
-const REAL_TREES = realTrees as Array<[number, number, number]>;
+const REAL_TREES = terrainData().trees;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -57,114 +99,236 @@ function mulberry32(seed: number): () => number {
 const NORMAL_NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
 
 // ---------------------------------------------------------------------------
-// Masks
+// Masks: rasterised for any rectangle of the map (the grass window, a bush / reed cell)
 // ---------------------------------------------------------------------------
 
 /**
- * Per-pixel vegetation data over x, z ∈ [−800, 800], 2048², row 0 = north (−Z):
- *   R = grass allowed (255) / excluded (0), G = woodland, B = built-up, A = ploughed field.
- * Plus the raw exclusion raster: R = near a road/building, G = road/building, B = water/sand.
+ * Per-pixel vegetation data over a square of the map, row 0 = north (−Z):
+ *   combined: R = grass allowed (255) / excluded (0), G = woodland, B = built-up, A = ploughed field.
+ *   exclusion: R = near a road/building, G = road/building, B = water/sand.
  */
-interface VegetationMasks {
+interface MaskRect {
+  minX: number;
+  minZ: number;
+  size: number;
+  /** Pixels per metre. */
+  ppm: number;
+}
+
+interface VegetationMasks extends MaskRect {
+  res: number;
   combined: Uint8Array;
   exclusion: Uint8ClampedArray;
 }
 
-function rasteriseExclusions(): Uint8ClampedArray {
+/**
+ * Solid boxes of the streamed chunks around a point (their houses among them; the core's houses
+ * come from OSM_BUILDINGS), see setSolidsSource(). One query covers at least 400 m around it.
+ */
+export type SolidsSource = (x: number, z: number) => ColliderBox[];
+
+/** Where the data for the masks comes from: the two land cover maps and the streamed solids. */
+interface MaskSources {
+  /** Zarzecze core land cover (LiDAR + orthophoto, zarzecze-landcover.png): RGBA, CORE_LC_RES². */
+  coreLc: Uint8ClampedArray;
+  solids: SolidsSource | null;
+}
+
+const CORE_LC_RES = 1024;
+/** Over this band inside the core's edge its land cover eases into the map-wide one. */
+const CORE_LC_BLEND = 60;
+const DAM_BOX = { minX: 1880, maxX: 2880, minZ: -3640, maxZ: -2400 };
+
+type Pts = ReadonlyArray<readonly [number, number] | readonly number[]>;
+/** Bounding boxes of the polylines and polygons the masks draw, computed once per array. */
+const bboxCache = new WeakMap<object, [number, number, number, number]>();
+function bboxOf(points: Pts): [number, number, number, number] {
+  let b = bboxCache.get(points);
+  if (b) return b;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of points) {
+    if (p[0] < minX) minX = p[0];
+    if (p[0] > maxX) maxX = p[0];
+    if (p[1] < minZ) minZ = p[1];
+    if (p[1] > maxZ) maxZ = p[1];
+  }
+  b = [minX, maxX, minZ, maxZ];
+  bboxCache.set(points, b);
+  return b;
+}
+
+function polyTouches(points: Pts, r: MaskRect, pad: number): boolean {
+  const [minX, maxX, minZ, maxZ] = bboxOf(points);
+  return maxX >= r.minX - pad && minX <= r.minX + r.size + pad && maxZ >= r.minZ - pad && minZ <= r.minZ + r.size + pad;
+}
+
+/** Where to ask for solids so the query covers the square. */
+function solidProbes(minX: number, minZ: number, size: number): Array<[number, number]> {
+  // The streamed query returns the 3×3 chunks (800 m) around its point: from the centre that
+  // covers any square up to 800 m across
+  return [[minX + size / 2, minZ + size / 2]];
+}
+
+/**
+ * Everything the road layers of the masks draw, bucketed once on a 200 m grid so a window or a
+ * cell only touches what lies near it (the map has thousands of roads, junctions and trail
+ * segments; scanning them all per window was most of its cost on a phone).
+ *   stroke: a polyline of width `w` (+ the layer's extra; `walk` more for main-road sidewalks;
+ *           `half`: the trails take half the extra);
+ *   fill: a junction polygon (stroked with the layer's extra too).
+ */
+interface MaskItem {
+  pts: Pts;
+  w: number;
+  walk: number;
+  fill: boolean;
+  half: boolean;
+}
+const ITEM_CELL = 200;
+let itemGrid: Map<number, MaskItem[]> | null = null;
+const itemKey = (gx: number, gz: number) => gx * 65536 + gz;
+function maskItemGrid(): Map<number, MaskItem[]> {
+  if (itemGrid) return itemGrid;
+  const grid = new Map<number, MaskItem[]>();
+  const add = (it: MaskItem) => {
+    const [minX, maxX, minZ, maxZ] = bboxOf(it.pts);
+    const pad = it.w + 20;
+    for (let gz = Math.floor((minZ - pad) / ITEM_CELL); gz <= Math.floor((maxZ + pad) / ITEM_CELL); gz++) {
+      for (let gx = Math.floor((minX - pad) / ITEM_CELL); gx <= Math.floor((maxX + pad) / ITEM_CELL); gx++) {
+        const k = itemKey(gx, gz);
+        let list = grid.get(k);
+        if (!list) grid.set(k, (list = []));
+        list.push(it);
+      }
+    }
+  };
+  for (const poly of OSM_POLYLINES) add({ pts: poly.points, w: poly.width, walk: poly.isMain ? 2.4 : 0, fill: false, half: false });
+  if (OSM_POLYLINES.length === 0) for (const r of ROADS) add({ pts: [[r.x1, r.z1], [r.x2, r.z2]], w: r.width, walk: 0, fill: false, half: false });
+  // Streamed roads of the basin and the corridor: the network the chunks draw, the lake-basin
+  // loop / local roads (simplified polylines, hence the extra metre each side) and the
+  // Przegibek road itself
+  const basin = basinRoadNetwork();
+  for (const r of basin.roads) add({ pts: r.points, w: r.width, walk: 0, fill: false, half: false });
+  for (const list of [RADAR_LOOP_ROADS, RADAR_LOCAL_ROADS]) for (const r of list) add({ pts: r.points, w: r.width + 2, walk: 0, fill: false, half: false });
+  // The route as one item per piece, so a window only strokes the pieces near it
+  for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i += 8) add({ pts: PRZEGIBEK_ROUTE.slice(i, i + 9), w: 9, walk: 0, fill: false, half: false });
+  // Junction polygons: their kerb fillets reach past both roads' edges
+  for (const nodes of [coreRoadNetwork().layout.nodes, basin.layout.nodes]) {
+    for (const node of nodes) if (node.boundary.length >= 3) add({ pts: node.boundary, w: 0, walk: 0, fill: true, half: false });
+  }
+  // Railway ballast bed
+  for (const rail of OSM_RAILWAYS) add({ pts: rail.points, w: 5.4, walk: 0, fill: false, half: false });
+  // MTB trails: the ridden line, its berms and fill slopes
+  forEachTrailSegment((ax, az, bx, bz, clear) => add({ pts: [[ax, az], [bx, bz]], w: clear * 2, walk: 0, fill: false, half: true }));
+  itemGrid = grid;
+  return grid;
+}
+
+function maskItemsNear(r: MaskRect, pad: number): MaskItem[] {
+  const grid = maskItemGrid();
+  const seen = new Set<MaskItem>();
+  const out: MaskItem[] = [];
+  for (let gz = Math.floor((r.minZ - pad) / ITEM_CELL); gz <= Math.floor((r.minZ + r.size + pad) / ITEM_CELL); gz++) {
+    for (let gx = Math.floor((r.minX - pad) / ITEM_CELL); gx <= Math.floor((r.minX + r.size + pad) / ITEM_CELL); gx++) {
+      for (const it of grid.get(itemKey(gx, gz)) ?? []) {
+        if (seen.has(it) || !polyTouches(it.pts, r, it.w + pad)) continue;
+        seen.add(it);
+        out.push(it);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Rasterises the masks of `rect` in slices (a job on the StreamScheduler): canvas strokes in a
+ * few steps, then the land cover a band of rows at a time. Fills `out.masks` when done.
+ */
+function* rasteriseMasks(rect: MaskRect, src: MaskSources, out: { masks: VegetationMasks | null }): Generator<unknown, void, unknown> {
+  const res = Math.round(rect.size * rect.ppm);
   const canvas = document.createElement('canvas');
-  canvas.width = MASK_RES;
-  canvas.height = MASK_RES;
-  const ctx = canvas.getContext('2d')!;
+  canvas.width = res;
+  canvas.height = res;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, MASK_RES, MASK_RES);
+  ctx.fillRect(0, 0, res, res);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.setTransform(MASK_PX_PER_M, 0, 0, MASK_PX_PER_M, MASK_RES / 2, MASK_RES / 2);
+  ctx.setTransform(rect.ppm, 0, 0, rect.ppm, -rect.minX * rect.ppm, -rect.minZ * rect.ppm);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  // Lake + sand strip (blue), matching the exact LAKE_POLYGON used by terrain and minimap
-  ctx.fillStyle = 'rgb(0,0,255)';
-  ctx.strokeStyle = 'rgb(0,0,255)';
-  ctx.lineWidth = SAND_WIDTH * 2;
-  if (LAKE_POLYGON.length >= 3) {
+  const touches = (pts: ReadonlyArray<readonly [number, number] | readonly number[]>, pad: number) => polyTouches(pts, rect, pad);
+  const stroke = (pts: ReadonlyArray<readonly [number, number] | readonly number[]>) => {
     ctx.beginPath();
-    LAKE_POLYGON.forEach(([lx, lz], i) => (i === 0 ? ctx.moveTo(lx, lz) : ctx.lineTo(lx, lz)));
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+    ctx.stroke();
+  };
+  const fillPoly = (pts: ReadonlyArray<readonly [number, number] | readonly number[]>, line: number) => {
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+    if (line > 0) {
+      ctx.lineWidth = line;
+      ctx.stroke();
+    }
+  };
+
+  // Both lakes + their sand strip (blue): the exact polygons the terrain and minimap use
+  ctx.fillStyle = 'rgb(0,0,255)';
+  ctx.strokeStyle = 'rgb(0,0,255)';
+  if (LAKE_POLYGON.length >= 3) {
+    if (touches(LAKE_POLYGON, SAND_WIDTH)) fillPoly(LAKE_POLYGON, SAND_WIDTH * 2);
   } else {
     ctx.beginPath();
     ctx.moveTo(HALF + 50, -HALF - 50);
-    for (let z = -HALF - 50; z <= HALF + 50; z += 4) {
-      ctx.lineTo(getShoreXAtZ(z) - SAND_WIDTH, z);
-    }
+    for (let z = -HALF - 50; z <= HALF + 50; z += 4) ctx.lineTo(getShoreXAtZ(z) - SAND_WIDTH, z);
     ctx.lineTo(HALF + 50, HALF + 50);
     ctx.closePath();
     ctx.fill();
   }
-
-  // Rivers & pebble banks (blue water channel -> no grass or bushes inside Żylica/Kalonka/Soła)
-  ctx.strokeStyle = 'rgb(0,0,255)';
+  if (LOWER_LAKE_POLYGON.length >= 3 && touches(LOWER_LAKE_POLYGON, SAND_WIDTH)) fillPoly(LOWER_LAKE_POLYGON, SAND_WIDTH * 2);
+  // Rivers & pebble banks: no grass or bushes inside Żylica, Kalonka, Soła
   for (const river of BASIN_RIVERS) {
-    if (river.points.length < 2) continue;
+    if (river.points.length < 2 || !touches(river.points, river.width * 2 + 10)) continue;
     ctx.lineWidth = river.width * 1.35 + 4;
-    ctx.beginPath();
-    river.points.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
-    ctx.stroke();
+    stroke(river.points);
   }
+  yield;
 
-  const drawRoads = (style: string, extra: number, includeSidewalk = false) => {
+  const items = maskItemsNear(rect, 24);
+  function* drawRoads(style: string, extra: number, includeSidewalk = false): Generator<unknown, void, unknown> {
     ctx.strokeStyle = style;
-    for (const poly of OSM_POLYLINES) {
-      const walkPad = includeSidewalk && poly.isMain ? 2.4 : 0;
-      ctx.lineWidth = poly.width + extra + walkPad;
-      ctx.beginPath();
-      poly.points.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
-      ctx.stroke();
-    }
-    // Junction polygons: their kerb fillets reach past both roads' edges
     ctx.fillStyle = style;
-    ctx.lineWidth = extra;
-    for (const node of coreRoadNetwork().layout.nodes) {
-      if (node.boundary.length < 3) continue;
-      ctx.beginPath();
-      node.boundary.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
-      ctx.closePath();
-      ctx.fill();
-      if (extra > 0) ctx.stroke();
+    let n = 0;
+    for (const it of items) {
+      if (it.fill) {
+        ctx.lineWidth = extra;
+        fillPoly(it.pts, extra);
+      } else {
+        ctx.lineWidth = it.half ? it.w + extra * 0.5 : it.w + extra + (includeSidewalk ? it.walk : 0);
+        stroke(it.pts);
+      }
+      if (++n % 40 === 0) yield;
     }
-    // Any segments not covered by a polyline (defensive; ROADS is derived from OSM_POLYLINES)
-    if (OSM_POLYLINES.length === 0) {
-      for (const r of ROADS) {
-        ctx.lineWidth = r.width + extra;
-        ctx.beginPath();
-        ctx.moveTo(r.x1, r.z1);
-        ctx.lineTo(r.x2, r.z2);
-        ctx.stroke();
+  }
+  const solids: ColliderBox[] = [];
+  if (src.solids) {
+    // Buildings of the streamed chunks (and whatever else is solid and big enough to be one)
+    const seen = new Set<ColliderBox>();
+    for (const [x, z] of solidProbes(rect.minX, rect.minZ, rect.size)) {
+      for (const b of src.solids(x, z)) {
+        if (seen.has(b) || b.label === 'Drzewo' || (b.maxX - b.minX) * (b.maxZ - b.minZ) < 8) continue;
+        if (b.maxX < rect.minX - 8 || b.minX > rect.minX + rect.size + 8 || b.maxZ < rect.minZ - 8 || b.minZ > rect.minZ + rect.size + 8) continue;
+        seen.add(b);
+        solids.push(b);
       }
     }
-    // Streamed lake-basin roads that run through the grass area outside the village OSM extract
-    // (their polylines are simplified, hence the extra metre each side)
-    for (const list of [RADAR_LOOP_ROADS, RADAR_LOCAL_ROADS]) {
-      for (const r of list) {
-        if (!r.points.some(([x, z]) => Math.abs(x) < HALF + 60 && Math.abs(z) < HALF + 60)) continue;
-        ctx.lineWidth = r.width + extra + 2;
-        ctx.beginPath();
-        r.points.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
-        ctx.stroke();
-      }
-    }
-    // Keep grass & bushes off the railway ballast bed
-    for (const rail of OSM_RAILWAYS) {
-      ctx.lineWidth = 5.4 + extra;
-      ctx.beginPath();
-      rail.points.forEach(([x, z], i) => (i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z)));
-      ctx.stroke();
-    }
-  };
+  }
   const drawBuildings = (style: string, pad: number) => {
     ctx.fillStyle = style;
     for (const b of OSM_BUILDINGS) {
+      const r = Math.hypot(b.w, b.d) / 2 + pad;
+      if (b.x + r < rect.minX || b.x - r > rect.minX + rect.size || b.z + r < rect.minZ || b.z - r > rect.minZ + rect.size) continue;
       ctx.save();
       ctx.translate(b.x, b.z);
       // Footprint local x runs along (cos rot, sin rot) in (x, z) (houses use rotation.y = −rot)
@@ -172,93 +336,95 @@ function rasteriseExclusions(): Uint8ClampedArray {
       ctx.fillRect(-b.w / 2 - pad, -b.d / 2 - pad, b.w + pad * 2, b.d + pad * 2);
       ctx.restore();
     }
+    for (const b of solids) ctx.fillRect(b.minX - pad, b.minZ - pad, b.maxX - b.minX + pad * 2, b.maxZ - b.minZ + pad * 2);
   };
 
   // Near zone (red): where garden shrubs & hedges like to grow
-  drawRoads('rgb(255,0,0)', 16);
+  yield* drawRoads('rgb(255,0,0)', 16);
+  yield;
   drawBuildings('rgb(255,0,0)', 7);
   // Hard exclusions (green): roads with shoulders & main-road sidewalks, building footprints + 1 m, Dino & OSP paved plac
-  drawRoads('rgb(0,255,0)', ROAD_SHOULDER * 2, true);
+  yield;
+  yield* drawRoads('rgb(0,255,0)', ROAD_SHOULDER * 2, true);
+  yield;
   drawBuildings('rgb(0,255,0)', 1);
-
   ctx.fillStyle = 'rgb(0,255,0)';
   ctx.strokeStyle = 'rgb(0,255,0)';
-  ctx.lineWidth = 2.0;
-  ctx.beginPath();
-  DINO_OSP_PLAZA.polygon.forEach(([px, pz], i) => (i === 0 ? ctx.moveTo(px, pz) : ctx.lineTo(px, pz)));
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
+  if (touches(DINO_OSP_PLAZA.polygon, 4)) fillPoly(DINO_OSP_PLAZA.polygon, 2);
   // Keep tall meadow grass & bushes off the mowed football pitch
-  ctx.beginPath();
-  FOOTBALL_PITCH.polygon.forEach(([px, pz], i) => (i === 0 ? ctx.moveTo(px, pz) : ctx.lineTo(px, pz)));
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
+  if (touches(FOOTBALL_PITCH.polygon, 4)) fillPoly(FOOTBALL_PITCH.polygon, 2);
   // The wał of Zarzecze: mown grass, slabs and a paved path (drawn by EmbankmentBuilder.ts)
-  if (EMBANKMENT_FOOTPRINT.length >= 3) {
-    ctx.lineWidth = 6.0;
-    ctx.beginPath();
-    EMBANKMENT_FOOTPRINT.forEach(([px, pz], i) => (i === 0 ? ctx.moveTo(px, pz) : ctx.lineTo(px, pz)));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+  if (EMBANKMENT_FOOTPRINT.length >= 3 && touches(EMBANKMENT_FOOTPRINT, 6)) fillPoly(EMBANKMENT_FOOTPRINT, 6);
+  const exclusion = ctx.getImageData(0, 0, res, res).data;
+  yield;
+
+  // Land cover: the core's LiDAR map inside Zarzecze, the map-wide one everywhere else, eased
+  // together along the core's edge. The map-wide one is coarse (12.5 m), so it is read on a
+  // 4 px lattice and interpolated.
+  const combined = new Uint8Array(res * res * 4);
+  const L = 4;
+  const lw = Math.floor(res / L) + 2;
+  const lcF = new Float32Array(lw * lw);
+  const lcW = new Float32Array(lw * lw);
+  const lcB = new Float32Array(lw * lw);
+  for (let r = 0; r < lw; r++) {
+    for (let c = 0; c < lw; c++) {
+      const lc = sampleBasinLandcover(rect.minX + (c * L) / rect.ppm, rect.minZ + (r * L) / rect.ppm);
+      lcF[r * lw + c] = lc.field;
+      lcW[r * lw + c] = lc.wood;
+      lcB[r * lw + c] = lc.built;
+    }
+    if (r % 24 === 23) yield;
   }
-
-  return ctx.getImageData(0, 0, MASK_RES, MASK_RES).data;
-}
-
-function buildMasks(landcover: HTMLImageElement): VegetationMasks {
-  const lcRes = 1024;
-  const lcCanvas = document.createElement('canvas');
-  lcCanvas.width = lcRes;
-  lcCanvas.height = lcRes;
-  const lcCtx = lcCanvas.getContext('2d', { willReadFrequently: true })!;
-  lcCtx.drawImage(landcover, 0, 0, lcRes, lcRes);
-  const lc = lcCtx.getImageData(0, 0, lcRes, lcRes).data;
-
-  const exclusion = rasteriseExclusions();
-  const combined = new Uint8Array(MASK_RES * MASK_RES * 4);
-  const ratio = lcRes / MASK_RES;
-  for (let row = 0; row < MASK_RES; row++) {
-    const lr = Math.min(lcRes - 1, Math.floor(row * ratio));
-    for (let col = 0; col < MASK_RES; col++) {
-      const i = (row * MASK_RES + col) * 4;
-      const li = (lr * lcRes + Math.min(lcRes - 1, Math.floor(col * ratio))) * 4;
-      const blocked = exclusion[i + 1] > 110 || exclusion[i + 2] > 110;
+  const coreScale = CORE_LC_RES / TERRAIN_SIZE;
+  const damHit =
+    rect.minX < DAM_BOX.maxX && rect.minX + rect.size > DAM_BOX.minX && rect.minZ < DAM_BOX.maxZ && rect.minZ + rect.size > DAM_BOX.minZ;
+  for (let row = 0; row < res; row++) {
+    const z = rect.minZ + (row + 0.5) / rect.ppm;
+    const gr = row / L;
+    const r0 = gr | 0;
+    const tz = gr - r0;
+    for (let col = 0; col < res; col++) {
+      const x = rect.minX + (col + 0.5) / rect.ppm;
+      const i = (row * res + col) * 4;
+      const gc = col / L;
+      const c0 = gc | 0;
+      const tx = gc - c0;
+      const k = r0 * lw + c0;
+      const w00 = (1 - tx) * (1 - tz);
+      const w10 = tx * (1 - tz);
+      const w01 = (1 - tx) * tz;
+      const w11 = tx * tz;
+      let field = lcF[k] * w00 + lcF[k + 1] * w10 + lcF[k + lw] * w01 + lcF[k + lw + 1] * w11;
+      let wood = lcW[k] * w00 + lcW[k + 1] * w10 + lcW[k + lw] * w01 + lcW[k + lw + 1] * w11;
+      let built = lcB[k] * w00 + lcB[k + 1] * w10 + lcB[k + lw] * w01 + lcB[k + lw + 1] * w11;
+      const edge = Math.min(x + HALF, HALF - x, z + HALF, HALF - z);
+      if (edge > 0) {
+        const ci = (Math.min(CORE_LC_RES - 1, Math.floor((z + HALF) * coreScale)) * CORE_LC_RES + Math.min(CORE_LC_RES - 1, Math.floor((x + HALF) * coreScale))) * 4;
+        const t = Math.min(1, edge / CORE_LC_BLEND);
+        const w = t * t * (3 - 2 * t);
+        field += (src.coreLc[ci] / 255 - field) * w;
+        wood += (src.coreLc[ci + 1] / 255 - wood) * w;
+        built += (src.coreLc[ci + 2] / 255 - built) * w;
+      }
+      let blocked = exclusion[i + 1] > 110 || exclusion[i + 2] > 110;
+      // Zapora w Tresnej: its paved and rip-rap faces and the spillway chute
+      if (!blocked && damHit && isOnDamStructure(x, z)) blocked = true;
       combined[i] = blocked ? 0 : 255;
-      combined[i + 1] = lc[li + 1];
-      combined[i + 2] = lc[li + 2];
-      combined[i + 3] = lc[li];
+      combined[i + 1] = wood * 255;
+      combined[i + 2] = built * 255;
+      combined[i + 3] = field * 255;
     }
+    if (row % 8 === 7) yield;
   }
-  return { combined, exclusion };
+  out.masks = { ...rect, res, combined, exclusion };
 }
 
-function maskIndex(x: number, z: number): number {
-  const col = Math.floor((x + HALF) * MASK_PX_PER_M);
-  const row = Math.floor((z + HALF) * MASK_PX_PER_M);
-  if (col < 0 || row < 0 || col >= MASK_RES || row >= MASK_RES) return -1;
-  return (row * MASK_RES + col) * 4;
-}
-
-function buildHeightTexture(): THREE.DataTexture {
-  const n = TERRAIN_SEGMENTS + 1;
-  const cell = TERRAIN_SIZE / TERRAIN_SEGMENTS;
-  const data = new Float32Array(n * n);
-  for (let iz = 0; iz < n; iz++) {
-    for (let ix = 0; ix < n; ix++) {
-      data[iz * n + ix] = getTerrainHeight(-HALF + ix * cell, -HALF + iz * cell);
-    }
-  }
-  const tex = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
+function maskIndex(m: VegetationMasks, x: number, z: number): number {
+  const col = Math.floor((x - m.minX) * m.ppm);
+  const row = Math.floor((z - m.minZ) * m.ppm);
+  if (col < 0 || row < 0 || col >= m.res || row >= m.res) return -1;
+  return (row * m.res + col) * 4;
 }
 
 // ---------------------------------------------------------------------------
@@ -417,6 +583,7 @@ uniform vec2 uWind;
 uniform float uTime;
 uniform sampler2D uHeight;
 uniform sampler2D uMask;
+uniform vec3 uWin;
 uniform vec3 uMeadowBase;
 uniform vec3 uMeadowTipA;
 uniform vec3 uMeadowTipB;
@@ -454,10 +621,12 @@ float vvNoise2(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Same lattice + triangle split as mapData.getTerrainHeight (THREE.PlaneGeometry diagonal)
+// Same 5 m lattice + triangle split as the terrain meshes (THREE.PlaneGeometry diagonal): the
+// core's and every streamed high-detail tile's vertices sit on multiples of 5 m. uHeight holds
+// that lattice over the window (uWin.xy = its north-west corner, uWin.z = its size in m).
 float vvTerrainHeight(vec2 p) {
-  vec2 g = clamp((p + ${HALF.toFixed(1)}) / ${(TERRAIN_SIZE / TERRAIN_SEGMENTS).toFixed(4)},
-                 vec2(0.0), vec2(${(TERRAIN_SEGMENTS - 0.001).toFixed(3)}));
+  vec2 g = clamp((p - uWin.xy) / ${LATTICE.toFixed(1)},
+                 vec2(0.0), vec2(uWin.z / ${LATTICE.toFixed(1)} - 0.001));
   ivec2 i = ivec2(floor(g));
   vec2 f = g - vec2(i);
   float hA = texelFetch(uHeight, i, 0).r;
@@ -484,7 +653,7 @@ vGrassColor = vec3(0.0);
   float dist = distance(wp, centre);
   float fade = 1.0 - smoothstep(aLayer.x, aLayer.y, dist);
 
-  vec2 uv = (wp + ${HALF.toFixed(1)}) / ${TERRAIN_SIZE.toFixed(1)};
+  vec2 uv = (wp - uWin.xy) / uWin.z;
   vec4 m = textureLod(uMask, uv, 0.0);
   float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
   float wood = m.g;
@@ -573,7 +742,7 @@ vGrassColor = vec3(0.0);
 }
 `;
 
-function createGrass(maskTex: THREE.Texture, heightTex: THREE.Texture, uniforms: GrassUniforms): THREE.Mesh {
+function createGrass(win: { uHeight: { value: THREE.Texture }; uMask: { value: THREE.Texture }; uWin: { value: THREE.Vector3 } }, uniforms: GrassUniforms): THREE.Mesh {
   const geo = buildTuftGeometry();
   const grid: number[] = [];
   const layer: number[] = [];
@@ -598,11 +767,7 @@ function createGrass(maskTex: THREE.Texture, heightTex: THREE.Texture, uniforms:
     metalness: 0,
     side: THREE.DoubleSide,
   });
-  const shaderUniforms = {
-    ...uniforms,
-    uHeight: { value: heightTex },
-    uMask: { value: maskTex },
-  };
+  const shaderUniforms = { ...uniforms, ...win };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shaderUniforms);
     shader.vertexShader = shader.vertexShader
@@ -672,31 +837,47 @@ function buildBushGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function createBushes(masks: VegetationMasks): THREE.Group {
-  const { combined, exclusion } = masks;
-  const rnd = mulberry32(90210);
-  const MAX = 2400;
+/** Real (LiDAR) core trees bucketed by vegetation cell, for the undergrowth around them. */
+const treesByCell = new Map<string, Array<[number, number]>>();
+for (const [tx, tz] of REAL_TREES) {
+  const key = `${Math.floor(tx / VEG_CELL)}_${Math.floor(tz / VEG_CELL)}`;
+  let list = treesByCell.get(key);
+  if (!list) treesByCell.set(key, (list = []));
+  list.push([tx, tz]);
+}
+
+/** One cell's bushes, hedges and undergrowth, by the same rules everywhere on the map. */
+function* buildBushCell(
+  cx: number,
+  cz: number,
+  masks: VegetationMasks,
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  out: { mesh: THREE.InstancedMesh | null }
+): Generator<unknown, void, unknown> {
+  const rnd = mulberry32(90210 + (cx + 4096) * 7919 + (cz + 4096) * 104729);
+  const x0 = cx * VEG_CELL;
+  const z0 = cz * VEG_CELL;
   const xs: number[] = [];
   const zs: number[] = [];
   const ss: number[] = [];
   const kinds: number[] = []; // 0 meadow/garden, 1 woodland
+  const { combined, exclusion } = masks;
 
   const woodAt = (x: number, z: number): number => {
-    const i = maskIndex(x, z);
+    const i = maskIndex(masks, x, z);
     return i < 0 ? 0 : combined[i + 1] / 255;
   };
   const clearAt = (x: number, z: number, r: number): boolean => {
     const probe = (px: number, pz: number) => {
-      const i = maskIndex(px, pz);
+      const i = maskIndex(masks, px, pz);
       return i >= 0 && combined[i] > 127 && combined[i + 3] < 128;
     };
-    return (
-      probe(x, z) && probe(x + r, z) && probe(x - r, z) && probe(x, z + r) && probe(x, z - r)
-    );
+    return probe(x, z) && probe(x + r, z) && probe(x - r, z) && probe(x, z + r) && probe(x, z - r);
   };
   const tryPlace = (x: number, z: number, size: number, kind: number): void => {
-    if (xs.length >= MAX) return;
-    if (Math.abs(x) > HALF - 15 || Math.abs(z) > HALF - 15) return;
+    if (xs.length >= BUSHES_PER_CELL) return;
+    if (x < x0 || x >= x0 + VEG_CELL || z < z0 || z >= z0 + VEG_CELL) return;
     if (!clearAt(x, z, size * 0.5)) return;
     xs.push(x);
     zs.push(z);
@@ -704,33 +885,31 @@ function createBushes(masks: VegetationMasks): THREE.Group {
     kinds.push(kind);
   };
 
-  // Undergrowth around a share of the real (orthophoto-detected) trees
-  for (const [tx, tz] of REAL_TREES) {
+  // Undergrowth around a share of the real (LiDAR-measured) trees
+  for (const [tx, tz] of treesByCell.get(`${cx}_${cz}`) ?? []) {
     if (rnd() > 0.32) continue;
     const a = rnd() * Math.PI * 2;
     const d = 2 + rnd() * 3;
     tryPlace(tx + Math.cos(a) * d, tz + Math.sin(a) * d, 0.8 + rnd() * 1.2, woodAt(tx, tz) > 0.5 ? 1 : 0);
   }
+  yield;
 
-  // Landcover-driven scatter
-  const attempts = 220000;
-  for (let n = 0; n < attempts && xs.length < MAX; n++) {
-    const x = (rnd() * 2 - 1) * (HALF - 20);
-    const z = (rnd() * 2 - 1) * (HALF - 20);
-    const i = maskIndex(x, z);
+  // Land-cover-driven scatter: hedges along roads and gardens, the edges of woods, undergrowth
+  for (let n = 0; n < BUSH_ATTEMPTS && xs.length < BUSHES_PER_CELL; n++) {
+    if (n % 600 === 599) yield;
+    const x = x0 + rnd() * VEG_CELL;
+    const z = z0 + rnd() * VEG_CELL;
+    const i = maskIndex(masks, x, z);
     if (i < 0 || combined[i] < 128 || combined[i + 3] > 127) continue;
     const wood = combined[i + 1] / 255;
     const built = combined[i + 2] / 255;
     const near = exclusion[i] > 127;
-    let edge = false;
     const e = 7;
     const w1 = woodAt(x + e, z);
     const w2 = woodAt(x - e, z);
     const w3 = woodAt(x, z + e);
     const w4 = woodAt(x, z - e);
-    if (wood > 0.5) edge = Math.min(w1, w2, w3, w4) < 0.5;
-    else edge = Math.max(w1, w2, w3, w4) > 0.5;
-
+    const edge = wood > 0.5 ? Math.min(w1, w2, w3, w4) < 0.5 : Math.max(w1, w2, w3, w4) > 0.5;
     let p: number;
     if (edge) p = 0.4;
     else if (wood > 0.5) p = 0.1;
@@ -741,16 +920,10 @@ function createBushes(masks: VegetationMasks): THREE.Group {
     const size = edge || wood > 0.5 ? 1.0 + rnd() * 1.2 : 0.8 + rnd() * 0.9;
     tryPlace(x, z, size, wood > 0.5 || edge ? 1 : 0);
   }
+  yield;
 
   const count = xs.length;
-  const geo = buildBushGeometry();
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 0.9,
-    metalness: 0,
-    flatShading: true,
-  });
+  if (count === 0) return;
   const tones = [srgb(0x3e6b2f), srgb(0x4b7a33), srgb(0x5b8a3b), srgb(0x6a8f3e)];
   const woodTones = [srgb(0x2f5a2a), srgb(0x3a6630), srgb(0x456f31)];
   const m = new THREE.Matrix4();
@@ -759,52 +932,27 @@ function createBushes(masks: VegetationMasks): THREE.Group {
   const p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const c = new THREE.Color();
-
-  // One InstancedMesh per BUSH_CELL_SIZE metre cell (not one world-spanning mesh):
-  // instanced meshes are frustum- and cascade-culled by their bounding sphere as a
-  // unit, so distant shoreline bushes stop being re-transformed for every shadow
-  // cascade. The rnd() sequence is consumed in exactly the old order, so every bush
-  // gets the same pose and tint as before — only the mesh it lands in changed.
-  const BUSH_CELL_SIZE = 300;
-  const cells = new Map<string, Array<{ m: THREE.Matrix4; c: THREE.Color }>>();
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
   for (let k = 0; k < count; k++) {
+    if (k % 24 === 23) yield;
     const size = ss[k];
-    const y = getTerrainHeight(xs[k], zs[k]) - 0.12 * size;
-    p.set(xs[k], y, zs[k]);
+    p.set(xs[k], getTerrainHeight(xs[k], zs[k]) - 0.12 * size, zs[k]);
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
-    const sx = size * (0.9 + rnd() * 0.3);
-    s.set(sx, size * (0.75 + rnd() * 0.3), size * (0.9 + rnd() * 0.3));
+    s.set(size * (0.9 + rnd() * 0.3), size * (0.75 + rnd() * 0.3), size * (0.9 + rnd() * 0.3));
     m.compose(p, q, s);
     const palette = kinds[k] === 1 ? woodTones : tones;
     c.copy(palette[Math.floor(rnd() * palette.length)]);
     c.offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.05);
-    const key = `${Math.floor(xs[k] / BUSH_CELL_SIZE)}_${Math.floor(zs[k] / BUSH_CELL_SIZE)}`;
-    let cell = cells.get(key);
-    if (!cell) {
-      cell = [];
-      cells.set(key, cell);
-    }
-    cell.push({ m: m.clone(), c: c.clone() });
+    mesh.setMatrixAt(k, m);
+    mesh.setColorAt(k, c);
   }
-
-  const group = new THREE.Group();
-  group.name = 'vegetation-bushes';
-  for (const [key, items] of cells) {
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-    items.forEach((it, i) => {
-      mesh.setMatrixAt(i, it.m);
-      mesh.setColorAt(i, it.c);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `vegetation-bushes-${key}`;
-    group.add(mesh);
-  }
-  group.userData.count = count;
-  return group;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = `vegetation-bushes-${cx}_${cz}`;
+  out.mesh = mesh;
 }
 
 // ---------------------------------------------------------------------------
@@ -872,46 +1020,7 @@ function buildReedGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.InstancedMesh {
-  const rnd = mulberry32(31337);
-  // Where ul. Plażowa comes closest to the water there is a bathing beach: keep it open
-  let beachZ = Number.NaN;
-  let beachGap = Infinity;
-  for (const poly of OSM_POLYLINES) {
-    if (!poly.name.includes('Plażowa')) continue;
-    for (const [x, z] of poly.points) {
-      const gap = Math.abs(getShoreXAtZ(z) - x);
-      if (gap < beachGap) {
-        beachGap = gap;
-        beachZ = z;
-      }
-    }
-  }
-
-  const MAX = 520;
-  const xs: number[] = [];
-  const zs: number[] = [];
-  for (let n = 0; n < 6000 && xs.length < MAX; n++) {
-    const z = (rnd() * 2 - 1) * (HALF - 20);
-    // Patchy stands rather than a uniform fringe
-    const patch = Math.sin(z * 0.045) + Math.sin(z * 0.11 + 1.7) * 0.6;
-    if (patch < -0.25) continue;
-    if (Math.abs(z - HALNY_PIER.z) < HALNY_PIER.halfWidth + 9) continue;
-    if (Number.isFinite(beachZ) && Math.abs(z - beachZ) < 35) continue;
-    const x = getShoreXAtZ(z) - 4.5 + rnd() * 8.5;
-    const lakeDist = signedLakeDistance(x, z);
-    if (lakeDist < -5 || lakeDist > 4) continue;
-    const i = maskIndex(x, z);
-    if (i < 0) continue;
-    // Not on roads / buildings or right next to them (promenades, marina)
-    if (masks.exclusion[i + 1] > 60) continue;
-    const ground = getTerrainHeight(x, z);
-    if (ground < -0.9) continue;
-    xs.push(x);
-    zs.push(z);
-  }
-
-  const geo = buildReedGeometry();
+function createReedMaterial(uniforms: GrassUniforms): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
@@ -945,16 +1054,88 @@ function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.Ins
         gl_Position = projectionMatrix * mvPosition;
         `
       );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      NORMAL_NO_FLIP
-    );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_NO_FLIP);
   };
   mat.customProgramCacheKey = () => 'vv-reeds';
+  return mat;
+}
 
+/** Where ul. Plażowa comes closest to the water there is a bathing beach: kept open. */
+const BEACH = (() => {
+  let beachX = Number.NaN;
+  let beachZ = Number.NaN;
+  let gap = Infinity;
+  for (const poly of OSM_POLYLINES) {
+    if (!poly.name.includes('Plażowa')) continue;
+    for (const [x, z] of poly.points) {
+      const g = Math.abs(getShoreXAtZ(z) - x);
+      if (g < gap) {
+        gap = g;
+        beachX = getShoreXAtZ(z);
+        beachZ = z;
+      }
+    }
+  }
+  return { x: beachX, z: beachZ };
+})();
+
+/**
+ * Signed distance to the nearest lake shore (positive = water): Jezioro Żywieckie anywhere along
+ * its shore, and Jezioro Międzybrodzkie below the dam.
+ */
+function shoreDistance(x: number, z: number): number {
+  return Math.max(signedLakeDistance(x, z), signedLowerLakeDistance(x, z));
+}
+
+/** One cell's reed stands along the water's edge, by the same rules on every shore of both lakes. */
+function* buildReedCell(
+  cx: number,
+  cz: number,
+  masks: VegetationMasks,
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  out: { mesh: THREE.InstancedMesh | null }
+): Generator<unknown, void, unknown> {
+  const rnd = mulberry32(31337 + (cx + 4096) * 6271 + (cz + 4096) * 92821);
+  const x0 = cx * VEG_CELL;
+  const z0 = cz * VEG_CELL;
+  // Quick reject: no shore within the cell
+  let near = false;
+  for (let iz = 0; iz <= 6 && !near; iz++) {
+    for (let ix = 0; ix <= 6 && !near; ix++) {
+      if (Math.abs(shoreDistance(x0 + (ix * VEG_CELL) / 6, z0 + (iz * VEG_CELL) / 6)) < VEG_CELL / 6 + 10) near = true;
+    }
+  }
+  if (!near) return;
+  const xs: number[] = [];
+  const zs: number[] = [];
+  for (let n = 0; n < REED_ATTEMPTS; n++) {
+    if (n % 1500 === 1499) yield;
+    const x = x0 + rnd() * VEG_CELL;
+    const z = z0 + rnd() * VEG_CELL;
+    const d = shoreDistance(x, z);
+    if (d < -5 || d > 4) continue;
+    if (rnd() > REED_KEEP) continue;
+    // Patchy stands rather than a uniform fringe
+    const patch = Math.sin((x + z) * 0.045) + Math.sin((z - 0.6 * x) * 0.11 + 1.7) * 0.6;
+    if (patch < -0.25) continue;
+    if (Math.abs(z - HALNY_PIER.z) < HALNY_PIER.halfWidth + 9 && x > HALNY_PIER.xStart - 60 && x < HALNY_PIER.xEnd + 20) continue;
+    if (Number.isFinite(BEACH.z) && Math.abs(z - BEACH.z) < 35 && Math.abs(x - BEACH.x) < 60) continue;
+    if (isOnDamStructure(x, z)) continue;
+    const i = maskIndex(masks, x, z);
+    if (i < 0) continue;
+    // Not on roads / buildings or right next to them (promenades, marina)
+    if (masks.exclusion[i + 1] > 60) continue;
+    const ground = getTerrainHeight(x, z);
+    const level = signedLowerLakeDistance(x, z) > signedLakeDistance(x, z) ? LOWER_LAKE_LEVEL : 0;
+    if (ground < level - 0.9) continue;
+    xs.push(x);
+    zs.push(z);
+  }
   const count = xs.length;
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
-  mesh.count = count;
+  if (count === 0) return;
+  yield;
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -962,6 +1143,7 @@ function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.Ins
   const up = new THREE.Vector3(0, 1, 0);
   const c = new THREE.Color();
   for (let k = 0; k < count; k++) {
+    if (k % 40 === 39) yield;
     const h = 1.4 + rnd() * 1.0;
     const w = 0.8 + rnd() * 0.7;
     p.set(xs[k], getTerrainHeight(xs[k], zs[k]) - 0.05, zs[k]);
@@ -977,14 +1159,15 @@ function createReeds(masks: VegetationMasks, uniforms: GrassUniforms): THREE.Ins
   mesh.computeBoundingSphere();
   mesh.castShadow = false;
   mesh.receiveShadow = true;
-  mesh.name = 'vegetation-reeds';
-  return mesh;
+  mesh.name = `vegetation-reeds-${cx}_${cz}`;
+  out.mesh = mesh;
 }
 
 // ---------------------------------------------------------------------------
 
 export class Vegetation {
   public readonly group = new THREE.Group();
+  /** The grass window has been built at least once. */
   public ready = false;
 
   private readonly uniforms: GrassUniforms = {
@@ -1005,46 +1188,106 @@ export class Vegetation {
     uFlowerC: { value: srgb(0xb388d9) },
     uFlowerD: { value: srgb(0xe04a38) },
   };
+  private readonly win = {
+    uHeight: { value: emptyTexture(THREE.RedFormat, THREE.FloatType) as THREE.Texture },
+    uMask: { value: emptyTexture(THREE.RGBAFormat, THREE.UnsignedByteType) as THREE.Texture },
+    uWin: { value: new THREE.Vector3(0, 0, 1) },
+  };
+  private readonly grass: THREE.Mesh;
+  private readonly bushGeo = buildBushGeometry();
+  private readonly bushMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0,
+    flatShading: true,
+  });
+  private readonly reedGeo = buildReedGeometry();
+  private readonly reedMat: THREE.MeshStandardMaterial;
 
-  constructor(scene: THREE.Scene) {
+  private src: MaskSources | null = null;
+  private solids: SolidsSource | null = null;
+  /** Centre of the window the grass uses now, and of the one being built. */
+  private winX = Number.NaN;
+  private winZ = Number.NaN;
+  private winSolids = -1;
+  private pendingX = Number.NaN;
+  private pendingZ = Number.NaN;
+  private readonly cells = new Map<string, { cx: number; cz: number; meshes: THREE.InstancedMesh[]; solids: number; built: boolean }>();
+  private lastSolidsCheck = 0;
+  private solidsCursor = 0;
+
+  constructor(scene: THREE.Scene, private readonly scheduler: StreamScheduler | null = null) {
     this.group.name = 'vegetation';
     scene.add(this.group);
+    this.reedMat = createReedMaterial(this.uniforms);
+    this.grass = createGrass(this.win, this.uniforms);
+    this.grass.visible = false;
+    this.group.add(this.grass);
 
-    // Registered with the shared loading manager so the loading screen waits for the grass
+    // Stand-ins, hidden, so the boot's shader prewarm compiles the bush and reed programs
+    // before the first cell is built (a phone stalls on a program built mid-ride)
+    const prewarm = new THREE.Group();
+    prewarm.name = 'vegetation-prewarm';
+    const tiny = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    for (const mat of [this.bushMat, this.reedMat]) {
+      for (const shadows of [true, false]) {
+        const mesh = new THREE.InstancedMesh(tiny, mat, 1);
+        mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+        mesh.castShadow = shadows && mat === this.bushMat;
+        mesh.receiveShadow = shadows;
+        prewarm.add(mesh);
+      }
+    }
+    prewarm.visible = false;
+    this.group.add(prewarm);
+
+    // Registered with the shared loading manager so the loading screen waits for the land cover
     const manager = THREE.DefaultLoadingManager;
     manager.itemStart(LANDCOVER_URL);
     const img = new Image();
+    const done = (coreLc: Uint8ClampedArray) => {
+      maskItemGrid(); // the road index, once, behind the loading screen
+      void loadBasinLandcover().then(() => {
+        this.src = { coreLc, solids: this.solids };
+        manager.itemEnd(LANDCOVER_URL);
+      });
+    };
     img.onload = () => {
-      try {
-        this.build(img);
-      } catch (err) {
-        console.warn('Vegetation: build failed', err);
-      }
-      manager.itemEnd(LANDCOVER_URL);
+      const canvas = document.createElement('canvas');
+      canvas.width = CORE_LC_RES;
+      canvas.height = CORE_LC_RES;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0, CORE_LC_RES, CORE_LC_RES);
+      done(ctx.getImageData(0, 0, CORE_LC_RES, CORE_LC_RES).data);
     };
     img.onerror = () => {
       console.warn(`Vegetation: could not load ${LANDCOVER_URL}`);
-      manager.itemError(LANDCOVER_URL);
-      manager.itemEnd(LANDCOVER_URL);
+      done(new Uint8ClampedArray(CORE_LC_RES * CORE_LC_RES * 4));
     };
     img.src = LANDCOVER_URL;
   }
 
-  private build(landcover: HTMLImageElement): void {
-    const masks = buildMasks(landcover);
+  /**
+   * Where the masks find the streamed chunks' buildings (and anything else big and solid):
+   * the world's collider query (main.ts). Without it only the core's footprints are known.
+   */
+  public setSolidsSource(fn: SolidsSource): void {
+    this.solids = fn;
+    if (this.src) this.src.solids = fn;
+  }
 
-    const maskTex = new THREE.DataTexture(masks.combined, MASK_RES, MASK_RES, THREE.RGBAFormat);
-    maskTex.minFilter = THREE.LinearFilter;
-    maskTex.magFilter = THREE.LinearFilter;
-    maskTex.generateMipmaps = false;
-    maskTex.needsUpdate = true;
-    const heightTex = buildHeightTexture();
-
-    this.group.add(createGrass(maskTex, heightTex, this.uniforms));
-    const bushes = createBushes(masks);
-    const reeds = createReeds(masks, this.uniforms);
-    this.group.add(bushes, reeds);
-    this.ready = true;
+  /** Grass window, bush and reed cells built and queued (debug read-out). */
+  public get stats(): { window: [number, number] | null; cells: number; bushes: number; reeds: number } {
+    let bushes = 0;
+    let reeds = 0;
+    for (const c of this.cells.values()) {
+      for (const m of c.meshes) {
+        if (m.name.startsWith('vegetation-bushes')) bushes += m.count;
+        else reeds += m.count;
+      }
+    }
+    return { window: Number.isFinite(this.winX) ? [this.winX, this.winZ] : null, cells: this.cells.size, bushes, reeds };
   }
 
   update(_dt: number, elapsed: number, camera: THREE.Camera, wind: THREE.Vector2): void {
@@ -1057,5 +1300,225 @@ export class Vegetation {
     }
     this.uniforms.uWind.value.copy(wind);
     this.uniforms.uTime.value = elapsed;
+    // Switched off (feature switch `grass`): nothing planned or built either
+    if (!this.src || !this.group.visible) return;
+    this.planWindow(cameraPos.x, cameraPos.z, elapsed);
+    this.planCells(cameraPos.x, cameraPos.z);
+    // Streamed buildings arrive after the masks were drawn: redraw what they now stand in
+    if (elapsed - this.lastSolidsCheck > 2) {
+      this.lastSolidsCheck = elapsed;
+      this.recheckSolids();
+    }
   }
+
+  private solidsCount(minX: number, minZ: number, size: number): number {
+    if (!this.solids) return 0;
+    const seen = new Set<ColliderBox>();
+    for (const [x, z] of solidProbes(minX, minZ, size)) {
+      for (const b of this.solids(x, z)) {
+        if (b.label === 'Drzewo' || (b.maxX - b.minX) * (b.maxZ - b.minZ) < 8) continue;
+        if (b.maxX < minX || b.minX > minX + size || b.maxZ < minZ || b.minZ > minZ + size) continue;
+        seen.add(b);
+      }
+    }
+    return seen.size;
+  }
+
+  private recheckSolids(): void {
+    if (Number.isFinite(this.winX) && !Number.isFinite(this.pendingX)) {
+      const n = this.solidsCount(this.winX - GRASS_WIN / 2, this.winZ - GRASS_WIN / 2, GRASS_WIN);
+      if (n !== this.winSolids) this.queueWindow(this.winX, this.winZ);
+    }
+    // One cell a check, round-robin
+    const list = [...this.cells.entries()].filter(([, c]) => c.built);
+    if (list.length === 0) return;
+    const [key, cell] = list[this.solidsCursor++ % list.length];
+    const n = this.solidsCount(cell.cx * VEG_CELL - CELL_MARGIN, cell.cz * VEG_CELL - CELL_MARGIN, VEG_CELL + 2 * CELL_MARGIN);
+    if (n !== cell.solids) this.queueCell(key, cell.cx, cell.cz);
+  }
+
+  // ---- Grass window --------------------------------------------------------------------------
+
+  private planWindow(x: number, z: number, _elapsed: number): void {
+    const cx = Math.round(x / WIN_SNAP) * WIN_SNAP;
+    const cz = Math.round(z / WIN_SNAP) * WIN_SNAP;
+    const curOk = Number.isFinite(this.winX) && Math.max(Math.abs(x - this.winX), Math.abs(z - this.winZ)) < WIN_RECENTRE;
+    const pendOk = Number.isFinite(this.pendingX) && Math.max(Math.abs(x - this.pendingX), Math.abs(z - this.pendingZ)) < WIN_RECENTRE;
+    if (curOk || pendOk) {
+      // Far outside the window (a jump): no grass until the new one is there
+      if (!curOk) this.grass.visible = false;
+      return;
+    }
+    if (Number.isFinite(this.winX) && Math.max(Math.abs(x - this.winX), Math.abs(z - this.winZ)) > GRASS_WIN / 2 - GRASS_REACH) {
+      this.grass.visible = false;
+    }
+    this.queueWindow(cx, cz);
+  }
+
+  private queueWindow(cx: number, cz: number): void {
+    const src = this.src!;
+    this.scheduler?.cancel('vegetation:grass');
+    this.pendingX = cx;
+    this.pendingZ = cz;
+    const rect: MaskRect = { minX: cx - GRASS_WIN / 2, minZ: cz - GRASS_WIN / 2, size: GRASS_WIN, ppm: GRASS_PPM };
+    const self = this;
+    const job = function* (): Generator<unknown, void, unknown> {
+      const solids = self.solidsCount(rect.minX, rect.minZ, rect.size);
+      const holder: { masks: VegetationMasks | null } = { masks: null };
+      yield* rasteriseMasks(rect, src, holder);
+      const m = holder.masks!;
+      // Heights on the terrain meshes' 5 m lattice
+      const n = GRASS_WIN / LATTICE + 1;
+      const heights = new Float32Array(n * n);
+      for (let iz = 0; iz < n; iz++) {
+        for (let ix = 0; ix < n; ix++) heights[iz * n + ix] = getTerrainHeight(rect.minX + ix * LATTICE, rect.minZ + iz * LATTICE);
+        yield;
+      }
+      const heightTex = new THREE.DataTexture(heights, n, n, THREE.RedFormat, THREE.FloatType);
+      heightTex.minFilter = THREE.NearestFilter;
+      heightTex.magFilter = THREE.NearestFilter;
+      heightTex.generateMipmaps = false;
+      heightTex.needsUpdate = true;
+      const maskTex = new THREE.DataTexture(m.combined, m.res, m.res, THREE.RGBAFormat);
+      maskTex.minFilter = THREE.LinearFilter;
+      maskTex.magFilter = THREE.LinearFilter;
+      maskTex.generateMipmaps = false;
+      maskTex.needsUpdate = true;
+      self.win.uHeight.value.dispose();
+      self.win.uMask.value.dispose();
+      self.win.uHeight.value = heightTex;
+      self.win.uMask.value = maskTex;
+      self.win.uWin.value.set(rect.minX, rect.minZ, GRASS_WIN);
+      self.winX = cx;
+      self.winZ = cz;
+      self.winSolids = solids;
+      self.pendingX = Number.NaN;
+      self.pendingZ = Number.NaN;
+      self.grass.visible = true;
+      self.ready = true;
+    };
+    this.run({
+      id: 'vegetation:grass',
+      kind: 'vegetation:grass',
+      event: 'scenery',
+      minX: rect.minX + GRASS_WIN / 2 - GRASS_REACH,
+      minZ: rect.minZ + GRASS_WIN / 2 - GRASS_REACH,
+      maxX: rect.minX + GRASS_WIN / 2 + GRASS_REACH,
+      maxZ: rect.minZ + GRASS_WIN / 2 + GRASS_REACH,
+      start: job,
+      cancel: () => {
+        // Only if no newer window has taken its place (a replacing add() cancels this one after
+        // the new centre is set)
+        if (this.pendingX === cx && this.pendingZ === cz) {
+          this.pendingX = Number.NaN;
+          this.pendingZ = Number.NaN;
+        }
+      },
+    });
+  }
+
+  // ---- Bush & reed cells ---------------------------------------------------------------------
+
+  private planCells(x: number, z: number): void {
+    const r = VEG_RADIUS;
+    const c0 = Math.floor((x - r) / VEG_CELL);
+    const c1 = Math.floor((x + r) / VEG_CELL);
+    const r0 = Math.floor((z - r) / VEG_CELL);
+    const r1 = Math.floor((z + r) / VEG_CELL);
+    const dist = (cx: number, cz: number) => {
+      const dx = Math.max(cx * VEG_CELL - x, 0, x - (cx + 1) * VEG_CELL);
+      const dz = Math.max(cz * VEG_CELL - z, 0, z - (cz + 1) * VEG_CELL);
+      return Math.hypot(dx, dz);
+    };
+    for (let cz = r0; cz <= r1; cz++) {
+      for (let cx = c0; cx <= c1; cx++) {
+        const key = `${cx}_${cz}`;
+        if (this.cells.has(key) || dist(cx, cz) > r) continue;
+        if (cx * VEG_CELL > TERRAIN_TILE_BOUNDS.maxX || (cx + 1) * VEG_CELL < TERRAIN_TILE_BOUNDS.minX) continue;
+        if (cz * VEG_CELL > TERRAIN_TILE_BOUNDS.maxZ || (cz + 1) * VEG_CELL < TERRAIN_TILE_BOUNDS.minZ) continue;
+        this.cells.set(key, { cx, cz, meshes: [], solids: -1, built: false });
+        this.queueCell(key, cx, cz);
+      }
+    }
+    for (const [key, cell] of this.cells) {
+      if (dist(cell.cx, cell.cz) <= r + VEG_DROP) continue;
+      this.scheduler?.cancel(`vegetation:cell:${key}`);
+      this.disposeCell(cell);
+      this.cells.delete(key);
+    }
+  }
+
+  private disposeCell(cell: { meshes: THREE.InstancedMesh[] }): void {
+    for (const m of cell.meshes) {
+      unfreeze(m);
+      this.group.remove(m);
+      m.dispose();
+    }
+    cell.meshes = [];
+  }
+
+  private queueCell(key: string, cx: number, cz: number): void {
+    const src = this.src!;
+    const self = this;
+    const rect: MaskRect = {
+      minX: cx * VEG_CELL - CELL_MARGIN,
+      minZ: cz * VEG_CELL - CELL_MARGIN,
+      size: VEG_CELL + 2 * CELL_MARGIN,
+      ppm: CELL_PPM,
+    };
+    const job = function* (): Generator<unknown, void, unknown> {
+      const solids = self.solidsCount(rect.minX, rect.minZ, rect.size);
+      const holder: { masks: VegetationMasks | null } = { masks: null };
+      yield* rasteriseMasks(rect, src, holder);
+      const bush: { mesh: THREE.InstancedMesh | null } = { mesh: null };
+      yield* buildBushCell(cx, cz, holder.masks!, self.bushGeo, self.bushMat, bush);
+      const reed: { mesh: THREE.InstancedMesh | null } = { mesh: null };
+      yield* buildReedCell(cx, cz, holder.masks!, self.reedGeo, self.reedMat, reed);
+      const cell = self.cells.get(key);
+      if (!cell) {
+        bush.mesh?.dispose();
+        reed.mesh?.dispose();
+        return;
+      }
+      self.disposeCell(cell);
+      for (const m of [bush.mesh, reed.mesh]) {
+        if (!m) continue;
+        freezeStatic(m);
+        self.group.add(m);
+        cell.meshes.push(m);
+      }
+      cell.solids = solids;
+      cell.built = true;
+    };
+    this.run({
+      id: `vegetation:cell:${key}`,
+      kind: 'vegetation:cell',
+      event: 'scenery',
+      minX: cx * VEG_CELL,
+      minZ: cz * VEG_CELL,
+      maxX: (cx + 1) * VEG_CELL,
+      maxZ: (cz + 1) * VEG_CELL,
+      // After the terrain and chunks at the same distance: bushes are the finishing touch
+      bias: 60,
+      start: job,
+    });
+  }
+
+  private run(job: StreamJob): void {
+    if (this.scheduler) {
+      this.scheduler.add(job);
+      return;
+    }
+    const it = job.start();
+    while (!it.next().done) {
+      // no scheduler: all at once
+    }
+  }
+}
+
+function emptyTexture(format: THREE.PixelFormat, type: THREE.TextureDataType): THREE.DataTexture {
+  const data = type === THREE.FloatType ? new Float32Array(4) : new Uint8Array(16);
+  const tex = new THREE.DataTexture(data, format === THREE.RedFormat ? 2 : 2, 2, format, type);
+  tex.needsUpdate = true;
+  return tex;
 }

@@ -8,9 +8,14 @@
   const out = [];
   for (const id of ids) {
     const g = vv.runs().gates.find((x) => x.id === id);
+    // Brakes on through the countdown (a gate on a slope would let the mover roll out of it),
+    // from before it is put down there (a slow phone settles the scene over many frames)
+    vv.brakeHold?.(true);
     await vv.apply({ vehicle: g.mover, pos: [g.x, g.z, (g.h * 180) / Math.PI], weather: window.RUN_WEATHER ?? 'clear', time: 13 });
+    vv.brakeHold?.(true);
     const t0 = performance.now();
     while (vv.runs().phase !== 'running' && performance.now() - t0 < 20000) await sleep(200);
+    vv.brakeHold?.(false);
     if (vv.runs().phase !== 'running') { out.push({ id, error: 'did not start', runs: vv.runs() }); continue; }
     vv.autopilot({ run: id, ...(window.PILOT_OPTS ?? {}) });
     const limit = g.medals[2] * 2.2;

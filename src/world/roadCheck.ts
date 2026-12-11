@@ -17,6 +17,11 @@ import { liftFromStrips } from './mapData';
  *   junctionsWithoutFillet a junction corner under 160° with no kerb fillet (square corner)
  *   heightSteps           the surface jumps in height: across a seam between two pieces, or
  *                         along a way's centreline (> 0.15 m per metre)
+ *   crossfall             the carriageway leans across, edge to edge, more than 4 % (camber is
+ *                         ~2 %, superelevation on bends of bigger roads up to ~6–7 %), sampled
+ *                         every 5 m on every way outside junction polygons; crossfallOver7 the
+ *                         part over 7 %; pavementCrossfall the strip 0.3–2.3 m outside an edge
+ *                         (kerb, pavement) sloping sideways more than 4 %
  *   kerbKinks             the asphalt edge (and the kerb and pavement that follow it) turns
  *                         sharply where the road does not: a ribbon edge bending > 15° more than
  *                         its centreline, a one-way carriageway leaving a split at > 12° to the
@@ -179,6 +184,10 @@ function checkGeometry(geo: THREE.BufferGeometry, terrain: Places, seams: Places
     const a = idx[t] * 3;
     const b = idx[t + 1] * 3;
     const c = idx[t + 2] * 3;
+    // A sliver with no area (three points on a line, as the triangulator leaves on a straight
+    // outline) covers no ground: its "inside" is its edges, which its neighbours draw
+    const area2 = Math.abs((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2]));
+    if (area2 < 0.02) continue;
     for (const [wa, wb, wc] of [
       [1 / 3, 1 / 3, 1 / 3],
       [0.5, 0.5, 0],
@@ -220,6 +229,7 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
   const steps = new Places();
   const fillets = new Places();
   const kinks = new Places();
+  const cross: Crossfall = { road: new Places(), steep: new Places(), pavement: new Places(), samples: 0, hist: [0, 0, 0, 0, 0], worst: 0 };
   const cache = new Map<number, number>();
   let oneway = 0;
   let splits = 0;
@@ -304,6 +314,10 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       }
     });
 
+    // 4b. Crossfall: the drawn surface across the carriageway (edge to edge) and the strip
+    // beside each edge where the kerb and pavement stand
+    checkCrossfall(layout, roads, net.groundForRoad, cross);
+
     // 5. The built surface: terrain through it, seams at different heights
     const opt = {
       groundForRoad: net.groundForRoad,
@@ -368,6 +382,18 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       junctionsWithoutFillet: fillets.list.length,
       kerbKinks: kinks.list.length,
       heightSteps: steps.list.length,
+      crossfall: cross.road.list.length,
+      crossfallSamples: cross.road.samples,
+      crossfallOver7: cross.steep.list.length,
+      crossfallWorstPct: Math.round(cross.worst * 1000) / 10,
+      crossfallSampled: cross.samples,
+      crossfallUnder2: cross.hist[0],
+      crossfall2to4: cross.hist[1],
+      crossfall4to7: cross.hist[2],
+      crossfall7to10: cross.hist[3],
+      crossfallOver10: cross.hist[4],
+      pavementCrossfall: cross.pavement.list.length,
+      pavementCrossfallSamples: cross.pavement.samples,
       oneway,
       splits,
       islands,
@@ -383,6 +409,9 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       junctionsWithoutFillet: top(fillets),
       kerbKinks: top(kinks),
       heightSteps: top(steps),
+      crossfall: top(cross.road),
+      crossfallOver7: top(cross.steep),
+      pavementCrossfall: top(cross.pavement),
       islands: top(islandPlaces),
       islandsWithoutStrips: top(islandStrips),
       ...Object.fromEntries(Object.entries(pave).map(([k, p]) => [k, top(p)])),
@@ -391,6 +420,101 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
 }
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+interface Crossfall {
+  /** Carriageway over CROSSFALL_MAX across. */
+  road: Places;
+  /** ... over CROSSFALL_STEEP (more than any superelevation). */
+  steep: Places;
+  /** The kerb / pavement strip beside an edge over CROSSFALL_MAX, sideways from the road. */
+  pavement: Places;
+  samples: number;
+  /** Samples under 2 / 2–4 / 4–7 / 7–10 / over 10 %. */
+  hist: number[];
+  worst: number;
+}
+
+/** Normal camber is ~2 %; superelevation on bends of bigger roads up to ~6–7 %. */
+const CROSSFALL_MAX = 0.04;
+const CROSSFALL_STEEP = 0.07;
+const CROSSFALL_STEP = 5;
+/** The strip outside the carriageway edge where kerbs and pavements stand (StreetFurniture). */
+const PAVEMENT_FROM = 0.3;
+const PAVEMENT_TO = 2.3;
+
+/**
+ * crossfall / crossfallOver7 / pavementCrossfall: every ~5 m along every way, the drawn surface
+ * height at both carriageway edges (its slope across, edge to edge), and the ground of the
+ * pavement strip beside each edge against the edge it adjoins. Junction polygons (where ways
+ * meet at other heights by design) and the ways' first and last metres are left out.
+ */
+function checkCrossfall(layout: RoadLayout, roads: NetworkRoad[], groundForRoad: (pi: number) => (x: number, z: number) => number, out: Crossfall): void {
+  // Junction and split nodes with the reach of their polygon (longest setback + half width)
+  const nodes = layout.nodes
+    .filter((n) => n.kind !== 'mitre')
+    .map((n) => ({ x: n.x, z: n.z, r: Math.max(6, ...n.arms.map((a) => a.setback + a.h)) + 2 }));
+  const grid = new Map<string, typeof nodes>();
+  const G = 50;
+  for (const n of nodes) {
+    for (let gx = Math.floor((n.x - n.r) / G); gx <= Math.floor((n.x + n.r) / G); gx++) {
+      for (let gz = Math.floor((n.z - n.r) / G); gz <= Math.floor((n.z + n.r) / G); gz++) {
+        const k = `${gx},${gz}`;
+        const l = grid.get(k);
+        if (l) l.push(n);
+        else grid.set(k, [n]);
+      }
+    }
+  }
+  const nearNode = (x: number, z: number) => (grid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).some((n) => Math.hypot(x - n.x, z - n.z) < n.r);
+  layout.centrelines.forEach((line, pi) => {
+    const road = roads[pi];
+    if (road.render === false) return;
+    const g = groundForRoad(pi);
+    const h = road.width / 2;
+    let total = 0;
+    for (let i = 0; i < line.length - 1; i++) total += Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+    let s0 = 0;
+    let next = Math.min(2, total / 2);
+    for (let i = 0; i < line.length - 1; i++) {
+      const [x1, z1] = line[i];
+      const [x2, z2] = line[i + 1];
+      const L = Math.hypot(x2 - x1, z2 - z1);
+      if (L < 1e-6) continue;
+      const ux = (x2 - x1) / L;
+      const uz = (z2 - z1) / L;
+      const nx = -uz;
+      const nz = ux;
+      while (next <= s0 + L) {
+        const s = next;
+        next += CROSSFALL_STEP;
+        if (s < 2 || s > total - 2) continue;
+        const t = s - s0;
+        const x = x1 + ux * t;
+        const z = z1 + uz * t;
+        if (nearNode(x, z)) continue;
+        const yl = g(x + nx * h, z + nz * h);
+        const yr = g(x - nx * h, z - nz * h);
+        const c = Math.abs(yl - yr) / (2 * h);
+        out.samples++;
+        out.hist[c < 0.02 ? 0 : c < 0.04 ? 1 : c < 0.07 ? 2 : c < 0.1 ? 3 : 4]++;
+        out.worst = Math.max(out.worst, c);
+        const info = `${(c * 100).toFixed(1)} % w ${road.width.toFixed(1)} m${road.name ? ' ' + road.name : ''}`;
+        if (c > CROSSFALL_MAX) out.road.add(x, z, 1, info);
+        if (c > CROSSFALL_STEEP) out.steep.add(x, z, 1, info);
+        // The pavement strip on each side, against the edge it adjoins (the terrain it stands on)
+        for (const side of [1, -1]) {
+          const ex = x + nx * h * side;
+          const ez = z + nz * h * side;
+          const a = getTerrainHeight(ex + nx * PAVEMENT_FROM * side, ez + nz * PAVEMENT_FROM * side);
+          const b = getTerrainHeight(ex + nx * PAVEMENT_TO * side, ez + nz * PAVEMENT_TO * side);
+          const p = Math.abs(b - a) / (PAVEMENT_TO - PAVEMENT_FROM);
+          if (p > CROSSFALL_MAX && getBridgeDeckHeight(x, z) === null) out.pavement.add(ex, ez, 1, `${(p * 100).toFixed(1)} %`);
+        }
+      }
+      s0 += L;
+    }
+  });
+}
 
 function nearestOn(x: number, z: number, line: Array<[number, number]>): [number, number] {
   let best = Infinity;

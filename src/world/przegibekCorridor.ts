@@ -380,9 +380,11 @@ let bedY = 0;
 /**
  * Road bed influence at (x, z): returns the blend weight (0 = natural ground, 1 = exactly on the
  * bed) and stores the bed height for readRoadBedY(). Where two legs of a hairpin are close, the
- * bed between them ramps from one leg's height to the other's.
+ * bed between them ramps from one leg's height to the other's. With the natural ground `ground`
+ * at (x, z) the cut / fill slope is as wide as the height it makes up needs (1:2 plus 3 m, the
+ * rule every road bed follows, roadGrading.ts), at most BLEND; without it, BLEND.
  */
-export function roadBedWeight(x: number, z: number): number {
+export function roadBedWeight(x: number, z: number, ground = NaN): number {
   if (!profileReady || x < bbMinX || x > bbMaxX || z < bbMinZ || z > bbMaxZ) return 0;
   let w = 0;
   let h = 0;
@@ -426,11 +428,12 @@ export function roadBedWeight(x: number, z: number): number {
           sB = s;
         }
       }
+      const slope = (bed: number) => (Number.isNaN(ground) ? blend : Math.max(4, Math.min(blend, 3 + 2 * Math.abs(bed - ground))));
       const hA = profileAt(sA);
-      const wA = 1 - smooth01((dA - flat) / blend);
+      const wA = 1 - smooth01((dA - flat) / slope(hA));
       if (dB < flat + blend) {
         const hB = profileAt(sB);
-        const wB = 1 - smooth01((dB - flat) / blend);
+        const wB = 1 - smooth01((dB - flat) / slope(hB));
         const ea = Math.max(0, dA - flat);
         const eb = Math.max(0, dB - flat);
         const q = ea + eb > 0 ? ea / (ea + eb) : 0;

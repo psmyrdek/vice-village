@@ -1,0 +1,98 @@
+[
+ {
+  "name": "house-slope-1",
+  "pos": [
+   2238.9,
+   -3161.1,
+   0
+  ],
+  "snap": true,
+  "vehicle": "foot",
+  "cam": [
+   2244.9,
+   -5.880000000000001,
+   -3155.1
+  ],
+  "look": [
+   2224.9,
+   -11.88,
+   -3175.1
+  ],
+  "fov": 55,
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "house-slope-2",
+  "pos": [
+   2199.8,
+   -2237.7,
+   0
+  ],
+  "snap": true,
+  "vehicle": "foot",
+  "cam": [
+   2205.8,
+   48.28,
+   -2231.7
+  ],
+  "look": [
+   2185.8,
+   42.28,
+   -2251.7
+  ],
+  "fov": 55,
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "house-slope-3",
+  "pos": [
+   2009.3,
+   -5305.5,
+   0
+  ],
+  "snap": true,
+  "vehicle": "foot",
+  "cam": [
+   2015.3,
+   4.96,
+   -5299.5
+  ],
+  "look": [
+   1995.3,
+   -1.04,
+   -5319.5
+  ],
+  "fov": 55,
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "house-slope-4",
+  "pos": [
+   2436.5,
+   1939.5,
+   0
+  ],
+  "snap": true,
+  "vehicle": "foot",
+  "cam": [
+   2442.5,
+   62.52,
+   1945.5
+  ],
+  "look": [
+   2422.5,
+   56.52,
+   1925.5
+  ],
+  "fov": 55,
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ }
+]

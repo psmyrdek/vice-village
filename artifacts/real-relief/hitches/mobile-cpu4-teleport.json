@@ -1,0 +1,404 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      5.74,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -424.57,
+        9.24,
+        684.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 16,
+      "desired": 16
+    },
+    "render": {
+      "fps": 57.7,
+      "jsMs": 16.4,
+      "jsMsMax": 22.3,
+      "frame": 89,
+      "calls": 462,
+      "triangles": 1615321,
+      "geometries": 494,
+      "textures": 61
+    }
+  },
+  "eval": {
+    "jumps": [
+      {
+        "name": "zywiec",
+        "controlMs": 1990,
+        "streamingAtControl": true,
+        "settledMs": 2775,
+        "hitches": 0,
+        "pos": [
+          2604,
+          71.5,
+          2489
+        ],
+        "vehicle": "car",
+        "onRoad": true,
+        "terrainY": 71.4
+      },
+      {
+        "name": "dam",
+        "controlMs": 1881,
+        "streamingAtControl": true,
+        "settledMs": 9139,
+        "hitches": 0,
+        "pos": [
+          2468,
+          6.77,
+          -2984
+        ],
+        "vehicle": "car",
+        "onRoad": true,
+        "terrainY": 6.66
+      },
+      {
+        "name": "oczkow",
+        "controlMs": 1651,
+        "streamingAtControl": true,
+        "settledMs": 2398,
+        "hitches": 0,
+        "pos": [
+          4206.88,
+          23.41,
+          -803.62
+        ],
+        "vehicle": "car",
+        "onRoad": true,
+        "terrainY": 23.31
+      },
+      {
+        "name": "trails",
+        "controlMs": 1490,
+        "streamingAtControl": true,
+        "settledMs": 2750,
+        "hitches": 0,
+        "pos": [
+          -3276.7,
+          315.98,
+          -8216.5
+        ],
+        "vehicle": "mtb",
+        "onRoad": true,
+        "terrainY": 315.88
+      },
+      {
+        "name": "zarzecze",
+        "controlMs": 1350,
+        "streamingAtControl": true,
+        "settledMs": 1949,
+        "hitches": 0,
+        "pos": [
+          -416.41,
+          5.74,
+          685.5
+        ],
+        "vehicle": "mtb",
+        "onRoad": true,
+        "terrainY": 5.64
+      },
+      {
+        "name": "pietrzykowice",
+        "controlMs": 1711,
+        "streamingAtControl": true,
+        "settledMs": 2782,
+        "hitches": 0,
+        "pos": [
+          1478.9,
+          2.49,
+          3010.96
+        ],
+        "vehicle": "mtb",
+        "onRoad": true,
+        "terrainY": 2.39
+      },
+      {
+        "name": "tresna",
+        "controlMs": 1633,
+        "streamingAtControl": true,
+        "settledMs": 3164,
+        "hitches": 0,
+        "pos": [
+          1643.15,
+          70.61,
+          -1620.31
+        ],
+        "vehicle": "mtb",
+        "onRoad": true,
+        "terrainY": 70.51
+      }
+    ],
+    "frameMs": {
+      "p50": 16.7,
+      "p90": 17.7,
+      "p99": 21,
+      "max": 43.2
+    },
+    "over": {
+      "33ms": 2,
+      "50ms": 0,
+      "100ms": 0,
+      "250ms": 0
+    },
+    "hitches": 0,
+    "byCause": {},
+    "worst": []
+  },
+  "hitches": {
+    "seconds": 40.6,
+    "frames": 2128,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 16.7,
+      "p90": 17.7,
+      "p99": 21,
+      "max": 43.2
+    },
+    "over": {
+      "33ms": 2,
+      "50ms": 0,
+      "100ms": 0,
+      "250ms": 0
+    },
+    "hitches": 0,
+    "dropped": 0,
+    "masked": {
+      "frames": 306,
+      "seconds": 9.97,
+      "over50ms": 13
+    },
+    "byPhase": {},
+    "byCause": {},
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 9.31,
+        "maxMs": 55.4
+      },
+      {
+        "name": "streaming",
+        "avgMs": 4.72,
+        "maxMs": 50.4
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.55,
+        "maxMs": 1.9
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0.49,
+        "maxMs": 8.2
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.32,
+        "maxMs": 1.1
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.13,
+        "maxMs": 1.2
+      },
+      {
+        "name": "physics:mtb",
+        "avgMs": 0.08,
+        "maxMs": 3.2
+      },
+      {
+        "name": "world",
+        "avgMs": 0.07,
+        "maxMs": 11.5
+      },
+      {
+        "name": "physics:car",
+        "avgMs": 0.05,
+        "maxMs": 1.6
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.04,
+        "maxMs": 1.3
+      },
+      {
+        "name": "train",
+        "avgMs": 0.04,
+        "maxMs": 0.9
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.03,
+        "maxMs": 0.9
+      },
+      {
+        "name": "grass",
+        "avgMs": 0.03,
+        "maxMs": 2
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0.03,
+        "maxMs": 0.9
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.02,
+        "maxMs": 0.8
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.02,
+        "maxMs": 0.8
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0.01,
+        "maxMs": 0.7
+      },
+      {
+        "name": "mood",
+        "avgMs": 0.01,
+        "maxMs": 0.8
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0.01,
+        "maxMs": 0.8
+      },
+      {
+        "name": "mud",
+        "avgMs": 0.01,
+        "maxMs": 0.8
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0,
+        "maxMs": 0.8
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0.6
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0.7
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0.8
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0.7
+      }
+    ],
+    "worst": []
+  }
+}

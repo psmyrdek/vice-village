@@ -1,84 +1,50 @@
-import demData from './zarzeczeElevation.json';
-import basinDemData from './basinElevation.json';
+import { terrainData } from './terrainData';
+import { unpackLattice } from './reliefLattice';
 import { blendCorridorDem } from './przegibekCorridor';
 import { blendDamNmt } from './tresnaNmt';
 
 /**
- * Real Digital Elevation Model of Zarzecze (EU-DEM 25 m), see scripts/fetch-elevation.mjs,
- * seamlessly blended into the wider Jezioro Żywieckie basin DEM (scripts/fetch-basin-elevation.mjs),
- * which is refined by a 25 m DEM along the Przegibek corridor (przegibekCorridor.ts) and by the
- * GUGiK LiDAR around Zapora w Tresnej (tresnaNmt.ts).
+ * The real ground everywhere is the GUGiK NMT (LiDAR terrain model, EVRF2007):
+ *  - over the Zarzecze core, 5 m cell means of the 1 m model (coreNmt.json, scripts/bake-core-nmt.mjs);
+ *  - over every streamed terrain tile, the 25 m relief lattice (reliefElevation.json, scripts/bake-relief.mjs);
+ *  - around Zapora w Tresnej, 5 m cell means again (tresnaNmt.ts).
+ * All three are the same survey with the same reference, so they meet without a step.
  * Heights are metres above the Jezioro Żywieckie water surface (water level = 0.0).
- * World axes: +X east, +Z south. `heights` is row-major, row 0 = minZ (north), col 0 = minX (west).
+ * World axes: +X east, +Z south. Lattices are row-major, row 0 = minZ (north), col 0 = minX (west).
  */
-interface DemFile {
-  size: number;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  lakeElevM: number;
-  heights: number[];
+
+// ---------------------------------------------------------------------------------------------
+// Relief lattice: GUGiK NMT (true ground) at 25 m over every streamed terrain tile
+// (scripts/bake-relief.mjs). Sampled with a Catmull-Rom bicubic, so the 5 m terrain meshes show
+// no creases along the 25 m cells. Valleys like Międzybrodzie and the Przegibek ridges keep
+// their real walls; the old 155 m EU-DEM grid smoothed them into gentle bumps.
+// ---------------------------------------------------------------------------------------------
+const RELIEF = terrainData().relief;
+const RH = unpackLattice(RELIEF);
+const R_COLS = RELIEF.cols;
+const R_ROWS = RELIEF.rows;
+
+function reliefAt(c: number, r: number): number {
+  const cc = c < 0 ? 0 : c >= R_COLS ? R_COLS - 1 : c;
+  const rr = r < 0 ? 0 : r >= R_ROWS ? R_ROWS - 1 : r;
+  return RH[rr * R_COLS + cc];
 }
 
-interface BasinDemFile {
-  cols: number;
-  rows: number;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  lakeElevM: number;
-  heights: number[];
-}
-
-const DEM = demData as DemFile;
-const BASIN = basinDemData as BasinDemFile;
-const BASIN_STEP_X = (BASIN.maxX - BASIN.minX) / (BASIN.cols - 1);
-const BASIN_STEP_Z = (BASIN.maxZ - BASIN.minZ) / (BASIN.rows - 1);
-
-function sampleBasinDem(x: number, z: number): number {
-  const cx = Math.min(BASIN.maxX, Math.max(BASIN.minX, x));
-  const cz = Math.min(BASIN.maxZ, Math.max(BASIN.minZ, z));
-  const gx = (cx - BASIN.minX) / BASIN_STEP_X;
-  const gz = (cz - BASIN.minZ) / BASIN_STEP_Z;
-  const c = Math.min(BASIN.cols - 2, Math.max(0, gx | 0));
-  const r = Math.min(BASIN.rows - 2, Math.max(0, gz | 0));
+/** Relief lattice height at (x, z), bicubic; clamped to the lattice's edge outside it. */
+export function sampleReliefHeight(x: number, z: number): number {
+  let gx = (x - RELIEF.minX) / RELIEF.cell;
+  let gz = (z - RELIEF.minZ) / RELIEF.cell;
+  gx = gx < 0 ? 0 : gx > R_COLS - 1 ? R_COLS - 1 : gx;
+  gz = gz < 0 ? 0 : gz > R_ROWS - 1 ? R_ROWS - 1 : gz;
+  const c = Math.min(R_COLS - 2, gx | 0);
+  const r = Math.min(R_ROWS - 2, gz | 0);
   const tx = gx - c;
   const tz = gz - r;
-  const i = r * BASIN.cols + c;
-  const top = BASIN.heights[i] + (BASIN.heights[i + 1] - BASIN.heights[i]) * tx;
-  const bottom =
-    BASIN.heights[i + BASIN.cols] + (BASIN.heights[i + BASIN.cols + 1] - BASIN.heights[i + BASIN.cols]) * tx;
-  // Not clamped at the lake level: below Zapora w Tresnej the Soła valley lies lower. The
-  // 25 m Przegibek corridor DEM refines the coarse grid along that route, and the 1 m LiDAR
-  // (5 m cells) the dam itself and its approaches (tresnaNmt.ts).
-  return blendDamNmt(x, z, blendCorridorDem(x, z, top + (bottom - top) * tz));
-}
-
-/** Jezioro Żywieckie water surface in metres above sea level (world Y = 0). */
-export const LAKE_ELEVATION_M: number = DEM.lakeElevM;
-
-export const DEM_BOUNDS = {
-  minX: DEM.minX,
-  maxX: DEM.maxX,
-  minZ: DEM.minZ,
-  maxZ: DEM.maxZ,
-};
-
-// The coarse DEM (~40 m cells) is upsampled once with a Catmull-Rom bicubic so the surface has
-// no creases at cell borders; runtime sampling is then a plain bilinear lookup on the fine grid.
-const UPSAMPLE = 8;
-const COARSE = DEM.size;
-const FINE = (COARSE - 1) * UPSAMPLE + 1;
-const FINE_STEP_X = (DEM.maxX - DEM.minX) / (FINE - 1);
-const FINE_STEP_Z = (DEM.maxZ - DEM.minZ) / (FINE - 1);
-const fine = new Float32Array(FINE * FINE);
-
-function coarseAt(row: number, col: number): number {
-  const r = row < 0 ? 0 : row >= COARSE ? COARSE - 1 : row;
-  const c = col < 0 ? 0 : col >= COARSE ? COARSE - 1 : col;
-  return DEM.heights[r * COARSE + c];
+  const r0 = catmullRom(reliefAt(c - 1, r - 1), reliefAt(c, r - 1), reliefAt(c + 1, r - 1), reliefAt(c + 2, r - 1), tx);
+  const r1 = catmullRom(reliefAt(c - 1, r), reliefAt(c, r), reliefAt(c + 1, r), reliefAt(c + 2, r), tx);
+  const r2 = catmullRom(reliefAt(c - 1, r + 1), reliefAt(c, r + 1), reliefAt(c + 1, r + 1), reliefAt(c + 2, r + 1), tx);
+  const r3 = catmullRom(reliefAt(c - 1, r + 2), reliefAt(c, r + 2), reliefAt(c + 1, r + 2), reliefAt(c + 2, r + 2), tx);
+  return catmullRom(r0, r1, r2, r3, tz);
 }
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -91,59 +57,69 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   );
 }
 
-for (let fr = 0; fr < FINE; fr++) {
-  const gz = fr / UPSAMPLE;
-  const r = Math.min(COARSE - 2, Math.floor(gz));
-  const tz = gz - r;
-  for (let fc = 0; fc < FINE; fc++) {
-    const gx = fc / UPSAMPLE;
-    const c = Math.min(COARSE - 2, Math.floor(gx));
-    const tx = gx - c;
-    const rows: number[] = [];
-    for (let k = -1; k <= 2; k++) {
-      rows.push(
-        catmullRom(
-          coarseAt(r + k, c - 1),
-          coarseAt(r + k, c),
-          coarseAt(r + k, c + 1),
-          coarseAt(r + k, c + 2),
-          tx
-        )
-      );
-    }
-    // Bicubic can ring slightly below the flat lake surface next to steep banks: clamp at water level.
-    fine[fr * FINE + fc] = Math.max(0, catmullRom(rows[0], rows[1], rows[2], rows[3], tz));
-  }
+function sampleBasinDem(x: number, z: number): number {
+  // Not clamped at the lake level: below Zapora w Tresnej the Soła valley lies lower. The 1 m
+  // LiDAR (5 m cells) refines the dam itself and its approaches (tresnaNmt.ts); the Przegibek
+  // corridor's old EU-DEM patch is empty now (the relief lattice is finer), the call stays so a
+  // corridor patch, if one is baked again, still lands on top.
+  return blendDamNmt(x, z, blendCorridorDem(x, z, sampleReliefHeight(x, z)));
 }
 
-/** Bilinear lookup; (x, z) must already be inside the DEM bounds. */
+/** Jezioro Żywieckie water surface in metres above sea level (world Y = 0), in the NMT's datum. */
+export const LAKE_ELEVATION_M: number = RELIEF.waterM;
+
+// ---------------------------------------------------------------------------------------------
+// Zarzecze core: 5 m NMT cell means. The terrain meshes' 5 m vertices sit exactly on its cells,
+// so it is sampled bilinearly: the meshes draw the data, nothing in between.
+// ---------------------------------------------------------------------------------------------
+const CORE = terrainData().core;
+const CH = unpackLattice(CORE);
+const CORE_MAX_X = CORE.minX + (CORE.cols - 1) * CORE.cell;
+const CORE_MAX_Z = CORE.minZ + (CORE.rows - 1) * CORE.cell;
+
+export const DEM_BOUNDS = {
+  minX: CORE.minX,
+  maxX: CORE_MAX_X,
+  minZ: CORE.minZ,
+  maxZ: CORE_MAX_Z,
+};
+
+/** Bilinear lookup; (x, z) must already be inside the core lattice. */
 function sampleInside(x: number, z: number): number {
-  const gx = (x - DEM.minX) / FINE_STEP_X;
-  const gz = (z - DEM.minZ) / FINE_STEP_Z;
+  const gx = (x - CORE.minX) / CORE.cell;
+  const gz = (z - CORE.minZ) / CORE.cell;
   let c = gx | 0;
   let r = gz | 0;
-  if (c > FINE - 2) c = FINE - 2;
-  if (r > FINE - 2) r = FINE - 2;
+  if (c > CORE.cols - 2) c = CORE.cols - 2;
+  if (r > CORE.rows - 2) r = CORE.rows - 2;
   const tx = gx - c;
   const tz = gz - r;
-  const i = r * FINE + c;
-  const top = fine[i] + (fine[i + 1] - fine[i]) * tx;
-  const bottom = fine[i + FINE] + (fine[i + FINE + 1] - fine[i + FINE]) * tx;
+  const i = r * CORE.cols + c;
+  const top = CH[i] + (CH[i + 1] - CH[i]) * tx;
+  const bottom = CH[i + CORE.cols] + (CH[i + CORE.cols + 1] - CH[i + CORE.cols]) * tx;
   return top + (bottom - top) * tz;
 }
 
-const BLEND_MARGIN = 180; // metres inside Zarzecze DEM border where high-res blends into basin DEM
+/** Metres inside the core lattice's edge over which it eases into the 25 m relief (same survey, ~0.7 m apart). */
+const BLEND_MARGIN = 100;
 
 /**
- * DEM height (metres above lake level) at world (x, z).
- * Uses high-res Zarzecze EU-DEM inside [-1200, 1200] and blends smoothly into the basin-wide DEM outside.
+ * How much of the ground at (x, z) is the core's 5 m NMT: 1 inside, 0 outside, easing over the
+ * blend band. Like the dam's grid (damNmtWeight), the real banks are in it.
  */
+export function coreNmtWeight(x: number, z: number): number {
+  if (x <= CORE.minX || x >= CORE_MAX_X || z <= CORE.minZ || z >= CORE_MAX_Z) return 0;
+  const t = Math.min(1, Math.min(x - CORE.minX, CORE_MAX_X - x, z - CORE.minZ, CORE_MAX_Z - z) / BLEND_MARGIN);
+  return t * t * (3 - 2 * t);
+}
+
+/** Ground height (metres above lake level) at world (x, z): the NMT, at the finest lattice there. */
 export function sampleDemHeight(x: number, z: number): number {
-  if (x <= DEM.minX || x >= DEM.maxX || z <= DEM.minZ || z >= DEM.maxZ) {
+  if (x <= CORE.minX || x >= CORE_MAX_X || z <= CORE.minZ || z >= CORE_MAX_Z) {
     return sampleBasinDem(x, z);
   }
   const local = sampleInside(x, z);
-  const edgeDist = Math.min(x - DEM.minX, DEM.maxX - x, z - DEM.minZ, DEM.maxZ - z);
+  const edgeDist = Math.min(x - CORE.minX, CORE_MAX_X - x, z - CORE.minZ, CORE_MAX_Z - z);
   if (edgeDist >= BLEND_MARGIN) return local;
   const t = edgeDist / BLEND_MARGIN;
   const s = t * t * (3 - 2 * t);

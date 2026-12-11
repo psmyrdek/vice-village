@@ -1,0 +1,793 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      5.74,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -424.57,
+        9.24,
+        684.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 16,
+      "desired": 16
+    },
+    "render": {
+      "fps": 60.8,
+      "jsMs": 15.4,
+      "jsMsMax": 18.3,
+      "frame": 89,
+      "calls": 463,
+      "triangles": 1547498,
+      "geometries": 495,
+      "textures": 61
+    }
+  },
+  "eval": [
+    {
+      "id": "przegibek",
+      "mover": "roadbike",
+      "length": 2412,
+      "medals": [
+        422,
+        490,
+        603
+      ],
+      "best": 403.6,
+      "medal": "gold",
+      "phase": "idle",
+      "panel": "done",
+      "pilot": {
+        "on": true,
+        "s": 2402,
+        "length": 2409,
+        "done": false,
+        "unsticks": 0
+      },
+      "lastProgress": 2399.7,
+      "track": [
+        [
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          9,
+          0,
+          0,
+          16
+        ],
+        [
+          8,
+          25,
+          0,
+          0,
+          20
+        ],
+        [
+          11,
+          43,
+          0,
+          0,
+          22
+        ],
+        [
+          14,
+          62,
+          0,
+          0,
+          23
+        ],
+        [
+          17,
+          80,
+          0,
+          0,
+          22
+        ],
+        [
+          20,
+          98,
+          0,
+          0,
+          21
+        ],
+        [
+          23,
+          115,
+          0,
+          0,
+          20
+        ],
+        [
+          26,
+          132,
+          0,
+          0,
+          19
+        ],
+        [
+          29,
+          148,
+          0,
+          0,
+          19
+        ],
+        [
+          33,
+          164,
+          0,
+          0,
+          19
+        ],
+        [
+          36,
+          180,
+          1,
+          0,
+          19
+        ],
+        [
+          39,
+          197,
+          1,
+          0,
+          20
+        ],
+        [
+          42,
+          214,
+          1,
+          0,
+          21
+        ],
+        [
+          45,
+          231,
+          1,
+          0,
+          22
+        ],
+        [
+          48,
+          250,
+          1,
+          0,
+          23
+        ],
+        [
+          51,
+          270,
+          1,
+          0,
+          24
+        ],
+        [
+          54,
+          289,
+          1,
+          0,
+          23
+        ],
+        [
+          57,
+          308,
+          1,
+          0,
+          22
+        ],
+        [
+          60,
+          326,
+          1,
+          0,
+          20
+        ],
+        [
+          63,
+          342,
+          2,
+          0,
+          18
+        ],
+        [
+          66,
+          357,
+          2,
+          0,
+          17
+        ],
+        [
+          69,
+          372,
+          2,
+          0,
+          17
+        ],
+        [
+          72,
+          386,
+          2,
+          0,
+          17
+        ],
+        [
+          75,
+          401,
+          2,
+          0,
+          18
+        ],
+        [
+          78,
+          417,
+          2,
+          0,
+          20
+        ],
+        [
+          81,
+          435,
+          2,
+          0,
+          22
+        ],
+        [
+          84,
+          454,
+          2,
+          0,
+          24
+        ],
+        [
+          87,
+          476,
+          3,
+          0,
+          27
+        ],
+        [
+          90,
+          499,
+          3,
+          0,
+          29
+        ],
+        [
+          93,
+          524,
+          3,
+          0,
+          30
+        ],
+        [
+          96,
+          548,
+          3,
+          0,
+          28
+        ],
+        [
+          99,
+          571,
+          3,
+          0,
+          26
+        ],
+        [
+          102,
+          592,
+          4,
+          0,
+          23
+        ],
+        [
+          105,
+          611,
+          4,
+          1,
+          22
+        ],
+        [
+          108,
+          630,
+          4,
+          0,
+          22
+        ],
+        [
+          111,
+          649,
+          4,
+          0,
+          24
+        ],
+        [
+          114,
+          669,
+          4,
+          0,
+          25
+        ],
+        [
+          117,
+          691,
+          4,
+          0,
+          26
+        ],
+        [
+          120,
+          714,
+          5,
+          0,
+          26
+        ],
+        [
+          123,
+          735,
+          5,
+          0,
+          24
+        ],
+        [
+          126,
+          754,
+          5,
+          0,
+          22
+        ],
+        [
+          129,
+          772,
+          5,
+          0,
+          21
+        ],
+        [
+          132,
+          789,
+          5,
+          0,
+          20
+        ],
+        [
+          135,
+          805,
+          5,
+          0,
+          19
+        ],
+        [
+          138,
+          821,
+          5,
+          0,
+          19
+        ],
+        [
+          141,
+          837,
+          5,
+          0,
+          19
+        ],
+        [
+          144,
+          853,
+          5,
+          0,
+          20
+        ],
+        [
+          147,
+          870,
+          5,
+          0,
+          20
+        ],
+        [
+          150,
+          886,
+          5,
+          0,
+          20
+        ],
+        [
+          153,
+          904,
+          6,
+          0,
+          21
+        ],
+        [
+          156,
+          921,
+          6,
+          0,
+          22
+        ],
+        [
+          159,
+          940,
+          6,
+          0,
+          23
+        ],
+        [
+          162,
+          960,
+          6,
+          0,
+          24
+        ],
+        [
+          165,
+          981,
+          6,
+          0,
+          26
+        ],
+        [
+          168,
+          1004,
+          6,
+          0,
+          28
+        ],
+        [
+          171,
+          1027,
+          6,
+          0,
+          28
+        ],
+        [
+          174,
+          1050,
+          6,
+          0,
+          28
+        ],
+        [
+          177,
+          1073,
+          7,
+          0,
+          26
+        ],
+        [
+          180,
+          1094,
+          7,
+          0,
+          24
+        ],
+        [
+          183,
+          1113,
+          7,
+          0,
+          22
+        ],
+        [
+          186,
+          1130,
+          7,
+          0,
+          20
+        ],
+        [
+          189,
+          1147,
+          7,
+          0,
+          20
+        ],
+        [
+          192,
+          1164,
+          7,
+          0,
+          20
+        ],
+        [
+          195,
+          1180,
+          7,
+          0,
+          20
+        ],
+        [
+          198,
+          1198,
+          7,
+          0,
+          21
+        ],
+        [
+          201,
+          1216,
+          7,
+          0,
+          22
+        ]
+      ]
+    }
+  ],
+  "hitches": {
+    "seconds": 411.2,
+    "frames": 24249,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 16.7,
+      "p90": 17.7,
+      "p99": 23.4,
+      "max": 232.2
+    },
+    "over": {
+      "33ms": 7,
+      "50ms": 3,
+      "100ms": 3,
+      "250ms": 0
+    },
+    "hitches": 3,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0
+    },
+    "byPhase": {
+      "apply": 2,
+      "play": 1
+    },
+    "byCause": {
+      "debug-tool": {
+        "count": 1,
+        "totalMs": 232.2,
+        "maxMs": 232.2
+      },
+      "js:streaming": {
+        "count": 1,
+        "totalMs": 106.7,
+        "maxMs": 106.7
+      },
+      "chunk-build": {
+        "count": 1,
+        "totalMs": 106.6,
+        "maxMs": 106.6
+      }
+    },
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 10.31,
+        "maxMs": 29.6
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.53,
+        "maxMs": 3.1
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.28,
+        "maxMs": 7.3
+      },
+      {
+        "name": "physics:roadbike",
+        "avgMs": 0.21,
+        "maxMs": 8.3
+      },
+      {
+        "name": "streaming",
+        "avgMs": 0.2,
+        "maxMs": 92.6
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0.09,
+        "maxMs": 7.7
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.05,
+        "maxMs": 1.4
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.05,
+        "maxMs": 0.9
+      },
+      {
+        "name": "world",
+        "avgMs": 0.04,
+        "maxMs": 10.5
+      },
+      {
+        "name": "train",
+        "avgMs": 0.03,
+        "maxMs": 1
+      },
+      {
+        "name": "grass",
+        "avgMs": 0.03,
+        "maxMs": 0.9
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0.02,
+        "maxMs": 0.9
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.02,
+        "maxMs": 1.5
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.02,
+        "maxMs": 0.9
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.01,
+        "maxMs": 1.4
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0.01,
+        "maxMs": 0.9
+      },
+      {
+        "name": "mood",
+        "avgMs": 0.01,
+        "maxMs": 0.9
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0.01,
+        "maxMs": 0.9
+      },
+      {
+        "name": "mud",
+        "avgMs": 0,
+        "maxMs": 0.9
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0,
+        "maxMs": 0.8
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0.9
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0.8
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0.9
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0.8
+      }
+    ],
+    "worst": [
+      "232.2 ms (js 14.3, median 17.2)  |  debug-tool  |  @22898 ms frame 400  |  roadbike -2421.5,-8419.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 11.3 colliders 0.9 traffic 0.6  |  debug autopilot setup 215.1ms  |  long tasks 232 ms",
+      "106.7 ms (js 99.3, median 16.9)  |  js:streaming  |  @15362 ms frame 1  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  stream 127 jobs, 59.6/6.0 ms  |  streaming 67.7 world 10.5 render 7 physics:roadbike 3 colliders 2.9 weather 0.7  |  scenery forest:-7_-22 (forced) 21.5ms; scenery forest:-7_-21 (forced) 18.4ms; scenery forest:-6_-22 (forced) 7.7ms; scenery forest:-6_-21 (forced) 11.3ms  |  long tasks 103 ms",
+      "106.6 ms (js 104.9, median 16.9)  |  chunk-build  |  @15573 ms frame 5  |  roadbike -2421.6,-8419.5 3 km/h  |  [apply]  |  stream 135 jobs, 92.6/6.0 ms  |  streaming 92.6 render 8.7 colliders 0.8 physics:boat 0.7  |  chunk chunk:-4_-11 (forced) 43.4ms; chunk chunk:-3_-11 (forced) 48.7ms  |  +1 textures  |  long tasks 106 ms"
+    ]
+  }
+}

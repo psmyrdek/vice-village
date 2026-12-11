@@ -1,0 +1,10 @@
+[
+ {"name":"core-road","pos":[-418,700],"snap":true,"vehicle":"foot","time":14,"weather":"clear","ui":false,
+  "eval":"(()=>{const b=__vv.scene.getObjectByName('vegetation-bushes');const r=__vv.scene.getObjectByName('vegetation-reeds');let nb=0,nr=0;__vv.scene.traverse(o=>{if(o.isInstancedMesh&&o.name.startsWith('vegetation-bushes'))nb+=o.count;if(o.isInstancedMesh&&o.name.startsWith('vegetation-reeds'))nr+=o.count;});return {bushes:nb,reeds:nr,render:__vv.state().render}})()"},
+ {"name":"core-shore","pos":[300,200,270],"snap":true,"vehicle":"foot","time":14,"weather":"clear","ui":false},
+ {"name":"bielska","pos":[1100,-7556,90],"snap":true,"vehicle":"roadbike","time":14,"weather":"clear","ui":false},
+ {"name":"zywiec","pos":[2600,2700,0],"snap":true,"vehicle":"foot","time":14,"weather":"clear","ui":false},
+ {"name":"tresna","pos":[2300,-2300,0],"snap":true,"vehicle":"foot","time":14,"weather":"clear","ui":false},
+ {"name":"przegibek","pos":[-1700,-7860,130],"snap":true,"vehicle":"roadbike","time":14,"weather":"clear","ui":false},
+ {"name":"miedzybrodzie-shore","pos":[1981,-5402,0],"snap":true,"vehicle":"foot","time":14,"weather":"clear","ui":false}
+]

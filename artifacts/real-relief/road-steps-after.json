@@ -1,0 +1,280 @@
+{
+ "roads": 790,
+ "km": 176.3,
+ "samples": 35259,
+ "over": {
+  "c010": 940,
+  "c020": 219,
+  "c040": 33
+ },
+ "p99": 0.165,
+ "maxCurv": 0.7,
+ "maxStep": 1.22,
+ "rms": 0.04,
+ "worst": [
+  {
+   "name": "ul. Roztoki",
+   "length": 15,
+   "step": 0.46,
+   "curv": 0.7,
+   "at": [
+    1149.7,
+    -3337.6
+   ]
+  },
+  {
+   "name": "ul. Moszczanicka",
+   "length": 15,
+   "step": 0.51,
+   "curv": 0.68,
+   "at": [
+    4174.9,
+    2388.5
+   ]
+  },
+  {
+   "name": "ul. Cyprysowa",
+   "length": 15,
+   "step": 0.78,
+   "curv": 0.67,
+   "at": [
+    4231.6,
+    -734.9
+   ]
+  },
+  {
+   "name": "ul. Pagórek",
+   "length": 205,
+   "step": 1.22,
+   "curv": 0.64,
+   "at": [
+    -2288.2,
+    -8575.6
+   ]
+  },
+  {
+   "name": "ul. Letniskowa",
+   "length": 305,
+   "step": 1.02,
+   "curv": 0.63,
+   "at": [
+    1649.6,
+    -1379.5
+   ]
+  },
+  {
+   "name": "ul. Górska",
+   "length": 115,
+   "step": 1.12,
+   "curv": 0.6,
+   "at": [
+    2165.9,
+    -2383.9
+   ]
+  },
+  {
+   "name": "ul. Wierzbowa",
+   "length": 115,
+   "step": 1.18,
+   "curv": 0.58,
+   "at": [
+    -276.8,
+    -7474.2
+   ]
+  },
+  {
+   "name": "ul. Majowa",
+   "length": 110,
+   "step": 1,
+   "curv": 0.56,
+   "at": [
+    2116,
+    -2709.7
+   ]
+  },
+  {
+   "name": "ul. Kwiatowa",
+   "length": 190,
+   "step": 0.99,
+   "curv": 0.54,
+   "at": [
+    2230.1,
+    -2129.4
+   ]
+  },
+  {
+   "name": "ul. Rachwalska",
+   "length": 355,
+   "step": 0.98,
+   "curv": 0.54,
+   "at": [
+    3040.6,
+    -2458.1
+   ]
+  },
+  {
+   "name": "ul. Makowa",
+   "length": 140,
+   "step": 0.9,
+   "curv": 0.53,
+   "at": [
+    2330.5,
+    1911.1
+   ]
+  },
+  {
+   "name": "ul. Liliowa",
+   "length": 200,
+   "step": 0.72,
+   "curv": 0.52,
+   "at": [
+    2426.5,
+    2062.5
+   ]
+  },
+  {
+   "name": "ul. Feliksa Kazimierza Potockiego",
+   "length": 335,
+   "step": 0.8,
+   "curv": 0.52,
+   "at": [
+    3591.5,
+    2842.5
+   ]
+  },
+  {
+   "name": "",
+   "length": 95,
+   "step": 0.99,
+   "curv": 0.51,
+   "at": [
+    1104.3,
+    -1091.1
+   ]
+  },
+  {
+   "name": "ul. Nad Jeziorem",
+   "length": 645,
+   "step": 0.62,
+   "curv": 0.49,
+   "at": [
+    1650,
+    -1368.6
+   ]
+  },
+  {
+   "name": "ul. Gronicek",
+   "length": 100,
+   "step": 0.72,
+   "curv": 0.49,
+   "at": [
+    1686.5,
+    -6742.6
+   ]
+  },
+  {
+   "name": "ul. Zdrojowa",
+   "length": 20,
+   "step": 0.6,
+   "curv": 0.48,
+   "at": [
+    -130.1,
+    -7440.4
+   ]
+  },
+  {
+   "name": "ul. Fiołkowa",
+   "length": 125,
+   "step": 0.8,
+   "curv": 0.48,
+   "at": [
+    4229.5,
+    -761.8
+   ]
+  },
+  {
+   "name": "ul. Zdrojowa",
+   "length": 1085,
+   "step": 0.62,
+   "curv": 0.46,
+   "at": [
+    -1177.4,
+    1226.8
+   ]
+  },
+  {
+   "name": "ul. Toczków",
+   "length": 270,
+   "step": 1.04,
+   "curv": 0.46,
+   "at": [
+    2015.6,
+    -5344.2
+   ]
+  },
+  {
+   "name": "ul. Kołodzieja",
+   "length": 195,
+   "step": 1,
+   "curv": 0.45,
+   "at": [
+    -998.7,
+    -7539.3
+   ]
+  },
+  {
+   "name": "ul. Nad Jeziorem",
+   "length": 1190,
+   "step": 0.52,
+   "curv": 0.45,
+   "at": [
+    2175.3,
+    -2382.8
+   ]
+  },
+  {
+   "name": "ul. Widokowa",
+   "length": 155,
+   "step": 0.94,
+   "curv": 0.44,
+   "at": [
+    2817.8,
+    -4584.6
+   ]
+  },
+  {
+   "name": "ul. Moszczanicka",
+   "length": 1575,
+   "step": 0.91,
+   "curv": 0.44,
+   "at": [
+    3994.4,
+    1065.5
+   ]
+  },
+  {
+   "name": "ul. Grabowa",
+   "length": 130,
+   "step": 1.05,
+   "curv": 0.42,
+   "at": [
+    2309.3,
+    -4803.2
+   ]
+  }
+ ],
+ "grading": {
+  "ways": 815,
+  "nodes": 33012,
+  "ms": 42,
+  "maxCut": 7.43,
+  "maxFill": 4.88,
+  "at": [
+   0,
+   0
+  ],
+  "sig": -1173300547,
+  "baked": true
+ },
+ "initMs": 312
+}

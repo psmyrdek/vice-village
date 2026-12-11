@@ -821,11 +821,12 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
       // The terrain mesh under the kerb and across the pavement: never above the top
       const tKerb = opts.terrain(...at(st, curbW * 0.5));
       yIn = Math.max(yIn, tKerb + CLEAR);
-      const tMid = opts.terrain(...at(st, curbW + walkWidth * 0.5));
       const tOut = opts.terrain(...at(st, curbW + walkWidth));
       // Level across, unless the ground beside rises: then it climbs with it (a pavement cut
-      // into a slope), so the ground never shows through the kostka
-      const yOut = Math.max(yIn, tOut + CLEAR, 2 * (tMid + CLEAR) - yIn);
+      // into a slope), so the ground never shows through the kostka anywhere across it (the
+      // mesh may bend between its 5 m vertices: a quarter, half and three quarters across)
+      let yOut = Math.max(yIn, tOut + CLEAR);
+      for (const f of [0.25, 0.5, 0.75]) yOut = Math.max(yOut, yIn + (opts.terrain(...at(st, curbW + walkWidth * f)) + CLEAR - yIn) / f);
       return { road, yIn, yOut, tOut };
     });
     // A pavement standing above the ground beside it: a grass verge eases its outer edge down
