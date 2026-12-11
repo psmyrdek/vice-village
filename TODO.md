@@ -23,11 +23,18 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
   - Rebuilds the horizon skyline so near ridges hide Skrzyczne.
   - Reports RMS height error before and after, and medal times. Output goes to `artifacts/real-relief/`.
   - The Tresna fix is already on main. This branch must merge `main` first: `sampleBasinDem()` in `elevation.ts` now blends the dam's LiDAR grid on top.
-- [ ] **Audit of core vs outside quality gaps** (read-only, no branch). It produces a ranked gap list and 2–4 independent work packages, with screenshots in the scratchpad `audit/`.
+- [x] **Audit of core vs outside quality gaps**: done. Full report at scratchpad `audit/AUDIT.md`.
+  - Buildings are not the gap: LiDAR measured 96% of chunk footprints, and houses per km of road are about the same (49 core, 45 outside).
+  - What's missing is everything around them. Outside the core there are 0 NPC cars, 0 lamps, 0 km of pavement, no crossings, bus stops, town signs or rail, and villagers are thinned and gone at night.
+- [ ] **WP-A Streets and roadside furniture**: pavements and kerbs, lamps and their lights, crossings, bus stops, town signs, delineators and guardrails, map-wide. Data in sidecar files `public/chunks/f_*.json`. Output: `artifacts/streets-furniture/`.
+- [ ] **WP-B Settlements and buildings**: real building sizes (removes the 22×18 m clamp), archetypes (blok, church, hall, school, shed), basin POIs and landmarks, Przegibek side streets, localities. Owns `fetch-basin-osm.mjs` and `c_*.json`. Output: `artifacts/settlements/`.
+- [ ] **WP-C Life**: NPC traffic over the whole road network, villagers without the core limits, lake and sky life at every real place. It will plug into WP-A (lamps, bus stops) and WP-B (POIs) at merge. Output: `artifacts/life-map-wide/`.
+- [ ] **WP-D Railway line 139**: the whole line to Żywiec, every level crossing, a train running the full line, and the minimap. Output: `artifacts/rail-139/`.
+- The terrain agent also took over grass, bushes and reeds outside the core, solid real-species chunk trees, and the `TERRAIN_BODY` core blend.
+- **Merge order:** terrain, then WP-B (data), then WP-A, then WP-D, then WP-C (consumes the A and B APIs). Each package adds exactly one step to `WorldStreamer.buildChunkScene`, between houses (3) and signs (5).
 
 ## Next
 
-- [ ] Run the audit's work packages as parallel agents (each in its own worktree), then merge one by one.
 - [ ] LiDAR trees for the whole basin and corridor; today only the core has measured trees. This may be covered by the relief agent; check its report.
 - [ ] Push `main` when the user decides to; nothing is pushed yet.
 
