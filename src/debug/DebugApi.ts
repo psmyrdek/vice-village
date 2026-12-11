@@ -934,13 +934,25 @@ export function installDebugApi(host: DebugHost) {
      * and physics: steers at a point ahead on the line, brakes for the bends it sees coming
      * (`lat`: lateral grip it trusts, m/s², or `latScale` times the mover's default), holds Shift on a bike or on foot (`sprint`, default on);
      * `lookScale` (default 1) shortens or lengthens how far ahead it aims (below 1 it cuts tight village corners less).
+     * `autopilot({ hold: true })` only holds the brakes (stand still on a slope, e.g. in a run's start gate).
      * `autopilot(null)` hands the controls back. Returns `{ on, s, length, done, stuck }`; poll it.
      */
-    autopilot: (opts: { run?: string; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
+    autopilot: (opts: { run?: string; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number; hold?: boolean } | null) => {
       if (!opts) {
         pilot = null;
         host.overrides.input = null;
         return { on: false };
+      }
+      if (opts.hold) {
+        // Stand still where the mover is, as a rider does at a run's start gate on a slope: a bike
+        // has no static brake hold (left alone it rolls downhill, a held brake below ~1.6 km/h
+        // turns into reverse), so brake while rolling forward and pedal while rolling back
+        pilot = null;
+        host.overrides.input = () => {
+          const v = host.getState().forwardSpeed;
+          return { throttle: v < -0.05 ? Math.min(1, -v * 2) : 0, brake: v > 0.05 ? Math.min(1, v * 2) : 0, steer: 0, handbrake: false, sprint: false };
+        };
+        return { on: true, hold: true };
       }
       let pts: number[][];
       const setupAt = performance.now();

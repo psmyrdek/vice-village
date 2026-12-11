@@ -1,0 +1,274 @@
+{
+  "scene": {
+    "pos": [
+      4127,
+      1398,
+      91
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      4127.02,
+      69.04,
+      1398.52
+    ],
+    "headingDeg": 91,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 68.94,
+    "location": "ul. Konstantego Ildefonsa Gałczyńskiego",
+    "place": {
+      "kind": "street",
+      "title": "ul. Konstantego Ildefonsa Gałczyńskiego",
+      "detail": "Moszczanica"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        4131.62,
+        71.24,
+        1398.44
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 5,
+      "desired": 24
+    },
+    "traffic": {
+      "count": 23,
+      "desired": 23,
+      "ringRadius": 700,
+      "perKm": 2.11,
+      "byArea": {
+        "core": 0,
+        "basin": 23,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 61.1,
+      "jsMs": 6.8,
+      "jsMsMax": 9,
+      "frame": 7246,
+      "calls": 592,
+      "triangles": 2036764,
+      "geometries": 642,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": 4127,
+    "z": 1399,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Konstantego Ildefonsa Gałczyńskiego",
+      "detail": "Moszczanica",
+      "street": {
+        "prefix": "ul.",
+        "main": "Konstantego Ildefonsa Gałczyńskiego",
+        "full": "ul. Konstantego Ildefonsa Gałczyńskiego"
+      },
+      "roadName": "ul. Konstantego Ildefonsa Gałczyńskiego",
+      "locality": "Moszczanica"
+    },
+    "colliders": 365,
+    "cls": {
+      "house": 63,
+      "tree": 0,
+      "post": 9,
+      "other": 293
+    },
+    "inst": {
+      "BoxGeometry": 206,
+      "BufferGeometry": 104,
+      "CylinderGeometry": 5,
+      "ConeGeometry": 5,
+      "villagers-hips": 22,
+      "villagers-skirt": 5,
+      "villagers-torso": 22,
+      "villagers-head": 22,
+      "villagers-hair": 22,
+      "villagers-hat": 1,
+      "villagers-upperArm": 44,
+      "villagers-forearm": 44,
+      "villagers-hand": 44,
+      "villagers-thigh": 44,
+      "villagers-shin": 44,
+      "villagers-shoe": 44,
+      "villagers-bag": 8
+    },
+    "pointLights": 1,
+    "trafficWithin400": 13,
+    "villagers": 24,
+    "signs": {
+      "total": 112,
+      "near": [
+        {
+          "x": 4091,
+          "z": 1399.3,
+          "names": [
+            "ul. Jana Kasprowicza",
+            "ul. Konstantego Ildefonsa Gałczyńskiego"
+          ],
+          "d": 36
+        },
+        {
+          "x": 4118.6,
+          "z": 1320.7,
+          "names": [
+            "ul. Piastowska",
+            "ul. Władysława Łokietka"
+          ],
+          "d": 78
+        },
+        {
+          "x": 4219.5,
+          "z": 1395.7,
+          "names": [
+            "ul. Moszczanicka",
+            "ul. Konstantego Ildefonsa Gałczyńskiego"
+          ],
+          "d": 93
+        },
+        {
+          "x": 4207.6,
+          "z": 1463.7,
+          "names": [
+            "ul. Marii Dąbrowskiej",
+            "ul. Moszczanicka",
+            "ul. Jana Kasprowicza"
+          ],
+          "d": 104
+        },
+        {
+          "x": 4232.4,
+          "z": 1423,
+          "names": [
+            "ul. Stefana Czarnieckiego",
+            "ul. Moszczanicka"
+          ],
+          "d": 108
+        },
+        {
+          "x": 4207.7,
+          "z": 1314.9,
+          "names": [
+            "ul. Moszczanicka",
+            "ul. Piastowska"
+          ],
+          "d": 116
+        },
+        {
+          "x": 4224.2,
+          "z": 1326.8,
+          "names": [
+            "ul. Moszczanicka",
+            "ul. Przyjaciół",
+            "ul. Władysława Łokietka"
+          ],
+          "d": 121
+        },
+        {
+          "x": 4218.7,
+          "z": 1492,
+          "names": [
+            "ul. Moszczanicka",
+            "ul. Jana Karola Chodkiewicza"
+          ],
+          "d": 131
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.4,
+      "jsMsMax": 3.8,
+      "frame": 7846,
+      "calls": 595,
+      "triangles": 2158858,
+      "geometries": 642,
+      "textures": 67
+    }
+  }
+}

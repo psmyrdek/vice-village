@@ -1,0 +1,207 @@
+{
+  "scene": {
+    "pos": [
+      1102,
+      -1108,
+      11
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1102.16,
+      56.74,
+      -1107.64
+    ],
+    "headingDeg": 11,
+    "speedKmh": 3,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 56.64,
+    "location": "ul. Szczytowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Szczytowa",
+      "detail": "Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1103.05,
+        58.94,
+        -1103.09
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 30
+    },
+    "traffic": {
+      "count": 10,
+      "desired": 9.8,
+      "ringRadius": 700,
+      "perKm": 2.11,
+      "byArea": {
+        "core": 5,
+        "basin": 5,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3,
+      "jsMsMax": 3.5,
+      "frame": 6561,
+      "calls": 545,
+      "triangles": 2277554,
+      "geometries": 637,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "x": 1107,
+    "z": -1085,
+    "loc": {
+      "kind": "unnamed",
+      "title": "Zarzecze",
+      "detail": "ul. Łączna • 10 m",
+      "street": null,
+      "roadName": "",
+      "locality": "Zarzecze"
+    },
+    "colliders": 536,
+    "cls": {
+      "house": 97,
+      "tree": 149,
+      "post": 0,
+      "other": 290
+    },
+    "inst": {
+      "BoxGeometry": 139,
+      "BufferGeometry": 69,
+      "CylinderGeometry": 4,
+      "ConeGeometry": 4,
+      "trees-oak-1": 14,
+      "trees-pine-1": 3,
+      "trees-lime-0": 12,
+      "trees-spruce-1": 17,
+      "trees-spruce-0": 25,
+      "trees-pine-0": 4,
+      "trees-oak-0": 20,
+      "trees-birch-0": 6,
+      "trees-birch-1": 8,
+      "trees-poplar-0": 3,
+      "trees-lime-1": 9,
+      "vegetation-bushes-3_-4": 37,
+      "villagers-hips": 37,
+      "villagers-skirt": 12,
+      "villagers-torso": 37,
+      "villagers-head": 37,
+      "villagers-hair": 37,
+      "villagers-hat": 2,
+      "villagers-upperArm": 74,
+      "villagers-forearm": 74,
+      "villagers-hand": 74,
+      "villagers-thigh": 74,
+      "villagers-shin": 74,
+      "villagers-shoe": 74,
+      "villagers-bag": 10
+    },
+    "pointLights": 1,
+    "trafficWithin400": 7,
+    "villagers": 38,
+    "signs": {
+      "total": 71,
+      "near": []
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.7,
+      "jsMsMax": 4.1,
+      "frame": 7161,
+      "calls": 549,
+      "triangles": 2556225,
+      "geometries": 638,
+      "textures": 65
+    }
+  }
+}

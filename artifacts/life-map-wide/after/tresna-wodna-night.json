@@ -1,0 +1,219 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 21.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2865.83,
+      33.99,
+      -2368.2
+    ],
+    "headingDeg": 117,
+    "speedKmh": 15,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 33.89,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2870.08,
+        36.36,
+        -2370.37
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 2,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 4
+    },
+    "traffic": {
+      "count": 4,
+      "desired": 4.1,
+      "ringRadius": 700,
+      "perKm": 1.09,
+      "byArea": {
+        "core": 0,
+        "basin": 4,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 37.9,
+      "jsMs": 10.3,
+      "jsMsMax": 18.6,
+      "frame": 592,
+      "calls": 517,
+      "triangles": 2051525,
+      "geometries": 618,
+      "textures": 70
+    }
+  },
+  "eval": {
+    "x": 2862,
+    "z": -2366,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna",
+      "street": {
+        "prefix": "ul.",
+        "main": "Wodna",
+        "full": "ul. Wodna"
+      },
+      "roadName": "ul. Wodna",
+      "locality": "Tresna"
+    },
+    "colliders": 159,
+    "cls": {
+      "house": 62,
+      "tree": 0,
+      "post": 2,
+      "other": 95
+    },
+    "inst": {
+      "BoxGeometry": 114,
+      "BufferGeometry": 56,
+      "CylinderGeometry": 7,
+      "ConeGeometry": 7,
+      "villagers-hips": 4,
+      "villagers-skirt": 1,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-hat": 1,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8,
+      "villagers-bag": 1
+    },
+    "pointLights": 1,
+    "trafficWithin400": 2,
+    "villagers": 4,
+    "signs": {
+      "total": 74,
+      "near": [
+        {
+          "x": 2887.3,
+          "z": -2370.5,
+          "names": [
+            "ul. Żywiecka",
+            "ul. Wodna",
+            "ul. Pogodna"
+          ],
+          "d": 26
+        },
+        {
+          "x": 2937.4,
+          "z": -2462.8,
+          "names": [
+            "ul. Boczna",
+            "ul. Rachwalska"
+          ],
+          "d": 122
+        }
+      ]
+    },
+    "render": {
+      "fps": 35.7,
+      "jsMs": 5.7,
+      "jsMsMax": 7.5,
+      "frame": 622,
+      "calls": 518,
+      "triangles": 2058265,
+      "geometries": 618,
+      "textures": 70
+    }
+  }
+}

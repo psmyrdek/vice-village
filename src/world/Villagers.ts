@@ -28,6 +28,7 @@ import {
 } from './mapData';
 import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
+import { forEachRailSegment } from './railLine';
 import { freezeStatic } from './sceneGraph';
 import { LifePlace, hasLampSource, lampsNear, lifePlacesRevision, placesNear } from './lifePlaces';
 
@@ -690,6 +691,42 @@ const HOUSE_R = 150;
 const HOUSES_FULL = 70;
 const HOUSE_CELL = 40;
 
+/** Nobody is put down closer than this to the track's centre line (the rails, the ballast). */
+const RAIL_CLEAR = 3.5;
+const RAIL_CELL = 50;
+/** Line 139's segments by 50 m bins (each segment in every bin its padded box touches). */
+const RAIL_GRID = (() => {
+  const grid = new Map<number, Array<[number, number, number, number]>>();
+  forEachRailSegment((ax, az, bx, bz) => {
+    const c0x = Math.floor((Math.min(ax, bx) - RAIL_CLEAR) / RAIL_CELL);
+    const c1x = Math.floor((Math.max(ax, bx) + RAIL_CLEAR) / RAIL_CELL);
+    const c0z = Math.floor((Math.min(az, bz) - RAIL_CLEAR) / RAIL_CELL);
+    const c1z = Math.floor((Math.max(az, bz) + RAIL_CLEAR) / RAIL_CELL);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const k = (cx + 4096) * 8192 + (cz + 4096);
+        const list = grid.get(k);
+        if (list) list.push([ax, az, bx, bz]);
+        else grid.set(k, [[ax, az, bx, bz]]);
+      }
+    }
+  });
+  return grid;
+})();
+
+/** (x, z) lies on the railway (within RAIL_CLEAR of the line). Level crossings included. */
+function onRailway(x: number, z: number): boolean {
+  const list = RAIL_GRID.get((Math.floor(x / RAIL_CELL) + 4096) * 8192 + (Math.floor(z / RAIL_CELL) + 4096));
+  if (!list) return false;
+  for (const [ax, az, bx, bz] of list) {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < RAIL_CLEAR) return true;
+  }
+  return false;
+}
+
 export class VillagerSystem {
   public readonly group = new THREE.Group();
 
@@ -950,36 +987,10 @@ export class VillagerSystem {
       });
     });
 
-    // Chatting outside the shops, the church and the fire station
-    const chat = (key: string, lx: number, lz: number, members: number, night: boolean): void => {
-      for (let m = 0; m < members; m++) {
-        const a = (m / members) * Math.PI * 2 + 0.4;
-        const x = lx + Math.cos(a) * 0.62;
-        const z = lz + Math.sin(a) * 0.62;
-        // Facing the middle of the group
-        spots.push({ kind: 'chat', x, z, y: NaN, heading: Math.atan2(x - lx, z - lz), group: key, from: 7, to: night ? 22 : 20.5, maxRain: 0.35, night, taken: null });
-      }
-    };
-    const byId = (id: string) => LANDMARKS.find((l) => l.id === id);
-    for (const [id, members] of [['node-10101447332', 3], ['way-1285863579', 2], ['way-91377550', 3], ['way-198736242', 2], ['way-198734990', 2]] as const) {
-      const lm = byId(id);
-      if (!lm) continue;
-      const near = this.net.nearest(lm.x, lm.z, 60);
-      if (!near) continue;
-      const { seg, s } = near;
-      const cx = seg.x1 + seg.ux * s;
-      const cz = seg.z1 + seg.uz * s;
-      // On the landmark's side of the street, on the pavement or the verge
-      const side = (lm.x - cx) * -seg.uz + (lm.z - cz) * seg.ux >= 0 ? 1 : -1;
-      const off = seg.halfW + (seg.pavement ? 1.4 : 1.7);
-      const gx = cx - seg.uz * off * side;
-      const gz = cz + seg.ux * off * side;
-      if (isPointInLake(gx, gz)) continue;
-      chat(id, gx, gz, members, seg.pavement);
-    }
-    // Shoppers outside Dino on the forecourt
+    // Shoppers outside Dino on the forecourt (the other shops, the church, the school and the fire
+    // station come from the named places, lifePlaces.ts, the same way everywhere on the map)
     const [dx, dz] = DINO_OSP_PLAZA.toWorld(-8, 19.6);
-    chat('dino', dx, dz, 2, true);
+    this.chatGroup(spots, 'dino', dx, dz, 2, true);
     return spots;
   }
 
@@ -1050,6 +1061,7 @@ export class VillagerSystem {
       case 'church':
       case 'shop':
       case 'school':
+      case 'civic':
       case 'restaurant': {
         // On the place's side of its street, on the pavement or the verge (as in the core)
         const near = this.net.nearest(pl.x, pl.z, 60);
@@ -1158,6 +1170,8 @@ export class VillagerSystem {
 
   private placeAllowed(x: number, z: number, night: boolean, lamps: readonly THREE.Vector3[]): boolean {
     if (isPointInLake(x, z)) return false;
+    // Not on the track (walkers do cross it at a level crossing, they are just never put down there)
+    if (onRailway(x, z)) return false;
     // Not on Zapora w Tresnej's faces or in its spillway chute (the crest road's verges are fine)
     if (isOnDamStructure(x, z)) return false;
     // After dark people keep to the lit streets
@@ -1243,6 +1257,7 @@ export class VillagerSystem {
       const d = Math.hypot(spot.x - u.moverX, spot.z - u.moverZ);
       if (d < minR || d > TIER.spawnMax) continue;
       if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
+      if (onRailway(spot.x, spot.z)) continue;
       // A meeting point at a junction is one only where people live
       if (spot.group.startsWith('jn') && this.housesNear(spot.x, spot.z, 50) < 4) continue;
       const members = spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot];

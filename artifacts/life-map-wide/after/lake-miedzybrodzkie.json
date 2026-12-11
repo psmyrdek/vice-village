@@ -1,0 +1,153 @@
+{
+  "scene": {
+    "pos": [
+      1700,
+      -6850,
+      90
+    ],
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      1700,
+      120,
+      -6700
+    ],
+    "look": [
+      1950,
+      -32,
+      -6900
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      1700,
+      -15.25,
+      -6850
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -15.25,
+    "location": "Międzybrodzie Bialskie",
+    "place": {
+      "kind": "offroad",
+      "title": "Międzybrodzie Bialskie",
+      "detail": "ul. Żywiecka • 30 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        1700,
+        120,
+        -6700
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "oczkow",
+        "zadziele"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 9,
+      "desired": 9
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 8.7,
+      "ringRadius": 700,
+      "perKm": 2.7,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 9
+      }
+    },
+    "render": {
+      "fps": 53.6,
+      "jsMs": 10.2,
+      "jsMsMax": 16.1,
+      "frame": 1077,
+      "calls": 288,
+      "triangles": 2002901,
+      "geometries": 605,
+      "textures": 69
+    }
+  }
+}

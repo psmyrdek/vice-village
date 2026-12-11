@@ -1,0 +1,209 @@
+{
+  "scene": {
+    "pos": [
+      1927,
+      2366,
+      187
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1926.57,
+      16.09,
+      2366.05
+    ],
+    "headingDeg": 187,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 15.99,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1926,
+        18.29,
+        2361.49
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 23,
+      "desired": 23.3,
+      "ringRadius": 700,
+      "perKm": 2.59,
+      "byArea": {
+        "core": 0,
+        "basin": 23,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 3.5,
+      "jsMsMax": 4.1,
+      "frame": 4616,
+      "calls": 596,
+      "triangles": 2309310,
+      "geometries": 657,
+      "textures": 70
+    }
+  },
+  "eval": {
+    "x": 1927,
+    "z": 2366,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec",
+      "street": {
+        "prefix": "ul.",
+        "main": "Henryka Sienkiewicza",
+        "full": "ul. Henryka Sienkiewicza"
+      },
+      "roadName": "ul. Henryka Sienkiewicza",
+      "locality": "Żywiec"
+    },
+    "colliders": 442,
+    "cls": {
+      "house": 137,
+      "tree": 0,
+      "post": 1,
+      "other": 304
+    },
+    "inst": {
+      "BoxGeometry": 167,
+      "BufferGeometry": 50,
+      "CylinderGeometry": 6,
+      "ConeGeometry": 6,
+      "villagers-hips": 36,
+      "villagers-skirt": 8,
+      "villagers-torso": 36,
+      "villagers-head": 36,
+      "villagers-hair": 36,
+      "villagers-hat": 2,
+      "villagers-upperArm": 72,
+      "villagers-forearm": 72,
+      "villagers-hand": 72,
+      "villagers-thigh": 72,
+      "villagers-shin": 72,
+      "villagers-shoe": 72,
+      "villagers-bag": 12
+    },
+    "pointLights": 1,
+    "trafficWithin400": 8,
+    "villagers": 39,
+    "signs": {
+      "total": 125,
+      "near": [
+        {
+          "x": 1908.8,
+          "z": 2268.8,
+          "names": [
+            "ul. Świętokrzyska",
+            "ul. Henryka Sienkiewicza"
+          ],
+          "d": 99
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.4,
+      "jsMsMax": 4,
+      "frame": 5216,
+      "calls": 592,
+      "triangles": 2309006,
+      "geometries": 659,
+      "textures": 71
+    }
+  }
+}

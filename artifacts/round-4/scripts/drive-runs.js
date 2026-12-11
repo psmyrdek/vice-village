@@ -9,9 +9,12 @@
   for (const id of ids) {
     const g = vv.runs().gates.find((x) => x.id === id);
     await vv.apply({ vehicle: g.mover, pos: [g.x, g.z, (g.h * 180) / Math.PI], weather: window.RUN_WEATHER ?? 'clear', time: 13 });
+    // Brakes on while the gate counts down: on a slope (the Przegibek gate) a bike left alone
+    // rolls out of the ring and the run never starts
+    vv.autopilot({ hold: true });
     const t0 = performance.now();
     while (vv.runs().phase !== 'running' && performance.now() - t0 < 20000) await sleep(200);
-    if (vv.runs().phase !== 'running') { out.push({ id, error: 'did not start', runs: vv.runs() }); continue; }
+    if (vv.runs().phase !== 'running') { vv.autopilot(null); out.push({ id, error: 'did not start', runs: vv.runs() }); continue; }
     vv.autopilot({ run: id, ...(window.PILOT_OPTS ?? {}) });
     const limit = g.medals[2] * 2.2;
     let last = null;

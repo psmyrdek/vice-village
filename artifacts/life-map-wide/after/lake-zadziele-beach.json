@@ -1,0 +1,192 @@
+{
+  "scene": {
+    "pos": [
+      2940,
+      600,
+      90
+    ],
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      2990,
+      70,
+      640
+    ],
+    "look": [
+      2915,
+      0,
+      575
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2940,
+      0.77,
+      600
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0.77,
+    "location": "Zadziele • Plaża",
+    "place": {
+      "kind": "offroad",
+      "title": "Zadziele • Plaża",
+      "detail": "os. na Wzgórzu • 210 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        2990,
+        70,
+        640
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "zadziele"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 8.7,
+      "ringRadius": 700,
+      "perKm": 2.15,
+      "byArea": {
+        "core": 0,
+        "basin": 9,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 2.2,
+      "jsMsMax": 2.4,
+      "frame": 70,
+      "calls": 326,
+      "triangles": 2193582,
+      "geometries": 564,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "ms": 1.699999988079071,
+    "z": {
+      "x": 2922.9448728646043,
+      "z": 565.0591190724289,
+      "wx": -0.9238795325112867,
+      "wz": 0.3826834323650899
+    },
+    "o": {
+      "x": 3520.9069634801035,
+      "z": -813.4660336364024,
+      "wx": -0.3826834323650897,
+      "wz": 0.9238795325112867
+    },
+    "lake": [
+      {
+        "x": 2923,
+        "z": 565,
+        "boats": 0,
+        "buoys": 31,
+        "pedalos": 2,
+        "near": true,
+        "lower": false
+      },
+      {
+        "x": 3521,
+        "z": -813,
+        "boats": 0,
+        "buoys": 30,
+        "pedalos": 1,
+        "near": true,
+        "lower": false
+      }
+    ],
+    "v": [
+      "wander:beachw:lm-zadziele:0",
+      "stand:beach:lm-zadziele:0",
+      "stand:beach:lm-zadziele:1"
+    ]
+  }
+}

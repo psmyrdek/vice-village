@@ -1,0 +1,236 @@
+{
+  "scene": {
+    "pos": [
+      1265,
+      -7561,
+      100
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1265,
+      2.77,
+      -7561
+    ],
+    "headingDeg": 100,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.67,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przedszkole w Międzybrodziu Bialskim • Międzybrodzie Bialskie"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1269.53,
+        4.97,
+        -7561.8
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 4,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 8.8,
+      "ringRadius": 700,
+      "perKm": 2.04,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 9
+      }
+    },
+    "render": {
+      "fps": 59.8,
+      "jsMs": 8.4,
+      "jsMsMax": 9.6,
+      "frame": 7980,
+      "calls": 478,
+      "triangles": 1959457,
+      "geometries": 644,
+      "textures": 71
+    }
+  },
+  "eval": {
+    "x": 1265,
+    "z": -7561,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przedszkole w Międzybrodziu Bialskim • Międzybrodzie Bialskie",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Międzybrodzie Bialskie"
+    },
+    "colliders": 444,
+    "cls": {
+      "house": 194,
+      "tree": 0,
+      "post": 5,
+      "other": 245
+    },
+    "inst": {
+      "BoxGeometry": 120,
+      "BufferGeometry": 54,
+      "CylinderGeometry": 3,
+      "ConeGeometry": 3,
+      "villagers-hips": 38,
+      "villagers-skirt": 6,
+      "villagers-torso": 38,
+      "villagers-head": 38,
+      "villagers-hair": 38,
+      "villagers-hat": 3,
+      "villagers-upperArm": 76,
+      "villagers-forearm": 76,
+      "villagers-hand": 76,
+      "villagers-thigh": 76,
+      "villagers-shin": 76,
+      "villagers-shoe": 76,
+      "villagers-bag": 13
+    },
+    "pointLights": 1,
+    "trafficWithin400": 8,
+    "villagers": 39,
+    "signs": {
+      "total": 81,
+      "near": [
+        {
+          "x": 1252.2,
+          "z": -7565.2,
+          "names": [
+            "ul. Nowy Świat",
+            "ul. Bielska"
+          ],
+          "d": 13
+        },
+        {
+          "x": 1230.6,
+          "z": -7548.7,
+          "names": [
+            "ul. Bielska",
+            "ul. Kręta"
+          ],
+          "d": 37
+        },
+        {
+          "x": 1331,
+          "z": -7560.3,
+          "names": [
+            "ul. Bielska",
+            "ul. Żywiecka"
+          ],
+          "d": 66
+        },
+        {
+          "x": 1143.9,
+          "z": -7650.1,
+          "names": [
+            "ul. Nowy Świat",
+            "ul. Szkolna"
+          ],
+          "d": 150
+        }
+      ]
+    },
+    "render": {
+      "fps": 59.3,
+      "jsMs": 5.1,
+      "jsMsMax": 9.8,
+      "frame": 8583,
+      "calls": 485,
+      "triangles": 2195991,
+      "geometries": 644,
+      "textures": 71
+    }
+  }
+}

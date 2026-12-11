@@ -1,0 +1,251 @@
+{
+  "scene": {
+    "pos": [
+      2344,
+      2087,
+      185
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2343.55,
+      72.15,
+      2087.04
+    ],
+    "headingDeg": 185,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 72.05,
+    "location": "ul. Makowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Makowa",
+      "detail": "Żywiec"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2343.15,
+        74.35,
+        2082.46
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 23,
+      "desired": 22.8,
+      "ringRadius": 700,
+      "perKm": 2.51,
+      "byArea": {
+        "core": 0,
+        "basin": 23,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 63.1,
+      "jsMs": 8.1,
+      "jsMsMax": 14.4,
+      "frame": 3990,
+      "calls": 593,
+      "triangles": 2138062,
+      "geometries": 656,
+      "textures": 70
+    }
+  },
+  "eval": {
+    "x": 2344,
+    "z": 2087,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Makowa",
+      "detail": "Żywiec",
+      "street": {
+        "prefix": "ul.",
+        "main": "Makowa",
+        "full": "ul. Makowa"
+      },
+      "roadName": "ul. Makowa",
+      "locality": "Żywiec"
+    },
+    "colliders": 305,
+    "cls": {
+      "house": 117,
+      "tree": 0,
+      "post": 6,
+      "other": 182
+    },
+    "inst": {
+      "BoxGeometry": 271,
+      "BufferGeometry": 164,
+      "CylinderGeometry": 5,
+      "ConeGeometry": 5,
+      "villagers-hips": 38,
+      "villagers-skirt": 4,
+      "villagers-torso": 38,
+      "villagers-head": 38,
+      "villagers-hair": 38,
+      "villagers-upperArm": 76,
+      "villagers-forearm": 76,
+      "villagers-hand": 76,
+      "villagers-thigh": 76,
+      "villagers-shin": 76,
+      "villagers-shoe": 76,
+      "villagers-bag": 10
+    },
+    "pointLights": 1,
+    "trafficWithin400": 6,
+    "villagers": 39,
+    "signs": {
+      "total": 125,
+      "near": [
+        {
+          "x": 2280.1,
+          "z": 2136.2,
+          "names": [
+            "ul. Jodłowa",
+            "ul. Irysowa"
+          ],
+          "d": 80
+        },
+        {
+          "x": 2357.6,
+          "z": 2178.8,
+          "names": [
+            "ul. Makowa"
+          ],
+          "d": 93
+        },
+        {
+          "x": 2433.9,
+          "z": 2062.4,
+          "names": [
+            "ul. Liliowa",
+            "ul. Pod Jemiołą"
+          ],
+          "d": 94
+        },
+        {
+          "x": 2245.9,
+          "z": 2068.7,
+          "names": [
+            "ul. Jodłowa",
+            "ul. Nad Markiem"
+          ],
+          "d": 99
+        },
+        {
+          "x": 2332.2,
+          "z": 2187.8,
+          "names": [
+            "ul. Jodłowa"
+          ],
+          "d": 101
+        },
+        {
+          "x": 2456.8,
+          "z": 2170.9,
+          "names": [
+            "ul. Liliowa",
+            "ul. Pod Jemiołą"
+          ],
+          "d": 141
+        }
+      ]
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 3.6,
+      "jsMsMax": 4.6,
+      "frame": 4590,
+      "calls": 598,
+      "triangles": 2380116,
+      "geometries": 656,
+      "textures": 70
+    }
+  }
+}

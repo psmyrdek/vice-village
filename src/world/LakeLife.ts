@@ -86,10 +86,57 @@ const SAILING: Array<{ x: number; z: number; boats: number; rx: number; rz: numb
 ];
 
 /** Beaches with a buoyed swimming area and pedalos (Zadziele, Oczków). */
-const BEACHES: Array<{ x: number; z: number; pedalos: number[] }> = [
-  { x: 3080, z: 680, pedalos: [0xfacc15, 0x22c55e] },
-  { x: 3560, z: -1020, pedalos: [0x38bdf8] },
+/** Beaches of the basin (the landmarks'), where the swimming areas and the beach-goers are. */
+export const BEACHES: Array<{ id: string; x: number; z: number; pedalos: number[] }> = [
+  { id: 'lm-zadziele', x: 3080, z: 680, pedalos: [0xfacc15, 0x22c55e] },
+  { id: 'lm-oczkow', x: 3560, z: -1020, pedalos: [0x38bdf8] },
 ];
+
+const shoreCache = new Map<string, { x: number; z: number; wx: number; wz: number } | null>();
+
+/**
+ * The beach for a place: the nearest dry shore (within 520 m) off which open water is wide
+ * enough for a whole buoyed swimming area (68 m along the shore, 45 m out; a narrow inlet is
+ * passed over), and the unit direction to the water. One answer for the swimming area
+ * (LakeLife) and the people on the beach (lifePlaces → Villagers), so they are in one place.
+ */
+export function beachShore(x: number, z: number): { x: number; z: number; wx: number; wz: number } | null {
+  const key = `${Math.round(x)},${Math.round(z)}`;
+  if (shoreCache.has(key)) return shoreCache.get(key)!;
+  let res: { x: number; z: number; wx: number; wz: number } | null = null;
+  for (let r = 0; r <= 520 && !res; r += 10) {
+    const steps = Math.max(32, Math.round(r / 8));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (!isPointInLake(px, pz)) continue;
+      // The water's edge here, met from any side (the shore need not face the place)
+      for (let h = 0; h < 16 && !res; h++) {
+        const ha = (h / 16) * Math.PI * 2;
+        const hx = Math.cos(ha);
+        const hz = Math.sin(ha);
+        // back onto the last dry ground: the area is laid out from there
+        let sx = px;
+        let sz = pz;
+        let guard = 0;
+        while (isPointInLake(sx, sz) && guard++ < 40) {
+          sx -= hx * 2;
+          sz -= hz * 2;
+        }
+        if (isPointInLake(sx, sz)) continue;
+        // Open water off it for the whole buoyed area, side lines included (not an inlet or a bay's tip)
+        const wet = (out: number, lat: number): boolean => isPointInLake(sx + hx * out - hz * lat, sz + hz * out + hx * lat);
+        if (!openWater(sx + hx * 28, sz + hz * 28, 20)) continue;
+        if (!(wet(45, -34) && wet(45, 34) && wet(8, -32) && wet(8, 32) && wet(25, -32) && wet(25, 32))) continue;
+        res = { x: sx, z: sz, wx: hx, wz: hz };
+      }
+      if (res) break;
+    }
+  }
+  shoreCache.set(key, res);
+  return res;
+}
 
 /** Swimming area off the beach south of Przystań „Halny”: z range and outer x. */
 const SWIM_Z0 = -103;
@@ -271,41 +318,9 @@ export class LakeLife {
 
   /** A beach: the water's edge near (x, z), a buoyed swimming area off it, pedalos in the shallows. */
   private addBeach(x: number, z: number, pedalos: number[]): void {
-    // Nearest open water, then back to the last dry ground: the shore and the way to the water
-    let wx = 0;
-    let wz = 0;
-    let sx = x;
-    let sz = z;
-    let found = false;
-    for (let r = 0; r <= 260 && !found; r += 10) {
-      for (let k = 0; k < 32; k++) {
-        const a = (k / 32) * Math.PI * 2;
-        const px = x + Math.cos(a) * r;
-        const pz = z + Math.sin(a) * r;
-        // Open water off it, wide enough for the whole buoyed rectangle (not a narrow inlet)
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const fits =
-          isPointInLake(px, pz) &&
-          openWater(px + ca * 25, pz + sa * 25, 20) &&
-          isPointInLake(px + ca * 45 - sa * 34, pz + sa * 45 + ca * 34) &&
-          isPointInLake(px + ca * 45 + sa * 34, pz + sa * 45 - ca * 34);
-        if (fits) {
-          wx = Math.cos(a);
-          wz = Math.sin(a);
-          sx = px;
-          sz = pz;
-          found = true;
-          break;
-        }
-      }
-    }
-    if (!found) return;
-    let guard = 0;
-    while (isPointInLake(sx, sz) && guard++ < 80) {
-      sx -= wx * 2;
-      sz -= wz * 2;
-    }
+    const shore = beachShore(x, z);
+    if (!shore) return;
+    const { x: sx, z: sz, wx, wz } = shore;
     const anchor = this.anchorAt(sx, sz);
     const rx = -wz;
     const rz = wx;
@@ -339,8 +354,9 @@ export class LakeLife {
       for (const [px, pz] of wet) anchor.circles.push({ x: px, z: pz, r: 0.3 });
     }
     pedalos.forEach((color, i) => {
-      const lat = 35 + i * 3.4;
-      const [px, pz] = at(13, lat);
+      // Beside the swimming area, on whichever side has water
+      let [px, pz] = at(13, 35 + i * 3.4);
+      if (!isPointInLake(px, pz)) [px, pz] = at(13, -35 - i * 3.4);
       if (!isPointInLake(px, pz)) return;
       const g = this.createPedalo(color);
       const yaw = Math.atan2(-wx, -wz) + (i % 2 ? 0.2 : -0.15);

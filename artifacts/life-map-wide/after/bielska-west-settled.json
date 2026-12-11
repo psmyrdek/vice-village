@@ -1,0 +1,215 @@
+{
+  "scene": {
+    "pos": [
+      -697,
+      -7494,
+      105
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -696.94,
+      63.96,
+      -7494.02
+    ],
+    "headingDeg": 105,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 63.86,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -692.49,
+        66.16,
+        -7495.21
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 8,
+      "desired": 7.6,
+      "ringRadius": 700,
+      "perKm": 2.22,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 8
+      }
+    },
+    "render": {
+      "fps": 58.2,
+      "jsMs": 9.9,
+      "jsMsMax": 46.4,
+      "frame": 8962,
+      "calls": 447,
+      "triangles": 1879471,
+      "geometries": 663,
+      "textures": 72
+    }
+  },
+  "eval": {
+    "x": -686,
+    "z": -7497,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Międzybrodzie Bialskie"
+    },
+    "colliders": 110,
+    "cls": {
+      "house": 3,
+      "tree": 0,
+      "post": 2,
+      "other": 105
+    },
+    "inst": {
+      "BoxGeometry": 33,
+      "BufferGeometry": 20,
+      "CylinderGeometry": 17,
+      "ConeGeometry": 17,
+      "villagers-hips": 3,
+      "villagers-torso": 3,
+      "villagers-head": 3,
+      "villagers-hair": 3,
+      "villagers-upperArm": 6,
+      "villagers-forearm": 6,
+      "villagers-hand": 6,
+      "villagers-thigh": 6,
+      "villagers-shin": 6,
+      "villagers-shoe": 6
+    },
+    "pointLights": 1,
+    "trafficWithin400": 4,
+    "villagers": 3,
+    "signs": {
+      "total": 89,
+      "near": [
+        {
+          "x": -787.5,
+          "z": -7476.4,
+          "names": [
+            "ul. Wojtasów",
+            "ul. Bielska"
+          ],
+          "d": 104
+        },
+        {
+          "x": -548.7,
+          "z": -7514,
+          "names": [
+            "ul. Bielska",
+            "ul. Krótka"
+          ],
+          "d": 138
+        }
+      ]
+    },
+    "render": {
+      "fps": 55.1,
+      "jsMs": 5.2,
+      "jsMsMax": 9.6,
+      "frame": 9562,
+      "calls": 466,
+      "triangles": 1898953,
+      "geometries": 663,
+      "textures": 72
+    }
+  }
+}

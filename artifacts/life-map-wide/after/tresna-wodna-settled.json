@@ -1,0 +1,206 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2868.23,
+      34.66,
+      -2369.42
+    ],
+    "headingDeg": 117,
+    "speedKmh": 8,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 34.56,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2872.4,
+        37.13,
+        -2371.55
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 26
+    },
+    "traffic": {
+      "count": 11,
+      "desired": 10.6,
+      "ringRadius": 700,
+      "perKm": 3.01,
+      "byArea": {
+        "core": 0,
+        "basin": 11,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 4.3,
+      "jsMsMax": 8.7,
+      "frame": 1962,
+      "calls": 534,
+      "triangles": 2049079,
+      "geometries": 616,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": 2816,
+    "z": -2343,
+    "loc": {
+      "kind": "offroad",
+      "title": "Tresna",
+      "detail": "ul. Wodna • 20 m",
+      "street": null,
+      "roadName": null,
+      "locality": "Tresna"
+    },
+    "colliders": 128,
+    "cls": {
+      "house": 60,
+      "tree": 0,
+      "post": 2,
+      "other": 66
+    },
+    "inst": {
+      "BoxGeometry": 85,
+      "BufferGeometry": 43,
+      "CylinderGeometry": 6,
+      "ConeGeometry": 6,
+      "villagers-hips": 21,
+      "villagers-skirt": 5,
+      "villagers-torso": 21,
+      "villagers-head": 21,
+      "villagers-hair": 21,
+      "villagers-hat": 3,
+      "villagers-upperArm": 42,
+      "villagers-forearm": 42,
+      "villagers-hand": 42,
+      "villagers-thigh": 42,
+      "villagers-shin": 42,
+      "villagers-shoe": 42,
+      "villagers-bag": 5
+    },
+    "pointLights": 1,
+    "trafficWithin400": 10,
+    "villagers": 23,
+    "signs": {
+      "total": 74,
+      "near": [
+        {
+          "x": 2887.3,
+          "z": -2370.5,
+          "names": [
+            "ul. Żywiecka",
+            "ul. Wodna",
+            "ul. Pogodna"
+          ],
+          "d": 77
+        }
+      ]
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 3,
+      "jsMsMax": 3.7,
+      "frame": 2562,
+      "calls": 528,
+      "triangles": 2189397,
+      "geometries": 616,
+      "textures": 67
+    }
+  }
+}

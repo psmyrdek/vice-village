@@ -394,6 +394,8 @@ export class TrafficSystem {
   private cutWindow = 0;
   private ringTimer = 0;
   private spawnTimer = 0;
+  /** The closed level crossings of the last update (no car is put down between their barriers). */
+  private closedGates: ReadonlyArray<{ x: number; z: number; half: number }> = [];
   private ringRadius = RING_MAX;
   private desired = 0;
   private liveKm = 0;
@@ -884,6 +886,7 @@ export class TrafficSystem {
     if (dm < (free ? 28 : SPAWN_MIN) || dm > this.ringRadius) return false;
     if (!free && this.inView(x, z)) return false;
     if (isPointInLake(x, z) && getBridgeDeckHeight(x, z) === null) return false;
+    for (const g of this.closedGates) if (Math.hypot(g.x - x, g.z - z) < g.half + 8) return false;
     for (const o of this.cars) if (Math.abs(o.x - x) < SPAWN_GAP && Math.abs(o.z - z) < SPAWN_GAP && Math.hypot(o.x - x, o.z - z) < SPAWN_GAP) return false;
 
     const car = this.pool.splice(Math.floor(Math.random() * this.pool.length), 1)[0];
@@ -1054,6 +1057,7 @@ export class TrafficSystem {
     ctx: TrafficContext = { hour: 12, masked: false, camera: null, grip: 1 }
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
+    this.closedGates = gates;
     if (isNight !== this.lampsLit) {
       this.lampsLit = isNight;
       this.lampMat.emissiveIntensity = isNight ? 1.4 : 0;
