@@ -1595,6 +1595,8 @@ function buildRoadSigns(
   const diamondGeo = new THREE.BoxGeometry(0.64, 0.64, 0.05);
   const circleGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.04, 24);
   circleGeo.rotateX(Math.PI / 2);
+  // CylinderGeometry's top-cap UVs run 90° clockwise from upright after rotateX(PI/2)
+  circleGeo.rotateZ(Math.PI / 2);
 
   type SignSpec = {
     type: 'B33' | 'D6' | 'D1' | 'D15';
