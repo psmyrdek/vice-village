@@ -20,6 +20,8 @@ import {
   getTerrainHeight,
   isOnHalnyPier,
   isPointInLake,
+  isPointInPlaza,
+  pointToSegmentDistance,
 } from './mapData';
 import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
@@ -1091,11 +1093,50 @@ export class VillagerSystem {
 
   // ------------------------------------------------------------ behaviour
 
+  // 24 m spatial grid over static ROADS so ground() detects any road/junction in O(1)
+  private static readonly ROAD_GRID: Map<string, RoadSegment[]> = (() => {
+    const cell = 24;
+    const map = new Map<string, RoadSegment[]>();
+    for (const r of ROADS) {
+      const pad = r.width * 0.5 + 1.0;
+      const gx0 = Math.floor((Math.min(r.x1, r.x2) - pad) / cell);
+      const gx1 = Math.floor((Math.max(r.x1, r.x2) + pad) / cell);
+      const gz0 = Math.floor((Math.min(r.z1, r.z2) - pad) / cell);
+      const gz1 = Math.floor((Math.max(r.z1, r.z2) + pad) / cell);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const k = `${gx},${gz}`;
+          const list = map.get(k);
+          if (list) list.push(r);
+          else map.set(k, [r]);
+        }
+      }
+    }
+    return map;
+  })();
+
+  private isOnAnyRoad(x: number, z: number): boolean {
+    if (isPointInPlaza(x, z)) return true;
+    const list = VillagerSystem.ROAD_GRID.get(`${Math.floor(x / 24)},${Math.floor(z / 24)}`);
+    if (list) {
+      for (const r of list) {
+        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.5 + 0.15) return true;
+      }
+    }
+    for (const chunk of getStreamedRoadSegments()) {
+      for (const r of chunk) {
+        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.5 + 0.15) return true;
+      }
+    }
+    return false;
+  }
+
   private ground(x: number, z: number, onRoad: boolean): number {
     if (isOnHalnyPier(x, z)) return getPierDeckHeight(x);
     const deck = getBridgeDeckHeight(x, z);
     if (deck !== null) return deck;
-    return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+    const roadLift = onRoad || this.isOnAnyRoad(x, z) ? ROAD_SURFACE_LIFT.secondary + 0.015 : 0;
+    return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), roadLift);
   }
 
   private think(v: Villager, u: VillagerUpdate, dt: number): void {

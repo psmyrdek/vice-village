@@ -1621,18 +1621,80 @@ export class Bicycle {
       lowerRim.position.set(0, 0.082, 0.018);
       headGroup.add(lowerRim);
     } else {
-      // Enduro MTB helmet (deeper rear coverage + aggressive peak visor)
+      // Modern open-face MTB trail helmet (matte sculpted shell, vents, lower EPS rim,
+      // rear retention cradle, and a subtle curved brow peak — no glossy dome or boxy slab)
+      const mtbShellMat = new THREE.MeshStandardMaterial({
+        color: 0x26323a,
+        roughness: 0.74,
+        metalness: 0.06,
+      });
+      const mtbAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x168077,
+        roughness: 0.62,
+        metalness: 0.12,
+      });
+
       const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.124, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-        mats.helmetMat
+        new THREE.SphereGeometry(0.116, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        mtbShellMat
       );
-      shell.scale.set(1.02, 0.98, 1.18);
-      shell.position.set(0, 0.09, 0.015);
+      shell.scale.set(0.96, 0.9, 1.15);
+      shell.position.set(0, 0.092, 0.014);
       shell.castShadow = true;
       headGroup.add(shell);
 
-      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.014, 0.105), mats.matteBlackMat);
-      peak.position.set(0, 0.138, -0.135);
+      // Subtle matte teal crown stripe & lower EPS foam rim
+      const stripe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1175, 16, 10, -Math.PI * 0.09, Math.PI * 0.18, 0.08, Math.PI * 0.5),
+        mtbAccentMat
+      );
+      stripe.scale.set(0.96, 0.9, 1.15);
+      stripe.position.set(0, 0.092, 0.014);
+      headGroup.add(stripe);
+
+      const lowerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.108, 0.011, 8, 22),
+        mats.matteBlackMat
+      );
+      lowerRim.rotation.x = Math.PI / 2;
+      lowerRim.scale.set(0.96, 1.13, 1);
+      lowerRim.position.set(0, 0.072, 0.016);
+      headGroup.add(lowerRim);
+
+      // Rear exhaust vents & retention fit-dial cradle (clearly visible from chase camera)
+      for (const vx of [-0.042, 0, 0.042]) {
+        const vent = new THREE.Mesh(
+          new THREE.BoxGeometry(0.022, 0.014, 0.036),
+          mats.matteBlackMat
+        );
+        vent.position.set(vx, 0.122, 0.118 - Math.abs(vx) * 0.35);
+        vent.rotation.x = -0.62;
+        vent.rotation.y = vx * 2.4;
+        headGroup.add(vent);
+      }
+      const cradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.068, 0.008, 6, 12, Math.PI * 0.72),
+        mats.matteBlackMat
+      );
+      cradle.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * 0.14);
+      cradle.position.set(0, 0.044, 0.046);
+      headGroup.add(cradle);
+
+      const dial = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.009, 10),
+        mtbAccentMat
+      );
+      dial.rotation.x = Math.PI / 2;
+      dial.position.set(0, 0.042, 0.104);
+      headGroup.add(dial);
+
+      // Sleek tapered curved brow peak (open-face trail visor, blends into the shell contour)
+      const peak = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.102, 0.114, 0.014, 14, 1, false, Math.PI * 0.72, Math.PI * 0.56),
+        mtbShellMat
+      );
+      peak.scale.set(0.96, 1, 0.75);
+      peak.position.set(0, 0.122, -0.052);
       peak.rotation.x = 0.22;
       headGroup.add(peak);
     }
