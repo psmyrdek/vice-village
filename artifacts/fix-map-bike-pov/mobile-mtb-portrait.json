@@ -48,8 +48,8 @@
       "mode": "chase",
       "pos": [
         -416.41,
-        11.63,
-        680.36
+        11.7,
+        680.15
       ],
       "fov": 60
     },
@@ -110,12 +110,12 @@
       "pixelRatio": 1.5
     },
     "render": {
-      "fps": 40,
-      "jsMs": 3.9,
-      "jsMsMax": 6,
+      "fps": 33.9,
+      "jsMs": 15.2,
+      "jsMsMax": 133.9,
       "frame": 47,
-      "calls": 518,
-      "triangles": 932717,
+      "calls": 519,
+      "triangles": 932729,
       "geometries": 627,
       "textures": 72
     }

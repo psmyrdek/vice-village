@@ -108,13 +108,13 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     maxSteerAngle: 0.6,
     yawRateScale: 3.25,
     maxLean: 0.56,
-    springK: 76,
-    damping: 8.5,
-    bounceMin: -0.14,
+    springK: 52,
+    damping: 9.5,
+    bounceMin: -0.22,
     bounceMax: 0.44,
-    rumbleAmpScale: 0.0022,
-    rumbleMax: 0.024,
-    bumpHopScale: 1.25,
+    rumbleAmpScale: 0.0011,
+    rumbleMax: 0.012,
+    bumpHopScale: 1.15,
     gears: 12,
   },
 };
@@ -676,12 +676,16 @@ export class BikePhysics {
     }
     const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(s.position.x, s.position.z);
     const targetY = this.surfaceTargetY(s.position.x, s.position.z, onPier, s.isOnRoad);
+    // Plush full suspension on the MTB absorbs sharp trail bumps instead of jolting the rider
+    const desiredOffset = targetY - baseY;
+    const followRate = isMtb ? (desiredOffset > this.surfaceOffset ? 9.5 : 13.5) : 16;
     this.surfaceOffset = THREE.MathUtils.lerp(
       this.surfaceOffset,
-      targetY - baseY,
-      Math.min(1, dt * 16)
+      desiredOffset,
+      Math.min(1, dt * followRate)
     );
     const groundY = baseY + this.surfaceOffset;
+    const suspAbsorb = isMtb && !this.airborne ? Math.max(0, desiredOffset - this.surfaceOffset) : 0;
 
     // MTB ballistic jump & natural tabletop/kicker/drop launch
     if (isMtb) {
@@ -760,8 +764,12 @@ export class BikePhysics {
     this.prevForwardSpeed = s.forwardSpeed;
 
     // Live suspension compression for animated MTB fork & rear shock (0..1); extends fully in mid-air
-    const staticSag = this.bikeType === 'mtb' ? 0.2 : 0.0;
-    const bumpComp = THREE.MathUtils.clamp(-this.bounceOffset * 4.5 + Math.abs(offRoadRumble) * 9, 0, 0.75);
+    const staticSag = this.bikeType === 'mtb' ? 0.22 : 0.0;
+    const bumpComp = THREE.MathUtils.clamp(
+      -this.bounceOffset * 4.8 + suspAbsorb * 3.2 + Math.abs(offRoadRumble) * 9,
+      0,
+      0.85
+    );
     const brakeDiveComp = braking && s.forwardSpeed > 1.2 ? 0.36 : 0;
     const accelSquatComp = input.throttle > 0 && s.accelG > 1.5 ? Math.min(0.24, s.accelG * 0.025) : 0;
     const targetFrontComp = this.airborne ? 0 : THREE.MathUtils.clamp(staticSag + bumpComp + brakeDiveComp, 0, 1);

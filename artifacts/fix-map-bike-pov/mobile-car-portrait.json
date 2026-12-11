@@ -110,13 +110,13 @@
       "pixelRatio": 1.5
     },
     "render": {
-      "fps": 28,
-      "jsMs": 20,
-      "jsMsMax": 176.6,
-      "frame": 27,
-      "calls": 853,
-      "triangles": 1187378,
-      "geometries": 569,
+      "fps": 23.4,
+      "jsMs": 23.5,
+      "jsMsMax": 123,
+      "frame": 28,
+      "calls": 1049,
+      "triangles": 1412316,
+      "geometries": 568,
       "textures": 72
     }
   }

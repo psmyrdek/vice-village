@@ -9,48 +9,45 @@
 .touch-ui .cinema-bars { z-index: 19; }
 .intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
 .touch-ui #radio-banner, .touch-ui #help-btn, .touch-ui #hud-gauge, .touch-ui #hud-plate { display: none; }
-.touch-ui .hud-top-left { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 164px); padding: 0; gap: 3px; }
-.touch-ui .street-plate { padding: 3px 9px 4px 6px; gap: 3px; }
+.touch-ui .hud-top-left { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 146px); padding: 0; gap: 0; }
+.touch-ui .street-plate { padding: 3px 9px 4px 7px; gap: 3px; }
 .touch-ui .sp-prefix { font-size: 8px; }
-.touch-ui .sp-name { font-size: 16px; }
-.touch-ui .street-plate:not([data-kind='street']):not([data-kind='route']) .sp-name { font-size: 14px; }
-.touch-ui .sp-row { padding: 0 2px; gap: 6px; }
-.touch-ui .sp-detail { font-size: 10px; }
-.touch-ui .sub-info { font-size: 10px; }
+.touch-ui .sp-name { font-size: 15px; }
+.touch-ui .street-plate:not([data-kind='street']):not([data-kind='route']) .sp-name { font-size: 13px; }
+/* Hide secondary detail/clock sub-row on mobile to keep the top viewport clean */
+.touch-ui .sp-row { display: none; }
 /* Minimap is hidden on mobile (the toolbar map icon opens the full map). */
 .touch-ui .radar-wrap { display: none; }
-/* Clean inline speed read-out without a rev bar or panel chrome on mobile. */
-.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode, .touch-ui .hud-bottom-right.bike-computer-mode { top: calc(max(14px, env(safe-area-inset-top)) + 56px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'speed unit name gear'; column-gap: 7px; row-gap: 0; align-items: end; pointer-events: none; }
+/* Clean inline speed read-out without rev bar, vehicle name, or panel chrome on mobile. */
+.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode, .touch-ui .hud-bottom-right.bike-computer-mode { top: calc(max(10px, env(safe-area-inset-top)) + 42px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'speed unit . gear'; column-gap: 6px; row-gap: 0; align-items: end; pointer-events: none; }
 .touch-ui .hud-bottom-right.bike-computer-mode::before { display: none; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
 .touch-ui .rev-bar { display: none; }
 .touch-ui[data-vehicle='foot'] .hud-bottom-right { display: none; }
+.touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name,
 .touch-ui .hud-bottom-right.bike-computer-mode .vehicle-name,
 .touch-ui .hud-bottom-right.bike-computer-mode .gear-pill { display: none; }
 .touch-ui .hud-bottom-right.bike-computer-mode .speed-row { display: contents; background: none; border: none; box-shadow: none; padding: 0; }
-.touch-ui .hud-bottom-right.bike-computer-mode #hud-speed { font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; color: #ffffff; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
-.touch-ui .hud-bottom-right.bike-computer-mode .speed-unit { font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
-.touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name { grid-area: name; display: flex; justify-content: flex-end; margin: 0 0 4px; font-size: 8px; letter-spacing: .09em; text-shadow: 0 1px 3px #000c; min-width: 0; white-space: nowrap; overflow: hidden; }
+.touch-ui .hud-bottom-right.bike-computer-mode #hud-speed,
+.touch-ui #hud-speed { grid-area: speed; font-size: 32px; font-style: italic; line-height: .86; letter-spacing: -.04em; color: #ffffff; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 2px; }
+.touch-ui .hud-bottom-right.bike-computer-mode .speed-unit,
+.touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 2px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: contents; }
-.touch-ui #hud-speed { grid-area: speed; font-size: 40px; font-style: italic; line-height: .82; letter-spacing: -.04em; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 4px; }
-.touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 3px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
-.touch-ui .gear-pill { grid-area: gear; padding: 5px 8px; font-size: 12px; font-style: italic; border-radius: 6px; margin: 0; min-width: 28px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
-.touch-ui .hud-top-right { top: calc(max(14px, env(safe-area-inset-top)) + 290px); right: var(--touch-right); }
-/* Odkrycia under the speed read-out with full width now that the minimap is hidden */
-.touch-ui .discovery-chip { top: calc(max(14px, env(safe-area-inset-top)) + 102px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right)); gap: 8px; padding: 5px 10px 5px 8px; font-size: 11px; background: #0a1828d9; }
-.touch-ui .dc-target { gap: 6px; padding-left: 8px; }
-.touch-ui .dc-arrow { width: 12px; height: 12px; }
-.touch-ui .discovery-card { top: calc(max(14px, env(safe-area-inset-top)) + 150px); min-width: 0; width: max-content; max-width: min(340px, 86vw); padding: 10px 18px 12px; }
+.touch-ui .gear-pill { grid-area: gear; padding: 4px 7px; font-size: 11px; font-style: italic; border-radius: 6px; margin: 0; min-width: 26px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
+.touch-ui .hud-top-right { top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: var(--touch-right); }
+/* Hide persistent discovery pill on mobile (map shows discoveries; card still pops on new finds) */
+.touch-ui .discovery-chip { display: none; }
+.touch-ui .discovery-card { top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-width: 0; width: max-content; max-width: min(320px, 84vw); padding: 9px 16px 11px; }
 .touch-ui .dcard-name { font-size: 17px; }
 .touch-ui .dcard-progress { font-size: 11px; }
 .touch-ui .map-discoveries { font-size: 11px; bottom: 62px; max-width: calc(100% - 80px); }
 .touch-ui .hud-prompt { display: none; }
 .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 188px); max-width: min(320px, 85vw); width: max-content; text-align: center; font-size: 11px; line-height: 1.5; padding: 10px 14px; }
-.mobile-toolbar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: var(--touch-right); display: flex; gap: 8px; }
+.mobile-toolbar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: var(--touch-right); display: flex; gap: 7px; }
 .touch-button { pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; appearance: none; border: 1px solid #ffffff30; background: #0a1828cc; color: #f4f8ff; box-shadow: inset 0 1px 0 #ffffff0c, 0 5px 20px #0002; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .touch-button:focus-visible { outline: 3px solid #bdfb72; outline-offset: 3px; }
 .touch-button.pressed, .touch-button:active { background: #224b62df; border-color: #b4e7ff; }
-.mobile-toolbar button { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; }
+.mobile-toolbar button { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; }
 .touch-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mobile-drive { position: absolute; inset: 0; pointer-events: none; }
 .mobile-drive::before { content: ''; position: absolute; inset: auto 0 0; height: 165px; background: linear-gradient(transparent, #07111c80); pointer-events: none; }
@@ -73,8 +70,8 @@
 #mobile-aux[data-icon='handbrake'] .icon-handbrake, #mobile-aux[data-icon='boost'] .icon-boost { display: block; }
 #mobile-aux.pressed { border-color: #ffe9a8; }
 .mobile-interact { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--touch-bottom) + 130px); min-height: 44px; max-width: min(230px, 75vw); padding: 12px 20px; border-radius: 24px; background: #d4ff91; border: 1px solid #e8ffc5; color: #18251a; font-size: 12px; font-weight: 800; }
-.mobile-lean { display: none; gap: 8px; margin-bottom: 9px; }
-.mobile-lean button { height: 44px; flex: 1; border-radius: 14px; display: grid; place-items: center; }
+.mobile-lean { display: none; gap: 8px; margin-bottom: 8px; }
+.mobile-lean button { height: 36px; flex: 1; border-radius: 12px; display: grid; place-items: center; opacity: .84; }
 .mobile-lean svg { opacity: .85; }
 /* On a bike the weight-shift keys sit where the centred prompt would land: move it beside them. */
 .touch-ui[data-vehicle='roadbike'] .mobile-interact, .touch-ui[data-vehicle='mtb'] .mobile-interact { left: calc(var(--touch-edge) + 162px); transform: none; }
@@ -131,13 +128,13 @@
   .touch-ui #mobile-brake { width: 50px; }
   .touch-ui .mobile-pedals { gap: 8px; }
 }
-/* Odcinki panel under the Odkrycia chip; paints on the map get finger-sized swatches */
-.touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 142px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right)); gap: 8px; padding: 5px 10px 5px 7px; font-size: 11px; background: #0a1828d9; }
-.touch-ui .rp-icon { width: 24px; height: 24px; }
-.touch-ui .rp-turn { min-width: 46px; }
-.touch-ui .rp-glyph { width: 34px; height: 34px; }
-.touch-ui .rp-tdist { font-size: 12px; }
-.touch-ui .rp-time { font-size: 17px; }
+/* Odcinki panel tucked high under the compact speed read-out, well clear of the road ahead */
+.touch-ui .run-panel { top: calc(max(10px, env(safe-area-inset-top)) + 82px); left: var(--touch-edge); max-width: calc(100% - var(--touch-edge) - var(--touch-right)); gap: 7px; padding: 4px 9px 4px 6px; font-size: 11px; background: #0a1828d9; }
+.touch-ui .rp-icon { width: 22px; height: 22px; }
+.touch-ui .rp-turn { min-width: 40px; }
+.touch-ui .rp-glyph { width: 28px; height: 28px; }
+.touch-ui .rp-tdist { font-size: 11px; }
+.touch-ui .rp-time { font-size: 15px; }
 .touch-ui .rp-body { gap: 7px; }
 .touch-ui .rp-ladder { gap: 6px; font-size: 10px; }
 .touch-ui .map-paints { bottom: 100px; gap: 7px; max-width: calc(100% - 76px); }
@@ -146,7 +143,7 @@
 .touch-ui .mp-swatch { flex-shrink: 0; width: 34px; height: 34px; font-size: 11px; }
 .touch-ui .map-teleport-confirm { z-index: 8; left: 10px; right: 10px; bottom: 10px; transform: none; width: auto; max-width: none; flex-wrap: wrap; gap: 10px; }
 @media (orientation: landscape) and (max-height: 550px) {
-  .touch-ui .run-panel { top: calc(max(14px, env(safe-area-inset-top)) + 152px); max-width: 46vw; }
+  .touch-ui .run-panel { top: calc(max(10px, env(safe-area-inset-top)) + 78px); max-width: 48vw; }
 }
 .touch-ui .rp-body { flex-wrap: wrap; row-gap: 2px; }
 .touch-ui .run-panel[data-state='done'] .rp-ladder { display: none; }
