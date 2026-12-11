@@ -35,12 +35,19 @@ export interface BikeInput extends CarInput {
 interface BikeTuning {
   cruiseMaxSpeed: number;
   sprintMaxSpeed: number;
+  /** Top speed where the rider spins out their highest gear (m/s); above this only gravity accelerates. */
+  spinOutSpeed: number;
+  /** Maximum physical terminal speed safety cap (m/s). */
+  terminalMaxSpeed: number;
   maxReverseSpeed: number;
   pedalAccel: number;
   sprintAccel: number;
   brakeDecel: number;
-  baseDragCoast: number;
-  baseDragPedal: number;
+  /** Rolling deceleration on hard surfaces (m/s²). */
+  rollingDecel: number;
+  /** Aerodynamic drag coefficient (1/m): a_aero = aeroDrag * v². */
+  aeroDrag: number;
+  /** Extra linear rolling drag off-road on grass/fields (1/s). */
   offRoadDrag: number;
   offRoadGrip: number;
   /** On the MTB trails' dirt (mtbTrails.ts): rolling drag (1/s), lateral grip factor, top speed (m/s). */
@@ -61,22 +68,24 @@ interface BikeTuning {
 }
 
 const BIKE_TUNING: Record<BikeType, BikeTuning> = {
-  // Aero road bike: fast & sleek on asphalt, firmer ride & slower off-road
+  // Aero road bike: fast & sleek on asphalt, carries real momentum & flies downhill
   road: {
-    cruiseMaxSpeed: 8.35, // ~30 km/h on flat
-    sprintMaxSpeed: 9.45, // ~34 km/h sprint on flat
+    cruiseMaxSpeed: 9.2, // ~33 km/h cruise on flat
+    sprintMaxSpeed: 11.4, // ~41 km/h sprint on flat
+    spinOutSpeed: 16.5, // ~59 km/h top-gear spin-out on descents
+    terminalMaxSpeed: 24.0, // ~86 km/h extreme steep descent cap
     maxReverseSpeed: 2.4,
-    pedalAccel: 7.4,
-    sprintAccel: 10.4,
+    pedalAccel: 6.2,
+    sprintAccel: 9.2,
     brakeDecel: 19.5,
-    baseDragCoast: 0.72,
-    baseDragPedal: 0.16,
-    offRoadDrag: 0.92,
+    rollingDecel: 0.14,
+    aeroDrag: 0.0022,
+    offRoadDrag: 0.85,
     offRoadGrip: 0.66,
     // 25 mm slicks and no suspension on a dug singletrack: slow, skittish, rattled
     trailDrag: 0.55,
     trailGrip: 0.55,
-    trailMaxSpeed: 5.2,
+    trailMaxSpeed: 5.5,
     maxSteerAngle: 0.52,
     yawRateScale: 2.95,
     maxLean: 0.54,
@@ -89,20 +98,22 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     bumpHopScale: 0.75,
     gears: 11,
   },
-  // Full-suspension enduro MTB: plush long-travel suspension, shreds grass/dirt & bumps
+  // Full-suspension enduro MTB: plush long-travel suspension, shreds grass/dirt & descents
   mtb: {
-    cruiseMaxSpeed: 5.7, // ~20.5 km/h on flat
-    sprintMaxSpeed: 6.95, // ~25 km/h sprint on flat
+    cruiseMaxSpeed: 6.6, // ~24 km/h cruise on flat
+    sprintMaxSpeed: 8.4, // ~30 km/h sprint on flat
+    spinOutSpeed: 12.8, // ~46 km/h top-gear spin-out
+    terminalMaxSpeed: 19.5, // ~70 km/h steep descent cap
     maxReverseSpeed: 2.8,
-    pedalAccel: 6.8,
-    sprintAccel: 9.4,
+    pedalAccel: 5.8,
+    sprintAccel: 8.4,
     brakeDecel: 20.5,
-    baseDragCoast: 1.02,
-    baseDragPedal: 0.22,
-    offRoadDrag: 0.08,
+    rollingDecel: 0.22,
+    aeroDrag: 0.0038,
+    offRoadDrag: 0.12,
     offRoadGrip: 0.96,
     // What it is built for: knobbly tyres bite in the packed dirt and berms
-    trailDrag: 0.03,
+    trailDrag: 0.04,
     trailGrip: 1.04,
     trailMaxSpeed: Infinity,
     maxSteerAngle: 0.6,
@@ -120,16 +131,11 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
 };
 
 /**
- * Climbing: the speed a rider holds on a gradient g (rise over run) is the flat speed divided by
- * (1 + CLIMB_K * g), about 19 km/h for the road bike on 8 %. Downhill the bike rolls on to the flat
- * speed times (1 - DOWNHILL_K * g), at most DOWNHILL_CAP times it. GRAVITY_SHARE of g pulls along
- * the slope (rolling back when nobody pedals on a climb).
+ * Slope physics: real gravity component along the gradient (-9.81 * grade) fights climbs
+ * and accelerates descents naturally against rolling resistance + aerodynamic v² drag.
  */
-const CLIMB_K = 7;
-const DOWNHILL_K = 10.5;
-const DOWNHILL_CAP = 2.35;
-const GRAVITY_SHARE = 0.5;
-const DOWNHILL_GRAVITY_SHARE = 0.85;
+const CLIMB_GRAVITY_SCALE = 0.72;
+const DESCENT_GRAVITY_SCALE = 1.0;
 
 /**
  * Dual-profile Bicycle physics (Road Bike & Full-Suspension MTB) producing the same
@@ -378,8 +384,11 @@ export class BikePhysics {
     const rawGrade = s.inWater || n.y < 0.3 ? 0 : -(n.x * fwdX + n.z * fwdZ) / n.y;
     this.grade += (THREE.MathUtils.clamp(rawGrade, -0.35, 0.35) - this.grade) * Math.min(1, dt * 4);
     const grade = this.grade;
-    const climbFactor = grade > 0 ? 1 / (1 + CLIMB_K * grade) : 1;
-    const maxSpeed = (isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed) * climbFactor;
+    // Target flat-ground pedalling speed (cruise vs sprint), extended smoothly downhill up to
+    // top-gear spin-out so pedalling downhill adds real speed instead of hitting a flat wall.
+    const basePedalTop = isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed;
+    const downhillBonus = grade < 0 ? Math.min(t.spinOutSpeed - basePedalTop, -grade * 85) : 0;
+    const pedalTop = basePedalTop + downhillBonus;
     const accel = isSprinting ? t.sprintAccel : t.pedalAccel;
 
     let braking = false;
@@ -388,10 +397,16 @@ export class BikePhysics {
         if (vFwd < -0.3) {
           vFwd += t.brakeDecel * dt;
           braking = true;
-        } else if (vFwd < maxSpeed) {
-          const speedRatio = Math.max(0, vFwd / maxSpeed);
-          const torqueCurve = Math.max(0.24, 1.12 - speedRatio * 0.85);
-          vFwd = Math.min(maxSpeed, vFwd + input.throttle * accel * torqueCurve * dt);
+        } else if (vFwd < pedalTop) {
+          // Power-like torque curve: strong launch at low speed, tapering smoothly as you reach
+          // cruise/sprint cadence or spin out your top gear downhill.
+          const speedRatio = Math.max(0, vFwd / pedalTop);
+          const torqueCurve = Math.max(0.06, 1.0 - speedRatio * 0.92);
+          // Match flat-ground rolling + aero drag at cruise/sprint equilibrium so steady speed
+          // rises and falls dynamically with every dip, roller, and climb.
+          const eqDrag = t.rollingDecel + t.aeroDrag * basePedalTop * basePedalTop;
+          const drive = Math.max(eqDrag * 1.05, accel * torqueCurve);
+          vFwd = Math.min(pedalTop, vFwd + input.throttle * drive * dt);
         }
       }
 
@@ -452,36 +467,35 @@ export class BikePhysics {
     }
     const frontAir = THREE.MathUtils.clamp(this.pitchAngle / 0.25, 0, 1);
 
-    // Coasting & rolling resistance (road bike flies on tarmac, MTB shreds grass & dirt)
-    const baseDrag = input.throttle === 0 && input.brake === 0 ? t.baseDragCoast : t.baseDragPedal;
-    const offRoadDrag = onRoadNow || trail === 'wood' ? 0 : trail === 'dirt' ? t.trailDrag + 0.06 * wet : t.offRoadDrag;
-    // Downhill the slope carries the bike: rolling resistance fades out by a 10 % descent, so it
-    // rolls on (and faster) without pedalling, up to the terminal speed eased to below
-    const descentDrag = this.grade < 0 ? Math.max(0, 1 + this.grade * 10) : 1;
-    vFwd *= Math.max(0, 1 - (baseDrag * descentDrag + offRoadDrag) * dt);
-
-    // Gravity along the slope: rolls the bike back on a climb when nobody pedals, accelerates
-    // it strongly on descents
-    const gShare = grade < 0 ? DOWNHILL_GRAVITY_SHARE : GRAVITY_SHARE;
-    vFwd -= gShare * 9.81 * grade * dt;
-
-    // Smoothly ease back down to cruise speed if releasing Shift while above cruiseMaxSpeed (on
-    // a climb, down to what the rider holds there; downhill the bike carries momentum and rolls
-    // faster up to a terminal speed that grows with the descent)
-    const downhillMax = grade < 0 ? Math.min(DOWNHILL_CAP, 1 - DOWNHILL_K * grade) : 1;
-    let holdSpeed = (isSprinting ? t.sprintMaxSpeed : t.cruiseMaxSpeed) * climbFactor * downhillMax;
-    if (trail === 'dirt') holdSpeed = Math.min(t.trailMaxSpeed, holdSpeed * (1 - 0.18 * wet));
-    else if (trail === 'wood') holdSpeed = Math.min(t.trailMaxSpeed * 1.2, holdSpeed);
-    if (vFwd > holdSpeed && (!isSprinting || grade > 0.005 || downhillMax > 1)) {
-      const easeRate = grade > 0.005 ? 1.2 : 0.65;
-      vFwd = THREE.MathUtils.lerp(vFwd, holdSpeed, Math.min(1, dt * easeRate));
+    // Rolling resistance + aerodynamic v² drag (real momentum: glides when coasting,
+    // accelerates naturally downhill, and slows smoothly on climbs or off-road surfaces)
+    const offRoadDrag = onRoadNow || trail === 'wood' ? 0 : trail === 'dirt' ? t.trailDrag + 0.08 * wet : t.offRoadDrag;
+    const dir = Math.sign(vFwd);
+    const speedAbs = Math.abs(vFwd);
+    // Aerodynamic drag scales with v²; rolling resistance opposes motion smoothly
+    const aeroDecel = t.aeroDrag * speedAbs * speedAbs;
+    const rollDecel = speedAbs > 0.05 ? t.rollingDecel : 0;
+    vFwd -= dir * (rollDecel + aeroDecel) * dt;
+    if (offRoadDrag > 0) {
+      vFwd *= Math.max(0, 1 - offRoadDrag * dt);
     }
 
-    if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0) {
+    // Gravity along the slope: rolls naturally faster on every descent (even gentle 2-4% hills)
+    // and slows the bike organically on climbs
+    const gScale = grade < 0 ? DESCENT_GRAVITY_SCALE : CLIMB_GRAVITY_SCALE;
+    vFwd -= gScale * 9.81 * grade * dt;
+
+    // Road bike on dug dirt singletrack still gets slowed by rough ground
+    if (trail === 'dirt' && Number.isFinite(t.trailMaxSpeed)) {
+      const cap = t.trailMaxSpeed * (1 - 0.18 * wet);
+      if (vFwd > cap) vFwd = THREE.MathUtils.lerp(vFwd, cap, Math.min(1, dt * 2.0));
+    }
+
+    if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0 && Math.abs(grade) < 0.015) {
       vFwd = 0;
     }
 
-    vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.sprintMaxSpeed * DOWNHILL_CAP);
+    vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.terminalMaxSpeed);
 
     // Progressive analog steering + speed-dependent lean-to-turn:
     // - Low speed (< ~10 km/h): nimble handlebar turning, light lean.
