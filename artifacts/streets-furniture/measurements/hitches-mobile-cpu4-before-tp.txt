@@ -1,0 +1,1 @@
+Hitches: 0 in 1923 frames / 34.4 s; frame ms p50 16.7 p90 17.5 p99 18.8 max 39; over 50 ms 0, over 100 ms 0

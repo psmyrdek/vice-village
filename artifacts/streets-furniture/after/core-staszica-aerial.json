@@ -1,0 +1,137 @@
+{
+  "scene": {
+    "pos": [
+      -337,
+      240,
+      37
+    ],
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      -227,
+      134.2,
+      380
+    ],
+    "look": [
+      -337,
+      14.2,
+      240
+    ]
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -337,
+      14.27,
+      240
+    ],
+    "headingDeg": 37,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 14.17,
+    "location": "ul. Stanisława Staszica",
+    "place": {
+      "kind": "street",
+      "title": "ul. Stanisława Staszica",
+      "detail": "Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -227,
+        134.2,
+        380
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 34,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.5,
+      "jsMsMax": 3.8,
+      "frame": 88,
+      "calls": 1310,
+      "triangles": 3264784,
+      "geometries": 611,
+      "textures": 62
+    }
+  }
+}

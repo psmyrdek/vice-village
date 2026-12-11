@@ -173,6 +173,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   };
   onFeature('trees', applyLayers);
   onFeature('buildings', applyLayers);
+  onFeature('furniture', applyLayers);
 
   // ---- lighting and post
   onFeature('shadows', (on) => {
@@ -246,9 +247,9 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
 
   let frame = 0;
   return {
-    /** Every frame: chunks streamed in while trees or buildings are off get hidden too. */
+    /** Every frame: chunks streamed in while trees, buildings or furniture are off get hidden too. */
     tick(): void {
-      if ((!FEATURES.trees || !FEATURES.buildings) && ++frame % 30 === 0) applyLayers();
+      if ((!FEATURES.trees || !FEATURES.buildings || !FEATURES.furniture) && ++frame % 30 === 0) applyLayers();
     },
   };
 }

@@ -1,0 +1,204 @@
+{
+  "scene": {
+    "pos": [
+      1612,
+      3140,
+      359
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1612,
+      9.91,
+      3140
+    ],
+    "headingDeg": 359,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 9.81,
+    "location": "Żywiec",
+    "place": {
+      "kind": "unnamed",
+      "title": "Żywiec",
+      "detail": "ul. Świętokrzyska • 80 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1611.92,
+        12.11,
+        3144.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 14,
+      "desired": 34
+    },
+    "render": {
+      "fps": 59.5,
+      "jsMs": 4.5,
+      "jsMsMax": 14,
+      "frame": 893,
+      "calls": 624,
+      "triangles": 2389812,
+      "geometries": 688,
+      "textures": 75
+    }
+  },
+  "eval": {
+    "x": 1612,
+    "z": 3140,
+    "loc": {
+      "kind": "unnamed",
+      "title": "Żywiec",
+      "detail": "ul. Świętokrzyska • 80 m",
+      "street": null,
+      "roadName": "",
+      "locality": "Żywiec"
+    },
+    "colliders": 163,
+    "cls": {
+      "house": 53,
+      "tree": 0,
+      "post": 29,
+      "other": 81
+    },
+    "inst": {
+      "BoxGeometry": 151,
+      "BufferGeometry": 66,
+      "lamp-bulbs": 13,
+      "shelter-glass": 1,
+      "CylinderGeometry": 4,
+      "ConeGeometry": 4,
+      "villagers-hips": 13,
+      "villagers-skirt": 3,
+      "villagers-torso": 13,
+      "villagers-head": 13,
+      "villagers-hair": 13,
+      "villagers-upperArm": 26,
+      "villagers-forearm": 26,
+      "villagers-hand": 26,
+      "villagers-thigh": 26,
+      "villagers-shin": 26,
+      "villagers-shoe": 26,
+      "villagers-bag": 5
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 14,
+    "signs": {
+      "total": 123,
+      "near": [
+        {
+          "x": 1675,
+          "z": 3043.5,
+          "names": [
+            "ul. Stefana Żeromskiego",
+            "ul. Świętokrzyska"
+          ],
+          "d": 115
+        },
+        {
+          "x": 1507.4,
+          "z": 3055.8,
+          "names": [
+            "ul. Bracka",
+            "ul. Stefana Żeromskiego"
+          ],
+          "d": 134
+        }
+      ]
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 3.4,
+      "jsMsMax": 7.6,
+      "frame": 923,
+      "calls": 624,
+      "triangles": 2389812,
+      "geometries": 688,
+      "textures": 75
+    }
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2868.29,
+      34.68,
+      -2369.45
+    ],
+    "headingDeg": 117,
+    "speedKmh": 7,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 34.58,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2872.46,
+        37.15,
+        -2371.58
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 34
+    },
+    "render": {
+      "fps": 61.3,
+      "jsMs": 6.6,
+      "jsMsMax": 12.3,
+      "frame": 331,
+      "calls": 493,
+      "triangles": 2048039,
+      "geometries": 681,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": 2867,
+    "z": -2369,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna",
+      "street": {
+        "prefix": "ul.",
+        "main": "Wodna",
+        "full": "ul. Wodna"
+      },
+      "roadName": "ul. Wodna",
+      "locality": "Tresna"
+    },
+    "colliders": 176,
+    "cls": {
+      "house": 66,
+      "tree": 0,
+      "post": 2,
+      "other": 108
+    },
+    "inst": {
+      "BoxGeometry": 127,
+      "BufferGeometry": 64,
+      "CylinderGeometry": 7,
+      "ConeGeometry": 7,
+      "villagers-hips": 3,
+      "villagers-torso": 3,
+      "villagers-head": 3,
+      "villagers-hair": 3,
+      "villagers-upperArm": 6,
+      "villagers-forearm": 6,
+      "villagers-hand": 6,
+      "villagers-thigh": 6,
+      "villagers-shin": 6,
+      "villagers-shoe": 6,
+      "villagers-bag": 3
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 3,
+    "signs": {
+      "total": 74,
+      "near": [
+        {
+          "x": 2887.3,
+          "z": -2370.5,
+          "names": [
+            "ul. Żywiecka",
+            "ul. Wodna",
+            "ul. Pogodna"
+          ],
+          "d": 20
+        },
+        {
+          "x": 2937.4,
+          "z": -2462.8,
+          "names": [
+            "ul. Boczna",
+            "ul. Rachwalska"
+          ],
+          "d": 117
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.7,
+      "jsMsMax": 3.1,
+      "frame": 361,
+      "calls": 493,
+      "triangles": 2054743,
+      "geometries": 681,
+      "textures": 67
+    }
+  }
+}

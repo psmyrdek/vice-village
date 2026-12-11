@@ -1,0 +1,202 @@
+{
+  "scene": {
+    "pos": [
+      1612,
+      3140,
+      359
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1612,
+      9.91,
+      3140
+    ],
+    "headingDeg": 359,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 9.81,
+    "location": "Żywiec",
+    "place": {
+      "kind": "unnamed",
+      "title": "Żywiec",
+      "detail": "ul. Świętokrzyska • 80 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1611.92,
+        12.11,
+        3144.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 14,
+      "desired": 34
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 4,
+      "jsMsMax": 12.3,
+      "frame": 887,
+      "calls": 503,
+      "triangles": 2206416,
+      "geometries": 723,
+      "textures": 72
+    }
+  },
+  "eval": {
+    "x": 1612,
+    "z": 3140,
+    "loc": {
+      "kind": "unnamed",
+      "title": "Żywiec",
+      "detail": "ul. Świętokrzyska • 80 m",
+      "street": null,
+      "roadName": "",
+      "locality": "Żywiec"
+    },
+    "colliders": 138,
+    "cls": {
+      "house": 57,
+      "tree": 0,
+      "post": 2,
+      "other": 79
+    },
+    "inst": {
+      "BoxGeometry": 158,
+      "BufferGeometry": 72,
+      "CylinderGeometry": 4,
+      "ConeGeometry": 4,
+      "villagers-hips": 14,
+      "villagers-skirt": 4,
+      "villagers-torso": 14,
+      "villagers-head": 14,
+      "villagers-hair": 14,
+      "villagers-upperArm": 28,
+      "villagers-forearm": 28,
+      "villagers-hand": 28,
+      "villagers-thigh": 28,
+      "villagers-shin": 28,
+      "villagers-shoe": 28,
+      "villagers-bag": 3
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 14,
+    "signs": {
+      "total": 124,
+      "near": [
+        {
+          "x": 1675,
+          "z": 3043.5,
+          "names": [
+            "ul. Stefana Żeromskiego",
+            "ul. Świętokrzyska"
+          ],
+          "d": 115
+        },
+        {
+          "x": 1507.4,
+          "z": 3055.8,
+          "names": [
+            "ul. Bracka",
+            "ul. Stefana Żeromskiego"
+          ],
+          "d": 134
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.3,
+      "jsMsMax": 4,
+      "frame": 917,
+      "calls": 503,
+      "triangles": 2206416,
+      "geometries": 723,
+      "textures": 72
+    }
+  }
+}

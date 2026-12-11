@@ -1,0 +1,10 @@
+Hitches: 5 in 8965 frames / 155.7 s; frame ms p50 16.8 p90 19.4 p99 24.3 max 267.2; over 50 ms 5, over 100 ms 4
+  debug-tool                2x  total 492.1 ms  max 267.2 ms
+  chunk-build               2x  total 309.8 ms  max 197.7 ms
+  js:streaming              1x  total 58.1 ms  max 58.1 ms
+  sections (avg / max ms per frame): render 10.47/28, villagers 0.76/10.5, colliders 0.56/11.5, streaming 0.44/159.9, traffic 0.34/3.8, hud 0.26/2, physics:car 0.13/1.3, world 0.06/20, lakeLife 0.05/2, skyTraffic 0.05/1.8
+  - 267.2 ms (js 14.2, median 16.5)  |  debug-tool  |  @15942 ms frame 273  |  car 1341.5,3064 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.7 villagers 2.2  |  debug autopilot setup 251.3ms  |  long tasks 252 ms
+  - 224.9 ms (js 11.3, median 16.7)  |  debug-tool  |  @165199 ms frame 8904  |  roadbike -2374.6,-8412.5 2 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 9 traffic 0.7  |  debug autopilot setup 210.7ms  |  long tasks 211 ms
+  - 197.7 ms (js 191.8, median 18.9)  |  chunk-build  |  @10845 ms frame 6  |  car 1341.5,3064 0 km/h  |  [apply]  |  stream 57 jobs, 159.2/6.0 ms  |  streaming 159.9 render 28 colliders 0.9 world 0.8  |  chunk chunk:1_3 (forced) 159.2ms  |  +1 programs  |  +2 textures  |  long tasks 195 ms
+  - 112.1 ms (js 110.2, median 22.9)  |  chunk-build  |  @140859 ms frame 7474  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  stream 83 jobs, 93.0/6.0 ms  |  streaming 93 render 13.8 physics:roadbike 0.9  |  chunk chunk:-4_-11 (forced) 51ms; chunk chunk:-3_-11 (forced) 41.1ms  |  +1 textures  |  long tasks 111 ms
+  "eval": {

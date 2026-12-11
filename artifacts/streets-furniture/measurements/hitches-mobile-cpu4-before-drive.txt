@@ -1,0 +1,8 @@
+Hitches (zywiec): 2 in 7248 frames / 130.6 s; frame ms p50 17 p90 21.6 p99 26.9 max 357.8; over 50 ms 3, over 100 ms 2
+  debug-tool                1x  total 357.8 ms  max 357.8 ms
+  chunk-build               1x  total 138 ms  max 138 ms
+  - 357.8 ms (js 17.6, median 19.2)  |  debug-tool  |  @16533 ms frame 223  |  car 1341.5,3064 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 12.7 villagers 1.6 world 1 traffic 0.6  |  debug autopilot setup 334.5ms  |  long tasks 338 ms
+  - 138 ms (js 134.9, median 31.3)  |  chunk-build  |  @11537 ms frame 6  |  car 1341.5,3064 0 km/h  |  [apply]  |  stream 64 jobs, 95.7/6.0 ms  |  streaming 95.7 render 32.2 traffic 1.4 physics:car 0.6  |  chunk chunk:1_3 (forced) 94.8ms  |  +1 programs  |  +1 textures  |  long tasks 137 ms
+Hitches (przegibek): 1 in 1448 frames / 24.6 s; frame ms p50 16.7 p90 17.9 p99 23.6 max 52.3; over 50 ms 1, over 100 ms 0
+  chunk-build               1x  total 52.3 ms  max 52.3 ms
+  - 52.3 ms (js 51.4, median 18.7)  |  chunk-build  |  @142737 ms frame 6  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  stream 85 jobs, 40.9/6.0 ms  |  streaming 40.9 render 7.3 colliders 0.8 traffic 0.7 physics:roadbike 0.7  |  chunk chunk:-4_-11 (forced) 28.1ms; chunk chunk:-3_-11 (forced) 11.9ms  |  long tasks 52 ms

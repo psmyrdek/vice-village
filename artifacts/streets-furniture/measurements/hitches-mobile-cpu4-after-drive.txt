@@ -1,0 +1,16 @@
+Hitches (zywiec): 2 in 7538 frames / 131.1 s; frame ms p50 16.8 p90 19.5 p99 24.6 max 282.9; over 50 ms 2, over 100 ms 2
+  debug-tool                1x  total 282.9 ms  max 282.9 ms
+  chunk-build               1x  total 222.4 ms  max 222.4 ms
+  sections (avg / max ms per frame): render 11.17/31.3, villagers 0.96/12.7, colliders 0.57/3.5, traffic 0.33/1.7, streaming 0.32/184, hud 0.32/3.4, physics:car 0.16/3.1, world 0.05/8.5, lakeLife 0.05/0.9, skyTraffic 0.05/0.9
+  - 282.9 ms (js 13.7, median 16.6)  |  debug-tool  |  @15451 ms frame 269  |  car 1341.5,3064 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 10 villagers 1.5  |  debug autopilot setup 266.8ms  |  long tasks 268 ms
+  - 222.4 ms (js 220.3, median 22.2)  |  chunk-build  |  @10305 ms frame 7  |  car 1341.5,3064 0 km/h  |  [apply]  |  stream 66 jobs, 183.4/6.0 ms  |  streaming 184 render 31.3 traffic 0.7 physics:car 0.6 hud 0.5  |  chunk chunk:1_3 (forced) 183.3ms  |  +1 programs  |  +2 textures  |  long tasks 221 ms
+  saved: /Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-a4adcd841e9320b49/.vv-debug/hitches/2026-12-11T12-14-25-ftd1.json
+
+Hitches (przegibek): 2 in 1439 frames / 24.5 s; frame ms p50 16.7 p90 17.8 p99 22.5 max 102.8; over 50 ms 2, over 100 ms 1
+  chunk-build               1x  total 102.8 ms  max 102.8 ms
+  js:streaming              1x  total 59.5 ms  max 59.5 ms
+  sections (avg / max ms per frame): render 9.26/16.8, streaming 1.17/91.1, colliders 0.43/2.6, traffic 0.28/1.1, physics:roadbike 0.23/2.8, world 0.06/20.7, skyTraffic 0.05/0.8, lakeLife 0.05/0.8, villagers 0.05/5.8, hud 0.02/0.8
+  - 102.8 ms (js 101.6, median 21.3)  |  chunk-build  |  @142085 ms frame 7  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  stream 83 jobs, 91.1/6.0 ms  |  streaming 91.1 render 7.8 traffic 0.7 physics:roadbike 0.6  |  chunk chunk:-4_-11 (forced) 53.4ms; chunk chunk:-3_-11 (forced) 36.9ms  |  +1 textures  |  long tasks 102 ms
+  - 59.5 ms (js 53, median 21.2)  |  js:streaming  |  @141947 ms frame 3  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  stream 89 jobs, 6.0/6.0 ms  |  streaming 25.9 world 20.7 render 8.1 physics:roadbike 2.8 colliders 2.6 villagers 0.8  |  tile tile:-4_-11:mid:ph 4.3ms; tile tile:-3_-11:mid:ph 1.5ms  |  long tasks 56 ms
+  saved: /Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-a4adcd841e9320b49/.vv-debug/hitches/2026-12-11T12-14-25-ftd1.json
+2 scene(s) in 167.1 s from http://localhost:5391/

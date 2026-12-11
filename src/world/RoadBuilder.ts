@@ -17,7 +17,8 @@ import {
   registerRaisedStrip,
 } from './mapData';
 import { createAsphaltMaterial, createPaverMaterial, makeMasonry } from './ProceduralSurfaces';
-import { RoadCorner, RoadNode, buildRoadSurfaceGeometry, coreRoadNetwork } from './roadNetwork';
+import { RoadCorner, RoadLayout, RoadNode, buildRoadSurfaceGeometry, coreRoadNetwork } from './roadNetwork';
+import { BALLAST_HALF_W, RAIL_CROSSINGS } from './railLine';
 
 /**
  * ul. Beskidzka arrives from OSM as several ways in no fixed order, and the way through the
@@ -69,7 +70,7 @@ function makeRand(seedInit: number): () => number {
 /**
  * Polish speed bump (próg zwalniający) alternating yellow & black segments texture.
  */
-function createSpeedBumpTexture(): THREE.CanvasTexture {
+export function createSpeedBumpTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 512;
@@ -96,7 +97,7 @@ function createSpeedBumpTexture(): THREE.CanvasTexture {
 /**
  * Polish roadside delineator post U-1a texture: white post, angled black band, red/white reflector.
  */
-function createDelineatorTexture(reflectorColor: string): THREE.CanvasTexture {
+export function createDelineatorTexture(reflectorColor: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 256;
@@ -125,7 +126,7 @@ function createDelineatorTexture(reflectorColor: string): THREE.CanvasTexture {
 /**
  * Authentic Polish road sign CanvasTextures: B-33 (50), D-6 (crosswalk), D-1 (priority), D-15 (bus stop).
  */
-function createRoadSignTexture(type: 'B33' | 'D6' | 'D1' | 'D15'): THREE.CanvasTexture {
+export function createRoadSignTexture(type: 'B33' | 'D6' | 'D1' | 'D15'): THREE.CanvasTexture {
   const S = 256;
   const c = document.createElement('canvas');
   c.width = S;
@@ -226,7 +227,7 @@ function createRoadSignTexture(type: 'B33' | 'D6' | 'D1' | 'D15'): THREE.CanvasT
   return tex;
 }
 
-function createBusShelterHeaderTexture(): THREE.CanvasTexture {
+export function createBusShelterHeaderTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 96;
@@ -293,7 +294,7 @@ type StripUvFn = (s: number, off: number) => [number, number];
  * Each triangle's winding is checked with a cross product against a hint direction,
  * so faces always point where intended (up for surfaces, outward for walls).
  */
-class GeoAccumulator {
+export class GeoAccumulator {
   private pos: number[] = [];
   private uv: number[] = [];
   private idx: number[] = [];
@@ -378,7 +379,8 @@ class GeoAccumulator {
     width: number,
     topH: number,
     sink: number,
-    uvScale: number
+    uvScale: number,
+    walls: { inner: boolean; outer: boolean } = { inner: true, outer: true }
   ): void {
     if (secs.length < 2) return;
     const wallV = (topH + sink) / uvScale;
@@ -404,6 +406,8 @@ class GeoAccumulator {
 
     // Side walls, facing away from the opposite edge
     for (const inner of [true, false]) {
+      // A wall against a neighbouring prism (the kerb's back, the pavement's front) is never seen
+      if (inner ? !walls.inner : !walls.outer) continue;
       let prev: [number, number] | null = null;
       for (const c of secs) {
         const cur = inner ? edge(c.ax, c.az, c.s / uvScale, c.top) : edge(c.bx, c.bz, c.s / uvScale, c.top);
@@ -458,6 +462,8 @@ export interface BenchSeat {
 }
 /** Seats of the Zarzecze Centrum bus shelter bench. Filled by buildRoadNetwork(). */
 export const BUS_STOP_SEATS: BenchSeat[] = [];
+/** Where the hand-built Zarzecze Centrum shelter stands (OSM's stop there is this one). */
+export const ZARZECZE_CENTRUM_SHELTER: Array<{ x: number; z: number }> = [];
 
 export function buildRoadNetwork(): RoadBuildResult {
   const group = new THREE.Group();
@@ -465,29 +471,25 @@ export function buildRoadNetwork(): RoadBuildResult {
   const speedBumps: SpeedBump[] = [];
 
   // 1. All real OSM road polylines as one non-overlapping layer of ribbons + junction polygons
-  const { nodes: junctions, centrelines } = buildOsmAsphaltRoads(group);
+  const { nodes: junctions } = buildOsmAsphaltRoads(group);
 
   // 1b. Paved drivable forecourt ("plac") in front of Dino & OSP Zarzecze off ul. Beskidzka
   buildDinoOspPlaza(group);
 
-  // 2. Polish crosswalks (P-10) at village center (0, 0) & near ul. Plażowa (before the
-  //    pavements: the kerb is lowered where they meet)
+  // 2. Polish crosswalks (P-10) at village center (0, 0) & near ul. Plażowa. Kerbs and
+  //    pavements (lowered where these meet them), the OSM crossings, lamps, delineators and the
+  //    rest of the roadside furniture are built for the whole map by StreetFurniture.ts.
   buildCrosswalks(group, OSM_POLYLINES, junctions);
 
-  // 3. Concrete curbs & kostka brukowa sidewalks along ul. Beskidzka, ul. Wyszyńskiego, ul. Plażowa,
-  //    turning the junction corners on kerb returns
-  buildCurbsAndSidewalks(group, OSM_POLYLINES, junctions, centrelines);
-
-  // 4. Wiata przystankowa „Zarzecze Centrum” near (0, 0) on roadside shoulder
+  // 3. Wiata przystankowa „Zarzecze Centrum” near (0, 0) on roadside shoulder
   const shelterInfo = buildBusShelter(group, OSM_POLYLINES, colliders);
+  ZARZECZE_CENTRUM_SHELTER.length = 0;
+  ZARZECZE_CENTRUM_SHELTER.push({ x: shelterInfo.x, z: shelterInfo.z });
 
-  // 5. Polish road signs (B-33 50, D-6, D-1, D-15) along ul. Beskidzka
+  // 4. Polish road signs (B-33 50, D-6, D-1, D-15) along ul. Beskidzka
   buildRoadSigns(group, OSM_POLYLINES, shelterInfo);
 
-  // 6. Instanced słupki prowadzące U-1a along outer stretches
-  buildDelineatorPosts(group, OSM_POLYLINES);
-
-  // 7. 2 yellow-and-black speed bumps on real ul. Plażowa & ul. Kościelna segments
+  // 5. 2 yellow-and-black speed bumps on real ul. Plażowa & ul. Kościelna segments
   buildSpeedBumps(group, OSM_POLYLINES, speedBumps);
 
   return { group, colliders, speedBumps };
@@ -531,31 +533,129 @@ interface PavementStation {
   low: number;
 }
 
-function buildCurbsAndSidewalks(
-  group: THREE.Group,
-  polylines: OsmRoadPolyline[],
-  junctions: RoadJunction[],
-  centrelines: Array<Array<[number, number]>>
-): void {
-  const curbMat = makeMasonry(
-    new THREE.MeshStandardMaterial({ color: 0xb2b8c0, roughness: 0.86, metalness: 0.02 }),
-    { grain: 0.2, streak: 0.12 }
-  );
-  curbMat.name = 'kerb';
-  const walkMat = createPaverMaterial();
-  walkMat.name = 'paver';
+/** A raised strip the movers stand on (mapData registerRaisedStrip()), kept until it goes live. */
+export interface RaisedStripArgs {
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  half: number;
+  height: number;
+  squareStart: boolean;
+  squareEnd: boolean;
+}
 
+export function registerRaisedStrips(strips: RaisedStripArgs[], owner: string): void {
+  for (const r of strips) registerRaisedStrip(r.x1, r.z1, r.x2, r.z2, r.half, r.height, r.squareStart, r.squareEnd, owner);
+}
+
+/** What the generic pavement builder lays pavements along, and where. */
+export interface PavementOptions {
+  layout: RoadLayout;
+  /** Carriageway width (m) of road `pi`, as drawn. */
+  width: (pi: number) => number;
+  /** Roads whose runs are worked out: the ones drawn plus their neighbours at junctions (their
+   *  runs decide whether a kerb return joins a pavement on the other road or ends lowered). */
+  roads: Iterable<number>;
+  /** Roads whose kerbs and pavements this build draws. */
+  emit: (pi: number) => boolean;
+  /** Kerb returns this build draws (each corner is drawn by exactly one owner). */
+  emitCorner: (corner: RoadCorner) => boolean;
+  /** Is there a pavement on `side` of road `pi` at `s` metres along its (render) centreline? */
+  wanted: (pi: number, side: 1 | -1, s: number, len: number) => boolean;
+  /** Zebra crossings over these roads: the kerb is lowered where they meet the pavement. */
+  crossings: readonly PedestrianCrossing[];
+  /** Height of the asphalt above the terrain (core 0.1; streamed roads float a little higher). */
+  roadLift: number;
+  /** Something stands there (a house wall): the pavement stops. */
+  blocked?: (x: number, z: number) => boolean;
+}
+
+export interface PavementResult {
+  curbs: THREE.BufferGeometry | null;
+  walks: THREE.BufferGeometry | null;
+  strips: RaisedStripArgs[];
+  /** Metres of pavement drawn (each side counted). */
+  metres: number;
+}
+
+let kerbMaterial: THREE.MeshStandardMaterial | null = null;
+let paverMaterial: THREE.MeshStandardMaterial | null = null;
+/** Kerb and kostka materials, one pair for the whole map (core and every chunk share them). */
+export function pavementMaterials(): { kerb: THREE.MeshStandardMaterial; paver: THREE.MeshStandardMaterial } {
+  if (!kerbMaterial) {
+    kerbMaterial = makeMasonry(new THREE.MeshStandardMaterial({ color: 0xb2b8c0, roughness: 0.86, metalness: 0.02 }), {
+      grain: 0.2,
+      streak: 0.12,
+    });
+    kerbMaterial.name = 'kerb';
+  }
+  if (!paverMaterial) {
+    paverMaterial = createPaverMaterial();
+    paverMaterial.name = 'paver';
+  }
+  return { kerb: kerbMaterial, paver: paverMaterial };
+}
+
+/** Kerb and pavement meshes from a pavement build (shadows as in the core). */
+export function pavementMeshes(res: PavementResult): THREE.Mesh[] {
+  const { kerb, paver } = pavementMaterials();
+  const out: THREE.Mesh[] = [];
+  if (res.curbs) {
+    const m = new THREE.Mesh(res.curbs, kerb);
+    m.name = 'kerbs';
+    m.castShadow = true;
+    m.receiveShadow = true;
+    out.push(m);
+  }
+  if (res.walks) {
+    const m = new THREE.Mesh(res.walks, paver);
+    m.name = 'pavements';
+    m.receiveShadow = true;
+    out.push(m);
+  }
+  return out;
+}
+
+const nodesByRoad = new WeakMap<RoadLayout, Map<number, RoadNode[]>>();
+function nodesOfRoad(layout: RoadLayout, pi: number): RoadNode[] {
+  let m = nodesByRoad.get(layout);
+  if (!m) {
+    m = new Map();
+    for (const node of layout.nodes) {
+      for (const a of node.arms) {
+        const l = m.get(a.pi);
+        if (!l) m.set(a.pi, [node]);
+        else if (!l.includes(node)) l.push(node);
+      }
+    }
+    nodesByRoad.set(layout, m);
+  }
+  return m.get(pi) ?? [];
+}
+
+/**
+ * Concrete kerbs and kostka brukowa pavements along any set of roads (the core's and every
+ * streamed chunk's), on the stretches `wanted` says have them, turning the junction corners on
+ * kerb returns and lowered at zebra crossings. Built in slices (one road per step); the raised
+ * strips are returned, not registered, so a streamed chunk registers them when it goes live.
+ */
+export function* buildPavementSteps(opts: PavementOptions, out: PavementResult): Generator<void, void, unknown> {
+  const { layout } = opts;
+  const centrelines = layout.centrelines;
   const sidewalkW = 2.0;
   const curbW = 0.22;
-  const curbH = 0.15;
-  const sidewalkH = 0.13;
+  // Kerb 5 cm and pavement 3 cm above the asphalt, wherever the asphalt lies
+  const extra = opts.roadLift - ROAD_SURFACE_LIFT.secondary;
+  const curbH = 0.15 + extra;
+  const sidewalkH = 0.13 + extra;
   const sink = 0.15;
   const kostkaRepeat = 1.8;
   const sampleStep = 1.0;
   const minRun = 4;
-  // A lowered kerb sits 1 cm proud of the asphalt (road lift 0.1); a pavement ending on grass
-  // slopes down nearly to the ground instead of standing there as a square block
-  const LOWERED = ROAD_SURFACE_LIFT.secondary + 0.01;
+  // A lowered kerb sits 1 cm proud of the asphalt; a pavement ending on grass slopes down
+  // nearly to the ground instead of standing there as a square block
+  const LOWERED = opts.roadLift + 0.01;
   const GROUND_END = 0.03;
   const RAMP = 1.2;
   const CROSSING_HALF = 1.6; // half the zebra's length along the road, plus a little
@@ -563,9 +663,30 @@ function buildCurbsAndSidewalks(
 
   const curbs = new GeoAccumulator();
   const walks = new GeoAccumulator();
+  out.strips = [];
+  out.metres = 0;
 
   /** Kerb and pavement prisms over a run of stations, and the raised strips the movers read. */
-  const emit = (run: PavementStation[], walkWidth = sidewalkW) => {
+  const emit = (full: PavementStation[], walkWidth = sidewalkW) => {
+    // Stations every metre find the obstacles; the mesh needs one where the pavement bends or
+    // ramps, else every 2.5 m (the road ribbon's own row step, on 5 m terrain cells)
+    const run: PavementStation[] = [];
+    for (let i = 0; i < full.length; i++) {
+      const st = full[i];
+      const prev = run[run.length - 1];
+      const next = full[i + 1];
+      if (
+        !prev ||
+        !next ||
+        st.s - prev.s >= 2.5 ||
+        st.drop !== prev.drop ||
+        st.drop !== next.drop ||
+        st.nx * next.nx + st.nz * next.nz < 0.9995 ||
+        st.nx * prev.nx + st.nz * prev.nz < 0.9995
+      ) {
+        run.push(st);
+      }
+    }
     const at = (st: PavementStation, off: number): [number, number] => [st.kx + st.nx * off, st.kz + st.nz * off];
     const top = (st: PavementStation, full: number) => full - (full - Math.min(full, st.low)) * st.drop;
     const ribbon = (offA: number, offB: number, full: number) =>
@@ -574,8 +695,9 @@ function buildCurbsAndSidewalks(
         const [bx, bz] = at(st, offB);
         return { ax, az, bx, bz, s: st.s - run[0].s, top: top(st, full) };
       });
-    curbs.addRibbonPrism(ribbon(0, curbW, curbH), curbW, curbH, sink, kostkaRepeat);
-    walks.addRibbonPrism(ribbon(curbW, curbW + walkWidth, sidewalkH), walkWidth, sidewalkH, sink, kostkaRepeat);
+    curbs.addRibbonPrism(ribbon(0, curbW, curbH), curbW, curbH, sink, kostkaRepeat, { inner: true, outer: false });
+    walks.addRibbonPrism(ribbon(curbW, curbW + walkWidth, sidewalkH), walkWidth, sidewalkH, sink, kostkaRepeat, { inner: false, outer: true });
+    out.metres += run[run.length - 1].s - run[0].s;
     // Tell the movers where the raised kerb + pavement is, so feet stand on top of it; the
     // run's own ends are cut square like the mesh, not rounded past it
     const mid = (curbW + walkWidth) / 2;
@@ -583,7 +705,7 @@ function buildCurbsAndSidewalks(
       const [x1, z1] = at(run[k], mid);
       const [x2, z2] = at(run[k + 1], mid);
       const h = (top(run[k], sidewalkH) + top(run[k + 1], sidewalkH)) / 2;
-      registerRaisedStrip(x1, z1, x2, z2, mid, h, k === 0, k === run.length - 2);
+      out.strips.push({ x1, z1, x2, z2, half: mid, height: h, squareStart: k === 0, squareEnd: k === run.length - 2 });
     }
   };
 
@@ -615,26 +737,45 @@ function buildCurbsAndSidewalks(
   const reached = new Map<RoadCorner, { a: boolean; b: boolean }>();
   const PHI_STRAIGHT = (160 * Math.PI) / 180;
 
-  polylines.forEach((poly, pi) => {
-    if (
-      !poly.name.includes('Beskidzka') &&
-      !poly.name.includes('Wyszyńskiego') &&
-      !poly.name.includes('Plażowa')
-    ) {
-      return;
-    }
+  for (const pi of opts.roads) {
+    const drawn = opts.emit(pi);
     // Same render centreline as the asphalt ribbon, so the curb hugs the road edge on bends
     const line = centrelines[pi];
-    if (!line || line.length < 2) return;
+    if (!line || line.length < 2) continue;
     const last = line.length - 1;
-    const halfW = poly.width / 2;
+    const halfW = opts.width(pi) / 2;
     const offCurbIn = halfW;
     const offWalkOut = halfW + curbW + sidewalkW;
+    const junctions = nodesOfRoad(layout, pi);
 
     const cum = [0];
     for (let i = 1; i <= last; i++) {
       cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     }
+    const lineLen = cum[last];
+    // Nothing wanted anywhere along this road: skip all the work below
+    let any = false;
+    for (let s = 0; s <= lineLen && !any; s += 5) any = opts.wanted(pi, 1, s, lineLen) || opts.wanted(pi, -1, s, lineLen);
+    if (!any) continue;
+    // Level crossings on this road: the pavement stops short of the ballast (people cross on
+    // the road's panel), so no kerb or kostka strip ever lies over the rails
+    let minLx = Infinity, maxLx = -Infinity, minLz = Infinity, maxLz = -Infinity;
+    for (const [x, z] of line) {
+      minLx = Math.min(minLx, x); maxLx = Math.max(maxLx, x);
+      minLz = Math.min(minLz, z); maxLz = Math.max(maxLz, z);
+    }
+    const railCrossings = RAIL_CROSSINGS.filter(
+      (c) => c.x > minLx - 30 && c.x < maxLx + 30 && c.z > minLz - 30 && c.z < maxLz + 30
+    );
+    const onTrack = (x: number, z: number): boolean => {
+      for (const c of railCrossings) {
+        const dx = x - c.x;
+        const dz = z - c.z;
+        if (Math.abs(dx * c.railDirX + dz * c.railDirZ) > c.panelHalf + 12) continue;
+        if (Math.abs(dx * c.railDirZ - dz * c.railDirX) < BALLAST_HALF_W + 1.2) return true;
+      }
+      return false;
+    };
     const unit = (i: number): [number, number] => {
       const l = cum[i + 1] - cum[i];
       return [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l];
@@ -686,23 +827,38 @@ function buildCurbsAndSidewalks(
         ) {
           continue;
         }
-        nearby.push({ qi, x1, z1, x2, z2, r: polylines[qi].width / 2 + 0.5 });
+        nearby.push({ qi, x1, z1, x2, z2, r: opts.width(qi) / 2 + 0.5 });
       }
     });
-    const onOtherRoad = (px: number, pz: number, skip: Set<number>): boolean =>
-      nearby.some((o) => !skip.has(o.qi) && pointToSegmentDistance(px, pz, o.x1, o.z1, o.x2, o.z2) < o.r);
+    // In a 16 m grid: a long road's box holds thousands of other segments in a town
+    const NEAR_CELL = 16;
+    const nearGrid = new Map<string, typeof nearby>();
+    for (const o of nearby) {
+      for (let gx = Math.floor((Math.min(o.x1, o.x2) - o.r) / NEAR_CELL); gx <= Math.floor((Math.max(o.x1, o.x2) + o.r) / NEAR_CELL); gx++) {
+        for (let gz = Math.floor((Math.min(o.z1, o.z2) - o.r) / NEAR_CELL); gz <= Math.floor((Math.max(o.z1, o.z2) + o.r) / NEAR_CELL); gz++) {
+          const k = `${gx},${gz}`;
+          const l = nearGrid.get(k);
+          if (l) l.push(o);
+          else nearGrid.set(k, [o]);
+        }
+      }
+    }
+    const onOtherRoad = (px: number, pz: number, skip: Set<number>): boolean => {
+      const l = nearGrid.get(`${Math.floor(px / NEAR_CELL)},${Math.floor(pz / NEAR_CELL)}`);
+      return !!l && l.some((o) => !skip.has(o.qi) && pointToSegmentDistance(px, pz, o.x1, o.z1, o.x2, o.z2) < o.r);
+    };
 
     // Polylines that simply continue this road past its end (OSM way splits): not obstacles there
     const continuations = (vi: number, dir: 1 | -1): Set<number> => {
-      const out = new Set<number>();
+      const set = new Set<number>();
       for (const node of junctions) {
         const own = node.arms.find((a) => a.pi === pi && a.vi === vi && a.dir === dir);
         if (!own) continue;
         for (const a of node.arms) {
-          if (a.pi !== pi && a.ux * own.ux + a.uz * own.uz < -0.8) out.add(a.pi);
+          if (a.pi !== pi && a.ux * own.ux + a.uz * own.uz < -0.8) set.add(a.pi);
         }
       }
-      return out;
+      return set;
     };
     const contStart = continuations(0, 1);
     const contEnd = continuations(last, -1);
@@ -712,7 +868,8 @@ function buildCurbsAndSidewalks(
 
     // Zebra crossings over this road: the kerb is lowered where they meet the pavement
     const crossings: number[] = [];
-    for (const cw of PEDESTRIAN_CROSSINGS) {
+    for (const cw of opts.crossings) {
+      if (cw.x < minX - 2 || cw.x > maxX + 2 || cw.z < minZ - 2 || cw.z > maxZ + 2) continue;
       for (let i = 0; i < last; i++) {
         const [x1, z1] = line[i];
         const [x2, z2] = line[i + 1];
@@ -770,9 +927,16 @@ function buildCurbsAndSidewalks(
         st.cz + st.mz * off * side,
       ];
       const free = (st: Station): boolean => {
+        if (!opts.wanted(pi, side, st.s, lineLen)) return false;
         if (blocked.some(([a, b]) => st.s > a + 1e-6 && st.s < b - 1e-6)) return false;
         // The pavement stops at a bridge: its deck has kerbs and railings of its own
         if (getBridgeDeckHeight(st.cx, st.cz) !== null) return false;
+        if (railCrossings.length > 0) {
+          for (const off of [offCurbIn, offWalkOut]) {
+            const [px, pz] = at(st, off);
+            if (onTrack(px, pz)) return false;
+          }
+        }
         const cont = st.s < endZone ? contStart : st.s > cum[last] - endZone ? contEnd : null;
         const zone = zones.filter((z) => st.s >= z.a && st.s <= z.b);
         for (const off of [offCurbIn, offWalkOut]) {
@@ -780,6 +944,7 @@ function buildCurbsAndSidewalks(
           if (off === offCurbIn) for (const z of zone) for (const q of z.skip) skip.add(q);
           const [px, pz] = at(st, off);
           if (onOtherRoad(px, pz, skip) || isPointInPlaza(px, pz, 1.2)) return false;
+          if (opts.blocked?.(px, pz)) return false;
         }
         return true;
       };
@@ -827,26 +992,28 @@ function buildCurbsAndSidewalks(
             r[st.role] = true;
             reached.set(st.corner, r);
           }
-          const pav: PavementStation[] = run.map((st) => {
-            const [kx, kz] = at(st, offCurbIn);
-            const ml = Math.hypot(st.mx, st.mz) || 1;
-            return { s: st.s, kx, kz, nx: (st.mx / ml) * side, nz: (st.mz / ml) * side, drop: crossingDrop(st.s), low: LOWERED };
-          });
-          // Ends that turn a corner join their kerb return; a way split continues on the next
-          // way; every other end ramps down (to the asphalt, or to the grass at a dead end)
-          const endLow = (s: number, stop: unknown, isEnd: boolean): number | null => {
-            if (stop) return null;
-            const atLineEnd = isEnd ? s > cum[last] - 0.01 : s < 0.01;
-            if (atLineEnd) {
-              const node = isEnd ? endIsNode : startIsNode;
-              const cont = isEnd ? contEnd : contStart;
-              if (node && cont.size > 0) return null;
-              if (!node) return GROUND_END;
-            }
-            return LOWERED;
-          };
-          rampEnds(pav, endLow(first.s, startStop, false), endLow(lastSt.s, endStop, true));
-          emit(pav);
+          if (drawn) {
+            const pav: PavementStation[] = run.map((st) => {
+              const [kx, kz] = at(st, offCurbIn);
+              const ml = Math.hypot(st.mx, st.mz) || 1;
+              return { s: st.s, kx, kz, nx: (st.mx / ml) * side, nz: (st.mz / ml) * side, drop: crossingDrop(st.s), low: LOWERED };
+            });
+            // Ends that turn a corner join their kerb return; a way split continues on the next
+            // way; every other end ramps down (to the asphalt, or to the grass at a dead end)
+            const endLow = (s: number, stop: unknown, isEnd: boolean): number | null => {
+              if (stop) return null;
+              const atLineEnd = isEnd ? s > cum[last] - 0.01 : s < 0.01;
+              if (atLineEnd) {
+                const node = isEnd ? endIsNode : startIsNode;
+                const cont = isEnd ? contEnd : contStart;
+                if (node && cont.size > 0) return null;
+                if (!node) return GROUND_END;
+              }
+              return LOWERED;
+            };
+            rampEnds(pav, endLow(first.s, startStop, false), endLow(lastSt.s, endStop, true));
+            emit(pav);
+          }
         }
         run = [];
       };
@@ -861,13 +1028,15 @@ function buildCurbsAndSidewalks(
         else flush();
       }
       flush();
+      yield;
     }
-  });
+  }
 
   // Kerb returns: the kerb and pavement follow the corner's fillet from one road to the other.
   // Where the other road has no pavement on that side, the return ends in a lowered kerb at its
   // edge, where people cross the side street.
   for (const [corner, r] of reached) {
+    if (!opts.emitCorner(corner)) continue;
     const f = corner.fillet;
     if (!f) continue;
     const walkWidth = Math.min(sidewalkW, f.r - curbW - 0.4);
@@ -892,16 +1061,14 @@ function buildCurbsAndSidewalks(
     emit(run, walkWidth);
   }
 
-  if (!curbs.isEmpty) {
-    const curbMesh = new THREE.Mesh(curbs.toGeometry(), curbMat);
-    curbMesh.castShadow = true;
-    curbMesh.receiveShadow = true;
-    group.add(curbMesh);
-  }
-  if (!walks.isEmpty) {
-    const walkMesh = new THREE.Mesh(walks.toGeometry(), walkMat);
-    walkMesh.receiveShadow = true;
-    group.add(walkMesh);
+  out.curbs = curbs.isEmpty ? null : curbs.toGeometry();
+  out.walks = walks.isEmpty ? null : walks.toGeometry();
+}
+
+/** Runs a sliced build to the end at once (the core builds during loading). */
+export function runAll(it: Generator<void, void, unknown>): void {
+  while (!it.next().done) {
+    // all slices now
   }
 }
 
@@ -1444,99 +1611,6 @@ function buildRoadSigns(
 
     group.add(sg);
   }
-}
-
-/**
- * Instanced Polish roadside delineator posts (słupki prowadzące U-1a) along outer road stretches.
- */
-function buildDelineatorPosts(group: THREE.Group, polylines: OsmRoadPolyline[]): void {
-  const redPositions: Array<{ x: number; z: number; rotY: number }> = [];
-  const whitePositions: Array<{ x: number; z: number; rotY: number }> = [];
-
-  const isNearOtherRoad = (px: number, pz: number, ownPolyId: string): boolean => {
-    for (const r of ROADS) {
-      if (r.id.startsWith(`${ownPolyId}-`)) continue;
-      if (pointToSegmentDistance(px, pz, r.x1, r.z1, r.x2, r.z2) < r.width / 2 + 2.8) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const outerRoads = polylines.filter(
-    (p) =>
-      p.name.includes('Beskidzka') ||
-      p.name.includes('Kopernika') ||
-      p.name.includes('Plażowa')
-  );
-
-  for (const poly of outerRoads) {
-    const off = poly.width / 2 + 1.05;
-    for (let i = 0; i < poly.points.length - 1; i++) {
-      const [x1, z1] = poly.points[i];
-      const [x2, z2] = poly.points[i + 1];
-      const dx = x2 - x1;
-      const dz = z2 - z1;
-      const len = Math.hypot(dx, dz);
-      if (len < 16) continue;
-
-      const ux = dx / len;
-      const uz = dz / len;
-      const nx = uz;
-      const nz = -ux;
-      const rotY = Math.atan2(dx, dz);
-
-      for (let d = 10; d <= len - 10; d += 22) {
-        const px = x1 + ux * d;
-        const pz = z1 + uz * d;
-
-        // Place mainly on outer stretches away from the village core
-        if (Math.hypot(px, pz) < 120) continue;
-        // Not on a bridge: its railing guides the way there
-        if (getBridgeDeckHeight(px, pz) !== null) continue;
-
-        const rx = px + nx * off;
-        const rz = pz + nz * off;
-        if (!isNearOtherRoad(rx, rz, poly.id)) {
-          redPositions.push({ x: rx, z: rz, rotY });
-        }
-
-        const wx = px - nx * off;
-        const wz = pz - nz * off;
-        if (!isNearOtherRoad(wx, wz, poly.id)) {
-          whitePositions.push({ x: wx, z: wz, rotY });
-        }
-      }
-    }
-  }
-
-  const postGeo = new THREE.BoxGeometry(0.11, 0.92, 0.06);
-  const makeInst = (
-    list: Array<{ x: number; z: number; rotY: number }>,
-    reflectorHex: string
-  ) => {
-    if (list.length === 0) return;
-    const tex = createDelineatorTexture(reflectorHex);
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.45,
-      metalness: 0.08,
-    });
-    const inst = new THREE.InstancedMesh(postGeo, mat, list.length);
-    inst.castShadow = true;
-    const dummy = new THREE.Object3D();
-    list.forEach((p, idx) => {
-      dummy.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.46 - 0.05, p.z);
-      dummy.rotation.set(0, p.rotY, 0);
-      dummy.updateMatrix();
-      inst.setMatrixAt(idx, dummy.matrix);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-    group.add(inst);
-  };
-
-  makeInst(redPositions, '#ef4444');
-  makeInst(whitePositions, '#f8fafc');
 }
 
 /**

@@ -26,6 +26,7 @@ export const FEATURE_DEFS = [
   { name: 'grass', what: 'grass, bushes and reeds (Vegetation)' },
   { name: 'trees', what: 'tree meshes, core, chunks and MTB forest (drawing only: trunks stay solid)' },
   { name: 'buildings', what: 'house meshes, core and chunks (drawing only: walls stay solid)' },
+  { name: 'furniture', what: 'street furniture meshes, core and chunks: pavements, lamps, signs, stops, guardrails (drawing only: all stays solid)' },
   { name: 'chunks', what: 'streamed outer-basin content: roads, houses, trees, bridges, signs and their colliders' },
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },
   { name: 'skyline', what: 'Beskidy horizon rings' },

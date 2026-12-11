@@ -1,0 +1,6 @@
+Hitches: 1 in 2049 frames / 38.1 s; frame ms p50 16.7 p90 17.7 p99 20.4 max 51.4; over 50 ms 1, over 100 ms 0
+  js:other                  1x  total 51.4 ms  max 51.4 ms
+  sections (avg / max ms per frame): render 8.97/20.8, streaming 3.56/48.7, villagers 0.54/18.7, colliders 0.5/1.8, traffic 0.34/1.2, hud 0.14/1.2, world 0.08/11.2, physics:mtb 0.08/2.2, train 0.07/7.3, lakeLife 0.07/1.1
+  - 51.4 ms (js 47.8, median 16.6)  |  js:other  |  @29501 ms frame 1005  |  mtb -245.5,246 0 km/h  |  stream 102 jobs, 9.5/6.0 ms  |  streaming 16 render 12.7 world 6.9 physics:mtb 2.2 villagers 2.1 traffic 1  |  tile tile:-1_0:mid:ph (part) 8.6ms  |  long tasks 51 ms
+  saved: /Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-a4adcd841e9320b49/.vv-debug/hitches/2026-12-11T12-17-12-e0lf.json
+1 scene(s) in 49.7 s from http://localhost:5390/

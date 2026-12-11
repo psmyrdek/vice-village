@@ -1115,9 +1115,12 @@ interface RaisedStrip {
   /** Cut square across at (x1, z1) / (x2, z2) instead of rounded: the end of a pavement. */
   squareStart: boolean;
   squareEnd: boolean;
+  /** Who built it: 'core', or a streamed chunk's key (dropped with unregisterRaisedStrips()). */
+  owner: string;
 }
 const RAISED_CELL = 8;
 const raisedStrips = new Map<string, RaisedStrip[]>();
+const raisedCellsByOwner = new Map<string, Set<string>>();
 
 export function registerRaisedStrip(
   x1: number,
@@ -1127,9 +1130,12 @@ export function registerRaisedStrip(
   halfWidth: number,
   height: number,
   squareStart = false,
-  squareEnd = false
+  squareEnd = false,
+  owner = 'core'
 ): void {
-  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd };
+  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd, owner };
+  let cells = raisedCellsByOwner.get(owner);
+  if (!cells) raisedCellsByOwner.set(owner, (cells = new Set()));
   const c0x = Math.floor((Math.min(x1, x2) - halfWidth) / RAISED_CELL);
   const c1x = Math.floor((Math.max(x1, x2) + halfWidth) / RAISED_CELL);
   const c0z = Math.floor((Math.min(z1, z2) - halfWidth) / RAISED_CELL);
@@ -1140,8 +1146,23 @@ export function registerRaisedStrip(
       const list = raisedStrips.get(key);
       if (list) list.push(strip);
       else raisedStrips.set(key, [strip]);
+      cells.add(key);
     }
   }
+}
+
+/** Drops every raised strip `owner` registered (a streamed chunk's pavements when it unloads). */
+export function unregisterRaisedStrips(owner: string): void {
+  const cells = raisedCellsByOwner.get(owner);
+  if (!cells) return;
+  for (const key of cells) {
+    const list = raisedStrips.get(key);
+    if (!list) continue;
+    const kept = list.filter((r) => r.owner !== owner);
+    if (kept.length > 0) raisedStrips.set(key, kept);
+    else raisedStrips.delete(key);
+  }
+  raisedCellsByOwner.delete(owner);
 }
 
 /**

@@ -28,6 +28,7 @@ import {
   widenedBridgeWidth,
 } from './mapData';
 import { buildStreamedHouses } from './BuildingBuilder';
+import { FurnitureBuild, buildChunkFurniture, goLiveFurniture, loadChunkFurniture, releaseFurniture } from './StreetFurniture';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
 import { RoadNode, basinRoadNetwork, buildRoadSurfaceSteps, roadShapeKey } from './roadNetwork';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
@@ -76,6 +77,8 @@ interface LoadedChunk {
   /** Its road segments and the junction polygons it draws: registered when it goes live. */
   roads: RoadSegment[];
   junctions: Array<Array<[number, number]>>;
+  /** Pavements, lamps, crossings, stops, signs, guardrails (StreetFurniture.ts): live with the chunk. */
+  furniture: FurnitureBuild | null;
 }
 
 // Terrain tiles cover the basin and the mountains around the Przegibek corridor
@@ -242,6 +245,7 @@ export class WorldStreamer {
       for (const s of chunk.signs) out.push({ ...s, chunk: key });
       disposeGroup(chunk.group);
       chunk.disposeSigns?.();
+      releaseFurniture(chunk.furniture);
       unregisterStreamedRoads(key);
     }
     return out;
@@ -300,6 +304,7 @@ export class WorldStreamer {
     const ms = performance.now() - t0;
     disposeGroup(built.chunk!.group);
     built.chunk!.disposeSigns?.();
+    releaseFurniture(built.chunk!.furniture);
     unregisterStreamedRoads(key);
     return ms;
   }
@@ -607,6 +612,7 @@ export class WorldStreamer {
     unfreeze(chunk.group);
     disposeGroup(chunk.group);
     chunk.disposeSigns?.();
+    releaseFurniture(chunk.furniture);
     unregisterStreamedRoads(key);
     this.loadedChunks.delete(key);
     const i = this.appearing.findIndex((a) => a.obj === chunk.group);
@@ -616,8 +622,9 @@ export class WorldStreamer {
   private fetchChunk(key: string): Promise<ChunkJson | null> {
     const have = this.chunkData.get(key);
     if (have) return Promise.resolve(have);
-    return fetch(`chunks/c_${key}.json`)
-      .then((res) => (res.ok ? (res.json() as Promise<ChunkJson>) : null))
+    // The chunk's street furniture sidecar comes with it (StreetFurniture.ts)
+    return Promise.all([fetch(`chunks/c_${key}.json`), loadChunkFurniture(key)])
+      .then(([res]) => (res.ok ? (res.json() as Promise<ChunkJson>) : null))
       .then((data) => {
         if (data) this.chunkData.set(key, data);
         return data;
@@ -642,6 +649,7 @@ export class WorldStreamer {
         if (built.chunk) {
           disposeGroup(built.chunk.group);
           built.chunk.disposeSigns?.();
+          releaseFurniture(built.chunk.furniture);
         }
       },
     });
@@ -667,6 +675,7 @@ export class WorldStreamer {
     // Roads, junction asphalt and colliders go live in the same step as the meshes
     registerStreamedRoads(key, chunk.roads);
     for (const poly of chunk.junctions) registerJunctionArea(key, poly);
+    goLiveFurniture(chunk.furniture);
   }
 
   /** Brings `obj` up out of the ground over APPEAR_S (it is frozen when it gets there). */
@@ -704,7 +713,7 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
     // Held from the start, so a job dropped half way can dispose what it made
-    built.chunk = { key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [] };
+    built.chunk = { key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], furniture: null };
 
     // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
     //    is a road bridge itself lies on the bridge deck, not on the ground under it.
@@ -788,6 +797,10 @@ export class WorldStreamer {
       colliders.push(...houses.colliders);
       yield;
     }
+
+    // 3b. Street furniture: kerbs and pavements, lamps, crossings, bus stops, town signs,
+    //     delineators and guardrails, by the same rules as the core (StreetFurniture.ts)
+    built.chunk.furniture = yield* buildChunkFurniture(key, data.roads, group, colliders, STREAMED_ROAD_LIFT);
 
     // 4. Lightweight procedural lakeside & hillside trees for outer chunks (outside Zarzecze core)
     const x0 = data.cx * CHUNK_SIZE;
