@@ -20,7 +20,7 @@ A feature request describes one situation ("smoke from the tyres when drifting")
 | Other actors | NPC traffic, villagers on foot, lake life and moored boats, aircraft | `TrafficSystem`, `VillagerSystem` (`src/world/Villagers.ts`), `LakeLife`, `SkyTrafficSystem` |
 | Motion state | standing still, reversing, low speed, top speed, sliding, airborne over a speed bump, entering / leaving a vehicle mid-effect | the mover's `CarState` |
 | Conditions | day / night, rain, fog, wet grip | `isDark()`, `weather.rainIntensity`, `weather.fogDensity`, `weather.gripFactor` |
-| Place | Zarzecze core, streamed outer basin, Przegibek corridor, below the dam (lower water level) | `clampToPlayableArea()`, `isBelowDam()`, `getWaterFloorY()` |
+| Place | Zarzecze core, streamed outer basin, Przegibek corridor, below the dam (lower water level); same quality everywhere (rule 6) | `clampToPlayableArea()`, `isBelowDam()`, `getWaterFloorY()` |
 
 **2. Anything that exists in the world must exist for everyone.** A new solid object, a new mover, or a new state of an existing one has to be visible to every system that could meet it:
 - Solid things go into the collider lists every mover uses (`world.getActiveColliders()`, `traffic.getDynamicColliders()`, the boat's circle obstacles), and NPC traffic must stop for or avoid them. A vehicle does not stop being solid when the player gets out of it.
@@ -33,7 +33,9 @@ A feature request describes one situation ("smoke from the tyres when drifting")
 
 **5. Changing how a shared thing works changes it for all its users.** Before changing an input mapping, a height query, a collider, a bounds constant or a shared material, find every caller and confirm the change is right for each. Keys in particular are shared across all five movement modes and the help panel (`readInput()` in `src/main.ts`, `#help-grid` in `index.html`).
 
-**6. Report what you decided.** When handing a feature back, list the cases from the table that behave differently from the requested one and what they do, and name any case deliberately left unhandled. A case nobody thought about is a bug the player finds later.
+**6. The whole map gets the same quality, not just the Zarzecze core.** Every world enhancement or feature (roads and junctions, buildings, trees, ground, pavements, villagers, scenery, data from LiDAR or the orthophoto, and so on) ships for the full playable map in the same change: the core, the streamed outer basin (chunk files in `public/chunks/`, built by `WorldStreamer.ts`, which often have their own builder path), the Przegibek corridor and below the dam. A distant area must never feel like a lower-quality version of the game. Lower detail is allowed only by distance from the camera (LOD, streaming), never by region. If the data or the time does not reach the whole map, say so in the report; do not quietly ship core-only. Before and after shots must include at least one place outside the core.
+
+**7. Report what you decided.** When handing a feature back, list the cases from the table that behave differently from the requested one and what they do, and name any case deliberately left unhandled. A case nobody thought about is a bug the player finds later.
 
 Worked examples of what this rule exists to prevent:
 - *Tyre smoke when drifting* was first emitted on any surface, so sliding across a meadow produced rubber smoke. Correct: smoke on asphalt only, mud clods on grass, nothing in water.
