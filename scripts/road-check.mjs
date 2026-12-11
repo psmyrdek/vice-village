@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Map-wide road validator (src/world/roadCheck.ts, also `__vv.roadCheck()` in the game): ribbon
 // overlap, crossing markings, terrain through the asphalt, junctions without kerb fillets and
-// height steps, over the core and every streamed chunk.
+// height steps, and kerb / pavement levels along every pavement (kerbGap, pavementBelowRoad,
+// kerbFloating, kerbBuried, terrainAbovePavement, pavementMoverMismatch), over the core and every
+// streamed chunk.
 //
 //   node scripts/road-check.mjs                 the current builder (area surface)
 //   node scripts/road-check.mjs --legacy        the old per-way ribbons, no lane model (baseline)

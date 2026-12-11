@@ -1119,6 +1119,54 @@ interface RaisedStrip {
   squareEnd: boolean;
   /** Who built it: 'core', or a streamed chunk's key (dropped with unregisterRaisedStrips()). */
   owner: string;
+  /** A surface at absolute heights (a pavement set on the asphalt): its top `y1` / `y2` at the
+   *  two ends of the centre line, rising `cross` m per metre along the unit normal (nx, nz).
+   *  `height` is then only the strip's typical lift (what other strips compare against). */
+  top?: RaisedTop;
+}
+
+export interface RaisedTop {
+  y1: number;
+  y2: number;
+  cross: number;
+  nx: number;
+  nz: number;
+  /** Ground, not paving (the grass verge easing a pavement's outer edge down to the terrain):
+   *  stood on like the rest, but not a hard surface (isOnPavement() is false there). */
+  soft?: boolean;
+}
+
+/** Set by raisedStripLift(): the point lies across the strip's own length, not in a rounded end. */
+let stripInSpan = false;
+
+/**
+ * Height above the terrain of raised strip `r` at (x, z), or -1 off it (`terrainY`: the terrain
+ * there, read only for a strip with absolute heights). Shared by the movers' query and the road
+ * validator (roadCheck.ts), which checks pavement strips before they are registered.
+ */
+export function raisedStripLift(
+  r: { x1: number; z1: number; x2: number; z2: number; halfWidth: number; height: number; squareStart: boolean; squareEnd: boolean; top?: RaisedTop },
+  x: number,
+  z: number,
+  terrainY: () => number
+): number {
+  if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) > r.halfWidth) return -1;
+  const dx = r.x2 - r.x1;
+  const dz = r.z2 - r.z1;
+  const t = ((x - r.x1) * dx + (z - r.z1) * dz) / (dx * dx + dz * dz || 1);
+  if ((r.squareStart && t < -1e-4) || (r.squareEnd && t > 1 + 1e-4)) return -1;
+  stripInSpan = t >= -1e-4 && t <= 1 + 1e-4;
+  if (!r.top) return r.height;
+  // Along: the plane carries on past the ends (a neighbour's rounded end then reads the same
+  // grade as the neighbour itself, not this strip's end height)
+  const tc = t;
+  // Across: signed distance from the centre line, positive towards (nx, nz)
+  const len = Math.sqrt(dx * dx + dz * dz) || 1;
+  let lat = ((x - r.x1) * -dz + (z - r.z1) * dx) / len;
+  if (-dz * r.top.nx + dx * r.top.nz < 0) lat = -lat;
+  const y = r.top.y1 + (r.top.y2 - r.top.y1) * tc + r.top.cross * lat;
+  // Never under the ground the movers stand on (a strip that is there is a hard surface)
+  return Math.max(0.005, y - terrainY());
 }
 const RAISED_CELL = 8;
 const raisedStrips = new Map<string, RaisedStrip[]>();
@@ -1133,9 +1181,10 @@ export function registerRaisedStrip(
   height: number,
   squareStart = false,
   squareEnd = false,
-  owner = 'core'
+  owner = 'core',
+  top?: RaisedTop
 ): void {
-  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd, owner };
+  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd, owner, top };
   let cells = raisedCellsByOwner.get(owner);
   if (!cells) raisedCellsByOwner.set(owner, (cells = new Set()));
   const c0x = Math.floor((Math.min(x1, x2) - halfWidth) / RAISED_CELL);
@@ -1173,12 +1222,12 @@ export function unregisterRaisedStrips(owner: string): void {
  * berms, jumps, timber bridges and fill slopes, soft: see getTrailSurface()).
  */
 export function getRaisedSurfaceLift(x: number, z: number): number {
-  return Math.max(pavementLift(x, z), trailLiftAt(x, z, getTerrainHeight));
+  return Math.max(pavementLift(x, z, true), trailLiftAt(x, z, getTerrainHeight));
 }
 
 /** True on a kerb or a kostka pavement: a hard surface raised above the terrain. */
 export function isOnPavement(x: number, z: number): boolean {
-  return pavementLift(x, z) > 0;
+  return pavementLift(x, z, false) > 0;
 }
 
 /** The MTB trail surface at (x, z): 'dirt' or 'wood' (a trail bridge), null off the trails. */
@@ -1200,22 +1249,35 @@ export function getTrailNormal(x: number, z: number): { nx: number; ny: number; 
   return { nx: -sx * inv, ny: inv, nz: -sz * inv };
 }
 
-function pavementLift(x: number, z: number): number {
-  let lift = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
+function pavementLift(x: number, z: number, soft: boolean): number {
+  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
-  if (!list) return lift;
+  if (!list) return base;
+  let g = NaN;
+  return Math.max(base, liftFromStrips(list, x, z, () => (Number.isNaN(g) ? (g = getTerrainHeight(x, z)) : g), soft));
+}
+
+type StripLike = Parameters<typeof raisedStripLift>[0] & { top?: RaisedTop };
+
+/**
+ * Height above the terrain of the highest strip of `list` at (x, z), 0 off them all. A
+ * pavement's top (absolute heights): the strip the point lies along wins over a neighbour's
+ * rounded end (which only fills the wedge on the outside of a bend), so a steep or tilted
+ * pavement reads its own plane. `soft`: count verges too.
+ */
+export function liftFromStrips(list: Iterable<StripLike>, x: number, z: number, terrainY: () => number, soft = true): number {
+  let lift = 0;
+  let along = -1;
+  let ends = -1;
   for (const r of list) {
-    if (r.height > lift && pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.halfWidth) {
-      if (r.squareStart || r.squareEnd) {
-        const dx = r.x2 - r.x1;
-        const dz = r.z2 - r.z1;
-        const t = ((x - r.x1) * dx + (z - r.z1) * dz) / (dx * dx + dz * dz || 1);
-        if ((r.squareStart && t < 0) || (r.squareEnd && t > 1)) continue;
-      }
-      lift = r.height;
-    }
+    if ((!r.top && r.height <= lift) || (!soft && r.top?.soft)) continue;
+    const h = raisedStripLift(r, x, z, terrainY);
+    if (h < 0) continue;
+    if (!r.top) lift = Math.max(lift, h);
+    else if (stripInSpan) along = Math.max(along, h);
+    else ends = Math.max(ends, h);
   }
-  return lift;
+  return Math.max(lift, along >= 0 ? along : ends);
 }
 
 /**

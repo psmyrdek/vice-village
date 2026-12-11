@@ -16,6 +16,7 @@ import {
   clampToPlayableArea,
   findNearestRoadPoint,
   getRaisedSurfaceLift,
+  isOnPavement,
   getRoadSurfaceHeight,
   getTerrainHeight,
   getTerrainNormal,
@@ -1127,7 +1128,7 @@ class ViceVillageGame {
             isPointInLake(p.x, p.z) ? (isBelowDam(p.x, p.z) ? 'lowerWater' : 'water')
             : isOnHalnyPier(p.x, p.z) ? 'pier'
             : getBridgeDeckHeight(p.x, p.z) !== null ? 'bridge'
-            : getRaisedSurfaceLift(p.x, p.z) > 0 ? 'kostka'
+            : isOnPavement(p.x, p.z) ? 'kostka'
             : road.dist < 4 ? 'road' : `off:${road.dist.toFixed(1)}`
           );
         }

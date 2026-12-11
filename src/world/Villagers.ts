@@ -16,6 +16,7 @@ import {
   getBridgeDeckHeight,
   getPierDeckHeight,
   getRaisedSurfaceLift,
+  isOnPavement,
   getStreamedRoadSegments,
   getStreamedRoadsRevision,
   getTerrainHeight,
@@ -770,7 +771,7 @@ export class VillagerSystem {
         umbrella: v.umbrella,
         spot: v.spot ? `${v.spot.kind}:${v.spot.group}` : null,
         street: v.seg !== null,
-        pavement: getRaisedSurfaceLift(v.x, v.z) > 0,
+        pavement: isOnPavement(v.x, v.z),
         water: isPointInLake(v.x, v.z) && !isOnHalnyPier(v.x, v.z),
       }))
       .filter((e) => e.d <= r)
@@ -1228,7 +1229,7 @@ export class VillagerSystem {
       v.latOff = seg.off;
       for (const d of [0, -0.35, 0.35, -0.7, 0.7, -1.05]) {
         const off = seg.off + d;
-        if (getRaisedSurfaceLift(ox - seg.uz * off * v.side, oz + seg.ux * off * v.side) > 0.05) {
+        if (isOnPavement(ox - seg.uz * off * v.side, oz + seg.ux * off * v.side)) {
           v.latOff = off;
           break;
         }

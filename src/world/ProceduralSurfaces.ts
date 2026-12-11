@@ -406,7 +406,7 @@ export function createAsphaltMaterial(name = 'asphalt'): THREE.MeshStandardMater
 // Sidewalk pavers (kostka brukowa) & concrete
 // ---------------------------------------------------------------------------
 
-/** uv is metres / 1.8 (see GeoAccumulator.addRibbonPrism): 20 x 10 cm blocks in running bond. */
+/** uv is metres / 1.8 (see GeoAccumulator.addPrismAbs): 20 x 10 cm blocks in running bond. */
 const PAVER_BODY = /* glsl */ `
 vec2 m = vProcUv * 1.8;
 float fp = pFoot(m);

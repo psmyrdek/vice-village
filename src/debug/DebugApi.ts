@@ -12,7 +12,7 @@
 import type * as THREE_NS from 'three';
 import type { CarState } from '../vehicle/CarPhysics';
 import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
-import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isPointInLake } from '../world/mapData';
+import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
 import { roadCheck } from '../world/roadCheck';
 import type { PlayerLocation } from '../world/StreetLocator';
@@ -816,7 +816,7 @@ export function installDebugApi(host: DebugHost) {
           ...p,
           gap: Math.round(c.gap * 100) / 100,
           nearest: c.seg ? `${c.seg.kind}:${c.seg.name}` : '',
-          pavement: getRaisedSurfaceLift(p.x, p.z) > 0,
+          pavement: isOnPavement(p.x, p.z),
           water: isPointInLake(p.x, p.z),
           bridge: getBridgeDeckHeight(p.x, p.z) !== null,
         };

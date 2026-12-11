@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import polygonClipping, { type MultiPolygon, type Ring } from 'polygon-clipping';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { getTerrainHeight } from './mapData';
+import { meshDraped } from './roadSurface';
 import { GeoAccumulator, type RaisedStripArgs, pavementMaterials } from './RoadBuilder';
 import { type NetworkRoad, type RibbonJoint, type RoadLayout, junctionPolygons, ribbonPieces } from './roadNetwork';
 
@@ -242,8 +243,11 @@ export function* buildIslandsSteps(list: RoadIsland[], roadLift: number, out: { 
   const kostka = new GeoAccumulator();
   const grass = new GeoAccumulator();
   const strips: RaisedStripArgs[] = [];
-  const kerbH = roadLift + 0.15;
-  const topH = roadLift + 0.13;
+  // As a pavement (RoadBuilder.buildPavementSteps): kerb and top level, 12 cm above the asphalt
+  // as drawn (on the terrain mesh), the kerb's foot below it
+  const road = meshDraped((x, z) => getTerrainHeight(x, z) + roadLift);
+  const RISE = 0.12;
+  const kerbH = roadLift + RISE;
   for (const isl of list) {
     yield;
     const r = isl.outline;
@@ -257,7 +261,7 @@ export function* buildIslandsSteps(list: RoadIsland[], roadLift: number, out: { 
     const fz = ring[1][1] - ring[0][1];
     const fl = Math.hypot(fx, fz) || 1;
     const sgn = inRing((ring[0][0] + ring[1][0]) / 2 - (fz / fl) * 0.05, (ring[0][1] + ring[1][1]) / 2 + (fx / fl) * 0.05, ring) ? 1 : -1;
-    const secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number }> = [];
+    const secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number; ya: number; yb: number; fa: number; fb: number }> = [];
     let s = 0;
     for (let i = 0; i <= n; i++) {
       const p = ring[i % n];
@@ -277,9 +281,10 @@ export function* buildIslandsSteps(list: RoadIsland[], roadLift: number, out: { 
       const cosHalf = Math.max(0.35, (mx * -e1z * sgn + mz * e1x * sgn) / l1);
       const w = Math.min(KERB_W / cosHalf, 0.6);
       if (i > 0) s += Math.hypot(p[0] - ring[(i - 1) % n][0], p[1] - ring[(i - 1) % n][1]);
-      secs.push({ ax: p[0], az: p[1], bx: p[0] + mx * w, bz: p[1] + mz * w, s });
+      const y = road(p[0], p[1]);
+      secs.push({ ax: p[0], az: p[1], bx: p[0] + mx * w, bz: p[1] + mz * w, s, ya: y + RISE, yb: y + RISE, fa: y - 0.18, fb: y - 0.18 });
     }
-    kerbs.addRibbonPrism(secs, KERB_W, kerbH, 0.15, 1.8, { inner: true, outer: false });
+    kerbs.addPrismAbs(secs, KERB_W, 1.8, { inner: true, outer: false });
 
     // The top: triangulated, cut along the terrain's 5 m lattice so it follows the ground
     const data: number[] = [];
@@ -292,7 +297,7 @@ export function* buildIslandsSteps(list: RoadIsland[], roadLift: number, out: { 
         polys = splitAlong(polys, f, 5);
       }
       for (const poly of polys) {
-        const ids = poly.map(([x, z]) => acc.vertex(x, getTerrainHeight(x, z) + topH, z, x / 1.8, z / 1.8));
+        const ids = poly.map(([x, z]) => acc.vertex(x, road(x, z) + RISE, z, x / 1.8, z / 1.8));
         for (let k = 1; k < ids.length - 1; k++) acc.tri(ids[0], ids[k], ids[k + 1], 0, 1, 0);
       }
     }
@@ -304,7 +309,11 @@ export function* buildIslandsSteps(list: RoadIsland[], roadLift: number, out: { 
       if (Math.hypot(b.x - a.x, b.z - a.z) > 4) continue;
       const half = Math.min(a.half, b.half) - 0.02;
       if (half < 0.15) continue;
-      strips.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z, half, height: kerbH, squareStart: false, squareEnd: false });
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      strips.push({
+        x1: a.x, z1: a.z, x2: b.x, z2: b.z, half, height: kerbH, squareStart: false, squareEnd: false,
+        top: { y1: road(a.x, a.z) + RISE, y2: road(b.x, b.z) + RISE, cross: 0, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l },
+      });
     }
   }
   const { kerb, paver } = pavementMaterials();

@@ -2,8 +2,10 @@ import type * as THREE from 'three';
 import polygonClipping, { type MultiPolygon, type Ring } from 'polygon-clipping';
 import { AVAILABLE_CHUNKS, CHUNK_SIZE, ROAD_SURFACE_LIFT, getBridgeDeckHeight, getRoadSurfaceHeight, getTerrainHeight } from './mapData';
 import { type LayoutOptions, type NetworkRoad, type RoadLayout, basinRoadNetwork, basinRoads, buildRoadSurfaceSteps, computeRoadLayout, coreRoadNetwork, coreRoads, junctionOutline, ribbonPieces, ringCrossesItself } from './roadNetwork';
-import { type RoadAreas, buildRoadAreaSteps, chunkSquares, ownerRegion, ownersIn, roadAreas } from './roadSurface';
+import { type RoadAreas, buildRoadAreaSteps, chunkSquares, meshDraped, ownerRegion, ownersIn, roadAreas } from './roadSurface';
 import { roadIslands } from './roadIslands';
+import { pavementsForCheck } from './StreetFurniture';
+import { liftFromStrips } from './mapData';
 
 /**
  * Map-wide road validator: `__vv.roadCheck()` in the game, `node scripts/road-check.mjs` from
@@ -23,6 +25,20 @@ import { roadIslands } from './roadIslands';
  *   oneway                carriageways the lane model made one-way (informational)
  *   splits                two-way roads parting into a carriageway pair (informational)
  *   regionFailures        polygon booleans that could not be resolved (drawn as plain outlines)
+ * and along every drawn pavement (kerb cross-sections every ~2.5 m, lowered kerbs skipped where
+ * a class is about full height):
+ *   kerbGap               ground shows between the asphalt edge and the kerb (no verge is ever
+ *                         planned: the kerb stands on the asphalt edge); info: gap width
+ *   kerbOverAsphalt       the asphalt runs on under the kerb and pavement (> 0.3 m, hidden)
+ *   pavementBelowRoad     pavement top not 8-18 cm above the asphalt next to the kerb
+ *   kerbFloating          kerb top > 20 cm above the asphalt, or its foot above the asphalt
+ *                         (a gap under it)
+ *   kerbBuried            kerb top < 3 cm above the asphalt, or the terrain mesh over it
+ *   terrainAbovePavement  the 5 m terrain mesh rises through the pavement's top
+ *   pavementMoverMismatch where a foot or wheel stands on the pavement (its raised strip) is
+ *                         > 3 cm off the drawn top
+ *   pavementCrossSlope    the pavement climbs > 8 % across with the ground rising beside it
+ *                         (informational: it is cut into a slope rather than buried by it)
  * `mode: 'legacy'` checks the old per-way ribbons (for before / after comparisons);
  * `mode: 'checkpoint1'` the area surface with the lane model but no tapers or added fillets.
  */
@@ -320,6 +336,24 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
     failures += areas.failures;
   }
 
+  // 6. Kerbs and pavements, as built
+  const pave = {
+    kerbGap: new Places(),
+    kerbOverAsphalt: new Places(),
+    pavementBelowRoad: new Places(),
+    kerbFloating: new Places(),
+    kerbBuried: new Places(),
+    terrainAbovePavement: new Places(),
+    pavementMoverMismatch: new Places(),
+    pavementCrossSlope: new Places(),
+  };
+  let pavementSections = 0;
+  if (mode === 'area') {
+    for (const net of nets(mode)) {
+      pavementSections += checkPavements(net, cache, pave);
+    }
+  }
+
   const cap = opts.places ?? 40;
   const top = (p: Places) => p.list.sort((a, b) => b.n - a.n).slice(0, cap);
   return {
@@ -339,6 +373,8 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       islands,
       islandsWithoutStrips: islandStrips.list.length,
       regionFailures: failures,
+      pavementSections,
+      ...Object.fromEntries(Object.entries(pave).flatMap(([k, p]) => [[k, p.list.length], [`${k}Samples`, p.samples]])),
     },
     places: {
       ribbonOverlap: top(overlap),
@@ -349,6 +385,7 @@ export function roadCheck(opts: { mode?: RoadCheckMode; places?: number } = {}):
       heightSteps: top(steps),
       islands: top(islandPlaces),
       islandsWithoutStrips: top(islandStrips),
+      ...Object.fromEntries(Object.entries(pave).map(([k, p]) => [k, top(p)])),
     },
   };
 }
@@ -445,4 +482,113 @@ function checkKinks(layout: RoadLayout, roads: NetworkRoad[], kinks: Places): vo
       }
     }
   }
+}
+
+function pointInRing(x: number, z: number, r: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i];
+    const [xj, zj] = r[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Kerb and pavement classes (see the header) over every pavement of one network. */
+function checkPavements(net: Net, cache: Map<number, number>, out: Record<string, Places>): number {
+  const lift = net.name === 'core' ? ROAD_SURFACE_LIFT.secondary : STREAMED_ROAD_LIFT;
+  const res = pavementsForCheck(net.name, lift);
+  const { areas } = net;
+  // Every drawn asphalt outline: area owners, plus the ways drawn as ribbons (bridges, rings)
+  const extra: Array<{ ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number }> = [];
+  const pieces = ribbonPieces(areas.layout, areas.roads);
+  for (const pi of areas.ribbonRoads) {
+    for (const piece of pieces[pi] ?? []) {
+      const ring: Ring = [...piece.joints.map((j) => [j.lx, j.lz] as [number, number]), ...[...piece.joints].reverse().map((j) => [j.rx, j.rz] as [number, number])];
+      const xs = ring.map((p) => p[0]);
+      const zs = ring.map((p) => p[1]);
+      extra.push({ ring, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
+    }
+  }
+  const onAsphalt = (x: number, z: number): boolean => {
+    for (const k of ownersIn(areas, x, z, x, z)) if (pointInRing(x, z, areas.owners[k].outline)) return true;
+    for (const e of extra) if (x >= e.minX && x <= e.maxX && z >= e.minZ && z <= e.maxZ && pointInRing(x, z, e.ring)) return true;
+    return false;
+  };
+  // The drawn asphalt (on the terrain mesh) and the drawn terrain
+  const roadAt = meshDraped(net.groundForRoad(-1));
+  const mesh = (x: number, z: number) => terrainMeshHeight(cache, x, z);
+  // The raised strips the movers will read, in a grid
+  const CELL = 8;
+  const grid = new Map<string, typeof res.strips>();
+  for (const r of res.strips) {
+    for (let gx = Math.floor((Math.min(r.x1, r.x2) - r.half) / CELL); gx <= Math.floor((Math.max(r.x1, r.x2) + r.half) / CELL); gx++) {
+      for (let gz = Math.floor((Math.min(r.z1, r.z2) - r.half) / CELL); gz <= Math.floor((Math.max(r.z1, r.z2) + r.half) / CELL); gz++) {
+        const key = `${gx},${gz}`;
+        const l = grid.get(key);
+        if (l) l.push(r);
+        else grid.set(key, [r]);
+      }
+    }
+  }
+  const moverY = (x: number, z: number): number => {
+    const g = getTerrainHeight(x, z);
+    const list = (grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []).map((r) => ({ ...r, halfWidth: r.half }));
+    return g + liftFromStrips(list, x, z, () => g);
+  };
+  const cm = (v: number) => `${Math.round(v * 100)} cm`;
+  for (let i = 0; i < (res.diag?.length ?? 0); i++) {
+    const d = res.diag![i];
+    const { kx, kz, nx, nz } = d;
+    const at = (off: number): [number, number] => [kx + nx * off, kz + nz * off];
+    if (getBridgeDeckHeight(kx, kz) !== null) continue;
+    // Gap: the asphalt must reach the kerb's face (probed just in from it, at the cross-section
+    // and 0.2 m towards the run's next one: a run's very end may sit on the asphalt's own end)
+    const nb = res.diag![i + 1]?.run === d.run ? res.diag![i + 1] : res.diag![i - 1]?.run === d.run ? res.diag![i - 1] : null;
+    const reaches = (ox: number, oz: number) => onAsphalt(ox - nx * 0.04, oz - nz * 0.04) || onAsphalt(ox - nx * 0.09, oz - nz * 0.09);
+    let toward: [number, number] = [kx, kz];
+    if (nb) {
+      const l = Math.hypot(nb.kx - kx, nb.kz - kz) || 1;
+      toward = [kx + ((nb.kx - kx) / l) * Math.min(0.2, l / 2), kz + ((nb.kz - kz) / l) * Math.min(0.2, l / 2)];
+    }
+    if (!reaches(kx, kz) && !reaches(...toward)) {
+      let gap = -1;
+      for (let o = 0.15; o <= 3.0; o += 0.1) {
+        if (onAsphalt(...at(-o))) {
+          gap = o;
+          break;
+        }
+      }
+      out.kerbGap.add(kx, kz, 1, gap < 0 ? 'no asphalt within 3 m' : `${cm(gap)}`);
+    } else if (onAsphalt(...at(0.3)) && onAsphalt(...at(d.curbW + d.walkW / 2))) {
+      out.kerbOverAsphalt.add(kx, kz, 1);
+    }
+    const road = roadAt(...at(-0.06));
+    const full = d.drop === 0;
+    const rise = d.paveIn - road;
+    if (full && (rise < 0.08 || rise > 0.18)) out.pavementBelowRoad.add(kx, kz, 1, `${cm(rise)}`);
+    const kerbRise = d.kerbTop - road;
+    if ((full && kerbRise > 0.2) || d.kerbBottom > road - 0.01) out.kerbFloating.add(kx, kz, 1, d.kerbBottom > road - 0.01 ? `foot ${cm(d.kerbBottom - road)} over` : `${cm(kerbRise)}`);
+    const kerbMesh = mesh(...at(d.curbW / 2));
+    if ((full && kerbRise < 0.03) || kerbMesh > d.kerbTop) out.kerbBuried.add(kx, kz, 1, kerbRise < 0.03 ? `${cm(kerbRise)}` : `terrain ${cm(kerbMesh - d.kerbTop)} over`);
+    let worst = 0;
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const y = d.paveIn + (d.paveOut - d.paveIn) * f;
+      worst = Math.max(worst, mesh(...at(d.curbW + d.walkW * f)) - y);
+    }
+    if (worst > 0.005) out.terrainAbovePavement.add(kx, kz, 1, cm(worst));
+    const slope = (d.paveOut - d.paveIn) / d.walkW;
+    if (slope > 0.08) out.pavementCrossSlope.add(kx, kz, 1, `${Math.round(slope * 100)} %`);
+    // Where a foot stands half way to the next cross-section of the run, mid-pavement
+    const nx2 = res.diag![i + 1];
+    if (nx2 && nx2.run === d.run) {
+      const off = d.curbW + d.walkW / 2;
+      const px = (kx + nx * off + nx2.kx + nx2.nx * off) / 2;
+      const pz = (kz + nz * off + nx2.kz + nx2.nz * off) / 2;
+      const drawn = (d.paveIn + d.paveOut + nx2.paveIn + nx2.paveOut) / 4;
+      const dy = moverY(px, pz) - drawn;
+      if (Math.abs(dy) > 0.03) out.pavementMoverMismatch.add(px, pz, 1, cm(dy));
+    }
+  }
+  return res.diag?.length ?? 0;
 }
