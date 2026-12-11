@@ -1,0 +1,85 @@
+[
+ {
+  "name": "core-meadow-foot",
+  "pos": [
+   -300,
+   500,
+   45
+  ],
+  "vehicle": "foot",
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "core-meadow-high",
+  "pos": [
+   -300,
+   500,
+   45
+  ],
+  "vehicle": "foot",
+  "cam": [
+   -280,
+   22,
+   530
+  ],
+  "look": [
+   -330,
+   5,
+   460
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "outer-meadow-low",
+  "pos": [
+   1500,
+   2600,
+   0
+  ],
+  "vehicle": "foot",
+  "cam": [
+   1510,
+   3.2,
+   2620
+  ],
+  "look": [
+   1480,
+   0.8,
+   2570
+  ],
+  "time": 15,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "corridor-foot",
+  "pos": [
+   -2600,
+   -8100,
+   90
+  ],
+  "vehicle": "foot",
+  "time": 15,
+  "weather": "clear",
+  "ui": false,
+  "reload": true
+ },
+ {
+  "name": "outer-car",
+  "pos": [
+   1500,
+   2600,
+   0
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 15,
+  "weather": "clear",
+  "ui": false,
+  "reload": true
+ }
+]
