@@ -19,7 +19,7 @@
     "pos": [
       -882.41,
       68.93,
-      2384.72
+      2384.71
     ],
     "headingDeg": 203,
     "speedKmh": 1,
@@ -50,7 +50,7 @@
       "pos": [
         -884.21,
         71.13,
-        2380.48
+        2380.47
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,8 +111,8 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 1,
-      "desired": 3
+      "count": 0,
+      "desired": 39
     },
     "traffic": {
       "count": 18,
@@ -127,19 +127,19 @@
       }
     },
     "render": {
-      "fps": 58,
-      "jsMs": 7.3,
-      "jsMsMax": 39,
-      "frame": 5888,
-      "calls": 566,
-      "triangles": 2085782,
-      "geometries": 645,
+      "fps": 51.3,
+      "jsMs": 10.1,
+      "jsMsMax": 97.9,
+      "frame": 5891,
+      "calls": 587,
+      "triangles": 2175230,
+      "geometries": 674,
       "textures": 68
     }
   },
   "eval": {
     "x": -890,
-    "z": 2367,
+    "z": 2366,
     "loc": {
       "kind": "street",
       "title": "ul. Poselska",
@@ -152,20 +152,21 @@
       "roadName": "ul. Poselska",
       "locality": "Pietrzykowice"
     },
-    "colliders": 503,
+    "colliders": 540,
     "cls": {
       "house": 122,
       "tree": 0,
-      "post": 9,
+      "post": 46,
       "other": 372
     },
     "inst": {
       "BoxGeometry": 135,
       "BufferGeometry": 76,
+      "lamp-bulbs": 20,
       "CylinderGeometry": 7,
       "ConeGeometry": 8,
       "villagers-hips": 36,
-      "villagers-skirt": 3,
+      "villagers-skirt": 10,
       "villagers-torso": 36,
       "villagers-head": 36,
       "villagers-hair": 36,
@@ -176,10 +177,10 @@
       "villagers-thigh": 72,
       "villagers-shin": 72,
       "villagers-shoe": 72,
-      "villagers-bag": 17
+      "villagers-bag": 12
     },
     "pointLights": 1,
-    "trafficWithin400": 6,
+    "trafficWithin400": 10,
     "villagers": 39,
     "signs": {
       "total": 135,
@@ -254,12 +255,12 @@
     },
     "render": {
       "fps": 59.9,
-      "jsMs": 3.9,
-      "jsMsMax": 4.7,
-      "frame": 6488,
-      "calls": 574,
-      "triangles": 2344604,
-      "geometries": 645,
+      "jsMs": 3.3,
+      "jsMsMax": 3.9,
+      "frame": 6491,
+      "calls": 618,
+      "triangles": 2444344,
+      "geometries": 674,
       "textures": 68
     }
   }

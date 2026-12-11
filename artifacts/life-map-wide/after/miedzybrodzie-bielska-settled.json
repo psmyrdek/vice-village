@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 4,
+      "count": 5,
       "desired": 39
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 59.8,
-      "jsMs": 8.4,
-      "jsMsMax": 9.6,
-      "frame": 7980,
-      "calls": 478,
-      "triangles": 1959457,
-      "geometries": 644,
+      "fps": 60,
+      "jsMs": 7.1,
+      "jsMsMax": 7.5,
+      "frame": 7938,
+      "calls": 510,
+      "triangles": 2000579,
+      "geometries": 660,
       "textures": 71
     }
   },
@@ -152,34 +152,37 @@
       "roadName": "ul. Bielska",
       "locality": "Międzybrodzie Bialskie"
     },
-    "colliders": 444,
+    "colliders": 487,
     "cls": {
       "house": 194,
       "tree": 0,
-      "post": 5,
-      "other": 245
+      "post": 45,
+      "other": 248
     },
     "inst": {
       "BoxGeometry": 120,
       "BufferGeometry": 54,
+      "lamp-bulbs": 20,
+      "shelter-glass": 3,
+      "speed-bumps": 3,
       "CylinderGeometry": 3,
       "ConeGeometry": 3,
-      "villagers-hips": 38,
-      "villagers-skirt": 6,
-      "villagers-torso": 38,
-      "villagers-head": 38,
-      "villagers-hair": 38,
-      "villagers-hat": 3,
-      "villagers-upperArm": 76,
-      "villagers-forearm": 76,
-      "villagers-hand": 76,
-      "villagers-thigh": 76,
-      "villagers-shin": 76,
-      "villagers-shoe": 76,
-      "villagers-bag": 13
+      "villagers-hips": 39,
+      "villagers-skirt": 8,
+      "villagers-torso": 39,
+      "villagers-head": 39,
+      "villagers-hair": 39,
+      "villagers-hat": 2,
+      "villagers-upperArm": 78,
+      "villagers-forearm": 78,
+      "villagers-hand": 78,
+      "villagers-thigh": 78,
+      "villagers-shin": 78,
+      "villagers-shoe": 78,
+      "villagers-bag": 10
     },
     "pointLights": 1,
-    "trafficWithin400": 8,
+    "trafficWithin400": 5,
     "villagers": 39,
     "signs": {
       "total": 81,
@@ -223,13 +226,13 @@
       ]
     },
     "render": {
-      "fps": 59.3,
-      "jsMs": 5.1,
-      "jsMsMax": 9.8,
-      "frame": 8583,
-      "calls": 485,
-      "triangles": 2195991,
-      "geometries": 644,
+      "fps": 60,
+      "jsMs": 3.1,
+      "jsMsMax": 3.4,
+      "frame": 8538,
+      "calls": 508,
+      "triangles": 2230627,
+      "geometries": 661,
       "textures": 71
     }
   }

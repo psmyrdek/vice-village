@@ -139,13 +139,13 @@
       }
     },
     "render": {
-      "fps": 61,
-      "jsMs": 3.8,
-      "jsMsMax": 7.3,
-      "frame": 68,
-      "calls": 241,
-      "triangles": 2102717,
-      "geometries": 571,
+      "fps": 60.4,
+      "jsMs": 4.4,
+      "jsMsMax": 11,
+      "frame": 70,
+      "calls": 267,
+      "triangles": 2105555,
+      "geometries": 569,
       "textures": 65
     }
   },
@@ -197,10 +197,19 @@
         "lower": true
       },
       {
-        "x": 3519,
-        "z": -814,
+        "x": 2923,
+        "z": 565,
         "boats": 0,
         "buoys": 31,
+        "pedalos": 2,
+        "near": true,
+        "lower": false
+      },
+      {
+        "x": 3521,
+        "z": -813,
+        "boats": 0,
+        "buoys": 30,
         "pedalos": 1,
         "near": true,
         "lower": false

@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 60.1,
-      "jsMs": 3.7,
-      "jsMsMax": 4.5,
-      "frame": 89,
-      "calls": 846,
-      "triangles": 3196016,
-      "geometries": 584,
+      "fps": 60,
+      "jsMs": 3.8,
+      "jsMsMax": 4.3,
+      "frame": 88,
+      "calls": 857,
+      "triangles": 3184366,
+      "geometries": 603,
       "textures": 62
     }
   },
@@ -152,17 +152,18 @@
       "roadName": "ul. Szkolna",
       "locality": "Zarzecze"
     },
-    "colliders": 435,
+    "colliders": 455,
     "cls": {
       "house": 122,
       "tree": 96,
-      "post": 3,
-      "other": 214
+      "post": 21,
+      "other": 216
     },
     "inst": {
-      "BoxGeometry": 108,
+      "BoxGeometry": 85,
       "BufferGeometry": 43,
-      "CylinderGeometry": 2,
+      "lamp-bulbs": 12,
+      "shelter-glass": 2,
       "trees-lime-1": 6,
       "trees-spruce-0": 17,
       "trees-apple-1": 14,
@@ -177,20 +178,20 @@
       "vegetation-bushes--1_1": 1,
       "vegetation-bushes--1_0": 6,
       "villagers-hips": 39,
-      "villagers-skirt": 7,
+      "villagers-skirt": 4,
       "villagers-torso": 39,
       "villagers-head": 39,
       "villagers-hair": 39,
-      "villagers-hat": 4,
+      "villagers-hat": 3,
       "villagers-upperArm": 78,
       "villagers-forearm": 78,
       "villagers-hand": 78,
       "villagers-thigh": 78,
       "villagers-shin": 78,
       "villagers-shoe": 78,
-      "villagers-bag": 11
+      "villagers-bag": 9
     },
-    "pointLights": 3,
+    "pointLights": 2,
     "trafficWithin400": 10,
     "villagers": 39,
     "signs": {
@@ -227,12 +228,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.7,
-      "jsMsMax": 5.8,
-      "frame": 119,
-      "calls": 846,
-      "triangles": 3196016,
-      "geometries": 584,
+      "jsMs": 3.4,
+      "jsMsMax": 5,
+      "frame": 118,
+      "calls": 857,
+      "triangles": 3184366,
+      "geometries": 603,
       "textures": 62
     }
   }

@@ -11,6 +11,7 @@ import {
   isPointInLake,
 } from './mapData';
 import { isBelowDam } from './przegibekCorridor';
+import { PEDESTRIAN_CROSSINGS, PedestrianCrossing } from './RoadBuilder';
 import {
   EDGE_CELL,
   TrafficEdge,
@@ -222,6 +223,10 @@ export interface TrafficContext {
   camera: THREE.Camera | null;
   /** Weather grip 0..1 (1 dry): drivers slow down on wet roads. */
   grip: number;
+  /** People waiting at the kerb to cross or crossing (drivers yield to them at a zebra). */
+  crossers?: ReadonlyArray<{ readonly x: number; readonly z: number }>;
+  /** The player is on foot (and is yielded to on a zebra like anyone else). */
+  playerOnFoot?: boolean;
 }
 
 /** Spawn candidates: road pieces inside the ring, weighted by how many cars they carry. */
@@ -247,6 +252,8 @@ export interface TrafficStats {
   forcedAdmits: number;
   maxWait: number;
   graph: { nodes: number; edges: number; junctions: number };
+  /** Zebra crossings round the mover, those with someone on or at them, cars giving way now, and cars that have given way so far. */
+  zebras: { near: number; busy: number; yielding: number; yieldedTotal: number };
 }
 
 const COLLIDER_PARTS = 3;
@@ -396,6 +403,12 @@ export class TrafficSystem {
   private spawnTimer = 0;
   /** The closed level crossings of the last update (no car is put down between their barriers). */
   private closedGates: ReadonlyArray<{ x: number; z: number; half: number }> = [];
+  /** Zebra crossings someone is on or waiting at this frame (cars stop before them). */
+  private readonly busyZebras: PedestrianCrossing[] = [];
+  private zebrasNear = 0;
+  private zebraYielding = 0;
+  private zebraYieldedTotal = 0;
+  private readonly zebraHeld = new Set<TrafficCar>();
   private ringRadius = RING_MAX;
   private desired = 0;
   private liveKm = 0;
@@ -611,6 +624,7 @@ export class TrafficSystem {
       forcedAdmits: this.stats.forcedAdmits,
       maxWait: Math.round(maxWait * 10) / 10,
       graph: { nodes: g.nodes.length, edges: g.edges.length, junctions: g.nodes.filter((n) => n.junction).length },
+      zebras: { near: this.zebrasNear, busy: this.busyZebras.length, yielding: this.zebraYielding, yieldedTotal: this.zebraYieldedTotal },
     };
   }
 
@@ -1078,6 +1092,29 @@ export class TrafficSystem {
     const wet = THREE.MathUtils.clamp(ctx.grip, 0.4, 1);
     const weatherSpeed = 0.7 + 0.3 * wet;
 
+    // Zebra crossings with someone on them or waiting at the kerb to step on (the highway code:
+    // a driver gives way to a pedestrian on or entering the crossing). Only the crossings round
+    // the mover, where cars are.
+    this.busyZebras.length = 0;
+    this.zebrasNear = 0;
+    this.zebraYielding = 0;
+    const crossers = ctx.crossers ?? [];
+    for (const c of PEDESTRIAN_CROSSINGS) {
+      if (Math.abs(c.x - playerPos.x) > this.ringRadius + 50 || Math.abs(c.z - playerPos.z) > this.ringRadius + 50) continue;
+      this.zebrasNear++;
+      const reach = c.roadWidth / 2 + 2.2;
+      const onIt = (x: number, z: number, kerb: number): boolean => {
+        const dx = x - c.x;
+        const dz = z - c.z;
+        return Math.abs(dx * c.ux + dz * c.uz) < 2.2 && Math.abs(dx * c.uz - dz * c.ux) < kerb;
+      };
+      let busy = false;
+      for (const w of crossers) if (onIt(w.x, w.z, reach)) { busy = true; break; }
+      // The player on foot: only once on the stripes (nobody can tell they mean to cross)
+      if (!busy && ctx.playerOnFoot && onIt(playerPos.x, playerPos.z, c.roadWidth / 2 + 0.3)) busy = true;
+      if (busy) this.busyZebras.push(c);
+    }
+
     // Where each car is relative to the junction ahead (read by the others' give-way checks)
     for (const car of this.cars) {
       const nose = car.distance + car.halfLength;
@@ -1137,6 +1174,31 @@ export class TrafficSystem {
         if (wAhead < 4.5) targetSpeed = 0;
         else targetSpeed = Math.min(targetSpeed, (car.cruiseSpeed * (wAhead - 4.5)) / 11.5);
       }
+
+      // 2b'. Give way at a zebra crossing someone is on or about to step onto
+      let atZebra = false;
+      for (const c of this.busyZebras) {
+        const cx = c.x - car.x;
+        const cz = c.z - car.z;
+        const cAhead = cx * fwdX + cz * fwdZ - car.halfLength;
+        // Already at or over the line: drive on through (stopping on the stripes helps nobody)
+        if (cAhead < 1.5 || cAhead > 30) continue;
+        // On this road (the crossing spans the carriageway the car is on, square to it)
+        if (Math.abs(cx * rightX + cz * rightZ) > c.roadWidth / 2 + 1) continue;
+        if (Math.abs(c.ux * fwdX + c.uz * fwdZ) < 0.7) continue;
+        obstacleAhead = true;
+        atZebra = true;
+        const room = cAhead - 2.8;
+        if (room < 0.8) targetSpeed = 0;
+        else targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * 4.5 * room));
+      }
+      if (atZebra) {
+        this.zebraYielding++;
+        if (!this.zebraHeld.has(car)) {
+          this.zebraHeld.add(car);
+          this.zebraYieldedTotal++;
+        }
+      } else this.zebraHeld.delete(car);
 
       // 2c. Wait at the barrier of a closed level crossing
       let waitingAtGate = false;

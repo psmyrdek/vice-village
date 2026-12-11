@@ -124,7 +124,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 9,
+      "count": 4,
       "desired": 9
     },
     "traffic": {
@@ -140,13 +140,13 @@
       }
     },
     "render": {
-      "fps": 53.6,
-      "jsMs": 10.2,
-      "jsMsMax": 16.1,
-      "frame": 1077,
-      "calls": 288,
-      "triangles": 2002901,
-      "geometries": 605,
+      "fps": 60,
+      "jsMs": 6.2,
+      "jsMsMax": 6.8,
+      "frame": 877,
+      "calls": 297,
+      "triangles": 2002497,
+      "geometries": 626,
       "textures": 69
     }
   }

@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 1,
     "ui": false,
     "viewport": [
       1440,
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 60.5,
-      "jsMs": 3.7,
-      "jsMsMax": 7.4,
-      "frame": 561,
-      "calls": 608,
-      "triangles": 2146032,
-      "geometries": 667,
+      "fps": 62.9,
+      "jsMs": 8.2,
+      "jsMsMax": 14.4,
+      "frame": 573,
+      "calls": 661,
+      "triangles": 2327498,
+      "geometries": 710,
       "textures": 70
     }
   },
@@ -152,36 +152,37 @@
       "roadName": "ul. Makowa",
       "locality": "Żywiec"
     },
-    "colliders": 305,
+    "colliders": 343,
     "cls": {
       "house": 117,
       "tree": 0,
-      "post": 6,
+      "post": 44,
       "other": 182
     },
     "inst": {
       "BoxGeometry": 271,
       "BufferGeometry": 164,
+      "lamp-bulbs": 31,
       "CylinderGeometry": 5,
       "ConeGeometry": 5,
-      "villagers-hips": 8,
-      "villagers-skirt": 3,
-      "villagers-torso": 8,
-      "villagers-head": 8,
-      "villagers-hair": 8,
-      "villagers-upperArm": 16,
-      "villagers-forearm": 16,
-      "villagers-hand": 16,
-      "villagers-thigh": 16,
-      "villagers-shin": 16,
-      "villagers-shoe": 16,
-      "villagers-bag": 4
+      "villagers-hips": 7,
+      "villagers-skirt": 1,
+      "villagers-torso": 7,
+      "villagers-head": 7,
+      "villagers-hair": 7,
+      "villagers-upperArm": 14,
+      "villagers-forearm": 14,
+      "villagers-hand": 14,
+      "villagers-thigh": 14,
+      "villagers-shin": 14,
+      "villagers-shoe": 14,
+      "villagers-bag": 1
     },
     "pointLights": 1,
-    "trafficWithin400": 9,
-    "villagers": 8,
+    "trafficWithin400": 8,
+    "villagers": 7,
     "signs": {
-      "total": 125,
+      "total": 124,
       "near": [
         {
           "x": 2280.1,
@@ -239,12 +240,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.3,
-      "jsMsMax": 3.7,
-      "frame": 591,
-      "calls": 608,
-      "triangles": 2173472,
-      "geometries": 667,
+      "jsMs": 3.6,
+      "jsMsMax": 3.9,
+      "frame": 603,
+      "calls": 664,
+      "triangles": 2347850,
+      "geometries": 710,
       "textures": 70
     }
   }

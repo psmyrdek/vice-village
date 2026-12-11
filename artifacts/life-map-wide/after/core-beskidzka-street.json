@@ -128,13 +128,13 @@
     },
     "render": {
       "fps": 58.7,
-      "jsMs": 3.4,
-      "jsMsMax": 3.9,
+      "jsMs": 3.7,
+      "jsMsMax": 4.2,
       "frame": 144,
-      "calls": 1040,
-      "triangles": 3530816,
-      "geometries": 601,
-      "textures": 64
+      "calls": 1038,
+      "triangles": 3515186,
+      "geometries": 621,
+      "textures": 62
     }
   },
   "eval": {
@@ -152,19 +152,19 @@
       "roadName": "ul. Beskidzka",
       "locality": "Zarzecze"
     },
-    "colliders": 418,
+    "colliders": 451,
     "cls": {
       "house": 117,
       "tree": 64,
-      "post": 5,
+      "post": 38,
       "other": 232
     },
     "inst": {
-      "BoxGeometry": 143,
+      "BoxGeometry": 139,
       "rail-painted": 2,
       "rail-sleeper": 2,
       "BufferGeometry": 73,
-      "CylinderGeometry": 6,
+      "lamp-bulbs": 26,
       "trees-lime-0": 5,
       "trees-spruce-0": 5,
       "trees-apple-0": 8,
@@ -179,24 +179,24 @@
       "vegetation-bushes--1_0": 4,
       "vegetation-bushes--1_-1": 6,
       "vegetation-bushes-0_0": 9,
-      "villagers-hips": 38,
-      "villagers-skirt": 7,
-      "villagers-torso": 38,
-      "villagers-head": 38,
-      "villagers-hair": 38,
+      "villagers-hips": 37,
+      "villagers-skirt": 6,
+      "villagers-torso": 37,
+      "villagers-head": 37,
+      "villagers-hair": 37,
       "villagers-hat": 3,
-      "villagers-upperArm": 76,
-      "villagers-forearm": 76,
-      "villagers-hand": 76,
-      "villagers-thigh": 76,
-      "villagers-shin": 76,
-      "villagers-shoe": 76,
-      "villagers-bag": 15,
+      "villagers-upperArm": 74,
+      "villagers-forearm": 74,
+      "villagers-hand": 74,
+      "villagers-thigh": 74,
+      "villagers-shin": 74,
+      "villagers-shoe": 74,
+      "villagers-bag": 8,
       "PlaneGeometry": 318,
       "IcosahedronGeometry": 360
     },
-    "pointLights": 4,
-    "trafficWithin400": 13,
+    "pointLights": 12,
+    "trafficWithin400": 14,
     "villagers": 39,
     "signs": {
       "total": 73,
@@ -212,25 +212,25 @@
           "d": 28
         },
         {
-          "x": -38.5,
-          "z": 128.1,
+          "x": -39.3,
+          "z": 129.8,
           "names": [
             "ul. Chabrowa",
             "ul. Pogodna"
           ],
-          "d": 114
+          "d": 116
         }
       ]
     },
     "render": {
-      "fps": 61.3,
-      "jsMs": 3.8,
-      "jsMsMax": 9.8,
+      "fps": 61.2,
+      "jsMs": 4,
+      "jsMsMax": 9,
       "frame": 174,
-      "calls": 1040,
-      "triangles": 3530816,
-      "geometries": 601,
-      "textures": 64
+      "calls": 1036,
+      "triangles": 3514898,
+      "geometries": 621,
+      "textures": 62
     }
   }
 }

@@ -2753,6 +2753,9 @@ class ViceVillageGame {
         masked: this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
         camera: this.camera,
         grip: this.weather.gripFactor,
+        // Drivers give way at a zebra to anyone on it or waiting to cross
+        crossers: this.villagers.getCrossers(),
+        playerOnFoot: this.activeVehicle === 'foot',
       }
     );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong

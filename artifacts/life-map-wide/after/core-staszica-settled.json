@@ -48,7 +48,7 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        -334.53,
+        -334.54,
         16.48,
         243.95
       ],
@@ -127,18 +127,18 @@
       }
     },
     "render": {
-      "fps": 62,
-      "jsMs": 5.3,
-      "jsMsMax": 22.2,
+      "fps": 61.7,
+      "jsMs": 6.1,
+      "jsMsMax": 23.3,
       "frame": 33,
-      "calls": 879,
-      "triangles": 3236008,
-      "geometries": 593,
+      "calls": 895,
+      "triangles": 3239798,
+      "geometries": 595,
       "textures": 62
     }
   },
   "eval": {
-    "x": -333,
+    "x": -332,
     "z": 247,
     "loc": {
       "kind": "street",
@@ -152,17 +152,18 @@
       "roadName": "ul. Stanisława Staszica",
       "locality": "Zarzecze"
     },
-    "colliders": 446,
+    "colliders": 468,
     "cls": {
       "house": 139,
       "tree": 71,
-      "post": 3,
-      "other": 233
+      "post": 23,
+      "other": 235
     },
     "inst": {
-      "BoxGeometry": 131,
+      "BoxGeometry": 107,
       "BufferGeometry": 55,
-      "CylinderGeometry": 2,
+      "lamp-bulbs": 13,
+      "shelter-glass": 2,
       "trees-lime-1": 5,
       "trees-spruce-0": 15,
       "trees-apple-1": 8,
@@ -176,22 +177,22 @@
       "vegetation-bushes--1_1": 1,
       "vegetation-bushes--1_0": 6,
       "vegetation-bushes--2_1": 2,
-      "villagers-hips": 38,
+      "villagers-hips": 39,
       "villagers-skirt": 7,
-      "villagers-torso": 38,
-      "villagers-head": 38,
-      "villagers-hair": 38,
-      "villagers-hat": 1,
-      "villagers-upperArm": 76,
-      "villagers-forearm": 76,
-      "villagers-hand": 76,
-      "villagers-thigh": 76,
-      "villagers-shin": 76,
-      "villagers-shoe": 76,
-      "villagers-bag": 10
+      "villagers-torso": 39,
+      "villagers-head": 39,
+      "villagers-hair": 39,
+      "villagers-hat": 3,
+      "villagers-upperArm": 78,
+      "villagers-forearm": 78,
+      "villagers-hand": 78,
+      "villagers-thigh": 78,
+      "villagers-shin": 78,
+      "villagers-shoe": 78,
+      "villagers-bag": 9
     },
-    "pointLights": 3,
-    "trafficWithin400": 6,
+    "pointLights": 2,
+    "trafficWithin400": 8,
     "villagers": 39,
     "signs": {
       "total": 73,
@@ -227,12 +228,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.3,
-      "jsMsMax": 4.8,
+      "jsMs": 3.2,
+      "jsMsMax": 3.7,
       "frame": 633,
-      "calls": 882,
-      "triangles": 3236608,
-      "geometries": 593,
+      "calls": 906,
+      "triangles": 3240992,
+      "geometries": 597,
       "textures": 62
     }
   }

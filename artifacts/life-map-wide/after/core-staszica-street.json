@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 61.9,
-      "jsMs": 5.9,
-      "jsMsMax": 23.8,
+      "fps": 61.5,
+      "jsMs": 6.5,
+      "jsMsMax": 23.6,
       "frame": 33,
-      "calls": 883,
-      "triangles": 3236850,
-      "geometries": 583,
+      "calls": 889,
+      "triangles": 3240144,
+      "geometries": 601,
       "textures": 62
     }
   },
@@ -152,17 +152,18 @@
       "roadName": "ul. Stanisława Staszica",
       "locality": "Zarzecze"
     },
-    "colliders": 454,
+    "colliders": 476,
     "cls": {
       "house": 144,
       "tree": 71,
-      "post": 3,
-      "other": 236
+      "post": 23,
+      "other": 238
     },
     "inst": {
-      "BoxGeometry": 123,
+      "BoxGeometry": 99,
       "BufferGeometry": 50,
-      "CylinderGeometry": 2,
+      "lamp-bulbs": 13,
+      "shelter-glass": 2,
       "trees-lime-1": 5,
       "trees-spruce-0": 15,
       "trees-apple-1": 8,
@@ -176,22 +177,22 @@
       "vegetation-bushes--1_1": 1,
       "vegetation-bushes--1_0": 6,
       "vegetation-bushes--2_1": 1,
-      "villagers-hips": 38,
-      "villagers-skirt": 6,
-      "villagers-torso": 38,
-      "villagers-head": 38,
-      "villagers-hair": 38,
-      "villagers-hat": 1,
-      "villagers-upperArm": 76,
-      "villagers-forearm": 76,
-      "villagers-hand": 76,
-      "villagers-thigh": 76,
-      "villagers-shin": 76,
-      "villagers-shoe": 76,
-      "villagers-bag": 9
+      "villagers-hips": 39,
+      "villagers-skirt": 10,
+      "villagers-torso": 39,
+      "villagers-head": 39,
+      "villagers-hair": 39,
+      "villagers-hat": 4,
+      "villagers-upperArm": 78,
+      "villagers-forearm": 78,
+      "villagers-hand": 78,
+      "villagers-thigh": 78,
+      "villagers-shin": 78,
+      "villagers-shoe": 78,
+      "villagers-bag": 15
     },
-    "pointLights": 3,
-    "trafficWithin400": 10,
+    "pointLights": 2,
+    "trafficWithin400": 9,
     "villagers": 39,
     "signs": {
       "total": 73,
@@ -226,13 +227,13 @@
       ]
     },
     "render": {
-      "fps": 61.9,
-      "jsMs": 5.9,
-      "jsMsMax": 23.8,
+      "fps": 60,
+      "jsMs": 3.8,
+      "jsMsMax": 4.3,
       "frame": 63,
-      "calls": 883,
-      "triangles": 3236850,
-      "geometries": 583,
+      "calls": 889,
+      "triangles": 3240144,
+      "geometries": 601,
       "textures": 62
     }
   }

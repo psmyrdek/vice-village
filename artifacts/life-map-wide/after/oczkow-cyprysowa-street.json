@@ -17,9 +17,9 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      4158.84,
+      4158.82,
       27.92,
-      -595.32
+      -595.31
     ],
     "headingDeg": 126,
     "speedKmh": 1,
@@ -48,9 +48,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        4162.57,
+        4162.55,
         30.12,
-        -598.03
+        -598.02
       ],
       "fov": 60
     },
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 5,
+      "count": 2,
       "desired": 39
     },
     "traffic": {
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 60.4,
-      "jsMs": 4.3,
-      "jsMsMax": 7.2,
-      "frame": 353,
-      "calls": 578,
-      "triangles": 2051389,
-      "geometries": 650,
-      "textures": 67
+      "fps": 61,
+      "jsMs": 6.8,
+      "jsMsMax": 14.3,
+      "frame": 357,
+      "calls": 587,
+      "triangles": 2087955,
+      "geometries": 659,
+      "textures": 66
     }
   },
   "eval": {
@@ -152,34 +152,35 @@
       "roadName": "ul. Cyprysowa",
       "locality": "Oczków"
     },
-    "colliders": 397,
+    "colliders": 435,
     "cls": {
       "house": 83,
       "tree": 0,
-      "post": 4,
-      "other": 310
+      "post": 41,
+      "other": 311
     },
     "inst": {
       "BoxGeometry": 132,
       "BufferGeometry": 85,
+      "lamp-bulbs": 22,
       "CylinderGeometry": 13,
       "ConeGeometry": 13,
-      "villagers-hips": 6,
-      "villagers-torso": 6,
-      "villagers-head": 6,
-      "villagers-hair": 6,
-      "villagers-hat": 3,
-      "villagers-upperArm": 12,
-      "villagers-forearm": 12,
-      "villagers-hand": 12,
-      "villagers-thigh": 12,
-      "villagers-shin": 12,
-      "villagers-shoe": 12,
-      "villagers-bag": 2
+      "villagers-hips": 4,
+      "villagers-skirt": 1,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8,
+      "villagers-bag": 3
     },
     "pointLights": 1,
-    "trafficWithin400": 9,
-    "villagers": 7,
+    "trafficWithin400": 11,
+    "villagers": 4,
     "signs": {
       "total": 92,
       "near": [
@@ -224,13 +225,13 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.3,
-      "jsMsMax": 3.9,
-      "frame": 383,
-      "calls": 580,
-      "triangles": 2064847,
-      "geometries": 651,
-      "textures": 67
+      "jsMs": 3.6,
+      "jsMsMax": 4,
+      "frame": 387,
+      "calls": 590,
+      "triangles": 2101699,
+      "geometries": 659,
+      "textures": 66
     }
   }
 }

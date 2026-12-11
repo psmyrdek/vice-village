@@ -17,12 +17,12 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      1102.16,
+      1102.17,
       56.74,
-      -1107.64
+      -1107.63
     ],
     "headingDeg": 11,
-    "speedKmh": 3,
+    "speedKmh": 4,
     "onRoad": true,
     "inWater": false,
     "inLake": false,
@@ -50,7 +50,7 @@
       "pos": [
         1103.05,
         58.94,
-        -1103.09
+        -1103.08
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 2,
+      "count": 4,
       "desired": 30
     },
     "traffic": {
@@ -120,21 +120,21 @@
       "ringRadius": 700,
       "perKm": 2.11,
       "byArea": {
-        "core": 5,
-        "basin": 5,
+        "core": 7,
+        "basin": 3,
         "corridor": 0,
         "belowDam": 0
       }
     },
     "render": {
-      "fps": 60,
-      "jsMs": 3,
-      "jsMsMax": 3.5,
-      "frame": 6561,
-      "calls": 545,
-      "triangles": 2277554,
-      "geometries": 637,
-      "textures": 65
+      "fps": 60.7,
+      "jsMs": 4.2,
+      "jsMsMax": 10.1,
+      "frame": 6563,
+      "calls": 559,
+      "triangles": 2337356,
+      "geometries": 654,
+      "textures": 64
     }
   },
   "eval": {
@@ -148,16 +148,18 @@
       "roadName": "",
       "locality": "Zarzecze"
     },
-    "colliders": 536,
+    "colliders": 571,
     "cls": {
       "house": 97,
       "tree": 149,
-      "post": 0,
-      "other": 290
+      "post": 34,
+      "other": 291
     },
     "inst": {
       "BoxGeometry": 139,
       "BufferGeometry": 69,
+      "lamp-bulbs": 22,
+      "shelter-glass": 1,
       "CylinderGeometry": 4,
       "ConeGeometry": 4,
       "trees-oak-1": 14,
@@ -172,36 +174,36 @@
       "trees-poplar-0": 3,
       "trees-lime-1": 9,
       "vegetation-bushes-3_-4": 37,
-      "villagers-hips": 37,
-      "villagers-skirt": 12,
-      "villagers-torso": 37,
-      "villagers-head": 37,
-      "villagers-hair": 37,
+      "villagers-hips": 39,
+      "villagers-skirt": 6,
+      "villagers-torso": 39,
+      "villagers-head": 39,
+      "villagers-hair": 39,
       "villagers-hat": 2,
-      "villagers-upperArm": 74,
-      "villagers-forearm": 74,
-      "villagers-hand": 74,
-      "villagers-thigh": 74,
-      "villagers-shin": 74,
-      "villagers-shoe": 74,
-      "villagers-bag": 10
+      "villagers-upperArm": 78,
+      "villagers-forearm": 78,
+      "villagers-hand": 78,
+      "villagers-thigh": 78,
+      "villagers-shin": 78,
+      "villagers-shoe": 78,
+      "villagers-bag": 7
     },
     "pointLights": 1,
-    "trafficWithin400": 7,
-    "villagers": 38,
+    "trafficWithin400": 5,
+    "villagers": 39,
     "signs": {
       "total": 71,
       "near": []
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.7,
-      "jsMsMax": 4.1,
-      "frame": 7161,
-      "calls": 549,
-      "triangles": 2556225,
-      "geometries": 638,
-      "textures": 65
+      "jsMs": 3,
+      "jsMsMax": 3.3,
+      "frame": 7163,
+      "calls": 572,
+      "triangles": 2607745,
+      "geometries": 656,
+      "textures": 64
     }
   }
 }

@@ -50,7 +50,7 @@
       "pos": [
         -334.56,
         16.47,
-        243.93
+        243.92
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 1,
+    "hitches": 0,
     "ui": false,
     "viewport": [
       1440,
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 49.3,
-      "jsMs": 8.8,
-      "jsMsMax": 13.7,
-      "frame": 110,
-      "calls": 875,
-      "triangles": 3020050,
-      "geometries": 613,
-      "textures": 67
+      "fps": 60,
+      "jsMs": 4.1,
+      "jsMsMax": 5.5,
+      "frame": 87,
+      "calls": 891,
+      "triangles": 3009552,
+      "geometries": 614,
+      "textures": 64
     }
   },
   "eval": {
@@ -152,17 +152,18 @@
       "roadName": "ul. Stanisława Staszica",
       "locality": "Zarzecze"
     },
-    "colliders": 454,
+    "colliders": 476,
     "cls": {
       "house": 144,
       "tree": 71,
-      "post": 3,
-      "other": 236
+      "post": 23,
+      "other": 238
     },
     "inst": {
-      "BoxGeometry": 123,
+      "BoxGeometry": 99,
       "BufferGeometry": 50,
-      "CylinderGeometry": 2,
+      "lamp-bulbs": 13,
+      "shelter-glass": 2,
       "trees-lime-1": 5,
       "trees-spruce-0": 15,
       "trees-apple-1": 8,
@@ -177,10 +178,11 @@
       "vegetation-bushes--1_0": 6,
       "vegetation-bushes--2_1": 1,
       "villagers-hips": 6,
-      "villagers-skirt": 2,
+      "villagers-skirt": 1,
       "villagers-torso": 6,
       "villagers-head": 6,
       "villagers-hair": 6,
+      "villagers-hat": 1,
       "villagers-upperArm": 12,
       "villagers-forearm": 12,
       "villagers-hand": 12,
@@ -189,8 +191,8 @@
       "villagers-shoe": 12,
       "villagers-bag": 1
     },
-    "pointLights": 3,
-    "trafficWithin400": 3,
+    "pointLights": 12,
+    "trafficWithin400": 1,
     "villagers": 6,
     "signs": {
       "total": 73,
@@ -225,14 +227,14 @@
       ]
     },
     "render": {
-      "fps": 47.2,
-      "jsMs": 11.5,
-      "jsMsMax": 97.8,
-      "frame": 140,
-      "calls": 875,
-      "triangles": 3020050,
-      "geometries": 613,
-      "textures": 67
+      "fps": 60,
+      "jsMs": 4.1,
+      "jsMsMax": 11.4,
+      "frame": 117,
+      "calls": 891,
+      "triangles": 3009552,
+      "geometries": 614,
+      "textures": 64
     }
   }
 }

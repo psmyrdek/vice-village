@@ -1,6 +1,8 @@
 import { getPoisNear, type PoiKind } from './basinPois';
 import { BEACHES, beachShore } from './LakeLife';
+import type * as THREE from 'three';
 import { DINO_OSP_PLAZA, HALNY_PIER, LANDMARKS } from './mapData';
+import { getBusStops, getLampSpotsNear } from './StreetFurniture';
 import { trafficGraph } from './trafficNetwork';
 
 /**
@@ -33,6 +35,8 @@ export interface LifePlace {
   z: number;
   /** Bus stop: the benches people sit on (world position, seat top, facing; heading 0 = -Z). */
   seats?: ReadonlyArray<{ x: number; z: number; y: number; heading: number }>;
+  /** Bus stop: the way a waiting person faces (toward the road; heading 0 = -Z). */
+  heading?: number;
   /** Beach / pier: unit direction from the place toward open water, if the source knows it. */
   waterX?: number;
   waterZ?: number;
@@ -89,6 +93,33 @@ export function placesNear(x: number, z: number, r: number, out: LifePlace[]): v
     if (Math.abs(p.x - x) > r || Math.abs(p.z - z) > r) continue;
     out.push(p);
   }
+}
+
+// ---------------------------------------------------------------- street furniture (WP-A)
+
+// Street lamps: every lamp that exists now, core and loaded chunks (StreetFurniture's grid)
+const lampScratch: THREE.Vector3[] = [];
+registerLampSource('street-furniture', {
+  lampsNear(x, z, r, out) {
+    for (const p of getLampSpotsNear(x, z, r, lampScratch)) out.push({ x: p.x, z: p.z });
+  },
+});
+
+// Bus stops: every stop that exists now, with its bench seats (none without a shelter)
+registerPlaceSource('bus-stops', {
+  kinds: ['busStop'],
+  placesNear(x, z, r, out) {
+    for (const b of getBusStops()) {
+      if (Math.abs(b.x - x) > r || Math.abs(b.z - z) > r) continue;
+      out.push({ id: `bus:${b.owner}:${Math.round(b.x)}:${Math.round(b.z)}`, kind: 'busStop', x: b.x, z: b.z, seats: b.seats, heading: b.heading });
+    }
+  },
+});
+
+/** Is this bench seat one of a registered bus stop's (then the stop brings its sitters)? */
+export function isBusStopSeat(seat: object): boolean {
+  for (const b of getBusStops()) if (b.seats.includes(seat as (typeof b.seats)[number])) return true;
+  return false;
 }
 
 // ---------------------------------------------------------------- named places (WP-B)

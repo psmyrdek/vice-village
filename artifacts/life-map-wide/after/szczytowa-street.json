@@ -18,8 +18,8 @@
     "pose": null,
     "pos": [
       1102.16,
-      56.75,
-      -1107.66
+      56.74,
+      -1107.64
     ],
     "headingDeg": 11,
     "speedKmh": 3,
@@ -28,7 +28,7 @@
     "inLake": false,
     "drifting": false,
     "reversing": true,
-    "terrainY": 56.65,
+    "terrainY": 56.64,
     "location": "ul. Szczytowa",
     "place": {
       "kind": "street",
@@ -49,8 +49,8 @@
       "mode": "chase",
       "pos": [
         1103.05,
-        58.95,
-        -1103.11
+        58.94,
+        -1103.09
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 0,
+      "count": 4,
       "desired": 30
     },
     "traffic": {
@@ -120,21 +120,21 @@
       "ringRadius": 700,
       "perKm": 2.11,
       "byArea": {
-        "core": 6,
-        "basin": 4,
+        "core": 8,
+        "basin": 2,
         "corridor": 0,
         "belowDam": 0
       }
     },
     "render": {
-      "fps": 61.1,
-      "jsMs": 4.9,
-      "jsMsMax": 12.5,
-      "frame": 846,
-      "calls": 505,
-      "triangles": 2263948,
-      "geometries": 645,
-      "textures": 64
+      "fps": 60.6,
+      "jsMs": 4.1,
+      "jsMsMax": 8.8,
+      "frame": 863,
+      "calls": 561,
+      "triangles": 2337930,
+      "geometries": 656,
+      "textures": 62
     }
   },
   "eval": {
@@ -152,16 +152,18 @@
       "roadName": "ul. Szczytowa",
       "locality": "Zarzecze"
     },
-    "colliders": 531,
+    "colliders": 566,
     "cls": {
       "house": 100,
       "tree": 140,
-      "post": 0,
-      "other": 291
+      "post": 34,
+      "other": 292
     },
     "inst": {
       "BoxGeometry": 142,
       "BufferGeometry": 71,
+      "lamp-bulbs": 22,
+      "shelter-glass": 1,
       "CylinderGeometry": 4,
       "ConeGeometry": 4,
       "trees-oak-1": 13,
@@ -176,33 +178,35 @@
       "trees-poplar-0": 3,
       "trees-lime-1": 8,
       "vegetation-bushes-3_-4": 34,
-      "villagers-hips": 1,
-      "villagers-torso": 1,
-      "villagers-head": 1,
-      "villagers-hair": 1,
-      "villagers-upperArm": 2,
-      "villagers-forearm": 2,
-      "villagers-hand": 2,
-      "villagers-thigh": 2,
-      "villagers-shin": 2,
-      "villagers-shoe": 2
+      "villagers-hips": 6,
+      "villagers-skirt": 1,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "villagers-bag": 2
     },
     "pointLights": 1,
     "trafficWithin400": 6,
-    "villagers": 1,
+    "villagers": 6,
     "signs": {
       "total": 71,
       "near": []
     },
     "render": {
       "fps": 60,
-      "jsMs": 2.9,
-      "jsMsMax": 3.4,
-      "frame": 876,
-      "calls": 529,
-      "triangles": 2270628,
-      "geometries": 645,
-      "textures": 64
+      "jsMs": 3.1,
+      "jsMsMax": 3.5,
+      "frame": 893,
+      "calls": 564,
+      "triangles": 2351626,
+      "geometries": 656,
+      "textures": 62
     }
   }
 }

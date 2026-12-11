@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 2,
+      "count": 4,
       "desired": 24
     },
     "traffic": {
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 60.4,
-      "jsMs": 3.4,
-      "jsMsMax": 4.6,
-      "frame": 951,
-      "calls": 598,
-      "triangles": 2017730,
-      "geometries": 650,
-      "textures": 66
+      "fps": 60.3,
+      "jsMs": 4,
+      "jsMsMax": 7.7,
+      "frame": 972,
+      "calls": 652,
+      "triangles": 2139696,
+      "geometries": 665,
+      "textures": 65
     }
   },
   "eval": {
@@ -152,33 +152,36 @@
       "roadName": "ul. Konstantego Ildefonsa Gałczyńskiego",
       "locality": "Moszczanica"
     },
-    "colliders": 365,
+    "colliders": 405,
     "cls": {
       "house": 63,
       "tree": 0,
-      "post": 9,
-      "other": 293
+      "post": 48,
+      "other": 294
     },
     "inst": {
       "BoxGeometry": 206,
       "BufferGeometry": 104,
+      "lamp-bulbs": 31,
+      "shelter-glass": 1,
       "CylinderGeometry": 5,
       "ConeGeometry": 5,
-      "villagers-hips": 4,
-      "villagers-torso": 4,
-      "villagers-head": 4,
-      "villagers-hair": 4,
-      "villagers-upperArm": 8,
-      "villagers-forearm": 8,
-      "villagers-hand": 8,
-      "villagers-thigh": 8,
-      "villagers-shin": 8,
-      "villagers-shoe": 8,
+      "villagers-hips": 6,
+      "villagers-skirt": 2,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
       "villagers-bag": 1
     },
     "pointLights": 1,
-    "trafficWithin400": 16,
-    "villagers": 4,
+    "trafficWithin400": 17,
+    "villagers": 6,
     "signs": {
       "total": 112,
       "near": [
@@ -201,23 +204,23 @@
           "d": 78
         },
         {
-          "x": 4219.5,
-          "z": 1395.7,
+          "x": 4218.3,
+          "z": 1380.7,
           "names": [
-            "ul. Moszczanicka",
-            "ul. Konstantego Ildefonsa Gałczyńskiego"
+            "ul. Konstantego Ildefonsa Gałczyńskiego",
+            "ul. Moszczanicka"
           ],
           "d": 93
         },
         {
-          "x": 4207.6,
-          "z": 1463.7,
+          "x": 4206.7,
+          "z": 1462.5,
           "names": [
             "ul. Marii Dąbrowskiej",
             "ul. Moszczanicka",
             "ul. Jana Kasprowicza"
           ],
-          "d": 104
+          "d": 102
         },
         {
           "x": 4232.4,
@@ -229,44 +232,44 @@
           "d": 108
         },
         {
-          "x": 4207.7,
-          "z": 1314.9,
+          "x": 4209.6,
+          "z": 1327.8,
+          "names": [
+            "ul. Władysława Łokietka",
+            "ul. Moszczanicka",
+            "ul. Przyjaciół"
+          ],
+          "d": 109
+        },
+        {
+          "x": 4207.2,
+          "z": 1315.7,
           "names": [
             "ul. Moszczanicka",
             "ul. Piastowska"
           ],
-          "d": 116
+          "d": 115
         },
         {
-          "x": 4224.2,
-          "z": 1326.8,
+          "x": 4217.5,
+          "z": 1507.2,
           "names": [
-            "ul. Moszczanicka",
-            "ul. Przyjaciół",
-            "ul. Władysława Łokietka"
+            "ul. Jana Karola Chodkiewicza",
+            "ul. Moszczanicka"
           ],
-          "d": 121
-        },
-        {
-          "x": 4218.7,
-          "z": 1492,
-          "names": [
-            "ul. Moszczanicka",
-            "ul. Jana Karola Chodkiewicza"
-          ],
-          "d": 131
+          "d": 141
         }
       ]
     },
     "render": {
-      "fps": 60,
-      "jsMs": 3.4,
-      "jsMsMax": 4.3,
-      "frame": 981,
-      "calls": 599,
-      "triangles": 2031114,
-      "geometries": 650,
-      "textures": 66
+      "fps": 60.1,
+      "jsMs": 3.7,
+      "jsMsMax": 3.9,
+      "frame": 1002,
+      "calls": 653,
+      "triangles": 2153416,
+      "geometries": 665,
+      "textures": 65
     }
   }
 }

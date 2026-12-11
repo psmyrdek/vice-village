@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 1,
     "ui": false,
     "viewport": [
       1440,
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 59.9,
-      "jsMs": 5,
-      "jsMsMax": 15.1,
-      "frame": 5247,
-      "calls": 669,
-      "triangles": 2291074,
-      "geometries": 667,
-      "textures": 70
+      "fps": 60,
+      "jsMs": 4.5,
+      "jsMsMax": 15.2,
+      "frame": 5246,
+      "calls": 671,
+      "triangles": 2446712,
+      "geometries": 712,
+      "textures": 72
     }
   },
   "eval": {
@@ -148,37 +148,39 @@
       "roadName": "",
       "locality": "Żywiec"
     },
-    "colliders": 135,
+    "colliders": 163,
     "cls": {
       "house": 53,
       "tree": 0,
-      "post": 2,
-      "other": 80
+      "post": 29,
+      "other": 81
     },
     "inst": {
       "BoxGeometry": 151,
       "BufferGeometry": 66,
+      "lamp-bulbs": 13,
+      "shelter-glass": 1,
       "CylinderGeometry": 4,
       "ConeGeometry": 4,
-      "villagers-hips": 19,
+      "villagers-hips": 22,
       "villagers-skirt": 3,
-      "villagers-torso": 19,
-      "villagers-head": 19,
-      "villagers-hair": 19,
-      "villagers-hat": 2,
-      "villagers-upperArm": 38,
-      "villagers-forearm": 38,
-      "villagers-hand": 38,
-      "villagers-thigh": 38,
-      "villagers-shin": 38,
-      "villagers-shoe": 38,
-      "villagers-bag": 2
+      "villagers-torso": 22,
+      "villagers-head": 22,
+      "villagers-hair": 22,
+      "villagers-hat": 1,
+      "villagers-upperArm": 44,
+      "villagers-forearm": 44,
+      "villagers-hand": 44,
+      "villagers-thigh": 44,
+      "villagers-shin": 44,
+      "villagers-shoe": 44,
+      "villagers-bag": 7
     },
     "pointLights": 1,
-    "trafficWithin400": 13,
+    "trafficWithin400": 9,
     "villagers": 22,
     "signs": {
-      "total": 124,
+      "total": 123,
       "near": [
         {
           "x": 1675,
@@ -202,13 +204,13 @@
     },
     "render": {
       "fps": 59.9,
-      "jsMs": 3.2,
-      "jsMsMax": 3.6,
-      "frame": 5847,
-      "calls": 606,
-      "triangles": 2281926,
-      "geometries": 667,
-      "textures": 70
+      "jsMs": 3.3,
+      "jsMsMax": 3.9,
+      "frame": 5846,
+      "calls": 665,
+      "triangles": 2446132,
+      "geometries": 712,
+      "textures": 72
     }
   }
 }

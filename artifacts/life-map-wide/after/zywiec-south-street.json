@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 1,
     "ui": false,
     "viewport": [
       1440,
@@ -128,13 +128,13 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 4.1,
-      "jsMsMax": 13.6,
-      "frame": 676,
-      "calls": 586,
-      "triangles": 2287246,
-      "geometries": 675,
-      "textures": 69
+      "jsMs": 3.7,
+      "jsMsMax": 4,
+      "frame": 686,
+      "calls": 662,
+      "triangles": 2446386,
+      "geometries": 715,
+      "textures": 70
     }
   },
   "eval": {
@@ -148,16 +148,18 @@
       "roadName": "",
       "locality": "Żywiec"
     },
-    "colliders": 135,
+    "colliders": 163,
     "cls": {
       "house": 53,
       "tree": 0,
-      "post": 2,
-      "other": 80
+      "post": 29,
+      "other": 81
     },
     "inst": {
       "BoxGeometry": 151,
       "BufferGeometry": 66,
+      "lamp-bulbs": 13,
+      "shelter-glass": 1,
       "CylinderGeometry": 4,
       "ConeGeometry": 4,
       "villagers-hips": 22,
@@ -165,20 +167,19 @@
       "villagers-torso": 22,
       "villagers-head": 22,
       "villagers-hair": 22,
-      "villagers-hat": 1,
       "villagers-upperArm": 44,
       "villagers-forearm": 44,
       "villagers-hand": 44,
       "villagers-thigh": 44,
       "villagers-shin": 44,
       "villagers-shoe": 44,
-      "villagers-bag": 9
+      "villagers-bag": 7
     },
     "pointLights": 1,
-    "trafficWithin400": 6,
+    "trafficWithin400": 9,
     "villagers": 22,
     "signs": {
-      "total": 124,
+      "total": 123,
       "near": [
         {
           "x": 1675,
@@ -202,13 +203,13 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.2,
-      "jsMsMax": 3.5,
-      "frame": 706,
-      "calls": 586,
-      "triangles": 2287246,
-      "geometries": 675,
-      "textures": 69
+      "jsMs": 4.8,
+      "jsMsMax": 15.2,
+      "frame": 716,
+      "calls": 662,
+      "triangles": 2446386,
+      "geometries": 715,
+      "textures": 70
     }
   }
 }

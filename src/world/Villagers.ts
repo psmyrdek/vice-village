@@ -30,7 +30,7 @@ import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
 import { forEachRailSegment } from './railLine';
 import { freezeStatic } from './sceneGraph';
-import { LifePlace, hasLampSource, lampsNear, lifePlacesRevision, placesNear } from './lifePlaces';
+import { LifePlace, hasLampSource, isBusStopSeat, lampsNear, lifePlacesRevision, placesNear } from './lifePlaces';
 
 /**
  * Villagers: people out on foot, wherever the player is on the map (Zarzecze, Tresna, Oczków,
@@ -111,7 +111,10 @@ interface WalkSeg {
   halfW: number;
   /** Distance of the walking line from the centreline. */
   off: number;
+  /** A pavement on either side (pavP: the +side, at (-uz, ux); pavN: the -side). */
   pavement: boolean;
+  pavP: boolean;
+  pavN: boolean;
   main: boolean;
   k1: string;
   k2: string;
@@ -551,7 +554,17 @@ function buildPartGeometries(): Record<PartId, THREE.BufferGeometry> {
 
 // ---------------------------------------------------------------- walk network
 
-const PAVEMENT_STREETS = ['Beskidzka', 'Wyszyńskiego', 'Plażowa'];
+/** Does this side of the street have a pavement? */
+const pavOn = (seg: WalkSeg, side: number): boolean => (side > 0 ? seg.pavP : seg.pavN);
+/** The walking line's distance from the centreline on this side: the pavement, or the verge. */
+const offOn = (seg: WalkSeg, side: number): number => (pavOn(seg, side) ? seg.off : seg.halfW + 0.75);
+/** The side to walk on: a pavement if there is one (either, if both), else the left, facing the traffic. */
+const pickSide = (seg: WalkSeg, dir: number): 1 | -1 => {
+  if (seg.pavP && seg.pavN) return Math.random() < 0.5 ? 1 : -1;
+  if (seg.pavP) return 1;
+  if (seg.pavN) return -1;
+  return -dir as 1 | -1;
+};
 const NET_CELL = 40;
 const BOX_CELL = 10;
 const endKey = (x: number, z: number): string => `${Math.round(x)},${Math.round(z)}`;
@@ -566,26 +579,33 @@ class WalkNet {
     this.segs = [];
     this.ends.clear();
     this.grid.clear();
-    const addSeg = (r: RoadSegment, core: boolean): void => {
+    const addSeg = (r: RoadSegment): void => {
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
       if (len < 0.5) return;
       const halfW = r.width / 2;
-      // Kostka where it is built (registered raised strips, any street, core or chunk), and the
-      // core streets known to have it
-      const mx = (r.x1 + r.x2) / 2;
-      const mz = (r.z1 + r.z2) / 2;
+      // Kostka where it is built (the registered raised strips of the street furniture, on any
+      // street of the map), side by side: a quarter, half and three quarters along
       const nx = -(r.z2 - r.z1) / len;
       const nz = (r.x2 - r.x1) / len;
-      const pavement =
-        (core && PAVEMENT_STREETS.some((n) => r.name.includes(n))) ||
-        isOnPavement(mx + nx * (halfW + 1.3), mz + nz * (halfW + 1.3)) ||
-        isOnPavement(mx - nx * (halfW + 1.3), mz - nz * (halfW + 1.3));
+      const pavedSide = (side: number): boolean => {
+        for (const t of [0.25, 0.5, 0.75]) {
+          const px = r.x1 + (r.x2 - r.x1) * t + nx * (halfW + 1.3) * side;
+          const pz = r.z1 + (r.z2 - r.z1) * t + nz * (halfW + 1.3) * side;
+          if (isOnPavement(px, pz)) return true;
+        }
+        return false;
+      };
+      const pavP = pavedSide(1);
+      const pavN = pavedSide(-1);
+      const pavement = pavP || pavN;
       const seg: WalkSeg = {
         x1: r.x1, z1: r.z1, x2: r.x2, z2: r.z2, len,
         ux: (r.x2 - r.x1) / len, uz: (r.z2 - r.z1) / len,
         halfW,
         off: halfW + (pavement ? 1.3 : 0.75),
         pavement,
+        pavP,
+        pavN,
         main: !!r.isMain,
         k1: endKey(r.x1, r.z1),
         k2: endKey(r.x2, r.z2),
@@ -610,8 +630,8 @@ class WalkNet {
         }
       }
     };
-    for (const r of ROADS) addSeg(r, true);
-    for (const list of getStreamedRoadSegments()) for (const r of list) addSeg(r, false);
+    for (const r of ROADS) addSeg(r);
+    for (const list of getStreamedRoadSegments()) for (const r of list) addSeg(r);
     this.revision = getStreamedRoadsRevision();
   }
 
@@ -745,6 +765,8 @@ export class VillagerSystem {
   private readonly colliders: ColliderBox[] = [];
   private readonly colliderPool: ColliderBox[] = [];
   private readonly walkerPoints: Array<{ x: number; z: number }> = [];
+  /** People waiting at the kerb to cross or crossing (drivers yield to them at a zebra). */
+  private readonly crosserPoints: Array<{ x: number; z: number }> = [];
   /** Houses around the mover (from the building colliders), binned for "how built-up is it here". */
   private readonly houseGrid = new Map<number, number>();
   private housesNearMover = 0;
@@ -817,6 +839,7 @@ export class VillagerSystem {
     this.villagers.length = 0;
     this.colliders.length = 0;
     this.walkerPoints.length = 0;
+    this.crosserPoints.length = 0;
     this.lastMoverX = NaN;
   }
 
@@ -828,6 +851,11 @@ export class VillagerSystem {
   /** Villagers' positions for NPC traffic (cars stop for anyone in their path). */
   public getWalkers(): ReadonlyArray<{ x: number; z: number }> {
     return this.walkerPoints;
+  }
+
+  /** People waiting at the kerb to cross the street, or crossing it (last frame's positions). */
+  public getCrossers(): ReadonlyArray<{ x: number; z: number }> {
+    return this.crosserPoints;
   }
 
   /** Debug: villagers within `r` m of (x, z), nearest first. */
@@ -937,7 +965,9 @@ export class VillagerSystem {
   private buildSpots(): Spot[] {
     const spots: Spot[] = [];
     // Bus stop bench: any time of day, sheltered from the rain
-    BUS_STOP_SEATS.forEach((seat, i) => {
+    // (the stops of the street furniture come with their seats through lifePlaces.ts; these are
+    // the benches no registered stop owns)
+    BUS_STOP_SEATS.filter((seat) => !isBusStopSeat(seat)).forEach((seat, i) => {
       spots.push({ kind: 'sit', x: seat.x, z: seat.z, y: seat.y, heading: seat.heading, group: `bus${i}`, from: 5, to: 23.5, maxRain: 1, night: true, taken: null });
     });
 
@@ -1052,7 +1082,7 @@ export class VillagerSystem {
         if (!near) return null;
         const cx = near.seg.x1 + near.seg.ux * near.s;
         const cz = near.seg.z1 + near.seg.uz * near.s;
-        const heading = Math.atan2(-(cx - pl.x), -(cz - pl.z));
+        const heading = pl.heading ?? Math.atan2(-(cx - pl.x), -(cz - pl.z));
         for (let k = 0; k < 2; k++) {
           out.push({ kind: 'stand', x: pl.x + near.seg.ux * (k - 0.5) * 1.6, z: pl.z + near.seg.uz * (k - 0.5) * 1.6, y: NaN, heading, group: `bus:${pl.id}:${k}`, from: 5, to: 22.5, maxRain: 1, night: true, taken: null });
         }
@@ -1155,16 +1185,17 @@ export class VillagerSystem {
 
   /** Is (x, z) lit after dark: near a street lamp (the core's, a lamp source's), or, where no lamp source exists yet, a built-up street. */
   private isLit(x: number, z: number, lamps: readonly THREE.Vector3[]): boolean {
-    for (const l of lamps) {
-      if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) return true;
-    }
     if (hasLampSource()) {
+      // The lamps around the mover (refreshed with each spawn round from the lamp sources)
       for (const l of this.lampScratch) {
         if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) return true;
       }
       return false;
     }
-    // No lamp data for this street yet (lifePlaces.ts): the built-up streets are the lit ones
+    for (const l of lamps) {
+      if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) return true;
+    }
+    // No lamp data (lifePlaces.ts): the built-up streets are the lit ones
     return this.housesNear(x, z, 45) >= 3;
   }
 
@@ -1212,10 +1243,10 @@ export class VillagerSystem {
     const cz = seg.z1 + seg.uz * s;
     if (getBridgeDeckHeight(cx, cz) !== null) return;
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-    // No pavement: walk on the left, facing the oncoming traffic
-    const side: 1 | -1 = seg.pavement ? (Math.random() < 0.5 ? 1 : -1) : (-dir as 1 | -1);
-    const x = cx - seg.uz * seg.off * side;
-    const z = cz + seg.ux * seg.off * side;
+    // On a pavement where there is one; else on the left, facing the oncoming traffic
+    const side = pickSide(seg, dir);
+    const x = cx - seg.uz * offOn(seg, side) * side;
+    const z = cz + seg.ux * offOn(seg, side) * side;
     if (Math.hypot(x - u.moverX, z - u.moverZ) < minR) return;
     if (isPointInLake(cx, cz)) return;
 
@@ -1426,7 +1457,7 @@ export class VillagerSystem {
     const oz = seg.z1 + seg.uz * cs;
     const onDeck = getBridgeDeckHeight(ox, oz) !== null;
     if (onDeck) return v.side * Math.max(0.5, seg.halfW - 0.35);
-    if (!seg.pavement) return v.side * seg.off;
+    if (!pavOn(seg, v.side)) return v.side * offOn(seg, v.side);
     // The kostka follows the drawn road edge, which strays a little from the data centreline:
     // find the offset that is actually on the pavement (looked up again every 0.75 m)
     if (v.latSeg !== seg || v.latSide !== v.side || Math.abs(cs - v.latS) > 0.75) {
@@ -1544,7 +1575,7 @@ export class VillagerSystem {
     v.dir = best.end === 0 ? 1 : -1;
     v.s = best.end === 0 ? Math.min(over, best.seg.len) : Math.max(0, best.seg.len - over);
     v.side = (rel * v.dir) as 1 | -1;
-    if (!best.seg.pavement) v.side = -v.dir as 1 | -1; // keep left where there is no pavement
+    if (!pavOn(best.seg, v.side)) v.side = pickSide(best.seg, v.dir); // to the pavement, or keep left
     v.detour = 0;
     v.detourTarget = 0;
   }
@@ -1702,8 +1733,9 @@ export class VillagerSystem {
     if (Math.abs(remaining) < 0.15) {
       // Over: now on the other side; with no pavement, keep left of the new direction
       v.side = -v.side as 1 | -1;
-      if (!seg.pavement || Math.random() < 0.4) v.dir = -v.dir as 1 | -1;
-      if (!seg.pavement) v.side = -v.dir as 1 | -1;
+      // With no pavement on this side, walk on facing the traffic (the left of the new direction)
+      if (!pavOn(seg, v.side)) v.dir = -v.side as 1 | -1;
+      else if (Math.random() < 0.4) v.dir = -v.dir as 1 | -1;
       v.detour = 0;
       v.detourTarget = 0;
       v.mode = 'walk';
@@ -1850,7 +1882,8 @@ export class VillagerSystem {
     v.s = near.s;
     v.dir = Math.random() < 0.5 ? 1 : -1;
     const lat = (v.x - near.seg.x1 - near.seg.ux * near.s) * -near.seg.uz + (v.z - near.seg.z1 - near.seg.uz * near.s) * near.seg.ux;
-    v.side = near.seg.pavement ? (lat >= 0 ? 1 : -1) : (-v.dir as 1 | -1);
+    const latSide: 1 | -1 = lat >= 0 ? 1 : -1;
+    v.side = pavOn(near.seg, latSide) ? latSide : pickSide(near.seg, v.dir);
     v.detour = THREE.MathUtils.clamp(lat - this.baseLat(v, near.seg, near.s), -2.6, 2.6);
     v.detourTarget = 0;
     v.mode = 'walk';
@@ -1897,9 +1930,11 @@ export class VillagerSystem {
   private collectOutputs(u: VillagerUpdate): void {
     this.colliders.length = 0;
     this.walkerPoints.length = 0;
+    this.crosserPoints.length = 0;
     let n = 0;
     for (const v of this.villagers) {
       this.walkerPoints.push(v);
+      if (v.mode === 'waitCross' || v.mode === 'cross') this.crosserPoints.push(v);
       // Seated people are inside the bench's own collider already
       if (v.mode === 'sit') continue;
       if (Math.abs(v.x - u.moverX) > 90 || Math.abs(v.z - u.moverZ) > 90) continue;

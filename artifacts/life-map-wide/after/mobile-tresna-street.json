@@ -111,7 +111,7 @@
       "pixelRatio": 1.5
     },
     "villagers": {
-      "count": 3,
+      "count": 2,
       "desired": 9
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 60,
-      "jsMs": 6.9,
-      "jsMsMax": 8.8,
-      "frame": 552,
-      "calls": 228,
-      "triangles": 820344,
-      "geometries": 537,
+      "fps": 59.6,
+      "jsMs": 7.7,
+      "jsMsMax": 37.3,
+      "frame": 538,
+      "calls": 327,
+      "triangles": 932064,
+      "geometries": 561,
       "textures": 64
     }
   },
@@ -160,6 +160,12 @@
         "nodes": 1171,
         "edges": 1271,
         "junctions": 533
+      },
+      "zebras": {
+        "near": 4,
+        "busy": 0,
+        "yielding": 0,
+        "yieldedTotal": 0
       }
     },
     "v": {
@@ -167,13 +173,13 @@
       "desired": 9
     },
     "r": {
-      "fps": 60.2,
-      "jsMs": 2.7,
-      "jsMsMax": 3.3,
-      "frame": 952,
-      "calls": 230,
-      "triangles": 840144,
-      "geometries": 537,
+      "fps": 60.1,
+      "jsMs": 2.6,
+      "jsMsMax": 3.1,
+      "frame": 938,
+      "calls": 327,
+      "triangles": 972112,
+      "geometries": 562,
       "textures": 64
     }
   }

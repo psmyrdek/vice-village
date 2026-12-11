@@ -19,10 +19,10 @@
     "pos": [
       -882.41,
       68.93,
-      2384.73
+      2384.71
     ],
     "headingDeg": 203,
-    "speedKmh": 0,
+    "speedKmh": 1,
     "onRoad": true,
     "inWater": false,
     "inLake": false,
@@ -48,9 +48,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        -884.2,
+        -884.21,
         71.13,
-        2380.49
+        2380.47
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,8 +111,8 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 0,
-      "desired": 3
+      "count": 1,
+      "desired": 39
     },
     "traffic": {
       "count": 18,
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 57.6,
-      "jsMs": 6.2,
-      "jsMsMax": 33,
-      "frame": 746,
-      "calls": 549,
-      "triangles": 2079708,
-      "geometries": 653,
-      "textures": 67
+      "fps": 52.2,
+      "jsMs": 11,
+      "jsMsMax": 96.4,
+      "frame": 762,
+      "calls": 595,
+      "triangles": 2180172,
+      "geometries": 676,
+      "textures": 66
     }
   },
   "eval": {
@@ -152,33 +152,34 @@
       "roadName": "ul. Poselska",
       "locality": "Pietrzykowice"
     },
-    "colliders": 491,
+    "colliders": 530,
     "cls": {
       "house": 135,
       "tree": 0,
-      "post": 8,
+      "post": 47,
       "other": 348
     },
     "inst": {
       "BoxGeometry": 138,
       "BufferGeometry": 78,
+      "lamp-bulbs": 20,
       "CylinderGeometry": 9,
       "ConeGeometry": 10,
-      "villagers-hips": 1,
-      "villagers-skirt": 1,
-      "villagers-torso": 1,
-      "villagers-head": 1,
-      "villagers-hair": 1,
-      "villagers-upperArm": 2,
-      "villagers-forearm": 2,
-      "villagers-hand": 2,
-      "villagers-thigh": 2,
-      "villagers-shin": 2,
-      "villagers-shoe": 2
+      "villagers-hips": 4,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8,
+      "villagers-bag": 2
     },
     "pointLights": 1,
-    "trafficWithin400": 9,
-    "villagers": 1,
+    "trafficWithin400": 8,
+    "villagers": 4,
     "signs": {
       "total": 135,
       "near": [
@@ -252,14 +253,14 @@
       ]
     },
     "render": {
-      "fps": 60.4,
-      "jsMs": 3.8,
-      "jsMsMax": 7.4,
-      "frame": 776,
-      "calls": 578,
-      "triangles": 2086724,
-      "geometries": 653,
-      "textures": 67
+      "fps": 60.1,
+      "jsMs": 3.3,
+      "jsMsMax": 3.7,
+      "frame": 792,
+      "calls": 600,
+      "triangles": 2200558,
+      "geometries": 676,
+      "textures": 66
     }
   }
 }

@@ -19,7 +19,7 @@
     "pos": [
       -13.95,
       22.4,
-      17.01
+      17.02
     ],
     "headingDeg": 0,
     "speedKmh": 1,
@@ -49,8 +49,8 @@
       "mode": "chase",
       "pos": [
         -13.95,
-        24.62,
-        21.67
+        24.61,
+        21.66
       ],
       "fov": 60
     },
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 39.8,
-      "jsMs": 18,
-      "jsMsMax": 124.8,
-      "frame": 23,
-      "calls": 1053,
-      "triangles": 3320054,
-      "geometries": 601,
-      "textures": 67
+      "fps": 57.7,
+      "jsMs": 8.2,
+      "jsMsMax": 53.1,
+      "frame": 31,
+      "calls": 1041,
+      "triangles": 3305486,
+      "geometries": 592,
+      "textures": 64
     }
   },
   "eval": {
@@ -152,19 +152,19 @@
       "roadName": "ul. Beskidzka",
       "locality": "Zarzecze"
     },
-    "colliders": 418,
+    "colliders": 451,
     "cls": {
       "house": 117,
       "tree": 64,
-      "post": 5,
+      "post": 38,
       "other": 232
     },
     "inst": {
-      "BoxGeometry": 143,
+      "BoxGeometry": 139,
       "rail-painted": 2,
       "rail-sleeper": 2,
       "BufferGeometry": 73,
-      "CylinderGeometry": 6,
+      "lamp-bulbs": 26,
       "trees-lime-0": 5,
       "trees-spruce-0": 5,
       "trees-apple-0": 8,
@@ -179,23 +179,22 @@
       "vegetation-bushes--1_0": 4,
       "vegetation-bushes--1_-1": 6,
       "vegetation-bushes-0_0": 9,
-      "villagers-hips": 5,
-      "villagers-skirt": 1,
-      "villagers-torso": 5,
-      "villagers-head": 5,
-      "villagers-hair": 5,
-      "villagers-upperArm": 10,
-      "villagers-forearm": 10,
-      "villagers-hand": 10,
-      "villagers-thigh": 10,
-      "villagers-shin": 10,
-      "villagers-shoe": 10,
-      "villagers-bag": 1,
-      "PlaneGeometry": 318,
+      "villagers-hips": 6,
+      "villagers-skirt": 2,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "PlaneGeometry": 319,
       "IcosahedronGeometry": 360
     },
-    "pointLights": 4,
-    "trafficWithin400": 2,
+    "pointLights": 12,
+    "trafficWithin400": 5,
     "villagers": 6,
     "signs": {
       "total": 73,
@@ -211,25 +210,25 @@
           "d": 28
         },
         {
-          "x": -38.5,
-          "z": 128.1,
+          "x": -39.3,
+          "z": 129.8,
           "names": [
             "ul. Chabrowa",
             "ul. Pogodna"
           ],
-          "d": 114
+          "d": 115
         }
       ]
     },
     "render": {
-      "fps": 47,
-      "jsMs": 7.4,
-      "jsMsMax": 9.6,
-      "frame": 53,
-      "calls": 1055,
-      "triangles": 3320342,
-      "geometries": 601,
-      "textures": 67
+      "fps": 60,
+      "jsMs": 4.1,
+      "jsMsMax": 5.5,
+      "frame": 61,
+      "calls": 1041,
+      "triangles": 3305486,
+      "geometries": 592,
+      "textures": 64
     }
   }
 }

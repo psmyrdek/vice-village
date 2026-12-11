@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 5,
+      "count": 3,
       "desired": 24
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 61.1,
-      "jsMs": 6.8,
-      "jsMsMax": 9,
-      "frame": 7246,
-      "calls": 592,
-      "triangles": 2036764,
-      "geometries": 642,
+      "fps": 61,
+      "jsMs": 6.9,
+      "jsMsMax": 13.8,
+      "frame": 7242,
+      "calls": 625,
+      "triangles": 2130662,
+      "geometries": 665,
       "textures": 67
     }
   },
@@ -152,31 +152,33 @@
       "roadName": "ul. Konstantego Ildefonsa Gałczyńskiego",
       "locality": "Moszczanica"
     },
-    "colliders": 365,
+    "colliders": 405,
     "cls": {
       "house": 63,
       "tree": 0,
-      "post": 9,
-      "other": 293
+      "post": 48,
+      "other": 294
     },
     "inst": {
       "BoxGeometry": 206,
       "BufferGeometry": 104,
+      "lamp-bulbs": 31,
+      "shelter-glass": 1,
       "CylinderGeometry": 5,
       "ConeGeometry": 5,
       "villagers-hips": 22,
-      "villagers-skirt": 5,
+      "villagers-skirt": 4,
       "villagers-torso": 22,
       "villagers-head": 22,
       "villagers-hair": 22,
-      "villagers-hat": 1,
+      "villagers-hat": 2,
       "villagers-upperArm": 44,
       "villagers-forearm": 44,
       "villagers-hand": 44,
       "villagers-thigh": 44,
       "villagers-shin": 44,
       "villagers-shoe": 44,
-      "villagers-bag": 8
+      "villagers-bag": 6
     },
     "pointLights": 1,
     "trafficWithin400": 13,
@@ -203,23 +205,23 @@
           "d": 78
         },
         {
-          "x": 4219.5,
-          "z": 1395.7,
+          "x": 4218.3,
+          "z": 1380.7,
           "names": [
-            "ul. Moszczanicka",
-            "ul. Konstantego Ildefonsa Gałczyńskiego"
+            "ul. Konstantego Ildefonsa Gałczyńskiego",
+            "ul. Moszczanicka"
           ],
           "d": 93
         },
         {
-          "x": 4207.6,
-          "z": 1463.7,
+          "x": 4206.7,
+          "z": 1462.5,
           "names": [
             "ul. Marii Dąbrowskiej",
             "ul. Moszczanicka",
             "ul. Jana Kasprowicza"
           ],
-          "d": 104
+          "d": 102
         },
         {
           "x": 4232.4,
@@ -231,43 +233,43 @@
           "d": 108
         },
         {
-          "x": 4207.7,
-          "z": 1314.9,
+          "x": 4209.6,
+          "z": 1327.8,
+          "names": [
+            "ul. Władysława Łokietka",
+            "ul. Moszczanicka",
+            "ul. Przyjaciół"
+          ],
+          "d": 109
+        },
+        {
+          "x": 4207.2,
+          "z": 1315.7,
           "names": [
             "ul. Moszczanicka",
             "ul. Piastowska"
           ],
-          "d": 116
+          "d": 115
         },
         {
-          "x": 4224.2,
-          "z": 1326.8,
+          "x": 4217.5,
+          "z": 1507.2,
           "names": [
-            "ul. Moszczanicka",
-            "ul. Przyjaciół",
-            "ul. Władysława Łokietka"
+            "ul. Jana Karola Chodkiewicza",
+            "ul. Moszczanicka"
           ],
-          "d": 121
-        },
-        {
-          "x": 4218.7,
-          "z": 1492,
-          "names": [
-            "ul. Moszczanicka",
-            "ul. Jana Karola Chodkiewicza"
-          ],
-          "d": 131
+          "d": 141
         }
       ]
     },
     "render": {
-      "fps": 60,
-      "jsMs": 3.4,
-      "jsMsMax": 3.8,
-      "frame": 7846,
-      "calls": 595,
-      "triangles": 2158858,
-      "geometries": 642,
+      "fps": 59.9,
+      "jsMs": 3.2,
+      "jsMsMax": 3.7,
+      "frame": 7842,
+      "calls": 630,
+      "triangles": 2272748,
+      "geometries": 665,
       "textures": 67
     }
   }

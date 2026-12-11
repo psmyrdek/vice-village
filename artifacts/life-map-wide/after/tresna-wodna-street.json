@@ -17,18 +17,18 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      2868.31,
-      34.68,
-      -2369.46
+      2868.22,
+      34.65,
+      -2369.42
     ],
     "headingDeg": 117,
-    "speedKmh": 7,
+    "speedKmh": 8,
     "onRoad": true,
     "inWater": false,
     "inLake": false,
     "drifting": false,
     "reversing": false,
-    "terrainY": 34.58,
+    "terrainY": 34.55,
     "location": "ul. Wodna",
     "place": {
       "kind": "street",
@@ -48,9 +48,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        2872.47,
-        37.16,
-        -2371.59
+        2872.39,
+        37.13,
+        -2371.54
       ],
       "fov": 60
     },
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 1,
+      "count": 3,
       "desired": 26
     },
     "traffic": {
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 59.9,
-      "jsMs": 2.7,
-      "jsMsMax": 3.1,
-      "frame": 249,
-      "calls": 534,
-      "triangles": 2042089,
-      "geometries": 613,
-      "textures": 67
+      "fps": 60.8,
+      "jsMs": 4.1,
+      "jsMsMax": 7.6,
+      "frame": 251,
+      "calls": 583,
+      "triangles": 2126331,
+      "geometries": 629,
+      "textures": 66
     }
   },
   "eval": {
@@ -152,33 +152,36 @@
       "roadName": "ul. Wodna",
       "locality": "Tresna"
     },
-    "colliders": 165,
+    "colliders": 199,
     "cls": {
       "house": 61,
       "tree": 0,
-      "post": 2,
-      "other": 102
+      "post": 34,
+      "other": 104
     },
     "inst": {
       "BoxGeometry": 118,
       "BufferGeometry": 56,
+      "lamp-bulbs": 23,
+      "shelter-glass": 2,
       "CylinderGeometry": 7,
       "ConeGeometry": 7,
-      "villagers-hips": 1,
-      "villagers-torso": 1,
-      "villagers-head": 1,
-      "villagers-hair": 1,
-      "villagers-upperArm": 2,
-      "villagers-forearm": 2,
-      "villagers-hand": 2,
-      "villagers-thigh": 2,
-      "villagers-shin": 2,
-      "villagers-shoe": 2,
-      "villagers-bag": 1
+      "villagers-hips": 5,
+      "villagers-skirt": 2,
+      "villagers-torso": 5,
+      "villagers-head": 5,
+      "villagers-hair": 5,
+      "villagers-hat": 1,
+      "villagers-upperArm": 10,
+      "villagers-forearm": 10,
+      "villagers-hand": 10,
+      "villagers-thigh": 10,
+      "villagers-shin": 10,
+      "villagers-shoe": 10
     },
     "pointLights": 1,
     "trafficWithin400": 7,
-    "villagers": 1,
+    "villagers": 5,
     "signs": {
       "total": 74,
       "near": [
@@ -204,14 +207,14 @@
       ]
     },
     "render": {
-      "fps": 60,
-      "jsMs": 2.9,
-      "jsMsMax": 3.2,
-      "frame": 279,
-      "calls": 534,
-      "triangles": 2042089,
-      "geometries": 613,
-      "textures": 67
+      "fps": 59.9,
+      "jsMs": 3.5,
+      "jsMsMax": 3.9,
+      "frame": 281,
+      "calls": 583,
+      "triangles": 2140027,
+      "geometries": 629,
+      "textures": 66
     }
   }
 }

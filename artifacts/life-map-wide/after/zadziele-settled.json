@@ -50,7 +50,7 @@
       "pos": [
         2758.55,
         15.12,
-        707.99
+        707.98
       ],
       "fov": 60
     },
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 0,
+      "count": 1,
       "desired": 7
     },
     "traffic": {
@@ -127,19 +127,19 @@
       }
     },
     "render": {
-      "fps": 61.1,
-      "jsMs": 5.2,
-      "jsMsMax": 14.2,
-      "frame": 3314,
-      "calls": 530,
-      "triangles": 2006425,
-      "geometries": 660,
+      "fps": 61.6,
+      "jsMs": 6.8,
+      "jsMsMax": 16.7,
+      "frame": 3315,
+      "calls": 623,
+      "triangles": 2092505,
+      "geometries": 692,
       "textures": 70
     }
   },
   "eval": {
     "x": 2756,
-    "z": 704,
+    "z": 705,
     "loc": {
       "kind": "street",
       "title": "os. na Wzgórzu",
@@ -152,16 +152,17 @@
       "roadName": "ul. Osiedle na Wzgórzu",
       "locality": "Zadziele"
     },
-    "colliders": 56,
+    "colliders": 64,
     "cls": {
       "house": 14,
       "tree": 0,
-      "post": 0,
+      "post": 8,
       "other": 42
     },
     "inst": {
       "BoxGeometry": 24,
       "BufferGeometry": 14,
+      "lamp-bulbs": 7,
       "CylinderGeometry": 13,
       "ConeGeometry": 13,
       "villagers-hips": 7,
@@ -169,7 +170,6 @@
       "villagers-torso": 7,
       "villagers-head": 7,
       "villagers-hair": 7,
-      "villagers-hat": 1,
       "villagers-upperArm": 14,
       "villagers-forearm": 14,
       "villagers-hand": 14,
@@ -179,21 +179,21 @@
       "villagers-bag": 2
     },
     "pointLights": 1,
-    "trafficWithin400": 3,
+    "trafficWithin400": 4,
     "villagers": 7,
     "signs": {
       "total": 115,
       "near": []
     },
     "render": {
-      "fps": 59.9,
+      "fps": 60,
       "jsMs": 3.2,
-      "jsMsMax": 4,
-      "frame": 3914,
-      "calls": 566,
-      "triangles": 2054291,
-      "geometries": 661,
-      "textures": 70
+      "jsMsMax": 3.8,
+      "frame": 3915,
+      "calls": 632,
+      "triangles": 2134285,
+      "geometries": 695,
+      "textures": 72
     }
   }
 }
