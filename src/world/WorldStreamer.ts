@@ -201,6 +201,8 @@ export class WorldStreamer {
     this.terrainMat = terrainMat;
     this.group.add(this.terrainGroup);
     this.group.add(this.contentGroup);
+    // Only the three fixed containers exist here. Rising chunks stay dynamic.
+    freezeStatic(this.group);
     // Plan the tiles & start chunk fetches around the actual spawn/resume spot; boot() runs the
     // scheduler in slices behind the loading screen.
     this.update(initX, initZ);

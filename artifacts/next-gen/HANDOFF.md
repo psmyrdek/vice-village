@@ -1,7 +1,7 @@
-# Next-gen checkpoint
+# Next-gen handoff
 
-Worktree ~/worktrees/vice-village-next-gen, branch feat/next-gen. Keep local. No stash, push, merge or edits to Villagers.ts.
+The implementation, captures and measurements are complete on feat/next-gen in ~/worktrees/vice-village-next-gen. Local only. No stash, push or merge. Villagers.ts is untouched.
 
-Baseline and Pętle are committed. The map opens Zawody. Direct starts for Odcinki are being checked with gates.js on a landscape phone. Next come checkpoint deltas, the daily cup and final captures. Run node artifacts/next-gen/check.mjs and npm run build before committing.
+See README.md for commands, results and limits. The performance follow-up is to reproduce the stationary GPU or idle stalls on an isolated machine and a physical phone. The three-run median for the scripted drive meets budget. A single desktop pass picked up causes previously seen in the mobile baseline. No game logic or capture thresholds were changed to suppress hitches.
 
-Use npm run shot -- artifacts/next-gen/after-desktop --scenes artifacts/next-gen/scenes.json --eval @artifacts/next-gen/bench.js --hitches --state and repeat into after-mobile with --mobile --cpu 4. Boot ms goes to stderr. Compare eval medians and hitches against before-desktop and before-mobile. See DESIGN.md.
+Run node artifacts/next-gen/check.mjs, node artifacts/next-gen/compare.mjs --final and npm run build to review.

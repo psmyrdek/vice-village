@@ -129,6 +129,7 @@ export class ZarzeczeWorld {
 
   constructor(scene: THREE.Scene, initX = 0, initZ = 0) {
     this.scene = scene;
+    freezeStatic(this.group); // empty fixed parent, moving children added below
     this.setupLights();
     this.buildTerrain(initX, initZ);
   }
@@ -158,6 +159,7 @@ export class ZarzeczeWorld {
     this.group.add(this.trails.group);
     // Woods and measured trees everywhere outside the core, solid like the core's (ForestStreamer.ts)
     this.forest = new ForestStreamer(this.scheduler);
+    freezeStatic(this.forest.group); // fixed parent and prewarm meshes, before tiles arrive
     this.group.add(this.forest.group);
     this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
     this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));

@@ -11,12 +11,13 @@ await build({
     import "./artifacts/next-gen/browser-stub.js";
     export * from './src/world/Loops.ts';
     export * from './src/world/Runs.ts';
+    export * from './src/world/Achievements.ts';
     export * from './src/save/ProgressStore.ts';
   `, resolveDir: process.cwd() },
   bundle:true, platform:'node', format:'esm', outfile, loader:{'.png':'empty'}
 });
 globalThis.__VV_ROOT = process.cwd();
-const { LoopRace, LOOPS, dailyCup, progress, RunTracker, RUN_SITES, mergeDocs } = await import(outfile);
+const { AchievementTracker, ProgressStore, CAR_PAINTS, LoopRace, LOOPS, dailyCup, progress, RunTracker, RUN_SITES, mergeDocs } = await import(outfile);
 const race = new LoopRace();
 for (const loop of LOOPS) {
   race.start(loop);
@@ -78,3 +79,20 @@ for(let day=1;day<=28;day++) {
   assert.equal(new Set(legs.map(l=>l.site.run.mover)).size,3);
 }
 console.log('Daily medals, rotation and rollover passed');
+
+const achievements = new AchievementTracker({foundPlaces:()=>0,medalOf:id=>tracker.medalOf(id)});
+achievements.check(false);
+for(const id of ['cup','loops']){
+  assert(achievements.isEarned(id));
+  assert(tracker.isPaintUnlocked(CAR_PAINTS.findIndex(p=>p.achievement===id)));
+}
+progress.flush();
+const reopened = new ProgressStore();
+for(const k of ['cup','loops','runs','achievements']) assert.deepEqual(reopened.doc[k],progress.doc[k]);
+const legacy = new ProgressStore('legacy');
+legacy.debugMerge(JSON.stringify({v:1,runs:{best:{zywiec:140},rev:{zywiec:'old'}}}));
+assert.deepEqual(legacy.doc.runs.splits,{});
+legacy.debugMerge(JSON.stringify({v:1,runs:{best:{zywiec:130},rev:{zywiec:'old'},splits:{zywiec:[100,80]}},loops:{x:-2}}));
+assert.deepEqual(legacy.doc.runs.splits,{});
+assert.deepEqual(legacy.doc.loops,{});
+console.log('Paint unlocks, reload and malformed saves passed');

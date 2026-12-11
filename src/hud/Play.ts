@@ -40,7 +40,8 @@ export class Play {
     this.panel.innerHTML = '<header>⚑ Zawody<button aria-label="Wróć do mapy">×</button></header>';
     this.panel.querySelector('button')!.onclick = () => this.panel.hidden = true;
     if (this.race.active) this.row('Przerwij', this.race.route!.name, '×', () => this.choose(null));
-    if (this.last) this.row('↻ Powtórz', this.last.run.finishName, '▶', () => this.launch(this.last!));
+    const last = this.last;
+    if (last) this.row('↻ Powtórz', last.run.finishName, '▶', () => this.launch(last));
     const nav = document.createElement('nav');
     this.panel.append(nav);
     ['Pętle','Odcinki','Puchar dnia'].forEach((label,i) => {
@@ -103,13 +104,16 @@ export class Play {
     return b;
   }
 
+  get visible() { return !this.chip.hidden; }
+
   update(x: number, z: number, heading: number, enabled: boolean) {
     const r = this.race;
     if (!enabled || !r.route || (!r.active && performance.now() > this.resultUntil)) {
       if (!this.chip.hidden) this.chip.hidden = true;
+      if (r.route && !r.active && performance.now() > this.resultUntil) r.start(null);
       return;
     }
-    this.chip.hidden = false;
+    if (this.chip.hidden) this.chip.hidden = false;
     const p = r.target;
     const name = p?.name ?? r.route.name;
     if (this.label.textContent !== name) this.label.textContent = name;
@@ -118,7 +122,8 @@ export class Play {
     const leg = !p ? (r.record ? 'REKORD' : 'META') : r.index ? r.index + '/3' : 'START';
     const line = leg + (p ? ' · ' + dist + ' m' : '') + (r.index ? ' · ' + formatRunTime(r.time) : '');
     if (this.detail.textContent !== line) this.detail.textContent = line;
-    this.arrow.style.transform = p ? 'rotate(' + Math.round((heading-Math.atan2(-dx,-dz))*57.2958-90) + 'deg)' : '';
+    const rotation = p ? 'rotate(' + Math.round((heading - Math.atan2(-dx, -dz)) * 180 / Math.PI - 90) + 'deg)' : '';
+    if (this.arrow.style.transform !== rotation) this.arrow.style.transform = rotation;
     if (!p && this.arrow.textContent !== '★') this.arrow.textContent = '★';
     if (p && this.arrow.textContent !== '➤') this.arrow.textContent = '➤';
   }

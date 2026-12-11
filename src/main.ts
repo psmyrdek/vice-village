@@ -1,3 +1,4 @@
+import { freezeStatic } from './world/sceneGraph';
 import { LoopRace } from './world/Loops';
 import { Play } from './hud/Play';
 import { FEATURES } from './debug/features';
@@ -397,6 +398,9 @@ class ViceVillageGame {
     root.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    // An auto-updated root forces every descendant to recompute its world matrix,
+    // including frozen scenery. Freeze the empty root before adding moving children.
+    freezeStatic(this.scene);
     this.scene.background = new THREE.Color(0x7cc4f5);
     this.scene.fog = new THREE.Fog(0x7cc4f5, 150, 620);
 
@@ -649,7 +653,10 @@ class ViceVillageGame {
     this.runsHud.onPaint = (i) => {
       if (this.runs.setPaint(i)) syncPaint();
     };
-    this.runs.onStart = site => { this.play.last = site; this.audio.playRunTone('start'); };
+    this.runs.onStart = site => {
+      this.play.last = site;
+      this.audio.playRunTone('start');
+    };
     this.runs.onCheckpoint = () => this.audio.playRunTone('checkpoint');
     this.runs.onFinish = (r) => {
       this.audio.playRunTone(r.record ? 'record' : 'finish');
@@ -713,7 +720,10 @@ class ViceVillageGame {
     const race = this.loopRace;
     if (race.route && !FEATURES.loops) race.start(null);
     if (live && race.active && race.update(dt, s.position.x, s.position.z, drowned)) {
-      if (!race.active) { this.play.finish(); this.achievements.check(false); }
+      if (!race.active) {
+        this.play.finish();
+        this.achievements.check(false);
+      }
       this.audio.playRunTone(!race.active ? race.record ? 'record' : 'finish' : race.index === 1 ? 'start' : 'checkpoint');
     }
     if (!race.active) this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);
@@ -3157,16 +3167,18 @@ class ViceVillageGame {
         activeLightsOn
       );
       // Arrow to the nearest place still to find, relative to where the camera looks
-      const target = this.discoveries.nearest(
+      const target = this.loopRace.active || this.runs.currentPhase === 'running' ? null : this.discoveries.nearest(
         s.position.x,
         s.position.z,
         this.activeVehicle,
         this.activeVehicle === 'foot' && this.walker.pose === 'swim'
       );
       let hudTarget: HudDiscoveryTarget | null = null;
-      this.play.update(s.position.x, s.position.z, this.camHeading, live && FEATURES.loops && this.runs.currentPhase === 'idle');
+      if (this.loopRace.route || this.play.visible) {
+        this.play.update(s.position.x, s.position.z, this.camHeading, live && FEATURES.loops && this.runs.currentPhase === 'idle');
+      }
       this.hud.setLoopTarget(this.loopRace.target);
-      if (target && !this.loopRace.active && this.runs.currentPhase !== 'running') {
+      if (target) {
         hudTarget = this.discoveryTarget;
         hudTarget.id = target.place.id;
         hudTarget.name = target.place.name;

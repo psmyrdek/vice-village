@@ -1,0 +1,180 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      79.6,
+      3.2,
+      -84
+    ],
+    "time": 15,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      79.6,
+      12.09,
+      3.2
+    ],
+    "headingDeg": 276,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 11.87,
+    "location": "ul. Kardynała Stefana Wyszyńskiego",
+    "place": {
+      "kind": "street",
+      "title": "ul. Kardynała Stefana Wyszyńskiego",
+      "detail": "Szałas • Zarzecze"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        71.44,
+        15.59,
+        4.06
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "szalas"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      800,
+      450,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 24,
+      "desired": 24.3,
+      "ringRadius": 700,
+      "perKm": 2.04,
+      "byArea": {
+        "core": 24,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.2,
+      "jsMs": 5.3,
+      "jsMsMax": 7,
+      "frame": 38,
+      "calls": 825,
+      "triangles": 2477470,
+      "geometries": 694,
+      "textures": 96
+    }
+  },
+  "eval": {
+    "states": [
+      {
+        "id": "szalas-kosciol-halny",
+        "target": "kosciol",
+        "index": 1,
+        "time": 0.15000000000000002,
+        "record": false
+      },
+      {
+        "id": "szalas-kosciol-halny",
+        "target": "halny",
+        "index": 2,
+        "time": 10.33480000019075,
+        "record": false
+      },
+      {
+        "id": "szalas-kosciol-halny",
+        "target": "szalas",
+        "index": 3,
+        "time": 34.230900001526045,
+        "record": false
+      },
+      {
+        "id": "szalas-kosciol-halny",
+        "target": null,
+        "index": 4,
+        "time": 66.84830000495795,
+        "record": true
+      }
+    ],
+    "saved": 66.8
+  }
+}

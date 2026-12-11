@@ -53,9 +53,10 @@ export interface SaveDoc {
   v: number;
   /** Odkrycia: place id -> who found it and when (ms). */
   discoveries: Record<string, { mover: string; at: number }>;
-  /** Odcinki: best time per run (s), the route revision it was set on, most medal points ever held. */
+  /** Best finishes per route revision on the latest local calendar day. */
   cup: { day: number; best: Record<string, number> };
   loops: Record<string, number>;
+  /** Odcinki record and its splits, route revision and lifetime medal points. */
   runs: { splits: Record<string, number[]>; best: Record<string, number>; rev: Record<string, string>; earned: number };
   /** The car's paint (CAR_PAINTS id) and when it was chosen (the later choice wins a merge). */
   paint: { id: string; at: number };

@@ -16,7 +16,7 @@
 .loop-chip:not([hidden]) { position:absolute; top:65px; left:20px; display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; color:white; background:#0a1828ed; border-radius:12px; padding:9px 14px; font:700 15px system-ui; }
 .loop-chip i { grid-row:span 2; color:#d5ff78; font:26px system-ui; }
 .loop-chip span { color:#d5ff78; font-size:13px; font-variant-numeric:tabular-nums; }
-.touch-ui .map-shortcuts { flex-wrap:nowrap; overflow-x:auto; padding:3px 0; scrollbar-width:none; }
+.touch-ui .map-shortcuts { flex-wrap:nowrap; overflow-x:auto; touch-action:pan-x; padding:3px 0; scrollbar-width:none; }
 .touch-ui .map-shortcut { flex:none; height:44px; }
 .touch-ui .play-panel { inset:auto 0 0; width:100%; max-height:86%; border-radius:20px 20px 0 0; padding:0 12px 16px; }
 .touch-ui .loop-chip:not([hidden]) { left:var(--touch-edge); top:calc(max(10px,env(safe-area-inset-top)) + 82px); font-size:12px; padding:5px 10px; max-width:70vw; }
