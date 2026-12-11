@@ -23,3 +23,10 @@
 @media (orientation:landscape) {
   .touch-ui .play-panel { inset:0 0 0 auto; width:55%; max-height:100%; border-radius:0; }
 }
+.play-panel nav { display:flex; background:#061523; border-radius:12px; padding:4px; gap:4px; margin-bottom:12px; }
+.play-panel nav button { flex:1; height:44px; font-size:14px; font-weight:800; background:none; }
+.play-panel nav [aria-pressed=true] { color:#10263b; background:#d5ff78; }
+.play-panel [data-run] { grid-template-columns:30px 1fr auto; }
+.play-panel [data-run] b { grid-column:3; }
+.play-panel [data-run] i { grid-row:span 2; align-self:center; }
+.play-panel [data-run] svg { width:28px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }

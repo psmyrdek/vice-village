@@ -1,5 +1,6 @@
 import { LOOPS, type Loop, type LoopRace } from '../world/Loops';
-import { formatRunTime } from '../world/Runs';
+import { moverIconSvg, moverCss } from './moverIcons';
+import { RUN_SITES, type RunSite, type RunTracker, formatRunTime } from '../world/Runs';
 import { progress } from '../save/ProgressStore';
 import './play.css';
 
@@ -11,7 +12,10 @@ export class Play {
   private arrow = document.createElement('i');
   private resultUntil = 0;
 
-  constructor(private race: LoopRace, private choose: (route: Loop | null) => void) {
+  last: RunSite | null = null;
+  private tab = 0;
+  constructor(private race: LoopRace, private choose: (route: Loop | null) => void,
+    private runs: RunTracker, private launch: (site: RunSite) => void) {
     const modal = document.querySelector('.map-modal')!;
     const btn = document.createElement('button');
     btn.className = 'map-shortcut play-open';
@@ -36,11 +40,37 @@ export class Play {
     this.panel.innerHTML = '<header>⚑ Zawody<button aria-label="Wróć do mapy">×</button></header>';
     this.panel.querySelector('button')!.onclick = () => this.panel.hidden = true;
     if (this.race.active) this.row('Przerwij', this.race.route!.name, '×', () => this.choose(null));
-    this.heading('Pętle');
+    if (this.last) this.row('↻ Powtórz', this.last.run.finishName, '▶', () => this.launch(this.last!));
+    const nav = document.createElement('nav');
+    this.panel.append(nav);
+    ['Pętle','Odcinki'].forEach((label,i) => {
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      btn.setAttribute('aria-pressed', String(i === this.tab));
+      btn.onclick = () => { this.tab = i; this.open(); };
+      nav.append(btn);
+    });
+    this.panel.scrollTop = 0;
+    if (this.tab === 1) {
+      for (const site of RUN_SITES) this.runRow(site);
+      return;
+    }
     for (const route of LOOPS) {
       const best = progress.doc.loops[route.id];
       this.row(route.name, route.stops.slice(0,3).map(p=>p.name).join(' → '), best ? formatRunTime(best) : '↻', () => this.choose(route));
     }
+  }
+
+  private runRow(site: RunSite) {
+    const run = site.run;
+    const time = this.runs.bestOf(run.id);
+    const b = this.row(run.finishName, Math.round(run.route.length) + ' m · ★ ' + formatRunTime(run.medals[0]),
+      time ? formatRunTime(time) : '▶', () => this.launch(site));
+    const icon = document.createElement('i');
+    icon.style.color = moverCss(run.mover);
+    icon.innerHTML = moverIconSvg(run.mover);
+    b.prepend(icon);
+    b.dataset.run = run.id;
   }
 
   private heading(name: string) {

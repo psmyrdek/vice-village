@@ -77,7 +77,7 @@ type BikeMode = 'roadbike' | 'mtb';
 /** Something the player can get into with F while on foot. */
 type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
 
-type RelocationKind = 'jump' | 'trails' | 'reset' | 'resume';
+type RelocationKind = 'race' | 'jump' | 'trails' | 'reset' | 'resume';
 
 /** A jump under way (see ViceVillageGame.relocate()). */
 interface Relocation {
@@ -641,14 +641,15 @@ class ViceVillageGame {
       this.runs.abort('jump');
       this.runsHud.clearHold();
       this.loopRace.start(route);
-    });
+      this.startBrake = null;
+    }, this.runs, site => this.launchRun(site));
     this.hud.setRunRoutes(this.hudRoutes);
     const syncPaint = (): void => this.syncPaint();
     syncPaint();
     this.runsHud.onPaint = (i) => {
       if (this.runs.setPaint(i)) syncPaint();
     };
-    this.runs.onStart = () => this.audio.playRunTone('start');
+    this.runs.onStart = site => { this.play.last = site; this.audio.playRunTone('start'); };
     this.runs.onCheckpoint = () => this.audio.playRunTone('checkpoint');
     this.runs.onFinish = (r) => {
       this.audio.playRunTone(r.record ? 'record' : 'finish');
@@ -717,6 +718,7 @@ class ViceVillageGame {
     }
     if (!race.active) this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);
 
+    if (live && this.startBrake && (this.runs.currentPhase !== 'armed' || this.runs.currentSite !== this.startBrake)) this.startBrake = null;
     const phase = this.runs.currentPhase;
     const site = this.runs.currentSite;
     DISCOVERIES.forEach((d, i) => this.beacons.setBeacon(i, !this.discoveries.isFound(d.id)));
@@ -1079,6 +1081,7 @@ class ViceVillageGame {
       teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
         this.loopRace.start(null);
         this.finishRelocation(); // a debug scene puts the player down at once
+        this.startBrake = null;
         let h = heading ?? this.getActiveState().heading;
         if (snapToRoad) {
           const road = findNearestRoadPoint(x, z, h);
@@ -1708,6 +1711,38 @@ class ViceVillageGame {
     return null;
   }
 
+  private startBrake: RunSite | null = null;
+
+  /** Change transport behind the veil so the departure scene still has its rider. */
+  private launchRun(site: RunSite): void {
+    this.hud.setMapView(false);
+    this.runs.noteJump('jump');
+    this.runsHud.clearHold();
+    this.discoveries.noteJump();
+    this.achievements.noteRelocate();
+    this.haltActiveMover();
+    this.relocate({
+      kind: 'race', destX: site.gx, destZ: site.gz, destHeading: site.gh, destY: site.gy,
+      arrive: r => {
+        const old = this.activeVehicle;
+        const mode = site.run.mover;
+        if (old !== mode) {
+          if (old === 'roadbike' || old === 'mtb') this.placeParkedBike(old, false);
+          if (old === 'boat') this.scene.add(this.pedestrian.root);
+          if (mode === 'boat') {
+            this.boatModel.seatAnchor.add(this.pedestrian.root);
+            this.pedestrian.root.position.set(0, -0.86, 0);
+            this.pedestrian.root.rotation.set(0, 0, 0);
+          }
+          if (mode === 'roadbike' || mode === 'mtb') this.bikeParts(mode).model.setRiderVisible(true);
+          this.setMode(mode);
+        }
+        this.placeActiveMover(r.destX, r.destZ, r.destHeading);
+        this.startBrake = site;
+      },
+    });
+  }
+
   /** Snaps teleport destination onto the nearest road, preserving pre-teleport orientation. */
   private resolveTeleportPose(tx: number, tz: number): { x: number; z: number; heading: number } {
     const road = findNearestRoadPoint(tx, tz, this.getActiveState().heading);
@@ -1857,6 +1892,7 @@ class ViceVillageGame {
     arrive: (r: Relocation) => void;
     settle?: (r: Relocation) => void;
   }): void {
+    this.startBrake = null;
     this.loopRace.start(null);
     this.keys.clear();
     this.mobile.setJumping(true);
@@ -1865,7 +1901,7 @@ class ViceVillageGame {
     const flight = (spec.kind === 'jump' || spec.kind === 'trails') && QUALITY.name === 'desktop';
     const cur = this.relocation;
     if (cur) {
-      Object.assign(cur, spec, { arrived: false });
+      Object.assign(cur, spec, { arrived: false, settle: spec.settle });
       if (cur.phase === 'hold') {
         cur.t = 0;
         this.arriveRelocation(cur);
@@ -2139,6 +2175,9 @@ class ViceVillageGame {
   private readInput(dt: number): BikeInput {
     const blocked = !this.started || this.hud.inputBlocked || this.mobile.menuOpen || this.relocation !== null;
     const touch = this.mobile.readInput(dt, blocked);
+    if (this.startBrake?.run.mover === this.activeVehicle) {
+      return { throttle: 0, brake: this.isOnBike() ? 1 : 0, steer: 0, handbrake: this.activeVehicle === 'car', sprint: false };
+    }
     if (blocked) {
       return { throttle: 0, brake: 0, steer: 0, handbrake: false, sprint: false };
     }
