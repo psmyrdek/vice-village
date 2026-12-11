@@ -1,0 +1,222 @@
+{
+  "scene": {
+    "pos": [
+      0,
+      30,
+      0
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -13.95,
+      16.41,
+      16.99
+    ],
+    "headingDeg": 0,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.31,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -13.95,
+        18.61,
+        21.59
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 333,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 24,
+      "desired": 23.6,
+      "ringRadius": 700,
+      "perKm": 1.85,
+      "byArea": {
+        "core": 24,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 18.2,
+      "jsMs": 6.4,
+      "jsMsMax": 12.7,
+      "frame": 1268,
+      "calls": 1025,
+      "triangles": 2667575,
+      "geometries": 635,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "x": -14,
+    "z": 41,
+    "loc": {
+      "kind": "offroad",
+      "title": "Mini Market",
+      "detail": "Zarzecze • ul. Beskidzka • 20 m",
+      "street": null,
+      "roadName": null,
+      "locality": "Zarzecze"
+    },
+    "colliders": 463,
+    "cls": {
+      "house": 125,
+      "tree": 69,
+      "post": 29,
+      "other": 240
+    },
+    "inst": {
+      "BoxGeometry": 134,
+      "BufferGeometry": 75,
+      "rail-painted": 2,
+      "rail-sleeper": 2,
+      "lamp-bulbs": 24,
+      "trees-lime-0": 6,
+      "trees-spruce-0": 5,
+      "trees-birch-0": 4,
+      "trees-birch-1": 6,
+      "trees-lime-1": 6,
+      "trees-spruce-1": 5,
+      "trees-pine-0": 1,
+      "trees-apple-0": 8,
+      "trees-apple-1": 16,
+      "trees-pine-1": 1,
+      "vegetation-bushes--1_0": 11,
+      "vegetation-bushes--1_-1": 7,
+      "vegetation-bushes-0_0": 7,
+      "villagers-hips": 36,
+      "villagers-skirt": 6,
+      "villagers-torso": 36,
+      "villagers-head": 36,
+      "villagers-hair": 36,
+      "villagers-hat": 3,
+      "villagers-upperArm": 72,
+      "villagers-forearm": 72,
+      "villagers-hand": 72,
+      "villagers-thigh": 72,
+      "villagers-shin": 72,
+      "villagers-shoe": 72,
+      "villagers-bag": 8,
+      "PlaneGeometry": 318,
+      "IcosahedronGeometry": 360
+    },
+    "pointLights": 11,
+    "trafficWithin400": 15,
+    "villagers": 39,
+    "signs": {
+      "total": 67,
+      "near": [
+        {
+          "x": -135.1,
+          "z": 125.8,
+          "names": [
+            "ul. Pogodna",
+            "ul. Pokoju",
+            "ul. Beskidzka"
+          ],
+          "d": 148
+        }
+      ]
+    },
+    "render": {
+      "fps": 9.4,
+      "jsMs": 9.3,
+      "jsMsMax": 9.7,
+      "frame": 1868,
+      "calls": 1050,
+      "triangles": 2694885,
+      "geometries": 636,
+      "textures": 65
+    }
+  }
+}

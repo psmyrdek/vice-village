@@ -34,7 +34,7 @@ import { EnvironmentIBL } from './world/EnvironmentIBL';
 import { Vegetation } from './world/Vegetation';
 import { setStreetSignGlow, setStreetSignTextureInit } from './world/StreetSigns';
 import { StreetLocator } from './world/StreetLocator';
-import { HALNY_PIER, VENUES, isOnHalnyPier, signedLakeDistance } from './world/mapData';
+import { BRIDGE_BARRIERS, HALNY_PIER, VENUES, isOnHalnyPier, signedLakeDistance } from './world/mapData';
 import { BikeSlot, buildOspBikeRack } from './world/BikeRack';
 import { LakeLife } from './world/LakeLife';
 import { CircleObstacle, OrientedBoxObstacle, WalkerPhysics } from './vehicle/WalkerPhysics';
@@ -1018,6 +1018,8 @@ class ViceVillageGame {
       isStreaming: () => this.world.isStreaming,
       getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
       getTraffic: () => this.traffic.debugCars(),
+      getTrafficStats: () => this.traffic.debugStats(),
+      getLakeLife: () => this.lakeLife.debugAnchors(),
       getVillagers: (x: number, z: number, r: number) => ({
         count: this.villagers.count,
         desired: this.villagers.desiredCount,
@@ -1114,7 +1116,10 @@ class ViceVillageGame {
       setMapView: (open: boolean, zoom?: number, cx?: number, cz?: number) => this.hud.setMapView(open, zoom, cx, cz),
       getColliders: (x: number, z: number, radius: number) =>
         this.world.getActiveColliders(x, z, []).filter((c) => x >= c.minX - radius && x <= c.maxX + radius && z >= c.minZ - radius && z <= c.maxZ + radius)
-          .map((c) => ({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, label: c.label ?? '' })),
+          .map((c) => ({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, label: c.label ?? '' }))
+          // Guardrails (bridges, the dam, street furniture) are oriented segments every mover reads
+          .concat(BRIDGE_BARRIERS.filter((b) => x >= b.minX - radius && x <= b.maxX + radius && z >= b.minZ - radius && z <= b.maxZ + radius)
+            .map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, label: `barrier ${b.ax.toFixed(1)},${b.az.toFixed(1)}>${b.bx.toFixed(1)},${b.bz.toFixed(1)}` }))),
       getRunRoute: (id: string, step: number) => {
         const g = RUN_SITES.find((x) => x.run.id === id);
         if (!g) return null;
@@ -2611,6 +2616,7 @@ class ViceVillageGame {
       cars: this.traffic.getCarPoses(),
       lamps: this.world.lampSpots,
       gates: this.crossing.getTrafficGates(),
+      masked: this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
     });
   }
 
@@ -2746,11 +2752,24 @@ class ViceVillageGame {
       // Detail by distance from the eye (last frame's camera); nothing is drawn past the fog
       this.camera.position, (this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620) + 25,
       // People on foot in a car's path (last frame's positions)
-      this.villagers.getWalkers()
+      this.villagers.getWalkers(),
+      // How busy the roads are, a jump's veil (cars may appear anywhere behind it), what the
+      // camera sees (no car appears in view) and wet roads
+      {
+        hour: this.timeOfDayHours,
+        masked: this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
+        camera: this.camera,
+        grip: this.weather.gripFactor,
+        // Drivers give way at a zebra to anyone on it or waiting to cross
+        crossers: this.villagers.getCrossers(),
+        playerOnFoot: this.activeVehicle === 'foot',
+      }
     );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
-    this.skyTraffic.update(dt, elapsed, sunDown);
+    // Flights and birds over wherever the player is (gulls over the nearest water)
+    const skyFocus = this.getActiveState().position;
+    this.skyTraffic.update(dt, elapsed, sunDown, skyFocus.x, skyFocus.z);
 
     const input = this.readInput(dt);
     const activePos = this.getActiveState().position;

@@ -1,0 +1,210 @@
+{
+  "scene": {
+    "pos": [
+      2761,
+      712,
+      220
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2761.76,
+      6.56,
+      711.81
+    ],
+    "headingDeg": 220,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 6.46,
+    "location": "os. na Wzgórzu",
+    "place": {
+      "kind": "street",
+      "title": "os. na Wzgórzu",
+      "detail": "Zadziele"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2758.8,
+        8.76,
+        708.28
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 24,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 7
+    },
+    "traffic": {
+      "count": 10,
+      "desired": 9.7,
+      "ringRadius": 700,
+      "perKm": 1.92,
+      "byArea": {
+        "core": 0,
+        "basin": 10,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 16.9,
+      "jsMs": 9.4,
+      "jsMsMax": 11.5,
+      "frame": 498,
+      "calls": 826,
+      "triangles": 2194201,
+      "geometries": 675,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "x": 2762,
+    "z": 712,
+    "loc": {
+      "kind": "street",
+      "title": "os. na Wzgórzu",
+      "detail": "Zadziele",
+      "street": {
+        "prefix": "os.",
+        "main": "na Wzgórzu",
+        "full": "os. na Wzgórzu"
+      },
+      "roadName": "ul. Osiedle na Wzgórzu",
+      "locality": "Zadziele"
+    },
+    "colliders": 401,
+    "cls": {
+      "house": 32,
+      "tree": 319,
+      "post": 8,
+      "other": 42
+    },
+    "inst": {
+      "BoxGeometry": 24,
+      "BufferGeometry": 14,
+      "lamp-bulbs": 7,
+      "trees-forest-lime": 61,
+      "trees-forest-poplar": 17,
+      "trees-forest-willow": 19,
+      "trees-forest-spruce": 86,
+      "trees-forest-pine": 17,
+      "trees-forest-birch": 7,
+      "trees-forest-oak": 13,
+      "trees-forest-apple": 2,
+      "trees-forest-far": 222,
+      "vegetation-bushes-9_2": 26,
+      "vegetation-bushes-8_2": 4,
+      "vegetation-bushes-9_1": 1,
+      "vegetation-reeds-9_1": 29,
+      "vegetation-reeds-8_1": 1,
+      "villagers-hips": 4,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8,
+      "villagers-bag": 1
+    },
+    "pointLights": 1,
+    "trafficWithin400": 6,
+    "villagers": 4,
+    "signs": {
+      "total": 109,
+      "near": []
+    },
+    "render": {
+      "fps": 18.7,
+      "jsMs": 6.7,
+      "jsMsMax": 10.1,
+      "frame": 528,
+      "calls": 825,
+      "triangles": 2213977,
+      "geometries": 675,
+      "textures": 73
+    }
+  }
+}

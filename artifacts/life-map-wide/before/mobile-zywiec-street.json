@@ -1,0 +1,145 @@
+{
+  "scene": {
+    "pos": [
+      1927,
+      2366,
+      187
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1926.57,
+      16.09,
+      2366.05
+    ],
+    "headingDeg": 187,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 15.99,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1926,
+        18.29,
+        2361.49
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 16
+    },
+    "render": {
+      "fps": 60.3,
+      "jsMs": 3.5,
+      "jsMsMax": 6.7,
+      "frame": 66,
+      "calls": 466,
+      "triangles": 788322,
+      "geometries": 574,
+      "textures": 63
+    }
+  },
+  "eval": {
+    "t": 46,
+    "v": {
+      "count": 14,
+      "desired": 16
+    },
+    "r": {
+      "fps": 60,
+      "jsMs": 2.3,
+      "jsMsMax": 2.7,
+      "frame": 466,
+      "calls": 469,
+      "triangles": 876266,
+      "geometries": 574,
+      "textures": 63
+    }
+  }
+}

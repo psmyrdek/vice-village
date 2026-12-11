@@ -72,7 +72,12 @@ export interface DebugHost {
   skipIntro(): void;
   isStreaming(): boolean;
   getQuality(): { tier: string; pixelRatio: number };
-  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number }>;
+  /** NPC cars; `wheelGap`: worst tyre-to-ground gap in m (+ floating, - sunk) against getWheelSurfaceY, what the player's car stands on. */
+  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number }>;
+  /** NPC traffic (src/world/TrafficSystem.ts): count, desired, fleet cap, ring radius, cars per km, cars by area, junction waits. */
+  getTrafficStats(): import('../world/TrafficSystem').TrafficStats;
+  /** Lake life places beyond the Halny club (LakeLife.ts): position, boats, buoys, pedalos, shown now, on the lower lake. */
+  getLakeLife(): Array<{ x: number; z: number; boats: number; buoys: number; pedalos: number; near: boolean; lower: boolean }>;
   /** Villagers (src/world/Villagers.ts): how many exist, how many the hour and weather call for, those within `r` m of (x, z). */
   getVillagers(x: number, z: number, r: number): {
     count: number;
@@ -497,6 +502,7 @@ export function installDebugApi(host: DebugHost) {
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
       quality: host.getQuality(),
       villagers: (({ count, desired }) => ({ count, desired }))(host.getVillagers(0, 0, 0)),
+      traffic: (({ count, desired, ringRadius, perKm, byArea }) => ({ count, desired, ringRadius, perKm, byArea }))(host.getTrafficStats()),
       render: {
         fps: round(fps, 1),
         jsMs: round(jsMs.avg, 1),
@@ -854,8 +860,15 @@ export function installDebugApi(host: DebugHost) {
     },
     /** Where a point is, as the HUD would name it: `{ kind, title, detail, ... }`. */
     locate: (x: number, z: number) => host.locate(x, z),
-    /** Every NPC traffic car: body type, position, heading, speed. */
+    /** Every NPC traffic car: body type, position, heading, speed, road, waiting at a junction. */
     traffic: () => host.getTraffic(),
+    /**
+     * NPC traffic summary: `{ count, desired, cap, ringRadius, perKm, liveKm, byArea: { core, basin,
+     * corridor, belowDam }, waiting, spawned, recycled, forcedAdmits, maxWait, graph }`.
+     */
+    trafficStats: () => host.getTrafficStats(),
+    /** Lake life at the basin's places (Oczków, Zadziele, Tresna, Jezioro Międzybrodzkie): `[{ x, z, boats, buoys, pedalos, near, lower }]`. */
+    lakeLife: () => host.getLakeLife(),
     /**
      * Villagers on foot (src/world/Villagers.ts) within `r` m (default 150) of (x, z) (default: the
      * active mover): `{ count, desired, near: [{ id, kind, mode, pos, d, umbrella, spot, street, pavement, water }] }`,

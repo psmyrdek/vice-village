@@ -1,0 +1,236 @@
+{
+  "scene": {
+    "pos": [
+      -697,
+      -7494,
+      105
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -696.62,
+      52.07,
+      -7494.1
+    ],
+    "headingDeg": 105,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 51.97,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -692.16,
+        54.27,
+        -7495.3
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1044,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 8,
+      "desired": 7.6,
+      "ringRadius": 700,
+      "perKm": 2.22,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 8
+      }
+    },
+    "render": {
+      "fps": 9.9,
+      "jsMs": 7.9,
+      "jsMsMax": 14.2,
+      "frame": 8789,
+      "calls": 707,
+      "triangles": 1970753,
+      "geometries": 696,
+      "textures": 76
+    }
+  },
+  "eval": {
+    "x": -651,
+    "z": -7506,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Międzybrodzie Bialskie"
+    },
+    "colliders": 346,
+    "cls": {
+      "house": 3,
+      "tree": 208,
+      "post": 16,
+      "other": 119
+    },
+    "inst": {
+      "BoxGeometry": 40,
+      "BufferGeometry": 22,
+      "lamp-bulbs": 13,
+      "trees-forest-pine": 30,
+      "trees-forest-oak": 42,
+      "trees-forest-spruce": 44,
+      "trees-forest-birch": 29,
+      "trees-forest-lime": 15,
+      "trees-forest-apple": 4,
+      "trees-forest-far": 164,
+      "vegetation-bushes--3_-26": 12,
+      "vegetation-bushes--2_-25": 10,
+      "vegetation-bushes--2_-26": 6,
+      "vegetation-bushes--3_-25": 20,
+      "villagers-hips": 3,
+      "villagers-skirt": 1,
+      "villagers-torso": 3,
+      "villagers-head": 3,
+      "villagers-hair": 3,
+      "villagers-upperArm": 6,
+      "villagers-forearm": 6,
+      "villagers-hand": 6,
+      "villagers-thigh": 6,
+      "villagers-shin": 6,
+      "villagers-shoe": 6,
+      "villagers-bag": 1
+    },
+    "pointLights": 1,
+    "trafficWithin400": 6,
+    "villagers": 3,
+    "signs": {
+      "total": 83,
+      "near": [
+        {
+          "x": -548.7,
+          "z": -7514,
+          "names": [
+            "ul. Bielska",
+            "ul. Krótka"
+          ],
+          "d": 103
+        },
+        {
+          "x": -513.4,
+          "z": -7504.2,
+          "names": [
+            "ul. Krótka",
+            "ul. Bielska"
+          ],
+          "d": 138
+        },
+        {
+          "x": -787.5,
+          "z": -7476.4,
+          "names": [
+            "ul. Wojtasów",
+            "ul. Bielska"
+          ],
+          "d": 140
+        }
+      ]
+    },
+    "render": {
+      "fps": 13,
+      "jsMs": 7.5,
+      "jsMsMax": 8.9,
+      "frame": 9389,
+      "calls": 735,
+      "triangles": 2061951,
+      "geometries": 697,
+      "textures": 76
+    }
+  }
+}

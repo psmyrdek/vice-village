@@ -1,0 +1,4 @@
+[
+ {"name":"mobile-zywiec-street","pos":[1927,2366,187],"snap":true,"vehicle":"roadbike","time":17,"weather":"clear","ui":false,"eval":"(async()=>{await __vv.frames(400);return {t: __vv.trafficStats ? __vv.trafficStats() : __vv.traffic().length, v: __vv.state().villagers, r: __vv.state().render}})()"},
+ {"name":"mobile-tresna-street","pos":[2869,-2370,117],"snap":true,"vehicle":"car","time":17,"weather":"lightRain","ui":false,"eval":"(async()=>{await __vv.frames(400);return {t: __vv.trafficStats ? __vv.trafficStats() : __vv.traffic().length, v: __vv.state().villagers, r: __vv.state().render}})()"}
+]

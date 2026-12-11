@@ -1,0 +1,230 @@
+{
+  "scene": {
+    "pos": [
+      -337,
+      240,
+      37
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 21.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -337.33,
+      9.04,
+      240.25
+    ],
+    "headingDeg": 37,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 8.94,
+    "location": "ul. Stanisława Staszica",
+    "place": {
+      "kind": "street",
+      "title": "ul. Stanisława Staszica",
+      "detail": "Zarzecze"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -334.56,
+        11.24,
+        243.92
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 6
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 8.5,
+      "ringRadius": 700,
+      "perKm": 0.72,
+      "byArea": {
+        "core": 9,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 16.8,
+      "jsMs": 8.1,
+      "jsMsMax": 21.8,
+      "frame": 92,
+      "calls": 884,
+      "triangles": 2280415,
+      "geometries": 610,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": -337,
+    "z": 240,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Stanisława Staszica",
+      "detail": "Zarzecze",
+      "street": {
+        "prefix": "ul.",
+        "main": "Stanisława Staszica",
+        "full": "ul. Stanisława Staszica"
+      },
+      "roadName": "ul. Stanisława Staszica",
+      "locality": "Zarzecze"
+    },
+    "colliders": 475,
+    "cls": {
+      "house": 144,
+      "tree": 71,
+      "post": 22,
+      "other": 238
+    },
+    "inst": {
+      "BoxGeometry": 99,
+      "BufferGeometry": 50,
+      "lamp-bulbs": 13,
+      "shelter-glass": 2,
+      "trees-lime-1": 6,
+      "trees-spruce-0": 15,
+      "trees-spruce-1": 12,
+      "trees-birch-0": 7,
+      "trees-lime-0": 4,
+      "trees-pine-1": 1,
+      "trees-apple-0": 7,
+      "trees-apple-1": 7,
+      "trees-birch-1": 3,
+      "vegetation-bushes--1_0": 7,
+      "vegetation-bushes--1_1": 1,
+      "vegetation-bushes--2_0": 16,
+      "vegetation-bushes--2_1": 8,
+      "villagers-hips": 6,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-hat": 3,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "villagers-bag": 1
+    },
+    "pointLights": 12,
+    "trafficWithin400": 3,
+    "villagers": 6,
+    "signs": {
+      "total": 67,
+      "near": [
+        {
+          "x": -362.8,
+          "z": 147.1,
+          "names": [
+            "ul. Szkolna",
+            "ul. Stanisława Staszica"
+          ],
+          "d": 97
+        },
+        {
+          "x": -251.1,
+          "z": 187,
+          "names": [
+            "ul. Szkolna",
+            "ul. Beskidzka"
+          ],
+          "d": 101
+        }
+      ]
+    },
+    "render": {
+      "fps": 14.5,
+      "jsMs": 6.4,
+      "jsMsMax": 9.6,
+      "frame": 122,
+      "calls": 884,
+      "triangles": 2280415,
+      "geometries": 610,
+      "textures": 67
+    }
+  }
+}

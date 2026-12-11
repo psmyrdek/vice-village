@@ -1,0 +1,191 @@
+{
+  "scene": {
+    "pos": [
+      1927,
+      2366,
+      187
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1926.57,
+      2.86,
+      2366.05
+    ],
+    "headingDeg": 187,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.76,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1926,
+        5.06,
+        2361.49
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 18,
+      "desired": 18
+    },
+    "traffic": {
+      "count": 20,
+      "desired": 19.9,
+      "ringRadius": 575,
+      "perKm": 3.14,
+      "byArea": {
+        "core": 0,
+        "basin": 20,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.2,
+      "jsMs": 9.4,
+      "jsMsMax": 11.2,
+      "frame": 148,
+      "calls": 544,
+      "triangles": 876794,
+      "geometries": 571,
+      "textures": 66
+    }
+  },
+  "eval": {
+    "t": {
+      "count": 20,
+      "desired": 19.9,
+      "cap": 20,
+      "ringRadius": 575,
+      "perKm": 3.14,
+      "liveKm": 6.4,
+      "byArea": {
+        "core": 0,
+        "basin": 20,
+        "corridor": 0,
+        "belowDam": 0
+      },
+      "waiting": 0,
+      "spawned": 43,
+      "recycled": 23,
+      "forcedAdmits": 0,
+      "maxWait": 0,
+      "graph": {
+        "nodes": 1171,
+        "edges": 1271,
+        "junctions": 533
+      },
+      "zebras": {
+        "near": 15,
+        "busy": 0,
+        "yielding": 0,
+        "yieldedTotal": 0
+      },
+      "wheelGap": {
+        "maxAbs": 0.044,
+        "drawnMaxAbs": 0.044,
+        "worst": "van 0.044 m at 2116,2165 ul. Nad Markiem"
+      }
+    },
+    "v": {
+      "count": 18,
+      "desired": 18
+    },
+    "r": {
+      "fps": 19.4,
+      "jsMs": 6.2,
+      "jsMsMax": 8.7,
+      "frame": 548,
+      "calls": 544,
+      "triangles": 867410,
+      "geometries": 573,
+      "textures": 66
+    }
+  }
+}

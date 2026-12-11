@@ -1,0 +1,203 @@
+{
+  "scene": {
+    "pos": [
+      -3175,
+      -8423,
+      75
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -3170.1,
+      299.25,
+      -8421.69
+    ],
+    "headingDeg": 75,
+    "speedKmh": 9,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 299.15,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -3165.55,
+        301.45,
+        -8420.47
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 120,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 6,
+      "desired": 5.9,
+      "ringRadius": 700,
+      "perKm": 3.41,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 6
+      }
+    },
+    "render": {
+      "fps": 20.1,
+      "jsMs": 8.6,
+      "jsMsMax": 9.8,
+      "frame": 1405,
+      "calls": 686,
+      "triangles": 3183768,
+      "geometries": 683,
+      "textures": 71
+    }
+  },
+  "eval": {
+    "x": -3167,
+    "z": -8421,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Przełęcz Przegibek"
+    },
+    "colliders": 595,
+    "cls": {
+      "house": 0,
+      "tree": 561,
+      "post": 34,
+      "other": 0
+    },
+    "inst": {
+      "mtb-forest": 252,
+      "trees-forest-spruce": 299,
+      "trees-forest-oak": 27,
+      "trees-forest-lime": 56,
+      "trees-forest-pine": 49,
+      "trees-forest-birch": 7,
+      "trees-forest-poplar": 5,
+      "trees-forest-far": 443,
+      "vegetation-bushes--11_-29": 21,
+      "vegetation-bushes--11_-28": 15,
+      "villagers-hips": 2,
+      "villagers-torso": 2,
+      "villagers-head": 2,
+      "villagers-hair": 2,
+      "villagers-upperArm": 4,
+      "villagers-forearm": 4,
+      "villagers-hand": 4,
+      "villagers-thigh": 4,
+      "villagers-shin": 4,
+      "villagers-shoe": 4,
+      "villagers-backpack": 2
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 3,
+    "signs": {
+      "total": 66,
+      "near": []
+    },
+    "render": {
+      "fps": 20.1,
+      "jsMs": 6,
+      "jsMsMax": 7.5,
+      "frame": 1435,
+      "calls": 697,
+      "triangles": 3207456,
+      "geometries": 684,
+      "textures": 71
+    }
+  }
+}

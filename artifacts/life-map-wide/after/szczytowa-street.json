@@ -1,0 +1,219 @@
+{
+  "scene": {
+    "pos": [
+      1102,
+      -1108,
+      11
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1102.93,
+      44.79,
+      -1103.69
+    ],
+    "headingDeg": 11,
+    "speedKmh": 9,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 44.69,
+    "location": "ul. Szczytowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Szczytowa",
+      "detail": "Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1103.83,
+        46.99,
+        -1099.06
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 83,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 11,
+      "desired": 30
+    },
+    "traffic": {
+      "count": 10,
+      "desired": 9.8,
+      "ringRadius": 700,
+      "perKm": 2.11,
+      "byArea": {
+        "core": 5,
+        "basin": 5,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 15.1,
+      "jsMs": 8.9,
+      "jsMsMax": 12.2,
+      "frame": 953,
+      "calls": 678,
+      "triangles": 2557787,
+      "geometries": 640,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "x": 1104,
+    "z": -1100,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Szczytowa",
+      "detail": "Zarzecze",
+      "street": {
+        "prefix": "ul.",
+        "main": "Szczytowa",
+        "full": "ul. Szczytowa"
+      },
+      "roadName": "ul. Szczytowa",
+      "locality": "Zarzecze"
+    },
+    "colliders": 654,
+    "cls": {
+      "house": 100,
+      "tree": 222,
+      "post": 34,
+      "other": 298
+    },
+    "inst": {
+      "BoxGeometry": 132,
+      "BufferGeometry": 67,
+      "lamp-bulbs": 22,
+      "shelter-glass": 1,
+      "trees-forest-spruce": 12,
+      "trees-forest-lime": 4,
+      "trees-forest-birch": 1,
+      "trees-forest-pine": 3,
+      "trees-forest-oak": 7,
+      "trees-forest-apple": 3,
+      "trees-forest-far": 30,
+      "trees-oak-1": 13,
+      "trees-pine-1": 3,
+      "trees-lime-0": 11,
+      "trees-spruce-1": 21,
+      "trees-spruce-0": 26,
+      "trees-pine-0": 4,
+      "trees-oak-0": 17,
+      "trees-birch-0": 5,
+      "trees-birch-1": 8,
+      "trees-poplar-0": 3,
+      "trees-lime-1": 8,
+      "vegetation-bushes-3_-4": 11,
+      "vegetation-bushes-3_-5": 2,
+      "villagers-hips": 19,
+      "villagers-skirt": 3,
+      "villagers-torso": 19,
+      "villagers-head": 19,
+      "villagers-hair": 19,
+      "villagers-hat": 2,
+      "villagers-upperArm": 38,
+      "villagers-forearm": 38,
+      "villagers-hand": 38,
+      "villagers-thigh": 38,
+      "villagers-shin": 38,
+      "villagers-shoe": 38,
+      "villagers-bag": 3
+    },
+    "pointLights": 1,
+    "trafficWithin400": 7,
+    "villagers": 19,
+    "signs": {
+      "total": 65,
+      "near": []
+    },
+    "render": {
+      "fps": 16.5,
+      "jsMs": 6.3,
+      "jsMsMax": 7.8,
+      "frame": 983,
+      "calls": 681,
+      "triangles": 2618283,
+      "geometries": 641,
+      "textures": 65
+    }
+  }
+}

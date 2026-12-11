@@ -1,0 +1,176 @@
+{
+  "scene": {
+    "pos": [
+      -3175,
+      -8423,
+      75
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 12,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      -3175,
+      700,
+      -8300
+    ],
+    "look": [
+      -3175,
+      640,
+      -8500
+    ],
+    "fov": 70
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -3168.02,
+      299.08,
+      -8421.13
+    ],
+    "headingDeg": 75,
+    "speedKmh": 9,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 298.98,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek"
+    },
+    "time": 12,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -3175,
+        700,
+        -8300
+      ],
+      "fov": 70
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "oczkow",
+        "zadziele"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 6,
+      "desired": 5.6,
+      "ringRadius": 700,
+      "perKm": 3.4,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 6
+      }
+    },
+    "render": {
+      "fps": 13.5,
+      "jsMs": 5.4,
+      "jsMsMax": 6.1,
+      "frame": 1131,
+      "calls": 438,
+      "triangles": 3041002,
+      "geometries": 663,
+      "textures": 70
+    }
+  },
+  "eval": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      -2949,
+      327,
+      -8469
+    ],
+    [
+      -3166,
+      381,
+      -8697
+    ],
+    [
+      -3406,
+      357,
+      -8201
+    ]
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 17,
+    "weather": "lightRain",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2869.07,
+      34.94,
+      -2369.85
+    ],
+    "headingDeg": 117,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 34.83,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.41,
+      "grip": 0.9
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2876.38,
+        38.43,
+        -2373.57
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 12
+    },
+    "render": {
+      "fps": 59.7,
+      "jsMs": 6.8,
+      "jsMsMax": 16,
+      "frame": 519,
+      "calls": 205,
+      "triangles": 810650,
+      "geometries": 580,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "t": 46,
+    "v": {
+      "count": 12,
+      "desired": 12
+    },
+    "r": {
+      "fps": 60,
+      "jsMs": 2.1,
+      "jsMsMax": 2.5,
+      "frame": 919,
+      "calls": 207,
+      "triangles": 862846,
+      "geometries": 580,
+      "textures": 64
+    }
+  }
+}

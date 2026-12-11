@@ -1,0 +1,160 @@
+{
+  "scene": {
+    "pos": [
+      -9.4,
+      12.1
+    ],
+    "vehicle": "foot",
+    "time": 16,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -9.4,
+      16.71,
+      12.1
+    ],
+    "headingDeg": 301,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.61,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 16,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        1912.89,
+        4.29,
+        2135.74
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": "pomost"
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 42,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 28,
+      "desired": 27.5,
+      "ringRadius": 700,
+      "perKm": 2.18,
+      "byArea": {
+        "core": 28,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 29.9,
+      "jsMs": 7.7,
+      "jsMsMax": 11,
+      "frame": 351,
+      "calls": 407,
+      "triangles": 1680350,
+      "geometries": 631,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "zebras": {
+      "near": 6,
+      "busy": 1,
+      "yielding": 1,
+      "yieldedTotal": 1
+    },
+    "cars": [
+      {
+        "model": "kombi",
+        "d": 7.3,
+        "speedKmh": 0,
+        "waiting": false
+      },
+      {
+        "model": "sedan",
+        "d": 7.4,
+        "speedKmh": 0,
+        "waiting": false
+      }
+    ]
+  }
+}

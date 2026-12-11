@@ -1,0 +1,278 @@
+{
+  "scene": {
+    "pos": [
+      -883,
+      2385,
+      203
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -883.52,
+      68.84,
+      2382.1
+    ],
+    "headingDeg": 203,
+    "speedKmh": 6,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 68.74,
+    "location": "ul. Poselska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "Pietrzykowice"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -885.34,
+        71.04,
+        2377.8
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 60,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 17,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 18.2,
+      "ringRadius": 700,
+      "perKm": 1.52,
+      "byArea": {
+        "core": 0,
+        "basin": 18,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.7,
+      "jsMs": 5.2,
+      "jsMsMax": 7,
+      "frame": 852,
+      "calls": 795,
+      "triangles": 1856338,
+      "geometries": 664,
+      "textures": 69
+    }
+  },
+  "eval": {
+    "x": -885,
+    "z": 2379,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "Pietrzykowice",
+      "street": {
+        "prefix": "ul.",
+        "main": "Poselska",
+        "full": "ul. Poselska"
+      },
+      "roadName": "ul. Poselska",
+      "locality": "Pietrzykowice"
+    },
+    "colliders": 638,
+    "cls": {
+      "house": 129,
+      "tree": 107,
+      "post": 47,
+      "other": 355
+    },
+    "inst": {
+      "BoxGeometry": 137,
+      "BufferGeometry": 78,
+      "lamp-bulbs": 18,
+      "ConeGeometry": 1,
+      "trees-forest-birch": 18,
+      "trees-forest-lime": 15,
+      "trees-forest-apple": 16,
+      "trees-forest-spruce": 25,
+      "trees-forest-oak": 7,
+      "trees-forest-far": 82,
+      "trees-forest-pine": 1,
+      "vegetation-bushes--3_7": 5,
+      "vegetation-bushes--3_8": 10,
+      "vegetation-bushes--4_7": 3,
+      "vegetation-bushes--4_8": 3,
+      "villagers-hips": 26,
+      "villagers-skirt": 4,
+      "villagers-torso": 26,
+      "villagers-head": 26,
+      "villagers-hair": 26,
+      "villagers-hat": 1,
+      "villagers-upperArm": 52,
+      "villagers-forearm": 52,
+      "villagers-hand": 52,
+      "villagers-thigh": 52,
+      "villagers-shin": 52,
+      "villagers-shoe": 52,
+      "villagers-bag": 8
+    },
+    "pointLights": 1,
+    "trafficWithin400": 9,
+    "villagers": 27,
+    "signs": {
+      "total": 129,
+      "near": [
+        {
+          "x": -886.4,
+          "z": 2395,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Poselska",
+            "ul. Jutrzenki"
+          ],
+          "d": 16
+        },
+        {
+          "x": -915.4,
+          "z": 2403.8,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Wspólna"
+          ],
+          "d": 39
+        },
+        {
+          "x": -817.1,
+          "z": 2393.4,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Jagodowa"
+          ],
+          "d": 69
+        },
+        {
+          "x": -961.6,
+          "z": 2454.9,
+          "names": [
+            "ul. Żwirowa",
+            "ul. Jana Pawła II"
+          ],
+          "d": 108
+        },
+        {
+          "x": -753.8,
+          "z": 2376.2,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Spadowa",
+            "ul. Słowicza",
+            "ul. Chałpnicza"
+          ],
+          "d": 131
+        },
+        {
+          "x": -753.4,
+          "z": 2362.7,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Stolarska"
+          ],
+          "d": 132
+        },
+        {
+          "x": -994.7,
+          "z": 2480.8,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Strażacka",
+            "ul. Dobra"
+          ],
+          "d": 150
+        }
+      ]
+    },
+    "render": {
+      "fps": 14,
+      "jsMs": 6.5,
+      "jsMsMax": 9.1,
+      "frame": 882,
+      "calls": 800,
+      "triangles": 1930182,
+      "geometries": 665,
+      "textures": 69
+    }
+  }
+}

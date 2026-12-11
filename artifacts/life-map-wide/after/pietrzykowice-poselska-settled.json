@@ -1,0 +1,294 @@
+{
+  "scene": {
+    "pos": [
+      -883,
+      2385,
+      203
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -882.8,
+      68.97,
+      2383.81
+    ],
+    "headingDeg": 203,
+    "speedKmh": 4,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 68.87,
+    "location": "ul. Poselska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "Pietrzykowice"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -884.61,
+        71.17,
+        2379.53
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 633,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 9,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 18.2,
+      "ringRadius": 700,
+      "perKm": 1.52,
+      "byArea": {
+        "core": 0,
+        "basin": 18,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 30.1,
+      "jsMs": 8.1,
+      "jsMsMax": 11.8,
+      "frame": 6006,
+      "calls": 794,
+      "triangles": 1800298,
+      "geometries": 698,
+      "textures": 71
+    }
+  },
+  "eval": {
+    "x": -898,
+    "z": 2347,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "Pietrzykowice",
+      "street": {
+        "prefix": "ul.",
+        "main": "Poselska",
+        "full": "ul. Poselska"
+      },
+      "roadName": "ul. Poselska",
+      "locality": "Pietrzykowice"
+    },
+    "colliders": 638,
+    "cls": {
+      "house": 110,
+      "tree": 90,
+      "post": 48,
+      "other": 390
+    },
+    "inst": {
+      "BoxGeometry": 138,
+      "BufferGeometry": 80,
+      "lamp-bulbs": 24,
+      "trees-forest-birch": 11,
+      "trees-forest-lime": 14,
+      "trees-forest-apple": 18,
+      "trees-forest-spruce": 18,
+      "trees-forest-oak": 5,
+      "trees-forest-far": 67,
+      "trees-forest-pine": 1,
+      "vegetation-bushes--3_7": 5,
+      "vegetation-bushes--3_8": 2,
+      "vegetation-bushes--4_7": 5,
+      "vegetation-bushes--4_8": 2,
+      "villagers-hips": 29,
+      "villagers-skirt": 5,
+      "villagers-torso": 29,
+      "villagers-head": 29,
+      "villagers-hair": 29,
+      "villagers-hat": 2,
+      "villagers-upperArm": 58,
+      "villagers-forearm": 58,
+      "villagers-hand": 58,
+      "villagers-thigh": 58,
+      "villagers-shin": 58,
+      "villagers-shoe": 58,
+      "villagers-bag": 4
+    },
+    "pointLights": 1,
+    "trafficWithin400": 10,
+    "villagers": 39,
+    "signs": {
+      "total": 129,
+      "near": [
+        {
+          "x": -886.4,
+          "z": 2395,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Poselska",
+            "ul. Jutrzenki"
+          ],
+          "d": 49
+        },
+        {
+          "x": -915.4,
+          "z": 2403.8,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Wspólna"
+          ],
+          "d": 59
+        },
+        {
+          "x": -817.1,
+          "z": 2393.4,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Jagodowa"
+          ],
+          "d": 93
+        },
+        {
+          "x": -943.9,
+          "z": 2239.2,
+          "names": [
+            "ul. Turystyczna",
+            "ul. Poselska"
+          ],
+          "d": 117
+        },
+        {
+          "x": -961.6,
+          "z": 2454.9,
+          "names": [
+            "ul. Żwirowa",
+            "ul. Jana Pawła II"
+          ],
+          "d": 125
+        },
+        {
+          "x": -853.8,
+          "z": 2217.4,
+          "names": [
+            "ul. Słowicza",
+            "ul. Stolarska"
+          ],
+          "d": 137
+        },
+        {
+          "x": -872.3,
+          "z": 2204.3,
+          "names": [
+            "ul. Słowicza",
+            "ul. Turystyczna"
+          ],
+          "d": 145
+        },
+        {
+          "x": -753.4,
+          "z": 2362.7,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Stolarska"
+          ],
+          "d": 146
+        },
+        {
+          "x": -753.8,
+          "z": 2376.2,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Spadowa",
+            "ul. Słowicza",
+            "ul. Chałpnicza"
+          ],
+          "d": 147
+        }
+      ]
+    },
+    "render": {
+      "fps": 45,
+      "jsMs": 4.1,
+      "jsMsMax": 8.6,
+      "frame": 6606,
+      "calls": 839,
+      "triangles": 2033248,
+      "geometries": 699,
+      "textures": 71
+    }
+  }
+}

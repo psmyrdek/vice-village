@@ -1,0 +1,191 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 17,
+    "weather": "lightRain",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2869.07,
+      26.43,
+      -2369.85
+    ],
+    "headingDeg": 117,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 26.33,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.53,
+      "grip": 0.87
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2876.38,
+        29.93,
+        -2373.58
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 32,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 9,
+      "desired": 9
+    },
+    "traffic": {
+      "count": 12,
+      "desired": 12.5,
+      "ringRadius": 700,
+      "perKm": 3.28,
+      "byArea": {
+        "core": 0,
+        "basin": 12,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 19,
+      "jsMs": 7.7,
+      "jsMsMax": 9.8,
+      "frame": 737,
+      "calls": 503,
+      "triangles": 1187441,
+      "geometries": 567,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "t": {
+      "count": 12,
+      "desired": 12.5,
+      "cap": 20,
+      "ringRadius": 700,
+      "perKm": 3.28,
+      "liveKm": 3.7,
+      "byArea": {
+        "core": 0,
+        "basin": 12,
+        "corridor": 0,
+        "belowDam": 0
+      },
+      "waiting": 0,
+      "spawned": 56,
+      "recycled": 44,
+      "forcedAdmits": 0,
+      "maxWait": 0,
+      "graph": {
+        "nodes": 1171,
+        "edges": 1271,
+        "junctions": 533
+      },
+      "zebras": {
+        "near": 4,
+        "busy": 0,
+        "yielding": 0,
+        "yieldedTotal": 0
+      },
+      "wheelGap": {
+        "maxAbs": 0.012,
+        "drawnMaxAbs": 0.004,
+        "worst": "sedan 0.012 m at 2287,-2136 ul. Plażowa"
+      }
+    },
+    "v": {
+      "count": 9,
+      "desired": 9
+    },
+    "r": {
+      "fps": 11.6,
+      "jsMs": 6,
+      "jsMsMax": 7.3,
+      "frame": 1137,
+      "calls": 540,
+      "triangles": 1188139,
+      "geometries": 570,
+      "textures": 67
+    }
+  }
+}

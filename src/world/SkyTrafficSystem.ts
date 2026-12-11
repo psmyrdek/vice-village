@@ -1,4 +1,14 @@
 import * as THREE from 'three';
+import { getTerrainHeight, getWaterFloorY, isPointInLake } from './mapData';
+
+/** Góra Żar (761 m), the gliding field above Jezioro Międzybrodzkie (49.783 N, 19.212 E). */
+const GORA_ZAR: [number, number] = [2614, -7097];
+
+/** Ground (or water) height under a point in the sky, so flights clear the hills everywhere. */
+function groundUnder(x: number, z: number): number {
+  const water = getWaterFloorY(x, z, 0);
+  return Math.max(getTerrainHeight(x, z), Number.isFinite(water) && isPointInLake(x, z) ? water : -Infinity);
+}
 
 interface NavLightRig {
   portMat: THREE.MeshBasicMaterial;
@@ -111,6 +121,8 @@ interface SoaringHawkInstance {
   angularSpeed: number;
   phase: number;
   flapSeed: number;
+  /** Ground under the circle's centre (its height is above that). */
+  groundY: number;
 }
 
 function wrapAngle(a: number): number {
@@ -126,7 +138,10 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Overhead aviation & sky traffic tailored to Zarzecze, Jezioro Żywieckie & Góra Żar:
+ * Overhead aviation & sky traffic over wherever the player is (each flight is laid out around the
+ * player when it starts, at a height above the ground there, so the Przegibek pass gets it as
+ * much as Zarzecze); gliders soar off Góra Żar when it is near, gulls fly over the nearest water,
+ * buzzards find thermals near the player:
  * - One aircraft at a time, with 2–4 quiet minutes between complete passes
  * - Two commercial liveries, a rescue helicopter, a PZL glider and a prop plane
  * - Gliders and sightseeing flights start only during daylight
@@ -145,6 +160,16 @@ export class SkyTrafficSystem {
   private readonly hawks: SoaringHawkInstance[] = [];
   private activeFlight: ActiveFlight | null = null;
   private nextFlightIn = 45 + Math.random() * 30;
+  /** Where the player is (flights, birds and the gulls' water are chosen around it). */
+  private focusX = 0;
+  private focusZ = 0;
+  /** The current flight's centre and the ground under it (paths are relative to them). */
+  private flightX = 0;
+  private flightZ = 0;
+  private flightGround = 0;
+  /** The gulls' pass this cycle: centre over the nearest water, its level, or null (no water near). */
+  private gullAt: { x: number; z: number; y: number } | null = null;
+  private gullCycle = -1;
 
   // Shared lightweight geometries
   private readonly puffGeo = new THREE.IcosahedronGeometry(1, 0);
@@ -1193,6 +1218,7 @@ export class SkyTrafficSystem {
       angularSpeed: cfg.angularSpeed,
       phase: cfg.phase,
       flapSeed: cfg.flapSeed,
+      groundY: groundUnder(cfg.centerX, cfg.centerZ),
     };
   }
 
@@ -1201,18 +1227,20 @@ export class SkyTrafficSystem {
   // ---------------------------------------------------------------------------
   private sampleGullFlockPath(u: number, out: THREE.Vector3): void {
     // Sweeps across Jezioro Żywieckie & Zarzecze (u in [0, 1] over ~35s)
-    const x = 490 - u * 720;
-    const z = -230 + u * 410 + Math.sin(u * Math.PI * 2.5) * 65;
-    const y = 34 + 9 * Math.sin(u * Math.PI * 2.0 + 0.4);
+    // Relative to this cycle's water (the old pass over Zarzecze: centred on (130, -25))
+    const g = this.gullAt ?? { x: 130, z: -25, y: 0 };
+    const x = g.x + 360 - u * 720;
+    const z = g.z - 205 + u * 410 + Math.sin(u * Math.PI * 2.5) * 65;
+    const y = g.y + 34 + 9 * Math.sin(u * Math.PI * 2.0 + 0.4);
     out.set(x, y, z);
   }
   private sampleHelicopterPath(t: number, out: THREE.Vector3): void {
     // Scenic figure-8 patrol over Zarzecze & Jezioro Żywieckie (period ~78s)
     const omega = (Math.PI * 2) / 78;
     const phase = t * omega + 0.55;
-    const x = 140 + 310 * Math.sin(phase);
-    const z = -35 + 210 * Math.sin(phase * 2) * 0.92;
-    const y = 77 + 10 * Math.sin(phase * 1.5 + 0.4);
+    const x = this.flightX + 310 * Math.sin(phase);
+    const z = this.flightZ + 210 * Math.sin(phase * 2) * 0.92;
+    const y = this.flightGround + 77 + 10 * Math.sin(phase * 1.5 + 0.4);
     out.set(x, y, z);
     this.addFlightApproach(t, 78, out);
   }
@@ -1225,21 +1253,27 @@ export class SkyTrafficSystem {
 
     // Smooth banking thermal circles (~2.35 turns over Jezioro Żywieckie & Zarzecze)
     const theta = -0.7 + u * Math.PI * 2 * 2.35;
-    const thermalX = 95 + 115 * Math.cos(theta);
-    const thermalZ = -75 + 115 * Math.sin(theta);
+    const thermalX = this.flightX + 115 * Math.cos(theta);
+    const thermalZ = this.flightZ + 115 * Math.sin(theta);
 
-    const entryX = 485 - u * 430;
-    const entryZ = -465 + u * 410;
+    // In from Góra Żar's side, out again toward it
+    const zx = GORA_ZAR[0] - this.flightX;
+    const zz = GORA_ZAR[1] - this.flightZ;
+    const zl = Math.hypot(zx, zz) || 1;
+    const ax = (zx / zl) * 560;
+    const az = (zz / zl) * 560;
+    const entryX = this.flightX + ax * (1 - u);
+    const entryZ = this.flightZ + az * (1 - u);
 
-    const exitX = 490 - (1 - u) * 410;
-    const exitZ = -445 + (1 - u) * 390;
+    const exitX = this.flightX + ax * u;
+    const exitZ = this.flightZ + az * u;
 
     const x = thermalX * inThermal + entryX * enterT + exitX * exitT;
     const z = thermalZ * inThermal + entryZ * enterT + exitZ * exitT;
 
     // Descend gently from Góra Żar, climb in the thermal updraft (90m -> 132m), glide off
     const thermalY = 92 + 40 * smoothstep(0.24, 0.76, u);
-    const y = 124 * enterT + thermalY * inThermal + 118 * exitT;
+    const y = this.flightGround + 124 * enterT + thermalY * inThermal + 118 * exitT;
 
     out.set(x, y, z);
   }
@@ -1248,9 +1282,9 @@ export class SkyTrafficSystem {
     // Relaxed sightseeing oval/valley loop over Zarzecze & Jezioro Żywieckie (period ~68s)
     const omega = (Math.PI * 2) / 68;
     const a = t * omega + 1.9;
-    const x = 65 + 295 * Math.cos(a) + 45 * Math.sin(a * 2);
-    const z = -40 + 265 * Math.sin(a);
-    const y = 107 + 11 * Math.sin(a * 2 + 0.8);
+    const x = this.flightX + 295 * Math.cos(a) + 45 * Math.sin(a * 2);
+    const z = this.flightZ + 265 * Math.sin(a);
+    const y = this.flightGround + 107 + 11 * Math.sin(a * 2 + 0.8);
     out.set(x, y, z);
     this.addFlightApproach(t, 68, out);
   }
@@ -1258,9 +1292,11 @@ export class SkyTrafficSystem {
   /** Approach from, and depart toward, the distance instead of popping over the village. */
   private addFlightApproach(t: number, duration: number, out: THREE.Vector3): void {
     const away = (1 - smoothstep(0, 20, t)) + smoothstep(duration - 20, duration, t);
-    const radius = Math.hypot(out.x, out.z) || 1;
-    out.x += out.x / radius * away * 800;
-    out.z += out.z / radius * away * 800;
+    const dx = out.x - this.flightX;
+    const dz = out.z - this.flightZ;
+    const radius = Math.hypot(dx, dz) || 1;
+    out.x += dx / radius * away * 800;
+    out.z += dz / radius * away * 800;
   }
 
   private updateFlightSchedule(dt: number, isNight: boolean): void {
@@ -1282,6 +1318,13 @@ export class SkyTrafficSystem {
     const duration = kind === 'airliner' ? 2 * plane.halfTrack / plane.speed
       : kind === 'helicopter' ? 78 : kind === 'glider' ? 55 : 68;
     this.activeFlight = { kind, airlinerIndex, age: 0, duration };
+    // Over wherever the player is now (the glider soars off Góra Żar's slopes when that is near)
+    const nearZar = Math.hypot(this.focusX - GORA_ZAR[0], this.focusZ - GORA_ZAR[1]) < 3500;
+    this.flightX = kind === 'glider' && nearZar ? GORA_ZAR[0] - 450 : this.focusX + 60;
+    this.flightZ = kind === 'glider' && nearZar ? GORA_ZAR[1] + 150 : this.focusZ - 40;
+    let ground = 0;
+    for (const [ox, oz] of [[0, 0], [250, 0], [-250, 0], [0, 250], [0, -250]]) ground = Math.max(ground, groundUnder(this.flightX + ox, this.flightZ + oz));
+    this.flightGround = ground;
     plane.contrailTimer = 0;
     // A daylight flight already in progress finishes its pass if the time jumps to night.
     this.glider.smoothedPitch = this.glider.smoothedRoll = 0;
@@ -1292,8 +1335,10 @@ export class SkyTrafficSystem {
   // ---------------------------------------------------------------------------
   // Per-Frame Update
   // ---------------------------------------------------------------------------
-  public update(dt: number, elapsed: number, isNight: boolean): void {
+  public update(dt: number, elapsed: number, isNight: boolean, focusX = this.focusX, focusZ = this.focusZ): void {
     const safeDt = Math.min(0.1, Math.max(0.001, dt));
+    this.focusX = focusX;
+    this.focusZ = focusZ;
 
     this.updateFlightSchedule(safeDt, isNight);
     this.updateAirliners(safeDt, elapsed, isNight);
@@ -1348,9 +1393,9 @@ export class SkyTrafficSystem {
       plane.root.visible = flying;
       if (flying) {
         plane.trackPos = -plane.halfTrack + plane.speed * flight.age;
-        const x = plane.offsetX + plane.dirX * plane.trackPos;
-        const z = plane.offsetZ + plane.dirZ * plane.trackPos;
-        plane.root.position.set(x, plane.altitude, z);
+        const x = this.flightX + plane.offsetX + plane.dirX * plane.trackPos;
+        const z = this.flightZ + plane.offsetZ + plane.dirZ * plane.trackPos;
+        plane.root.position.set(x, plane.altitude + Math.max(0, this.flightGround), z);
         plane.root.updateMatrixWorld();
         this.updateNavLights(plane.lights, elapsed, isNight, 1.35);
       }
@@ -1526,6 +1571,22 @@ export class SkyTrafficSystem {
     this.updateNavLights(p.lights, elapsed, isNight, 0.85);
   }
 
+  /** Open water nearest (x, z) within ~1.6 km (either lake) and its level, or null. */
+  private findWaterNear(x: number, z: number): { x: number; z: number; y: number } | null {
+    for (let r = 0; r <= 1600; r += 100) {
+      const n = r === 0 ? 1 : 16;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        if (isPointInLake(px, pz) && isPointInLake(px + 40, pz) && isPointInLake(px - 40, pz)) {
+          return { x: px, z: pz, y: getWaterFloorY(px, pz, 0) };
+        }
+      }
+    }
+    return null;
+  }
+
   private updateGullFlock(elapsed: number, isNight: boolean): void {
     // Hide birds at deep night
     if (isNight) {
@@ -1542,6 +1603,16 @@ export class SkyTrafficSystem {
       return;
     }
 
+    // A new pass: over the water nearest the player (none within reach: no gulls this time)
+    const cycle = Math.floor((elapsed + 8) / cycleDuration);
+    if (cycle !== this.gullCycle) {
+      this.gullCycle = cycle;
+      this.gullAt = this.findWaterNear(this.focusX, this.focusZ);
+    }
+    if (!this.gullAt) {
+      this.gullFlock.group.visible = false;
+      return;
+    }
     this.gullFlock.group.visible = true;
     const u = cycleTime / activeDuration;
     const epsU = 0.004;
@@ -1593,11 +1664,20 @@ export class SkyTrafficSystem {
         continue;
       }
 
+      // Buzzards circle over whatever hills and fields are around the player: one that is far
+      // out of sight finds a new thermal near them
+      if (Math.hypot(hawk.centerX - this.focusX, hawk.centerZ - this.focusZ) > 900) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 140 + Math.random() * 220;
+        hawk.centerX = this.focusX + Math.cos(ang) * r;
+        hawk.centerZ = this.focusZ + Math.sin(ang) * r;
+        hawk.groundY = groundUnder(hawk.centerX, hawk.centerZ);
+      }
       hawk.root.visible = true;
       const a = elapsed * hawk.angularSpeed + hawk.phase;
       const x = hawk.centerX + hawk.radius * Math.cos(a);
       const z = hawk.centerZ + hawk.radius * Math.sin(a);
-      const y = hawk.baseY + hawk.yAmp * Math.sin(a * 0.65 + hawk.flapSeed);
+      const y = hawk.groundY + hawk.baseY + hawk.yAmp * Math.sin(a * 0.65 + hawk.flapSeed);
 
       // Instantaneous tangent direction along the circle
       const vx = -hawk.radius * hawk.angularSpeed * Math.sin(a);

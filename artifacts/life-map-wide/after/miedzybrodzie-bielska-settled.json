@@ -1,0 +1,245 @@
+{
+  "scene": {
+    "pos": [
+      1265,
+      -7561,
+      100
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1268.92,
+      -4.45,
+      -7561.69
+    ],
+    "headingDeg": 100,
+    "speedKmh": 5,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": -4.55,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przedszkole w Międzybrodziu Bialskim • Międzybrodzie Bialskie"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1273.51,
+        -2.25,
+        -7562.5
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1044,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 8.8,
+      "ringRadius": 700,
+      "perKm": 2.04,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 9
+      }
+    },
+    "render": {
+      "fps": 10.2,
+      "jsMs": 8.2,
+      "jsMsMax": 9.6,
+      "frame": 8127,
+      "calls": 708,
+      "triangles": 2475106,
+      "geometries": 676,
+      "textures": 74
+    }
+  },
+  "eval": {
+    "x": 1334,
+    "z": -7573,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Międzybrodzie Bialskie"
+    },
+    "colliders": 634,
+    "cls": {
+      "house": 154,
+      "tree": 143,
+      "post": 47,
+      "other": 290
+    },
+    "inst": {
+      "BoxGeometry": 145,
+      "BufferGeometry": 74,
+      "lamp-bulbs": 18,
+      "shelter-glass": 3,
+      "speed-bumps": 1,
+      "trees-forest-spruce": 75,
+      "trees-forest-lime": 5,
+      "trees-forest-apple": 14,
+      "trees-forest-birch": 3,
+      "trees-forest-far": 98,
+      "trees-forest-oak": 1,
+      "vegetation-bushes-4_-26": 28,
+      "vegetation-bushes-4_-25": 1,
+      "villagers-hips": 34,
+      "villagers-skirt": 7,
+      "villagers-torso": 34,
+      "villagers-head": 34,
+      "villagers-hair": 34,
+      "villagers-hat": 2,
+      "villagers-upperArm": 68,
+      "villagers-forearm": 68,
+      "villagers-hand": 68,
+      "villagers-thigh": 68,
+      "villagers-shin": 68,
+      "villagers-shoe": 68,
+      "villagers-bag": 5
+    },
+    "pointLights": 1,
+    "trafficWithin400": 6,
+    "villagers": 39,
+    "signs": {
+      "total": 75,
+      "near": [
+        {
+          "x": 1331,
+          "z": -7560.3,
+          "names": [
+            "ul. Bielska",
+            "ul. Żywiecka"
+          ],
+          "d": 13
+        },
+        {
+          "x": 1252.2,
+          "z": -7565.2,
+          "names": [
+            "ul. Nowy Świat",
+            "ul. Bielska"
+          ],
+          "d": 83
+        },
+        {
+          "x": 1230.6,
+          "z": -7548.7,
+          "names": [
+            "ul. Bielska",
+            "ul. Kręta"
+          ],
+          "d": 107
+        },
+        {
+          "x": 1355.3,
+          "z": -7437.5,
+          "names": [
+            "ul. Żywiecka",
+            "Plac Świętego Ambrożego"
+          ],
+          "d": 137
+        }
+      ]
+    },
+    "render": {
+      "fps": 10.1,
+      "jsMs": 7.3,
+      "jsMsMax": 8.6,
+      "frame": 8727,
+      "calls": 683,
+      "triangles": 2431196,
+      "geometries": 677,
+      "textures": 75
+    }
+  }
+}

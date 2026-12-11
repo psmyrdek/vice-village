@@ -2111,6 +2111,18 @@ export function isPointInPlaza(x: number, z: number, pad = 0): boolean {
   return inFront || inOsp;
 }
 
+/**
+ * The height a wheel stands on at (x, z) on land: a bridge deck, else the terrain plus whatever
+ * is built on it (kerbs, kostka pavements and splitter islands as raised strips) or, on a road,
+ * the asphalt's own lift. The player's car (CarPhysics) and every NPC car (TrafficSystem) stand
+ * their wheels on this, so they agree everywhere: core, chunks, corridor, bridges, islands.
+ */
+export function getWheelSurfaceY(x: number, z: number, onRoad = true): number {
+  const bridgeY = getBridgeDeckHeight(x, z);
+  if (bridgeY !== null) return bridgeY;
+  return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+}
+
 /** Unified drivable road surface Y (honors bridges identically to regular roads). */
 export function getRoadSurfaceHeight(x: number, z: number): number {
   const bridgeY = getBridgeDeckHeight(x, z);

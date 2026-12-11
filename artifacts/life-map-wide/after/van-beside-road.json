@@ -1,0 +1,161 @@
+{
+  "scene": {
+    "pos": [
+      1915,
+      2110
+    ],
+    "snap": true,
+    "vehicle": "mtb",
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      1914.21,
+      3.35,
+      2108.68
+    ],
+    "headingDeg": 301,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.25,
+    "location": "Rondo im. Michała Jeziorskiego",
+    "place": {
+      "kind": "street",
+      "title": "Rondo im. Michała Jeziorskiego",
+      "detail": "Żywiec"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1910.26,
+        5.55,
+        2111.04
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 3,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 7,
+      "desired": 7
+    },
+    "traffic": {
+      "count": 24,
+      "desired": 24.3,
+      "ringRadius": 700,
+      "perKm": 2.92,
+      "byArea": {
+        "core": 0,
+        "basin": 24,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 31.8,
+      "jsMs": 7.3,
+      "jsMsMax": 10.1,
+      "frame": 78,
+      "calls": 1032,
+      "triangles": 2062997,
+      "geometries": 649,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "van": {
+      "model": "van",
+      "pos": [
+        1914.0785544093683,
+        3.464732202200735,
+        2067.6276890519725
+      ],
+      "headingDeg": 159.9198488550105,
+      "speedKmh": 40.18185776424532,
+      "road": "ul. Henryka Sienkiewicza",
+      "waiting": false,
+      "drawn": true,
+      "wheelGap": 0
+    },
+    "groundUnderVan": 3.365,
+    "stats": {
+      "maxAbs": 0.015,
+      "drawnMaxAbs": 0.015,
+      "worst": "suv 0.015 m at 2327,1639 ul. Beskidzka"
+    }
+  }
+}

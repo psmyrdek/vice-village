@@ -1,0 +1,215 @@
+{
+  "scene": {
+    "pos": [
+      0,
+      30,
+      0
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 21.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -13.95,
+      16.4,
+      17.23
+    ],
+    "headingDeg": 0,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.3,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -13.95,
+        18.6,
+        21.84
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 6
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 9,
+      "ringRadius": 700,
+      "perKm": 0.69,
+      "byArea": {
+        "core": 9,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 12.9,
+      "jsMs": 7.9,
+      "jsMsMax": 10,
+      "frame": 40,
+      "calls": 1000,
+      "triangles": 2445571,
+      "geometries": 592,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": -14,
+    "z": 18,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze",
+      "street": {
+        "prefix": "ul.",
+        "main": "Beskidzka",
+        "full": "ul. Beskidzka"
+      },
+      "roadName": "ul. Beskidzka",
+      "locality": "Zarzecze"
+    },
+    "colliders": 447,
+    "cls": {
+      "house": 116,
+      "tree": 64,
+      "post": 35,
+      "other": 232
+    },
+    "inst": {
+      "BoxGeometry": 143,
+      "BufferGeometry": 77,
+      "rail-painted": 2,
+      "rail-sleeper": 2,
+      "lamp-bulbs": 26,
+      "trees-lime-0": 5,
+      "trees-spruce-0": 5,
+      "trees-birch-0": 4,
+      "trees-birch-1": 5,
+      "trees-lime-1": 5,
+      "trees-spruce-1": 6,
+      "trees-pine-0": 1,
+      "trees-apple-0": 8,
+      "trees-apple-1": 14,
+      "trees-pine-1": 1,
+      "vegetation-bushes--1_0": 8,
+      "vegetation-bushes-0_0": 7,
+      "vegetation-bushes--1_-1": 9,
+      "villagers-hips": 6,
+      "villagers-skirt": 1,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-hat": 1,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "villagers-bag": 2,
+      "PlaneGeometry": 317,
+      "IcosahedronGeometry": 360
+    },
+    "pointLights": 12,
+    "trafficWithin400": 3,
+    "villagers": 6,
+    "signs": {
+      "total": 67,
+      "near": []
+    },
+    "render": {
+      "fps": 14.7,
+      "jsMs": 8.4,
+      "jsMsMax": 11,
+      "frame": 70,
+      "calls": 999,
+      "triangles": 2446885,
+      "geometries": 592,
+      "textures": 67
+    }
+  }
+}

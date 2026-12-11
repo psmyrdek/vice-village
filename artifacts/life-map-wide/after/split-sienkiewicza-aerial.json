@@ -1,0 +1,346 @@
+{
+  "scene": {
+    "pos": [
+      1905,
+      2180,
+      180
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 17,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      1960,
+      60,
+      2200
+    ],
+    "look": [
+      1900,
+      0,
+      2149
+    ],
+    "fov": 55
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      1904.65,
+      2.84,
+      2180.09
+    ],
+    "headingDeg": 180,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.84,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Orlen • Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        1960,
+        60,
+        2200
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 3,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 5,
+      "desired": 5
+    },
+    "traffic": {
+      "count": 26,
+      "desired": 26.2,
+      "ringRadius": 700,
+      "perKm": 3.07,
+      "byArea": {
+        "core": 0,
+        "basin": 26,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 18.6,
+      "jsMs": 9.6,
+      "jsMsMax": 15,
+      "frame": 106,
+      "calls": 618,
+      "triangles": 2102356,
+      "geometries": 607,
+      "textures": 72
+    }
+  },
+  "eval": {
+    "carriageways": [
+      {
+        "id": 871,
+        "name": "DW 946",
+        "from": [
+          1888,
+          2096
+        ],
+        "to": [
+          1868,
+          2104
+        ]
+      },
+      {
+        "id": 872,
+        "name": "ul. Henryka Sienkiewicza",
+        "from": [
+          1893,
+          2117
+        ],
+        "to": [
+          1901,
+          2166
+        ]
+      },
+      {
+        "id": 873,
+        "name": "ul. Henryka Sienkiewicza",
+        "from": [
+          1907,
+          2165
+        ],
+        "to": [
+          1907,
+          2119
+        ]
+      },
+      {
+        "id": 882,
+        "name": "DW 946",
+        "from": [
+          1868,
+          2110
+        ],
+        "to": [
+          1887,
+          2110
+        ]
+      },
+      {
+        "id": 883,
+        "name": "ul. Krakowska",
+        "from": [
+          1914,
+          2070
+        ],
+        "to": [
+          1904,
+          2088
+        ]
+      },
+      {
+        "id": 884,
+        "name": "ul. Krakowska",
+        "from": [
+          1917,
+          2101
+        ],
+        "to": [
+          1920,
+          2072
+        ]
+      },
+      {
+        "id": 902,
+        "name": "DW 946",
+        "from": [
+          1851,
+          2109
+        ],
+        "to": [
+          1868,
+          2110
+        ]
+      },
+      {
+        "id": 903,
+        "name": "DW 946",
+        "from": [
+          1868,
+          2104
+        ],
+        "to": [
+          1851,
+          2109
+        ]
+      },
+      {
+        "id": 904,
+        "name": "ul. Krakowska",
+        "from": [
+          1919,
+          2056
+        ],
+        "to": [
+          1914,
+          2070
+        ]
+      },
+      {
+        "id": 905,
+        "name": "ul. Krakowska",
+        "from": [
+          1920,
+          2072
+        ],
+        "to": [
+          1919,
+          2056
+        ]
+      },
+      {
+        "id": 906,
+        "name": "ul. Henryka Sienkiewicza",
+        "from": [
+          1908,
+          2193
+        ],
+        "to": [
+          1907,
+          2165
+        ]
+      },
+      {
+        "id": 907,
+        "name": "ul. Henryka Sienkiewicza",
+        "from": [
+          1901,
+          2166
+        ],
+        "to": [
+          1908,
+          2193
+        ]
+      }
+    ],
+    "cars": [
+      {
+        "road": "ul. Krakowska",
+        "pos": [
+          1902,
+          2120
+        ],
+        "h": 276,
+        "kmh": 12,
+        "gap": 0.001
+      },
+      {
+        "road": "ul. Rondo im. Michała Jeziorskiego",
+        "pos": [
+          1920,
+          2038
+        ],
+        "h": 172,
+        "kmh": 44,
+        "gap": 0
+      },
+      {
+        "road": "ul. Krakowska",
+        "pos": [
+          1913,
+          2116
+        ],
+        "h": 316,
+        "kmh": 31,
+        "gap": 0.002
+      },
+      {
+        "road": "DW 946",
+        "pos": [
+          1778,
+          2131
+        ],
+        "h": 299,
+        "kmh": 46,
+        "gap": 0
+      }
+    ],
+    "stats": {
+      "maxAbs": 0.047,
+      "drawnMaxAbs": 0.047,
+      "worst": "sedan 0.047 m at 2325,1725 ul. Beskidzka"
+    }
+  }
+}

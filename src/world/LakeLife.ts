@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { getShoreXAtZ, getTerrainHeight, signedLakeDistance } from './mapData';
+import { getShoreXAtZ, getTerrainHeight, isPointInLake, signedLakeDistance } from './mapData';
 import { getWaterSurfaceY } from './lakeWater';
+import { LOWER_LAKE_LEVEL, isBelowDam } from './przegibekCorridor';
 import { WaterFx } from '../vehicle/WaterFx';
 import { CircleObstacle } from '../vehicle/WalkerPhysics';
 
@@ -18,6 +19,9 @@ interface Cruiser {
   cz: number;
   rx: number;
   rz: number;
+  /** Ellipse axis rotation (a narrow lake needs the loop along it). */
+  cosR: number;
+  sinR: number;
   /** Angular speed (rad/s) around the loop; sign = direction. */
   omega: number;
   angle: number;
@@ -34,15 +38,119 @@ interface Floater {
   phase: number;
 }
 
+/** A swimming area off one of the basin's beaches: buoys (instanced) and the rope between them. */
+interface SwimArea {
+  pts: Array<[number, number]>;
+  phases: number[];
+  red: THREE.InstancedMesh;
+  white: THREE.InstancedMesh;
+  rope: THREE.LineSegments;
+  ropeIdx: Array<[number, number]>;
+}
+
+/** Everything at one place on the water, shown and updated only while someone is near enough to see it. */
+interface Anchor {
+  x: number;
+  z: number;
+  group: THREE.Group;
+  cruisers: Cruiser[];
+  floaters: Floater[];
+  swim: SwimArea | null;
+  circles: CircleObstacle[];
+  near: boolean;
+}
+
+/** Water surface at (x, z): the animated plane of Jezioro Żywieckie, or Jezioro Międzybrodzkie's own level below the dam. */
+function waterY(x: number, z: number, t: number): number {
+  if (isBelowDam(x, z)) return LOWER_LAKE_LEVEL - 0.35 + Math.sin(x * 0.05 + t * 1.3) * 0.05 + Math.cos(z * 0.04 + t * 1.1) * 0.04;
+  return getWaterSurfaceY(x, z, t);
+}
+
+/** Open water around (x, z): water there and `margin` m out in four directions (either lake). */
+function openWater(x: number, z: number, margin: number): boolean {
+  if (!isPointInLake(x, z)) return false;
+  return isPointInLake(x + margin, z) && isPointInLake(x - margin, z) && isPointInLake(x, z + margin) && isPointInLake(x, z - margin);
+}
+
+/** The places on both lakes where boats sail (anchor, boats, preferred loop size). */
+const SAILING: Array<{ x: number; z: number; boats: number; rx: number; rz: number; sails: number[] }> = [
+  // Zatoka w Oczkowie: the bay north-east of the bridge, sailing clubs on its shore
+  { x: 3500, z: -1150, boats: 2, rx: 150, rz: 110, sails: [0xffffff, 0xfacc15] },
+  // Off the beach at Zadziele
+  { x: 2700, z: 650, boats: 1, rx: 170, rz: 120, sails: [0xf97316] },
+  // The north basin by Tresna and its marinas, up to the dam
+  { x: 2750, z: -2350, boats: 2, rx: 160, rz: 120, sails: [0xffffff, 0x22c55e] },
+  // Jezioro Międzybrodzkie (narrow: small loops along it)
+  { x: 1950, z: -6900, boats: 1, rx: 90, rz: 45, sails: [0xffffff] },
+  { x: 1500, z: -8400, boats: 1, rx: 90, rz: 45, sails: [0x60a5fa] },
+];
+
+/** Beaches with a buoyed swimming area and pedalos (Zadziele, Oczków). */
+/** Beaches of the basin (the landmarks'), where the swimming areas and the beach-goers are. */
+export const BEACHES: Array<{ id: string; x: number; z: number; pedalos: number[] }> = [
+  { id: 'lm-zadziele', x: 3080, z: 680, pedalos: [0xfacc15, 0x22c55e] },
+  { id: 'lm-oczkow', x: 3560, z: -1020, pedalos: [0x38bdf8] },
+];
+
+const shoreCache = new Map<string, { x: number; z: number; wx: number; wz: number } | null>();
+
+/**
+ * The beach for a place: the nearest dry shore (within 520 m) off which open water is wide
+ * enough for a whole buoyed swimming area (68 m along the shore, 45 m out; a narrow inlet is
+ * passed over), and the unit direction to the water. One answer for the swimming area
+ * (LakeLife) and the people on the beach (lifePlaces → Villagers), so they are in one place.
+ */
+export function beachShore(x: number, z: number): { x: number; z: number; wx: number; wz: number } | null {
+  const key = `${Math.round(x)},${Math.round(z)}`;
+  if (shoreCache.has(key)) return shoreCache.get(key)!;
+  let res: { x: number; z: number; wx: number; wz: number } | null = null;
+  for (let r = 0; r <= 520 && !res; r += 10) {
+    const steps = Math.max(32, Math.round(r / 8));
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (!isPointInLake(px, pz)) continue;
+      // The water's edge here, met from any side (the shore need not face the place)
+      for (let h = 0; h < 16 && !res; h++) {
+        const ha = (h / 16) * Math.PI * 2;
+        const hx = Math.cos(ha);
+        const hz = Math.sin(ha);
+        // back onto the last dry ground: the area is laid out from there
+        let sx = px;
+        let sz = pz;
+        let guard = 0;
+        while (isPointInLake(sx, sz) && guard++ < 40) {
+          sx -= hx * 2;
+          sz -= hz * 2;
+        }
+        if (isPointInLake(sx, sz)) continue;
+        // Open water off it for the whole buoyed area, side lines included (not an inlet or a bay's tip)
+        const wet = (out: number, lat: number): boolean => isPointInLake(sx + hx * out - hz * lat, sz + hz * out + hx * lat);
+        if (!openWater(sx + hx * 28, sz + hz * 28, 20)) continue;
+        if (!(wet(45, -34) && wet(45, 34) && wet(8, -32) && wet(8, 32) && wet(25, -32) && wet(25, 32))) continue;
+        res = { x: sx, z: sz, wx: hx, wz: hz };
+      }
+      if (res) break;
+    }
+  }
+  shoreCache.set(key, res);
+  return res;
+}
+
 /** Swimming area off the beach south of Przystań „Halny”: z range and outer x. */
 const SWIM_Z0 = -103;
 const SWIM_Z1 = -38;
 const SWIM_OUTER_X = 484;
 
 /**
- * Life on Jezioro Żywieckie around Zarzecze: a buoyed swimming area off the beach with a
- * KĄPIELISKO sign, two pedalos (rowerki wodne) by the shore, and sailboats from the Halny
- * club tacking around slow loops offshore, heeled over, leaving a light wake.
+ * Life on both lakes: off Zarzecze a buoyed swimming area with a KĄPIELISKO sign, two pedalos
+ * (rowerki wodne) by the shore and sailboats from the Halny club; the same at every real place on
+ * the water (SAILING, BEACHES): boats in Zatoka w Oczkowie, off Zadziele and by Tresna's marinas,
+ * on Jezioro Międzybrodzkie at its own lower level, swimming areas and pedalos at the beaches of
+ * Zadziele and Oczków. Each loop and beach is fitted to the real water at load (isPointInLake(),
+ * both lakes), so nothing sails over land. Sailboats tack around slow loops, heeled over, leaving
+ * a light wake; a place far from the viewer is hidden and only its boats' positions advance.
  */
 export class LakeLife {
   public readonly group = new THREE.Group();
@@ -53,6 +161,10 @@ export class LakeLife {
   private readonly ropeBase: Float32Array;
   private readonly staticCircles: CircleObstacle[] = [];
   private readonly circles: CircleObstacle[] = [];
+  private readonly anchors: Anchor[] = [];
+  private readonly buoyRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+  private readonly buoyWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+  private readonly buoyMatrix = new THREE.Matrix4();
 
   constructor() {
     // --- Swimming area buoys (red / white), joined by a floating rope ---
@@ -125,6 +237,8 @@ export class LakeLife {
         cz,
         rx,
         rz,
+        cosR: 1,
+        sinR: 0,
         omega: speed / ((rx + rz) / 2),
         angle: a0,
         foamTimer: 0,
@@ -132,6 +246,126 @@ export class LakeLife {
         circle2,
       });
     }
+
+    // The same life at every real place on the water, not only off Zarzecze
+    for (const a of SAILING) this.addSailing(a);
+    for (const b of BEACHES) this.addBeach(b.x, b.z, b.pedalos);
+  }
+
+  private anchorAt(x: number, z: number): Anchor {
+    const anchor: Anchor = { x, z, group: new THREE.Group(), cruisers: [], floaters: [], swim: null, circles: [], near: true };
+    this.group.add(anchor.group);
+    this.anchors.push(anchor);
+    return anchor;
+  }
+
+  /** Finds open water near the anchor big enough for the loops, then puts the boats on it. */
+  private addSailing(cfg: { x: number; z: number; boats: number; rx: number; rz: number; sails: number[] }): void {
+    const fits = (cx: number, cz: number, rx: number, rz: number, cosR: number, sinR: number): boolean => {
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        const ex = Math.cos(a) * rx;
+        const ez = Math.sin(a) * rz;
+        if (!openWater(cx + ex * cosR - ez * sinR, cz + ex * sinR + ez * cosR, 22)) return false;
+      }
+      return true;
+    };
+    let found: { cx: number; cz: number; rx: number; rz: number; cosR: number; sinR: number } | null = null;
+    for (const scale of [1, 0.7, 0.5]) {
+      for (let r = 0; r <= 700 && !found; r += 50) {
+        const n = r === 0 ? 1 : Math.max(8, Math.round(r / 40));
+        for (let k = 0; k < n && !found; k++) {
+          const cx = cfg.x + Math.cos((k / n) * Math.PI * 2) * r;
+          const cz = cfg.z + Math.sin((k / n) * Math.PI * 2) * r;
+          if (!openWater(cx, cz, 30)) continue;
+          for (const rot of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+            const cosR = Math.cos(rot);
+            const sinR = Math.sin(rot);
+            if (fits(cx, cz, cfg.rx * scale, cfg.rz * scale, cosR, sinR)) {
+              found = { cx, cz, rx: cfg.rx * scale, rz: cfg.rz * scale, cosR, sinR };
+              break;
+            }
+          }
+        }
+      }
+      if (found) break;
+    }
+    if (!found) return;
+    const anchor = this.anchorAt(found.cx, found.cz);
+    for (let b = 0; b < cfg.boats; b++) {
+      const { group, heel } = this.createCruiser(cfg.sails[b % cfg.sails.length]);
+      anchor.group.add(group);
+      const speed = (b % 2 ? -1 : 1) * (2.6 + b * 0.5);
+      // Two boats on one place: an inner and an outer loop
+      const k = b === 0 ? 1 : 0.62;
+      anchor.cruisers.push({
+        group,
+        heel,
+        cx: found.cx,
+        cz: found.cz,
+        rx: found.rx * k,
+        rz: found.rz * k,
+        cosR: found.cosR,
+        sinR: found.sinR,
+        omega: speed / (((found.rx + found.rz) / 2) * k),
+        angle: b * 2.4 + cfg.x * 0.001,
+        foamTimer: 0,
+        circle: { x: found.cx, z: found.cz, r: 1.1 },
+        circle2: { x: found.cx, z: found.cz, r: 1.1 },
+      });
+    }
+  }
+
+  /** A beach: the water's edge near (x, z), a buoyed swimming area off it, pedalos in the shallows. */
+  private addBeach(x: number, z: number, pedalos: number[]): void {
+    const shore = beachShore(x, z);
+    if (!shore) return;
+    const { x: sx, z: sz, wx, wz } = shore;
+    const anchor = this.anchorAt(sx, sz);
+    const rx = -wz;
+    const rz = wx;
+    // Buoy line: out along one side, across, back along the other; only where there is water
+    const pts: Array<[number, number]> = [];
+    const at = (out: number, lat: number): [number, number] => [sx + wx * out + rx * lat, sz + wz * out + rz * lat];
+    for (let o = 6; o < 42; o += 4.5) pts.push(at(o, -30));
+    for (let l = -30; l < 30; l += 4.5) pts.push(at(42, l));
+    for (let o = 42; o >= 6; o -= 4.5) pts.push(at(o, 30));
+    const wet = pts.filter(([px, pz]) => isPointInLake(px, pz));
+    if (wet.length >= 6) {
+      const geo = new THREE.SphereGeometry(0.22, 10, 8);
+      const red = new THREE.InstancedMesh(geo, this.buoyRed, wet.length);
+      const white = new THREE.InstancedMesh(geo, this.buoyWhite, wet.length);
+      red.count = 0;
+      white.count = 0;
+      red.castShadow = white.castShadow = true;
+      red.frustumCulled = white.frustumCulled = false;
+      const ropeIdx: Array<[number, number]> = [];
+      for (let i = 1; i < wet.length; i++) {
+        const [ax, az] = wet[i - 1];
+        const [bx, bz] = wet[i];
+        if (Math.hypot(bx - ax, bz - az) < 7) ropeIdx.push([i - 1, i]);
+      }
+      const ropeGeo = new THREE.BufferGeometry();
+      ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(ropeIdx.length * 6), 3));
+      const rope = new THREE.LineSegments(ropeGeo, this.rope.material as THREE.LineBasicMaterial);
+      rope.frustumCulled = false;
+      anchor.group.add(red, white, rope);
+      anchor.swim = { pts: wet, phases: wet.map(() => Math.random() * Math.PI * 2), red, white, rope, ropeIdx };
+      for (const [px, pz] of wet) anchor.circles.push({ x: px, z: pz, r: 0.3 });
+    }
+    pedalos.forEach((color, i) => {
+      // Beside the swimming area, on whichever side has water
+      let [px, pz] = at(13, 35 + i * 3.4);
+      if (!isPointInLake(px, pz)) [px, pz] = at(13, -35 - i * 3.4);
+      if (!isPointInLake(px, pz)) return;
+      const g = this.createPedalo(color);
+      const yaw = Math.atan2(-wx, -wz) + (i % 2 ? 0.2 : -0.15);
+      g.position.set(px, waterY(px, pz, 0) - 0.05, pz);
+      g.rotation.y = yaw;
+      anchor.group.add(g);
+      anchor.floaters.push({ group: g, x: px, z: pz, yaw, phase: Math.random() * 6 });
+      anchor.circles.push({ x: px + rx * 0.9, z: pz + rz * 0.9, r: 1.0 }, { x: px - rx * 0.9, z: pz - rz * 0.9, r: 1.0 });
+    });
   }
 
   /** Every sample of the loop at least 35 m from the shore. */
@@ -292,14 +526,74 @@ export class LakeLife {
     }
 
     // Sailboats: parametric ellipse, heading along the tangent, heeled to leeward
-    for (const c of this.cruisers) {
+    for (const c of this.cruisers) this.sail(c, dt, t, fx, viewer);
+
+    // The other places: only while someone is near enough to see them (the fog hides the rest)
+    for (const a of this.anchors) {
+      const near = Math.abs(a.x - viewer.x) + Math.abs(a.z - viewer.z) < 2200;
+      if (near !== a.near) {
+        a.near = near;
+        a.group.visible = near;
+      }
+      if (!near) {
+        // Boats keep sailing while unseen (cheaply), so they are elsewhere on the loop next time
+        for (const c of a.cruisers) c.angle += c.omega * dt;
+        continue;
+      }
+      for (const c of a.cruisers) this.sail(c, dt, t, fx, viewer);
+      for (const f of a.floaters) {
+        f.group.position.y = waterY(f.x, f.z, t) + Math.sin(t * 1.5 + f.phase) * 0.03 - 0.05;
+        f.group.rotation.z = Math.sin(t * 1.2 + f.phase) * 0.04;
+        f.group.rotation.y = f.yaw + Math.sin(t * 0.3 + f.phase) * 0.12;
+      }
+      const sw = a.swim;
+      if (sw) {
+        sw.red.count = 0;
+        sw.white.count = 0;
+        const ys: number[] = [];
+        sw.pts.forEach(([px, pz], i) => {
+          const y = waterY(px, pz, t) + 0.05 + Math.sin(t * 2.2 + sw.phases[i]) * 0.04;
+          ys.push(y);
+          this.buoyMatrix.makeTranslation(px, y, pz);
+          const mesh = i % 2 ? sw.red : sw.white;
+          mesh.setMatrixAt(mesh.count++, this.buoyMatrix);
+        });
+        sw.red.instanceMatrix.needsUpdate = true;
+        sw.white.instanceMatrix.needsUpdate = true;
+        const rp = sw.rope.geometry.attributes.position as THREE.BufferAttribute;
+        sw.ropeIdx.forEach(([ia, ib], k) => {
+          rp.setXYZ(k * 2, sw.pts[ia][0], ys[ia] - 0.35, sw.pts[ia][1]);
+          rp.setXYZ(k * 2 + 1, sw.pts[ib][0], ys[ib] - 0.35, sw.pts[ib][1]);
+        });
+        rp.needsUpdate = true;
+      }
+    }
+
+    // Refresh the obstacle list (no allocation: objects are reused)
+    this.circles.length = 0;
+    for (const s of this.staticCircles) this.circles.push(s);
+    for (const c of this.cruisers) this.circles.push(c.circle, c.circle2);
+    for (const a of this.anchors) {
+      if (!a.near) continue;
+      for (const c of a.circles) this.circles.push(c);
+      for (const c of a.cruisers) this.circles.push(c.circle, c.circle2);
+    }
+  }
+
+  /** A sailboat on its loop: heading along the tangent, heeled to leeward, a light wake. */
+  private sail(c: Cruiser, dt: number, t: number, fx: WaterFx, viewer: THREE.Vector3): void {
+    {
       c.angle += c.omega * dt;
-      const x = c.cx + Math.cos(c.angle) * c.rx;
-      const z = c.cz + Math.sin(c.angle) * c.rz;
-      const tx = -Math.sin(c.angle) * c.rx * Math.sign(c.omega);
-      const tz = Math.cos(c.angle) * c.rz * Math.sign(c.omega);
+      const ex = Math.cos(c.angle) * c.rx;
+      const ez = Math.sin(c.angle) * c.rz;
+      const x = c.cx + ex * c.cosR - ez * c.sinR;
+      const z = c.cz + ex * c.sinR + ez * c.cosR;
+      const etx = -Math.sin(c.angle) * c.rx * Math.sign(c.omega);
+      const etz = Math.cos(c.angle) * c.rz * Math.sign(c.omega);
+      const tx = etx * c.cosR - etz * c.sinR;
+      const tz = etx * c.sinR + etz * c.cosR;
       const heading = Math.atan2(-tx, -tz);
-      c.group.position.set(x, getWaterSurfaceY(x, z, t) - 0.12, z);
+      c.group.position.set(x, waterY(x, z, t) - 0.12, z);
       c.group.rotation.y = heading;
       // The wind blows from the west (off the Beskidy): heel away from it
       const windSide = Math.sign(Math.cos(heading)) || 1;
@@ -319,10 +613,18 @@ export class LakeLife {
         fx.emitFoam(x - fx2 * 2.6, z - fz2 * 2.6, heading, 0.8, 1.6, 0, 0, 0.5, 4, 0.35);
       }
     }
+  }
 
-    // Refresh the obstacle list (no allocation: objects are reused)
-    this.circles.length = 0;
-    for (const s of this.staticCircles) this.circles.push(s);
-    for (const c of this.cruisers) this.circles.push(c.circle, c.circle2);
+  /** Debug: where the lake life is (places, boats, beaches). */
+  public debugAnchors(): Array<{ x: number; z: number; boats: number; buoys: number; pedalos: number; near: boolean; lower: boolean }> {
+    return this.anchors.map((a) => ({
+      x: Math.round(a.x),
+      z: Math.round(a.z),
+      boats: a.cruisers.length,
+      buoys: a.swim?.pts.length ?? 0,
+      pedalos: a.floaters.length,
+      near: a.near,
+      lower: isBelowDam(a.x, a.z),
+    }));
   }
 }

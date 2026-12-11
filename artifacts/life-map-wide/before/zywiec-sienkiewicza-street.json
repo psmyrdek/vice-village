@@ -1,0 +1,197 @@
+{
+  "scene": {
+    "pos": [
+      1927,
+      2366,
+      187
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1926.57,
+      16.09,
+      2366.05
+    ],
+    "headingDeg": 187,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 15.99,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1926,
+        18.29,
+        2361.49
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 24,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 2.6,
+      "jsMsMax": 4.6,
+      "frame": 618,
+      "calls": 508,
+      "triangles": 2209788,
+      "geometries": 702,
+      "textures": 70
+    }
+  },
+  "eval": {
+    "x": 1927,
+    "z": 2366,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec",
+      "street": {
+        "prefix": "ul.",
+        "main": "Henryka Sienkiewicza",
+        "full": "ul. Henryka Sienkiewicza"
+      },
+      "roadName": "ul. Henryka Sienkiewicza",
+      "locality": "Żywiec"
+    },
+    "colliders": 368,
+    "cls": {
+      "house": 61,
+      "tree": 0,
+      "post": 1,
+      "other": 306
+    },
+    "inst": {
+      "BoxGeometry": 164,
+      "BufferGeometry": 48,
+      "CylinderGeometry": 6,
+      "ConeGeometry": 6,
+      "villagers-hips": 25,
+      "villagers-skirt": 5,
+      "villagers-torso": 25,
+      "villagers-head": 25,
+      "villagers-hair": 25,
+      "villagers-hat": 1,
+      "villagers-upperArm": 50,
+      "villagers-forearm": 50,
+      "villagers-hand": 50,
+      "villagers-thigh": 50,
+      "villagers-shin": 50,
+      "villagers-shoe": 50,
+      "villagers-bag": 6
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 25,
+    "signs": {
+      "total": 125,
+      "near": [
+        {
+          "x": 1908.8,
+          "z": 2268.8,
+          "names": [
+            "ul. Świętokrzyska",
+            "ul. Henryka Sienkiewicza"
+          ],
+          "d": 99
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.9,
+      "jsMsMax": 3.6,
+      "frame": 648,
+      "calls": 508,
+      "triangles": 2216468,
+      "geometries": 702,
+      "textures": 70
+    }
+  }
+}

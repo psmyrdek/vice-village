@@ -1,0 +1,227 @@
+{
+  "scene": {
+    "pos": [
+      -309,
+      167,
+      48
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -309.33,
+      16.14,
+      167.36
+    ],
+    "headingDeg": 48,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.04,
+    "location": "ul. Szkolna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Szkolna",
+      "detail": "Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -305.91,
+        18.34,
+        170.44
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 34,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 3.8,
+      "jsMsMax": 4.5,
+      "frame": 89,
+      "calls": 826,
+      "triangles": 3145154,
+      "geometries": 650,
+      "textures": 62
+    }
+  },
+  "eval": {
+    "x": -309,
+    "z": 167,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Szkolna",
+      "detail": "Zarzecze",
+      "street": {
+        "prefix": "ul.",
+        "main": "Szkolna",
+        "full": "ul. Szkolna"
+      },
+      "roadName": "ul. Szkolna",
+      "locality": "Zarzecze"
+    },
+    "colliders": 430,
+    "cls": {
+      "house": 63,
+      "tree": 101,
+      "post": 3,
+      "other": 263
+    },
+    "inst": {
+      "BoxGeometry": 110,
+      "BufferGeometry": 43,
+      "CylinderGeometry": 2,
+      "trees-lime-1": 7,
+      "trees-spruce-0": 17,
+      "trees-apple-1": 15,
+      "trees-spruce-1": 12,
+      "trees-apple-0": 11,
+      "trees-lime-0": 6,
+      "trees-birch-0": 8,
+      "trees-pine-0": 2,
+      "trees-pine-1": 1,
+      "trees-birch-1": 4,
+      "vegetation-bushes--2_0": 24,
+      "vegetation-bushes--1_1": 1,
+      "vegetation-bushes--1_0": 6,
+      "villagers-hips": 34,
+      "villagers-skirt": 7,
+      "villagers-torso": 34,
+      "villagers-head": 34,
+      "villagers-hair": 34,
+      "villagers-hat": 3,
+      "villagers-upperArm": 68,
+      "villagers-forearm": 68,
+      "villagers-hand": 68,
+      "villagers-thigh": 68,
+      "villagers-shin": 68,
+      "villagers-shoe": 68,
+      "villagers-bag": 8
+    },
+    "pointLights": 3,
+    "trafficWithin400": 8,
+    "villagers": 34,
+    "signs": {
+      "total": 73,
+      "near": [
+        {
+          "x": -362.8,
+          "z": 147.1,
+          "names": [
+            "ul. Szkolna",
+            "ul. Stanisława Staszica"
+          ],
+          "d": 57
+        },
+        {
+          "x": -250.9,
+          "z": 187.7,
+          "names": [
+            "ul. Szkolna",
+            "ul. Beskidzka"
+          ],
+          "d": 62
+        },
+        {
+          "x": -326.9,
+          "z": 240.5,
+          "names": [
+            "ul. Stanisława Staszica",
+            "ul. Beskidzka"
+          ],
+          "d": 75
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 3.4,
+      "jsMsMax": 4.5,
+      "frame": 119,
+      "calls": 826,
+      "triangles": 3145154,
+      "geometries": 650,
+      "textures": 62
+    }
+  }
+}

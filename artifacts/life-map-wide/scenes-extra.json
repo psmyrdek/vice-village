@@ -1,0 +1,27 @@
+[
+  {
+    "name": "van-beside-road",
+    "pos": [
+      1915,
+      2110
+    ],
+    "snap": true,
+    "vehicle": "mtb",
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async () => { const vv = window.__vv; let van = null; for (let k = 0; k < 400 && !van; k++) { await vv.frames(15); const p = vv.state().pos; van = vv.traffic().filter((c) => c.drawn && c.model === 'van' && Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]) < 45).sort((a, b) => a.speedKmh - b.speedKmh)[0] ?? null; } if (!van) return { van: null }; const h = van.headingDeg * Math.PI / 180; const rx = Math.cos(h), rz = -Math.sin(h); const cx = van.pos[0] + rx * 8, cz = van.pos[2] + rz * 8; await vv.apply({ cam: [cx, vv.ground(cx, cz) + 1.4, cz], look: [van.pos[0], van.pos[1] + 0.8, van.pos[2]], fov: 55 }); await vv.frames(2); const now = vv.traffic().find((c) => Math.hypot(c.pos[0] - van.pos[0], c.pos[2] - van.pos[2]) < 3) ?? van; return { van: now, groundUnderVan: +vv.ground(now.pos[0], now.pos[2]).toFixed(3), stats: vv.trafficStats().wheelGap }; })()"
+  },
+  {
+    "name": "zebra-yield",
+    "pos": [
+      -9.4,
+      12.1
+    ],
+    "vehicle": "foot",
+    "time": 16,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async () => { const vv = window.__vv; let t = null; for (let k = 0; k < 240; k++) { await vv.frames(10); t = vv.trafficStats().zebras; if (t.yielding > 0) break; } const p = vv.state().pos; const cars = vv.traffic().map((c) => ({ model: c.model, d: +Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]).toFixed(1), speedKmh: Math.round(c.speedKmh), waiting: c.waiting })).filter((c) => c.d < 40).sort((a, b) => a.d - b.d); await vv.apply({ cam: [p[0] + 14, p[1] + 9, p[2] + 14], look: [p[0], p[1], p[2]], fov: 55 }); await vv.frames(2); return { zebras: t, cars }; })()"
+  }
+]

@@ -1,0 +1,221 @@
+{
+  "scene": {
+    "pos": [
+      2869,
+      -2370,
+      117
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2852.16,
+      23.82,
+      -2361.24
+    ],
+    "headingDeg": 117,
+    "speedKmh": 24,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 23.72,
+    "location": "ul. Wodna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Wodna",
+      "detail": "Tresna"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2856.51,
+        26.02,
+        -2363.45
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 380,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 26,
+      "desired": 25
+    },
+    "traffic": {
+      "count": 11,
+      "desired": 10.9,
+      "ringRadius": 700,
+      "perKm": 2.89,
+      "byArea": {
+        "core": 0,
+        "basin": 11,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 8.8,
+      "jsMs": 9.1,
+      "jsMsMax": 10,
+      "frame": 2003,
+      "calls": 780,
+      "triangles": 2330097,
+      "geometries": 643,
+      "textures": 69
+    }
+  },
+  "eval": {
+    "x": 2805,
+    "z": -2338,
+    "loc": {
+      "kind": "unnamed",
+      "title": "Tresna",
+      "detail": "ul. Wodna • 30 m",
+      "street": null,
+      "roadName": "",
+      "locality": "Tresna"
+    },
+    "colliders": 328,
+    "cls": {
+      "house": 64,
+      "tree": 187,
+      "post": 30,
+      "other": 47
+    },
+    "inst": {
+      "BoxGeometry": 74,
+      "BufferGeometry": 35,
+      "lamp-bulbs": 16,
+      "shelter-glass": 2,
+      "trees-forest-willow": 13,
+      "trees-forest-birch": 10,
+      "trees-forest-oak": 13,
+      "trees-forest-spruce": 73,
+      "trees-forest-apple": 8,
+      "trees-forest-far": 141,
+      "trees-forest-pine": 9,
+      "trees-forest-lime": 14,
+      "trees-forest-poplar": 1,
+      "vegetation-bushes-9_-8": 23,
+      "vegetation-reeds-9_-8": 42,
+      "vegetation-bushes-9_-9": 3,
+      "vegetation-bushes-8_-8": 11,
+      "vegetation-reeds-8_-8": 19,
+      "vegetation-bushes-8_-9": 4,
+      "villagers-hips": 19,
+      "villagers-skirt": 3,
+      "villagers-torso": 19,
+      "villagers-head": 19,
+      "villagers-hair": 19,
+      "villagers-hat": 2,
+      "villagers-upperArm": 38,
+      "villagers-forearm": 38,
+      "villagers-hand": 38,
+      "villagers-thigh": 38,
+      "villagers-shin": 38,
+      "villagers-shoe": 38,
+      "villagers-bag": 3
+    },
+    "pointLights": 1,
+    "trafficWithin400": 7,
+    "villagers": 22,
+    "signs": {
+      "total": 68,
+      "near": [
+        {
+          "x": 2887.3,
+          "z": -2370.5,
+          "names": [
+            "ul. Żywiecka",
+            "ul. Wodna",
+            "ul. Pogodna"
+          ],
+          "d": 88
+        }
+      ]
+    },
+    "render": {
+      "fps": 10.6,
+      "jsMs": 8.3,
+      "jsMsMax": 8.9,
+      "frame": 2603,
+      "calls": 772,
+      "triangles": 2189661,
+      "geometries": 649,
+      "textures": 71
+    }
+  }
+}
