@@ -28,6 +28,7 @@ import { ACHIEVEMENTS, type AchievementTracker } from '../world/Achievements';
 import type { AchievementsHud } from '../hud/AchievementsHud';
 import type { MtbTrailsScenery } from '../world/MtbTrailsBuilder';
 import { MTB_TRAILS, TRAIL_HALF, pointOnTrail } from '../world/mtbTrails';
+import { allTrailStats } from '../world/trailStats';
 import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
 import { FEATURE_DEFS, FEATURES, applyFeatureSpec, featureString } from './features';
 import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from './gameFeatures';
@@ -1231,6 +1232,12 @@ export function installDebugApi(host: DebugHost) {
       });
       return { trails: list, scenery: host.getTrailScenery?.().stats ?? null };
     },
+    /**
+     * How much of each MTB trail goes downhill (trailStats.ts, the same numbers as
+     * scripts/trail-report.mjs): length, drop, average grade, shares over 6 / 12 / 20 % down and
+     * near flat, the longest flat stretch, the steepest grade, ground climbs, the most fill.
+     */
+    trailStats: () => allTrailStats(getTerrainHeight),
     /**
      * Railway line 139 (railLine.ts, LevelCrossingTrain.ts, RailroadBuilder.ts): the train
      * (position, km/h, the halt it stands at), every crossing (kind, phase, boom angle, whether

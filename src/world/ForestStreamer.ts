@@ -589,15 +589,19 @@ export class ForestStreamer {
     yield;
 
     // 2. Woods from the land cover map, where the LiDAR did not look
-    // A global lattice, so neighbouring units meet without a seam
-    const i0 = Math.ceil(x0 / SPACING - 0.5);
-    const i1 = Math.ceil((x0 + UNIT) / SPACING - 0.5);
-    const j0 = Math.ceil(z0 / SPACING - 0.5);
-    const j1 = Math.ceil((z0 + UNIT) / SPACING - 0.5);
+    // A global lattice, so neighbouring units meet without a seam. A point belongs to the unit its
+    // jittered position falls in (one row and column either side are looked at): the clearance
+    // raster covers only this unit, so a point jittered over its edge would miss the roads and
+    // trails there
+    const i0 = Math.ceil(x0 / SPACING - 0.5) - 1;
+    const i1 = Math.ceil((x0 + UNIT) / SPACING - 0.5) + 1;
+    const j0 = Math.ceil(z0 / SPACING - 0.5) - 1;
+    const j1 = Math.ceil((z0 + UNIT) / SPACING - 0.5) + 1;
     for (let j = j0; j < j1; j++) {
       for (let i = i0; i < i1; i++) {
         const x = (i + 0.5 + (hash(i, j, 1) - 0.5) * 0.8) * SPACING;
         const z = (j + 0.5 + (hash(i, j, 2) - 0.5) * 0.8) * SPACING;
+        if (x < x0 || x >= x0 + UNIT || z < z0 || z >= z0 + UNIT) continue;
         const lc = sampleBasinLandcover(x, z);
         if (lc.wood < 0.2) continue;
         // Ragged, natural edges and the odd clearing

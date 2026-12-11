@@ -1,0 +1,175 @@
+[
+ {
+  "name": "aerial-se",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2800,
+   -8300,
+   270
+  ],
+  "cam": [
+   -2250,
+   620,
+   -7850
+  ],
+  "look": [
+   -2850,
+   230,
+   -8350
+  ],
+  "fov": 50,
+  "ui": false
+ },
+ {
+  "name": "aerial-n",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2800,
+   -8300,
+   270
+  ],
+  "cam": [
+   -2750,
+   700,
+   -8950
+  ],
+  "look": [
+   -2800,
+   220,
+   -8250
+  ],
+  "fov": 50,
+  "ui": false
+ },
+ {
+  "name": "aerial-top",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2800,
+   -8300,
+   270
+  ],
+  "cam": [
+   -2760,
+   1150,
+   -8290
+  ],
+  "look": [
+   -2760,
+   200,
+   -8300
+  ],
+  "fov": 50,
+  "ui": false
+ },
+ {
+  "name": "listonosz-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -3015.8,
+   -8352.3,
+   -65
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "listonosz-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2683,
+   -8401.9,
+   -38
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "szus-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2957.2,
+   -8160.4,
+   -106
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "szus-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2594.8,
+   -8290.4,
+   -68
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "agrafki-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2869.7,
+   -8061,
+   -135
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "agrafki-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2356.2,
+   -8162.5,
+   -99
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "maslo-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2835.2,
+   -8082.7,
+   -120
+  ],
+  "cam": null,
+  "ui": false
+ },
+ {
+  "name": "maslo-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2281.2,
+   -8193.3,
+   -97
+  ],
+  "cam": null,
+  "ui": false
+ }
+]

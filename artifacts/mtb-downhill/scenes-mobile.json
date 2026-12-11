@@ -1,0 +1,77 @@
+[
+ {
+  "name": "mobile-aerial-top",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2800,
+   -8300,
+   270
+  ],
+  "cam": [
+   -2760,
+   1150,
+   -8290
+  ],
+  "look": [
+   -2760,
+   200,
+   -8300
+  ],
+  "fov": 50,
+  "ui": false
+ },
+ {
+  "name": "mobile-szus-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -3056.5,
+   -8210.3,
+   -70
+  ],
+  "cam": null,
+  "ui": true
+ },
+ {
+  "name": "mobile-agrafki-25",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -3111.9,
+   -8252.3,
+   -84
+  ],
+  "cam": null,
+  "ui": true
+ },
+ {
+  "name": "mobile-listonosz-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2794.2,
+   -8417.3,
+   -127
+  ],
+  "cam": null,
+  "ui": true
+ },
+ {
+  "name": "mobile-maslo-60",
+  "time": 11,
+  "weather": "clear",
+  "vehicle": "mtb",
+  "pos": [
+   -2548.8,
+   -8295.8,
+   -104
+  ],
+  "cam": null,
+  "ui": true
+ }
+]

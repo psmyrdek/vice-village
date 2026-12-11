@@ -1,0 +1,186 @@
+{
+ "trailCheck": {
+  "szus": {
+   "id": "szus",
+   "samples": 390,
+   "offSurface": 0,
+   "minClear": 1.2,
+   "minClearAt": {
+    "s": 2.5,
+    "label": "Barierka",
+    "x": -3245.6,
+    "z": -8212.3
+   },
+   "bollardGap": 1.08,
+   "ribbonVsGround": [
+    0.021,
+    0.221
+   ],
+   "worstFloat": {
+    "s": 324.5,
+    "d": 0.221
+   },
+   "worstSink": {
+    "s": 236.5,
+    "d": 0.021
+   },
+   "ribbonVsTile": 0.065,
+   "ribbonMissing": 0
+  },
+  "agrafki": {
+   "id": "agrafki",
+   "samples": 384,
+   "offSurface": 0,
+   "minClear": 1.21,
+   "minClearAt": {
+    "s": 2.5,
+    "label": "Barierka",
+    "x": -3251.2,
+    "z": -8245.7
+   },
+   "bollardGap": 0.82,
+   "ribbonVsGround": [
+    -0.015,
+    0.099
+   ],
+   "worstFloat": {
+    "s": 568.5,
+    "d": 0.099
+   },
+   "worstSink": {
+    "s": 572.5,
+    "d": -0.015
+   },
+   "ribbonVsTile": 0.038,
+   "ribbonMissing": 0
+  },
+  "listonosz": {
+   "id": "listonosz",
+   "samples": 549,
+   "offSurface": 0,
+   "minClear": 1.24,
+   "minClearAt": {
+    "s": 938.5,
+    "label": "Barierka",
+    "x": -2552.7,
+    "z": -8484.2
+   },
+   "bollardGap": 0.8,
+   "ribbonVsGround": [
+    -0.021,
+    0.098
+   ],
+   "worstFloat": {
+    "s": 454.5,
+    "d": 0.098
+   },
+   "worstSink": {
+    "s": 1024.5,
+    "d": -0.021
+   },
+   "ribbonVsTile": 0.072,
+   "ribbonMissing": 0
+  },
+  "maslo": {
+   "id": "maslo",
+   "samples": 683,
+   "offSurface": 0,
+   "minClear": 1.19,
+   "minClearAt": {
+    "s": 2.5,
+    "label": "Barierka",
+    "x": -3247.6,
+    "z": -8194.3
+   },
+   "bollardGap": 0.87,
+   "ribbonVsGround": [
+    -0.016,
+    0.099
+   ],
+   "worstFloat": {
+    "s": 242.5,
+    "d": 0.099
+   },
+   "worstSink": {
+    "s": 1210.5,
+    "d": -0.016
+   },
+   "ribbonVsTile": 0.077,
+   "ribbonMissing": 0
+  }
+ },
+ "frozen": {
+  "count": 3602,
+  "drift": []
+ },
+ "trailStats": [
+  {
+   "id": "szus",
+   "length": 780,
+   "drop": 145.4,
+   "avgGrade": 18.6,
+   "over6": 92.3,
+   "over12": 75.9,
+   "over20": 41.5,
+   "flat": 2.6,
+   "longestFlat": 10,
+   "longestFlatAt": 160,
+   "steepest": -42.5,
+   "groundClimb": 0,
+   "groundMaxRise": -1.8,
+   "groundMaxRiseAt": 170,
+   "maxFill": 0.52
+  },
+  {
+   "id": "agrafki",
+   "length": 767,
+   "drop": 140.1,
+   "avgGrade": 18.3,
+   "over6": 95.6,
+   "over12": 76.9,
+   "over20": 30.5,
+   "flat": 0.5,
+   "longestFlat": 4,
+   "longestFlatAt": 356,
+   "steepest": -43.9,
+   "groundClimb": 0,
+   "groundMaxRise": -3.2,
+   "groundMaxRiseAt": 360,
+   "maxFill": 0.75
+  },
+  {
+   "id": "listonosz",
+   "length": 1098,
+   "drop": 157.2,
+   "avgGrade": 14.3,
+   "over6": 84.3,
+   "over12": 63.7,
+   "over20": 22.4,
+   "flat": 12.9,
+   "longestFlat": 34,
+   "longestFlatAt": 982,
+   "steepest": -38.6,
+   "groundClimb": 0.5,
+   "groundMaxRise": 1.7,
+   "groundMaxRiseAt": 1010,
+   "maxFill": 0.91
+  },
+  {
+   "id": "maslo",
+   "length": 1366,
+   "drop": 182.2,
+   "avgGrade": 13.3,
+   "over6": 92.1,
+   "over12": 60.6,
+   "over20": 9.4,
+   "flat": 2.8,
+   "longestFlat": 14,
+   "longestFlatAt": 140,
+   "steepest": -31.4,
+   "groundClimb": 0,
+   "groundMaxRise": 0,
+   "groundMaxRiseAt": 150,
+   "maxFill": 0.65
+  }
+ ]
+}
