@@ -1,0 +1,61 @@
+# Vice Village: work in progress and handoff
+
+Last updated: 2026-12-11. Everything below is on local `main` unless noted. **Nothing has been pushed.**
+
+How the work runs: each feature is built by an agent in its own git worktree (`.claude/worktrees/agent-*`, gitignored) on branch `worktree-agent-<id>`. When it reports, its work is checked (`npm run build`, `npm run shot`, before/after captures in `artifacts/<task>/`), squash-merged into `main`, and the worktree and branch are removed. Binding rules: `AGENTS.md` (World Consistency rules 1–7, especially **rule 6: no quality difference between the Zarzecze core and the rest of the map**).
+
+## Done (merged into main)
+
+- [x] `19294c0` Villagers on foot: procedural, instanced, react to vehicles. Night, rain and mobile versions. `artifacts/village-life/`
+- [x] `8fc2eaf` 26 debug feature switches, stutter (hitch) telemetry, 2× faster river carving. `artifacts/feature-switches/`
+- [x] `4577168` Villagers documented in AGENTS.md, plus a `villagers` feature switch
+- [x] `8a51acf` Real buildings (height, roof form, roof colour), core trees and core ground maps from GUGiK LiDAR and orthophoto. Raw data in `data-raw/lidar/` (328 MB, gitignored). `artifacts/lidar-world/`
+- [x] `6944d59` Seamless road junctions: one asphalt surface, kerb fillets, trimmed markings, kostka kerb returns, for core and streamed roads. `artifacts/road-junctions/`
+- [x] `a887eb9` One sliced streaming scheduler and masked teleports (frost, then hold, then reveal). The 1 s MTB freeze is gone. `artifacts/smart-streaming/`
+- [x] `d4fe009`, `3fafedf`, `b7f983d` AGENTS.md rule 6: same quality across the whole map, density follows the real place, no core/outside split in code
+
+## In progress (agents running)
+
+- [ ] **Tresna dam area**: branch `worktree-agent-aac6f2d89bd493ced`. Covers the dam body, a realistic crest height (about 11.5 m), graded approaches (ul. Żywiecka, ul. Spacerowa, the bridges), and steps, slabs and sand gaps. It may change Przegibek medal times. Output goes to `artifacts/fix-tresna-dam/`.
+  - It takes over a stopped session's uncommitted edits, which still sit in the main checkout: `src/world/RiverAndBridgeBuilder.ts`, `src/world/przegibekCorridor.ts`, `artifacts/fix-tresna-dam/`. A copy is in the scratchpad (`tresna-wip/wip.patch`).
+  - **At merge**, set those uncommitted files aside (save them as a patch, don't delete them) before squash-merging the branch.
+- [ ] **Real relief, forest and skyline across the whole map**: branch `worktree-agent-ae34312f01c72e6cd`.
+  - Replaces the coarse basin elevation (EU-DEM, about 153 m cells) with ≤ 25–30 m real terrain.
+  - Adds forest and landcover outside the core.
+  - Rebuilds the horizon skyline so near ridges hide Skrzyczne.
+  - Reports RMS height error before and after, and medal times. Output goes to `artifacts/real-relief/`.
+  - **Merge after the Tresna branch**: both touch terrain near the dam.
+- [ ] **Audit of core vs outside quality gaps** (read-only, no branch). It produces a ranked gap list and 2–4 independent work packages, with screenshots in the scratchpad `audit/`.
+
+## Next
+
+- [ ] Run the audit's work packages as parallel agents (each in its own worktree), then merge one by one.
+- [ ] LiDAR trees for the whole basin and corridor; today only the core has measured trees. This may be covered by the relief agent; check its report.
+- [ ] Push `main` when the user decides to; nothing is pushed yet.
+
+## Known follow-ups (not started)
+
+- [ ] Roads: about 150 basin junctions and 5 core junctions are too tight for a fillet and keep sharp corners. Where core roads meet streamed chunk roads, the two datasets share no junction. Streamed roads sit 4 cm higher than core roads (0.14 m vs 0.10 m).
+- [ ] Roads: building a chunk's road surface costs 10–25 % more than before (a few ms).
+- [ ] Streaming:
+  - The phone's night-storm frost frame is almost black.
+  - On phones, the touchdown ring shows as a band during the reveal.
+  - The "Exit" button stays visible but does nothing during the frost.
+  - Desktop jumps sometimes have one-off texture or shader first-draw stutters.
+- [ ] LiDAR:
+  - Roof colours come out purplish where real roofs are dark red (orthophoto colour cast).
+  - Large halls are clamped to footprints of at most 22 × 18 m.
+  - Wall tint isn't derived from data.
+- [ ] Villagers:
+  - Pinning the time without a jump keeps the old crowd until it walks off.
+  - Villagers can clip through fences when leaving a spot.
+  - Chatting groups sometimes spawn as one person.
+  - Villagers make no sounds.
+  - Check the villagers seen walking on grass slopes outside villages, in a user screenshot near the Przegibek side.
+- [ ] Hitch telemetry found that a chunk's content mount was one big frame (10–92 ms). The streaming scheduler now slices it, but re-check `--hitches` after the relief merge.
+
+## Useful pointers
+
+- Debug and screenshots: `npm run shot -- --help`, `__vv.state()`, `__vv.features()`, `__vv.hitches()`, `__vv.stream()`, `__vv.jump()`, `__vv.villagers()`, `__vv.chunkCost()`, `__vv.tileCost()`.
+- Hitch records: `.vv-debug/hitches/` (gitignored).
+- Research notes on "Sete Colinas" (the GTA-style Lisbon game this round was inspired by): <https://gtalisbon.vercel.app>, and the open-source VILA <https://github.com/DiogoSalvador09/vilagta>.
