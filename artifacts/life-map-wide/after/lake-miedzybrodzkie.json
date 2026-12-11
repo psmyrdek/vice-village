@@ -112,7 +112,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 1,
     "ui": false,
     "viewport": [
       1440,
@@ -124,7 +124,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 4,
+      "count": 5,
       "desired": 9
     },
     "traffic": {
@@ -140,13 +140,13 @@
       }
     },
     "render": {
-      "fps": 60,
-      "jsMs": 6.2,
-      "jsMsMax": 6.8,
-      "frame": 877,
-      "calls": 297,
-      "triangles": 2002497,
-      "geometries": 626,
+      "fps": 40.4,
+      "jsMs": 5.6,
+      "jsMsMax": 7.4,
+      "frame": 894,
+      "calls": 291,
+      "triangles": 1996087,
+      "geometries": 622,
       "textures": 69
     }
   }

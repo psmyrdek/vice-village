@@ -7,7 +7,7 @@ import {
   WORLD_BOUNDS,
   getBridgeDeckHeight,
   getRoadSurfaceHeight,
-  getRoadSurfaceNormal,
+  getWheelSurfaceY,
   isPointInLake,
 } from './mapData';
 import { isBelowDam } from './przegibekCorridor';
@@ -84,8 +84,12 @@ interface TrafficCar {
   halfLength: number;
   /** Half wheelbase: both axles follow the lane path, the body lies along their chord. */
   axleHalf: number;
-  /** Smoothed terrain normal the body is tilted to. */
+  /** Normal of the plane through the four wheel contacts (the body is tilted to it). */
   normal: THREE.Vector3;
+  /** Wheel contact points in the body frame (root origin, -z forward): axles and track of the model. */
+  wheelFrontZ: number;
+  wheelRearZ: number;
+  wheelX: number;
   isBraking: boolean;
   root: THREE.Group;
   modelHolder: THREE.Group;
@@ -254,6 +258,8 @@ export interface TrafficStats {
   graph: { nodes: number; edges: number; junctions: number };
   /** Zebra crossings round the mover, those with someone on or at them, cars giving way now, and cars that have given way so far. */
   zebras: { near: number; busy: number; yielding: number; yieldedTotal: number };
+  /** Worst tyre-to-ground gap (m, + floating, - sunk) over every car, and over the drawn ones, and which model. */
+  wheelGap: { maxAbs: number; drawnMaxAbs: number; worst: string };
 }
 
 const COLLIDER_PARTS = 3;
@@ -426,7 +432,9 @@ export class TrafficSystem {
   // Per-frame scratch (no allocations in update)
   private readonly frontAxle: RouteSample = { x: 0, z: 0, heading: 0 };
   private readonly rearAxle: RouteSample = { x: 0, z: 0, heading: 0 };
-  private readonly targetNormal = new THREE.Vector3();
+  private readonly poseNormal = new THREE.Vector3();
+  private readonly poseQuat = new THREE.Quaternion();
+  private readonly wheelTmp = new THREE.Vector3();
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private readonly tiltQuat = new THREE.Quaternion();
   private readonly yawQuat = new THREE.Quaternion();
@@ -556,6 +564,10 @@ export class TrafficSystem {
       halfWidth: bodyWidth * 0.5 + 0.05,
       halfLength: bodyLength * 0.5 + 0.08,
       axleHalf: bodyLength * 0.3,
+      // The model's tyres (TrafficCarModels: wheel bottoms at y 0, centred between hw - 0.2 and hw + 0.025)
+      wheelFrontZ: -bodyLength / 2 + spec.frontAxle,
+      wheelRearZ: -bodyLength / 2 + spec.rearAxle,
+      wheelX: bodyWidth / 2 - 0.0875,
       normal: new THREE.Vector3(0, 1, 0),
       isBraking: false,
       root,
@@ -584,15 +596,39 @@ export class TrafficSystem {
   }
 
   /** Debug API: where every traffic car is and which body type it has. */
-  public debugCars(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean }> {
-    return this.cars.map((car) => ({
-      model: car.spec.id,
-      pos: [car.x, car.root.visible ? car.root.position.y : getRoadSurfaceHeight(car.x, car.z), car.z] as [number, number, number],
-      headingDeg: (((car.heading * 180) / Math.PI) % 360 + 360) % 360,
-      speedKmh: car.currentSpeed * 3.6,
-      road: car.path.edge?.name ?? '',
-      waiting: car.waitTime > 0.5,
-    }));
+  public debugCars(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number }> {
+    return this.cars.map((car) => {
+      // A hidden car's body is not placed (nothing draws it): measure the pose it would get
+      const y = car.root.visible ? car.root.position.y : this.computePose(car, this.poseQuat, this.poseNormal);
+      const q = car.root.visible ? car.root.quaternion : this.poseQuat;
+      return {
+        model: car.spec.id,
+        pos: [car.x, y, car.z] as [number, number, number],
+        headingDeg: (((car.heading * 180) / Math.PI) % 360 + 360) % 360,
+        speedKmh: car.currentSpeed * 3.6,
+        road: car.path.edge?.name ?? '',
+        waiting: car.waitTime > 0.5,
+        drawn: car.root.visible,
+        wheelGap: Math.round(this.wheelGap(car, y, q) * 1000) / 1000,
+      };
+    });
+  }
+
+  /**
+   * Largest |gap| between a tyre's bottom and the ground under it (getWheelSurfaceY, what the
+   * player's car stands on), over the four wheels, for a body at height `y` with orientation `q`.
+   * Positive: floating; negative: sunk.
+   */
+  private wheelGap(car: TrafficCar, y: number, q: THREE.Quaternion): number {
+    let worst = 0;
+    for (const lz of [car.wheelFrontZ, car.wheelRearZ]) {
+      for (const lx of [-car.wheelX, car.wheelX]) {
+        const p = this.wheelTmp.set(lx, 0, lz).applyQuaternion(q);
+        const gap = y + p.y - getWheelSurfaceY(car.x + p.x, car.z + p.z);
+        if (Math.abs(gap) > Math.abs(worst)) worst = gap;
+      }
+    }
+    return worst;
   }
 
   /** Debug API: how many cars, where, how dense, and how the junctions are coping. */
@@ -625,6 +661,20 @@ export class TrafficSystem {
       maxWait: Math.round(maxWait * 10) / 10,
       graph: { nodes: g.nodes.length, edges: g.edges.length, junctions: g.nodes.filter((n) => n.junction).length },
       zebras: { near: this.zebrasNear, busy: this.busyZebras.length, yielding: this.zebraYielding, yieldedTotal: this.zebraYieldedTotal },
+      wheelGap: (() => {
+        let maxAbs = 0;
+        let drawnMaxAbs = 0;
+        let worst = '';
+        for (const c of this.debugCars()) {
+          const g = Math.abs(c.wheelGap);
+          if (g > maxAbs) {
+            maxAbs = g;
+            worst = `${c.model} ${c.wheelGap} m at ${Math.round(c.pos[0])},${Math.round(c.pos[2])}${c.road ? ' ' + c.road : ''}`;
+          }
+          if (c.drawn) drawnMaxAbs = Math.max(drawnMaxAbs, g);
+        }
+        return { maxAbs, drawnMaxAbs, worst };
+      })(),
     };
   }
 
@@ -1363,17 +1413,53 @@ export class TrafficSystem {
     }
   }
 
-  /** The body on the road surface (bridge decks, the dam crest, the corridor's graded bed), tilted to it. */
+  /**
+   * The body's pose on its four wheels: each tyre's contact on the ground the player's car uses
+   * (getWheelSurfaceY: bridge decks, the dam crest, the corridor's bed, kerbs, islands), the
+   * plane through them, lifted so no tyre sinks into a higher one. Writes the orientation to `q`
+   * and the plane's normal to `n`; returns the root's height.
+   */
+  private computePose(car: TrafficCar, q: THREE.Quaternion, n: THREE.Vector3): number {
+    const fwdX = -Math.sin(car.heading);
+    const fwdZ = -Math.cos(car.heading);
+    const rightX = Math.cos(car.heading);
+    const rightZ = -Math.sin(car.heading);
+    // Distance ahead of the root of each axle (-z is forward), and the half track
+    const af = -car.wheelFrontZ;
+    const ar = -car.wheelRearZ;
+    const w = car.wheelX;
+    const at = (a: number, b: number): number => getWheelSurfaceY(car.x + fwdX * a + rightX * b, car.z + fwdZ * a + rightZ * b);
+    const yFL = at(af, -w);
+    const yFR = at(af, w);
+    const yRL = at(ar, -w);
+    const yRR = at(ar, w);
+    const pitch = ((yFL + yFR) - (yRL + yRR)) / 2 / (af - ar); // rise per metre forward
+    const roll = ((yFR + yRR) - (yFL + yRL)) / 2 / (2 * w); // rise per metre right
+    const y0 = (yRL + yRR) / 2 - pitch * ar;
+    // The plane cannot touch a twisted four (a kerb under one tyre): lift it to the highest
+    let lift = 0;
+    for (const [a, b, yw] of [[af, -w, yFL], [af, w, yFR], [ar, -w, yRL], [ar, w, yRR]] as const) lift = Math.max(lift, yw - (y0 + pitch * a + roll * b));
+    n.set(-(pitch * fwdX + roll * rightX), 1, -(pitch * fwdZ + roll * rightZ)).normalize();
+    this.tiltQuat.setFromUnitVectors(this.worldUp, n);
+    this.yawQuat.setFromAxisAngle(this.worldUp, car.heading);
+    q.copy(this.tiltQuat).multiply(this.yawQuat);
+    // The tilt moves each wheel's contact a little off the plane's height: correct the root so
+    // the wheels end on it (the lowest correction keeps every tyre on or above its ground)
+    let fix = -Infinity;
+    for (const [lz, b] of [[car.wheelFrontZ, -w], [car.wheelFrontZ, w], [car.wheelRearZ, -w], [car.wheelRearZ, w]] as const) {
+      const p = this.wheelTmp.set(b, 0, lz).applyQuaternion(q);
+      const a = -lz;
+      const want = y0 + pitch * a + roll * b + lift;
+      fix = Math.max(fix, want - (y0 + lift + p.y));
+    }
+    return y0 + lift + fix;
+  }
+
+  /** The body on its four wheels (computePose), every frame it is drawn: no lag behind the ground. */
   private placeBody(car: TrafficCar, dt: number, snap: boolean): void {
     if (snap) this.updateFootprint(car);
-    const n = getRoadSurfaceNormal(car.x, car.z);
-    this.targetNormal.set(n.nx, n.ny, n.nz);
-    if (snap) car.normal.copy(this.targetNormal);
-    else car.normal.lerp(this.targetNormal, Math.min(1, dt * 9)).normalize();
-    car.root.position.set(car.x, getRoadSurfaceHeight(car.x, car.z), car.z);
-    this.tiltQuat.setFromUnitVectors(this.worldUp, car.normal);
-    this.yawQuat.setFromAxisAngle(this.worldUp, car.heading);
-    car.root.quaternion.copy(this.tiltQuat).multiply(this.yawQuat);
+    const y = this.computePose(car, car.root.quaternion, car.normal);
+    car.root.position.set(car.x, y, car.z);
   }
 
   private fitGlowToGround(car: TrafficCar): void {

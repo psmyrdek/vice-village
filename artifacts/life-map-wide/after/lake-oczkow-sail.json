@@ -28,7 +28,7 @@
     "pose": "swim",
     "pos": [
       3330,
-      -1.71,
+      -1.7,
       -690
     ],
     "headingDeg": 90,
@@ -127,25 +127,25 @@
       "desired": 3
     },
     "traffic": {
-      "count": 12,
+      "count": 8,
       "desired": 13.3,
       "ringRadius": 700,
-      "perKm": 2.44,
+      "perKm": 1.63,
       "byArea": {
         "core": 0,
-        "basin": 12,
+        "basin": 8,
         "corridor": 0,
         "belowDam": 0
       }
     },
     "render": {
-      "fps": 60.1,
-      "jsMs": 2.8,
-      "jsMsMax": 3.7,
-      "frame": 396,
-      "calls": 234,
-      "triangles": 1990817,
-      "geometries": 592,
+      "fps": 60,
+      "jsMs": 2.6,
+      "jsMsMax": 4,
+      "frame": 398,
+      "calls": 229,
+      "triangles": 1967675,
+      "geometries": 598,
       "textures": 65
     }
   }

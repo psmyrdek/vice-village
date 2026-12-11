@@ -1,0 +1,33 @@
+# WP-C "life map-wide": handoff (checkpoint 2)
+
+Branch `worktree-agent-adf0859c445f15345`, worktree `/Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-adf0859c445f15345` (node_modules is a symlink to the main checkout's). Merged with main up to `10807a3` (WP-B, WP-D, WP-A, the road surface engine `5c32a43`). **Not yet merged:** kerb levels `302fa7e` (`isOnPavement()`, `liftFromStrips()`, `RaisedTop`) and tree crowns `08dec58`. `npm run build` clean at this checkpoint. The full write-up is `README.md` (tables, cases, files); this file is what is left.
+
+## Done (numbers in README.md)
+
+- **Traffic map-wide** (`trafficNetwork.ts`, `TrafficSystem.ts`): one graph for the core, basin and corridor (1171 nodes, 1271 edges, 533 junctions), a ring pool (36 desktop / 20 mobile), give way, roundabouts CCW (checked at Caputy, Jänicha, Jeziorskiego, Brasse), level-crossing gates (every WP-D crossing), no spawn between closed barriers.
+- **Zebra yield** (new): `ctx.crossers` (villagers in `waitCross`/`cross`, `Villagers.getCrossers()`) plus the player on foot on the stripes. Cars stop before a busy zebra (`PEDESTRIAN_CROSSINGS`, core + chunks). Verified: the player on the Beskidzka zebra, 2 cars yielded, nearest stopped 4.2 m from the centre. `trafficStats().zebras`.
+- **Split carriageways** (`5c32a43`): `NetworkRoad.oneway`/`flow` → one-way edges in their flow direction (`SourceRoad.flow`), lanes on the carriageway centreline. Verified at Rondo Jeziorskiego (Sienkiewicza, Krakowska, DW 946 pairs all right-hand) and in a sweep: no car against the flow.
+- **Sunk van** (user report): cause = body at the centre's road height, tilted to the smoothed terrain normal (old max 0.80 m sunk at Tresna, 0.10 m Pietrzykowice). Fix = four real tyre contacts on `getWheelSurfaceY()` (new in `mapData.ts`, also used by `CarPhysics.surfaceTargetY`), plane fit, lifted for twist, no lag (`TrafficSystem.computePose`). Assertion `__vv.traffic()[i].wheelGap`, `trafficStats().wheelGap`. Max |gap| < 4 cm everywhere except rough dam-NMT ground in Tresna (ul. Wąska 0.44 m, ul. Plażowa 0.20 m hidden car), where a tyre *floats* over a 1.25 m step across the carriageway: a terrain finding. Capture `after/van-beside-road.png`.
+- **Villagers**: no core limits; places from `lifePlaces.ts` (WP-A lamps + bus stops with seats and facing, WP-B POIs, fallback squares/beaches); per-side pavements from raised strips (core name list removed); never put down on the railway; Halny/Dino bespoke spots kept, the core landmark chat groups replaced by POIs.
+- **Lake/sky**: `beachShore()` shared by the swimming area and the beach-goers (Zadziele fixed: 31 buoys, 2 pedalos; Oczków 30/1); sailing at Oczków, Zadziele, Tresna, Międzybrodzkie; hawks/gulls/flights round the mover.
+- **Odcinki**: `__vv.autopilot({ hold: true })` + `drive-runs.js` hold and re-place in the gate. "Przegibek did not start" = bike rolls on the sloped gate (no static brake hold in `BikePhysics`, braking at standstill becomes reverse): a player-facing bug, not fixed (rule 5). Listonosz sticks on the trail's edge colliders on main too (pre-existing autopilot/trail issue).
+- Captures (`after/`, compressed), settled JSONs, night, lake, mobile, split, van. No page errors; `frozen().drift` empty in soaks.
+
+## Odcinki and perf at this checkpoint
+
+Final drive (desktop, traffic on, code = this commit): Żywiec 129.5 s silver, Masło 177.8 gold, Pomost 127.6 gold, Zapora 171.4 silver, Szus 87.0 gold, Agrafki 164.8 gold, Listonosz stuck at 584 m (pre-existing), **Przegibek stuck at 567 m of 2412**: the bike stands at 0 km/h on the route (off-route 0) near (-2305, -8544), ul. Bielska below the pass, 350 autopilot unsticks. **This is new:** before the road-surface-engine merge and the four-wheel pose / zebra / one-way changes, the same drive finished (450.9 s desktop, 445.8 s mobile). No page errors; 10 hitches over 2420 s, p99 17.7 ms.
+
+Perf (README "Performance") was measured before the pose change and the road-engine merge; re-measure after step 1.
+
+## Next steps
+
+0. **Przegibek blocked at 567 m** (see above): find what stops the bike at (-2305, -8544). Check `__vv.colliders(-2305, -8544, 8)`, `BRIDGE_BARRIERS` there (WP-A guardrails / delineators), the new road surface and islands (`5c32a43`), and whether an NPC car sits in the lane (`__vv.traffic()` near it; a stuck car would show `waiting`). Drive it alone: `node scripts/shot.mjs out/ --scenes artifacts/feature-switches/drive-scenes.json --eval @artifacts/round-4/scripts/drive-runs.js` (the second scene is Przegibek), and once with `--features traffic=0,villagers=0` to separate traffic from the world.
+1. Merge main (`302fa7e` kerb levels, `08dec58` tree crowns), `npm install` if needed. Check:
+   - Villagers' pavement test (`WalkNet.addSeg` uses `isOnPavement()` per side, `baseLat` uses `getRaisedSurfaceLift()`): kerb levels changed `isOnPavement()` / strip lifts, so re-run the pavement probe (Beskidzka: 498 of 660 walking samples on kostka; Żywiec 116 of 302).
+   - `getWheelSurfaceY()` (mapData.ts) reads `getRaisedSurfaceLift()`; if kerb levels add a separate kerb-top query (`RaisedTop`), make sure both the player's car and NPCs still use the same one (wheelGap sweep below).
+2. Re-run after merging: `npm run build`; the gap sweep (`__vv.trafficStats().wheelGap`, script pattern in README "NPC cars standing on the road"); `node scripts/shot.mjs artifacts/life-map-wide/after/ --scenes artifacts/life-map-wide/scenes-split.json --state`; a soak at rush hour (overlaps, `forcedAdmits`, drift).
+3. Squash into one commit on the branch: `git reset --soft main` (after merging main) and `feat(life): map-wide traffic, villagers, lake and sky life` with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No push, no PR, no merge into main.
+4. Report to the coordinator (branch, HEAD, merges, numbers, perf, Odcinki, WP-A wiring done in `lifePlaces.ts`, findings: bike static hold, Listonosz trail, Tresna NMT roughness).
+
+## Scratch (may be wiped)
+`/private/tmp/claude-501/s/357753845654/scratchpad/wc/`: `caps.sh`, `runs.sh`, `cmp.py` (before/after table), `soak.js`, `zeb.js` (zebra + pavement probe), `gap.js` (wheel gap + carriageway direction sweep), `van.js` (van capture), logs. `.../perf/`: `run.sh`, `parse.py`, `before/`, `final/` (perf logs), `wc/final-perf.sh`. A scratch worktree `/private/tmp/claude-501/s/357753845654/scratchpad/main-check` (detached main `7a8f0a0` with the debug `hold` patch only) is left registered: remove with `git worktree remove --force <path>` (my attempt was blocked by the permission classifier).

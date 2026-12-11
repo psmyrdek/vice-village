@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 61,
-      "jsMs": 6.5,
-      "jsMsMax": 14.2,
-      "frame": 199,
-      "calls": 610,
-      "triangles": 2217298,
-      "geometries": 627,
+      "fps": 61.3,
+      "jsMs": 8,
+      "jsMsMax": 15,
+      "frame": 203,
+      "calls": 619,
+      "triangles": 2163250,
+      "geometries": 636,
       "textures": 70
     }
   },
@@ -166,22 +166,21 @@
       "shelter-glass": 1,
       "CylinderGeometry": 6,
       "ConeGeometry": 6,
-      "villagers-hips": 2,
-      "villagers-torso": 2,
-      "villagers-head": 2,
-      "villagers-hair": 2,
-      "villagers-hat": 1,
-      "villagers-upperArm": 4,
-      "villagers-forearm": 4,
-      "villagers-hand": 4,
-      "villagers-thigh": 4,
-      "villagers-shin": 4,
-      "villagers-shoe": 4,
-      "villagers-bag": 1
+      "villagers-hips": 6,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "villagers-bag": 4
     },
     "pointLights": 11,
-    "trafficWithin400": 3,
-    "villagers": 3,
+    "trafficWithin400": 1,
+    "villagers": 6,
     "signs": {
       "total": 114,
       "near": [
@@ -198,12 +197,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.8,
-      "jsMsMax": 4.1,
-      "frame": 229,
-      "calls": 636,
-      "triangles": 2237422,
-      "geometries": 627,
+      "jsMs": 3.6,
+      "jsMsMax": 3.9,
+      "frame": 233,
+      "calls": 644,
+      "triangles": 2203426,
+      "geometries": 636,
       "textures": 70
     }
   }

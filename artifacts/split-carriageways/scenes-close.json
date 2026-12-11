@@ -1,0 +1,4 @@
+[
+  { "name": "split-close", "pos": [1906, 2200, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1925, 22, 2205], "look": [1903, 0, 2160] },
+  { "name": "split-close-night", "pos": [1906, 2200, 0], "vehicle": "car", "time": 22, "weather": "clear", "ui": false, "cam": [1925, 22, 2205], "look": [1903, 0, 2160] }
+]

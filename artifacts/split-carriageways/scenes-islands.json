@@ -1,0 +1,5 @@
+[
+  { "name": "island-sienkiewicza", "pos": [1906, 2200, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1918, 38, 2196], "look": [1905, 8, 2172] },
+  { "name": "island-janicha-north", "pos": [1322, 2925, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1336, 40, 2918], "look": [1322, 12, 2938] },
+  { "name": "island-krakowska", "pos": [1915, 2070, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1935, 40, 2060], "look": [1915, 8, 2075] }
+]

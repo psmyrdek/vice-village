@@ -17,9 +17,9 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      -3174.76,
-      316.06,
-      -8422.94
+      -3174.75,
+      316.05,
+      -8422.93
     ],
     "headingDeg": 75,
     "speedKmh": 2,
@@ -28,7 +28,7 @@
     "inLake": false,
     "drifting": false,
     "reversing": true,
-    "terrainY": 315.96,
+    "terrainY": 315.95,
     "location": "ul. Bielska",
     "place": {
       "kind": "street",
@@ -48,8 +48,8 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        -3170.29,
-        318.26,
+        -3170.28,
+        318.25,
         -8421.74
       ],
       "fov": 60
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 2,
+    "hitches": 6,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 0,
+      "count": 3,
       "desired": 3
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 59.9,
-      "jsMs": 6.6,
-      "jsMsMax": 16.9,
-      "frame": 1300,
-      "calls": 407,
-      "triangles": 1887747,
-      "geometries": 702,
+      "fps": 60,
+      "jsMs": 7.2,
+      "jsMsMax": 22.4,
+      "frame": 1318,
+      "calls": 430,
+      "triangles": 1902244,
+      "geometries": 704,
       "textures": 68
     }
   },
@@ -162,23 +162,34 @@
     "inst": {
       "CylinderGeometry": 5,
       "ConeGeometry": 5,
-      "mtb-forest": 248
+      "mtb-forest": 248,
+      "villagers-hips": 2,
+      "villagers-torso": 2,
+      "villagers-head": 2,
+      "villagers-hair": 2,
+      "villagers-upperArm": 4,
+      "villagers-forearm": 4,
+      "villagers-hand": 4,
+      "villagers-thigh": 4,
+      "villagers-shin": 4,
+      "villagers-shoe": 4,
+      "villagers-backpack": 2
     },
     "pointLights": 1,
-    "trafficWithin400": 5,
-    "villagers": 0,
+    "trafficWithin400": 2,
+    "villagers": 3,
     "signs": {
       "total": 72,
       "near": []
     },
     "render": {
-      "fps": 60.1,
-      "jsMs": 2.7,
-      "jsMsMax": 3.2,
-      "frame": 1330,
-      "calls": 407,
-      "triangles": 1887747,
-      "geometries": 702,
+      "fps": 60,
+      "jsMs": 2.8,
+      "jsMsMax": 3,
+      "frame": 1348,
+      "calls": 430,
+      "triangles": 1902244,
+      "geometries": 704,
       "textures": 68
     }
   }

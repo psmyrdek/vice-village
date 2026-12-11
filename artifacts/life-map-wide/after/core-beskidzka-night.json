@@ -50,7 +50,7 @@
       "pos": [
         -13.95,
         24.61,
-        21.66
+        21.65
       ],
       "fov": 60
     },
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 57.7,
-      "jsMs": 8.2,
-      "jsMsMax": 53.1,
+      "fps": 57.9,
+      "jsMs": 8,
+      "jsMsMax": 53.5,
       "frame": 31,
-      "calls": 1041,
-      "triangles": 3305486,
-      "geometries": 592,
+      "calls": 1037,
+      "triangles": 3230071,
+      "geometries": 594,
       "textures": 64
     }
   },
@@ -180,7 +180,7 @@
       "vegetation-bushes--1_-1": 6,
       "vegetation-bushes-0_0": 9,
       "villagers-hips": 6,
-      "villagers-skirt": 2,
+      "villagers-skirt": 1,
       "villagers-torso": 6,
       "villagers-head": 6,
       "villagers-hair": 6,
@@ -190,7 +190,8 @@
       "villagers-thigh": 12,
       "villagers-shin": 12,
       "villagers-shoe": 12,
-      "PlaneGeometry": 319,
+      "villagers-bag": 1,
+      "PlaneGeometry": 318,
       "IcosahedronGeometry": 360
     },
     "pointLights": 12,
@@ -223,11 +224,11 @@
     "render": {
       "fps": 60,
       "jsMs": 4.1,
-      "jsMsMax": 5.5,
+      "jsMsMax": 4.6,
       "frame": 61,
-      "calls": 1041,
-      "triangles": 3305486,
-      "geometries": 592,
+      "calls": 1035,
+      "triangles": 3229783,
+      "geometries": 594,
       "textures": 64
     }
   }

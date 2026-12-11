@@ -50,7 +50,7 @@
       "pos": [
         -884.21,
         71.13,
-        2380.47
+        2380.46
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 2,
+    "hitches": 4,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 1,
+      "count": 0,
       "desired": 39
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 52.2,
-      "jsMs": 11,
-      "jsMsMax": 96.4,
-      "frame": 762,
-      "calls": 595,
-      "triangles": 2180172,
-      "geometries": 676,
+      "fps": 45.6,
+      "jsMs": 11.2,
+      "jsMsMax": 141.5,
+      "frame": 772,
+      "calls": 579,
+      "triangles": 2117504,
+      "geometries": 682,
       "textures": 66
     }
   },
@@ -165,21 +165,21 @@
       "lamp-bulbs": 20,
       "CylinderGeometry": 9,
       "ConeGeometry": 10,
-      "villagers-hips": 4,
-      "villagers-torso": 4,
-      "villagers-head": 4,
-      "villagers-hair": 4,
-      "villagers-upperArm": 8,
-      "villagers-forearm": 8,
-      "villagers-hand": 8,
-      "villagers-thigh": 8,
-      "villagers-shin": 8,
-      "villagers-shoe": 8,
-      "villagers-bag": 2
+      "villagers-hips": 2,
+      "villagers-torso": 2,
+      "villagers-head": 2,
+      "villagers-hair": 2,
+      "villagers-upperArm": 4,
+      "villagers-forearm": 4,
+      "villagers-hand": 4,
+      "villagers-thigh": 4,
+      "villagers-shin": 4,
+      "villagers-shoe": 4,
+      "villagers-bag": 1
     },
     "pointLights": 1,
     "trafficWithin400": 8,
-    "villagers": 4,
+    "villagers": 2,
     "signs": {
       "total": 135,
       "near": [
@@ -253,13 +253,13 @@
       ]
     },
     "render": {
-      "fps": 60.1,
-      "jsMs": 3.3,
-      "jsMsMax": 3.7,
-      "frame": 792,
-      "calls": 600,
-      "triangles": 2200558,
-      "geometries": 676,
+      "fps": 60.6,
+      "jsMs": 5.6,
+      "jsMsMax": 10.9,
+      "frame": 802,
+      "calls": 604,
+      "triangles": 2130888,
+      "geometries": 682,
       "textures": 66
     }
   }

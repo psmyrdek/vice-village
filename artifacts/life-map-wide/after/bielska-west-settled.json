@@ -17,9 +17,9 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      -696.95,
+      -696.94,
       63.96,
-      -7494.01
+      -7494.02
     ],
     "headingDeg": 105,
     "speedKmh": 1,
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 2,
+    "hitches": 5,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 1,
+      "count": 0,
       "desired": 3
     },
     "traffic": {
@@ -127,12 +127,12 @@
       }
     },
     "render": {
-      "fps": 62.3,
-      "jsMs": 3.5,
-      "jsMsMax": 15.3,
-      "frame": 8608,
-      "calls": 482,
-      "triangles": 1923849,
+      "fps": 60,
+      "jsMs": 2.8,
+      "jsMsMax": 3.7,
+      "frame": 8626,
+      "calls": 486,
+      "triangles": 1903629,
       "geometries": 687,
       "textures": 72
     }
@@ -166,7 +166,6 @@
       "CylinderGeometry": 16,
       "ConeGeometry": 16,
       "villagers-hips": 2,
-      "villagers-skirt": 1,
       "villagers-torso": 2,
       "villagers-head": 2,
       "villagers-hair": 2,
@@ -175,12 +174,11 @@
       "villagers-hand": 4,
       "villagers-thigh": 4,
       "villagers-shin": 4,
-      "villagers-shoe": 4,
-      "villagers-bag": 1
+      "villagers-shoe": 4
     },
     "pointLights": 1,
-    "trafficWithin400": 6,
-    "villagers": 3,
+    "trafficWithin400": 4,
+    "villagers": 2,
     "signs": {
       "total": 89,
       "near": [
@@ -205,12 +203,12 @@
       ]
     },
     "render": {
-      "fps": 60.1,
-      "jsMs": 3.1,
-      "jsMsMax": 3.4,
-      "frame": 9208,
-      "calls": 490,
-      "triangles": 1938171,
+      "fps": 60,
+      "jsMs": 2.8,
+      "jsMsMax": 3.1,
+      "frame": 9226,
+      "calls": 516,
+      "triangles": 1917617,
       "geometries": 687,
       "textures": 72
     }

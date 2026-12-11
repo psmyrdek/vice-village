@@ -17,9 +17,9 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      2868.22,
-      34.65,
-      -2369.42
+      2868.12,
+      34.62,
+      -2369.37
     ],
     "headingDeg": 117,
     "speedKmh": 8,
@@ -28,7 +28,7 @@
     "inLake": false,
     "drifting": false,
     "reversing": false,
-    "terrainY": 34.55,
+    "terrainY": 34.52,
     "location": "ul. Wodna",
     "place": {
       "kind": "street",
@@ -48,9 +48,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        2872.39,
-        37.13,
-        -2371.55
+        2872.29,
+        37.1,
+        -2371.49
       ],
       "fov": 60
     },
@@ -116,7 +116,7 @@
     },
     "traffic": {
       "count": 4,
-      "desired": 4,
+      "desired": 4.1,
       "ringRadius": 700,
       "perKm": 1.09,
       "byArea": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 60.3,
-      "jsMs": 4,
-      "jsMsMax": 8,
-      "frame": 306,
-      "calls": 528,
-      "triangles": 2099077,
-      "geometries": 625,
+      "fps": 60.5,
+      "jsMs": 5.2,
+      "jsMsMax": 9.6,
+      "frame": 313,
+      "calls": 529,
+      "triangles": 2084429,
+      "geometries": 634,
       "textures": 68
     }
   },
@@ -166,20 +166,20 @@
       "shelter-glass": 2,
       "CylinderGeometry": 7,
       "ConeGeometry": 7,
-      "villagers-hips": 1,
-      "villagers-torso": 1,
-      "villagers-head": 1,
-      "villagers-hair": 1,
-      "villagers-upperArm": 2,
-      "villagers-forearm": 2,
-      "villagers-hand": 2,
-      "villagers-thigh": 2,
-      "villagers-shin": 2,
-      "villagers-shoe": 2
+      "villagers-hips": 4,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8
     },
     "pointLights": 11,
     "trafficWithin400": 1,
-    "villagers": 2,
+    "villagers": 4,
     "signs": {
       "total": 74,
       "near": [
@@ -191,7 +191,7 @@
             "ul. Wodna",
             "ul. Pogodna"
           ],
-          "d": 20
+          "d": 21
         },
         {
           "x": 2937.4,
@@ -200,18 +200,18 @@
             "ul. Boczna",
             "ul. Rachwalska"
           ],
-          "d": 117
+          "d": 118
         }
       ]
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.4,
-      "jsMsMax": 3.8,
-      "frame": 336,
-      "calls": 552,
-      "triangles": 2112437,
-      "geometries": 625,
+      "jsMs": 3.2,
+      "jsMsMax": 3.5,
+      "frame": 343,
+      "calls": 553,
+      "triangles": 2111149,
+      "geometries": 634,
       "textures": 68
     }
   }

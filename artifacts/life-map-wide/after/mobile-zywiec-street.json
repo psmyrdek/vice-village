@@ -111,12 +111,12 @@
       "pixelRatio": 1.5
     },
     "villagers": {
-      "count": 5,
+      "count": 4,
       "desired": 18
     },
     "traffic": {
       "count": 20,
-      "desired": 19.8,
+      "desired": 19.9,
       "ringRadius": 575,
       "perKm": 3.14,
       "byArea": {
@@ -127,20 +127,20 @@
       }
     },
     "render": {
-      "fps": 60.4,
-      "jsMs": 5,
-      "jsMsMax": 9.4,
-      "frame": 75,
-      "calls": 480,
-      "triangles": 882764,
-      "geometries": 558,
+      "fps": 60.2,
+      "jsMs": 6.3,
+      "jsMsMax": 10.5,
+      "frame": 81,
+      "calls": 447,
+      "triangles": 815086,
+      "geometries": 549,
       "textures": 63
     }
   },
   "eval": {
     "t": {
       "count": 20,
-      "desired": 19.8,
+      "desired": 19.9,
       "cap": 20,
       "ringRadius": 575,
       "perKm": 3.14,
@@ -151,11 +151,11 @@
         "corridor": 0,
         "belowDam": 0
       },
-      "waiting": 1,
+      "waiting": 0,
       "spawned": 40,
       "recycled": 20,
       "forcedAdmits": 0,
-      "maxWait": 1.9,
+      "maxWait": 0,
       "graph": {
         "nodes": 1171,
         "edges": 1271,
@@ -166,6 +166,11 @@
         "busy": 0,
         "yielding": 0,
         "yieldedTotal": 0
+      },
+      "wheelGap": {
+        "maxAbs": 0.002,
+        "drawnMaxAbs": 0.002,
+        "worst": "van 0.002 m at 2007,2421 ul. Nad Markiem"
       }
     },
     "v": {
@@ -173,13 +178,13 @@
       "desired": 18
     },
     "r": {
-      "fps": 60,
-      "jsMs": 2.8,
-      "jsMsMax": 3.2,
-      "frame": 475,
-      "calls": 479,
-      "triangles": 944646,
-      "geometries": 558,
+      "fps": 59.8,
+      "jsMs": 4.3,
+      "jsMsMax": 5.8,
+      "frame": 481,
+      "calls": 449,
+      "triangles": 876912,
+      "geometries": 549,
       "textures": 63
     }
   }

@@ -17,12 +17,12 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      1102.16,
+      1102.17,
       56.74,
-      -1107.64
+      -1107.62
     ],
     "headingDeg": 11,
-    "speedKmh": 3,
+    "speedKmh": 4,
     "onRoad": true,
     "inWater": false,
     "inLake": false,
@@ -50,7 +50,7 @@
       "pos": [
         1103.05,
         58.94,
-        -1103.09
+        -1103.07
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 2,
+    "hitches": 4,
     "ui": false,
     "viewport": [
       1440,
@@ -120,20 +120,20 @@
       "ringRadius": 700,
       "perKm": 2.11,
       "byArea": {
-        "core": 8,
-        "basin": 2,
+        "core": 7,
+        "basin": 3,
         "corridor": 0,
         "belowDam": 0
       }
     },
     "render": {
-      "fps": 60.6,
-      "jsMs": 4.1,
-      "jsMsMax": 8.8,
-      "frame": 863,
-      "calls": 561,
-      "triangles": 2337930,
-      "geometries": 656,
+      "fps": 59.9,
+      "jsMs": 3,
+      "jsMsMax": 3.3,
+      "frame": 874,
+      "calls": 548,
+      "triangles": 2318446,
+      "geometries": 661,
       "textures": 62
     }
   },
@@ -178,22 +178,21 @@
       "trees-poplar-0": 3,
       "trees-lime-1": 8,
       "vegetation-bushes-3_-4": 34,
-      "villagers-hips": 6,
-      "villagers-skirt": 1,
-      "villagers-torso": 6,
-      "villagers-head": 6,
-      "villagers-hair": 6,
-      "villagers-upperArm": 12,
-      "villagers-forearm": 12,
-      "villagers-hand": 12,
-      "villagers-thigh": 12,
-      "villagers-shin": 12,
-      "villagers-shoe": 12,
-      "villagers-bag": 2
+      "villagers-hips": 4,
+      "villagers-torso": 4,
+      "villagers-head": 4,
+      "villagers-hair": 4,
+      "villagers-hat": 1,
+      "villagers-upperArm": 8,
+      "villagers-forearm": 8,
+      "villagers-hand": 8,
+      "villagers-thigh": 8,
+      "villagers-shin": 8,
+      "villagers-shoe": 8
     },
     "pointLights": 1,
-    "trafficWithin400": 6,
-    "villagers": 6,
+    "trafficWithin400": 9,
+    "villagers": 4,
     "signs": {
       "total": 71,
       "near": []
@@ -202,10 +201,10 @@
       "fps": 60,
       "jsMs": 3.1,
       "jsMsMax": 3.5,
-      "frame": 893,
-      "calls": 564,
-      "triangles": 2351626,
-      "geometries": 656,
+      "frame": 904,
+      "calls": 548,
+      "triangles": 2318446,
+      "geometries": 661,
       "textures": 62
     }
   }

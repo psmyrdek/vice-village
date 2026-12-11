@@ -19,7 +19,7 @@
     "pos": [
       -696.94,
       63.96,
-      -7494.01
+      -7494.02
     ],
     "headingDeg": 105,
     "speedKmh": 1,
@@ -48,7 +48,7 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        -692.5,
+        -692.49,
         66.16,
         -7495.21
       ],
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 2,
+    "hitches": 6,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 1,
+      "count": 0,
       "desired": 3
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 62.1,
+      "fps": 62.3,
       "jsMs": 3.7,
       "jsMsMax": 13.2,
-      "frame": 1201,
-      "calls": 504,
-      "triangles": 1925675,
-      "geometries": 688,
+      "frame": 1218,
+      "calls": 465,
+      "triangles": 1902097,
+      "geometries": 689,
       "textures": 70
     }
   },
@@ -164,22 +164,11 @@
       "BufferGeometry": 21,
       "lamp-bulbs": 12,
       "CylinderGeometry": 16,
-      "ConeGeometry": 16,
-      "villagers-hips": 1,
-      "villagers-torso": 1,
-      "villagers-head": 1,
-      "villagers-hair": 1,
-      "villagers-upperArm": 2,
-      "villagers-forearm": 2,
-      "villagers-hand": 2,
-      "villagers-thigh": 2,
-      "villagers-shin": 2,
-      "villagers-shoe": 2,
-      "villagers-bag": 1
+      "ConeGeometry": 16
     },
     "pointLights": 1,
-    "trafficWithin400": 7,
-    "villagers": 1,
+    "trafficWithin400": 2,
+    "villagers": 0,
     "signs": {
       "total": 89,
       "near": [
@@ -205,12 +194,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 3.2,
+      "jsMs": 3.1,
       "jsMsMax": 3.6,
-      "frame": 1231,
-      "calls": 504,
-      "triangles": 1925675,
-      "geometries": 688,
+      "frame": 1248,
+      "calls": 465,
+      "triangles": 1902097,
+      "geometries": 689,
       "textures": 70
     }
   }

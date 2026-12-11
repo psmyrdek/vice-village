@@ -16,6 +16,7 @@ import {
   getTerrainNormal,
   getTrailNormal,
   getWaterFloorY,
+  getWheelSurfaceY,
   isOnPavement,
   isOnJunctionArea,
   isPointInLake,
@@ -253,12 +254,11 @@ export class CarPhysics {
   /** Y of the surface a wheel stands on at (wx, wz). */
   private surfaceTargetY(wx: number, wz: number, onPier: boolean, onRoad: boolean): number {
     if (onPier) return getPierDeckHeight(wx);
-    const bridgeY = getBridgeDeckHeight(wx, wz);
-    if (bridgeY !== null) return bridgeY;
-    // Kerbs and kostka pavements stand proud of the terrain; asphalt has its own small lift
-    const lift = Math.max(getRaisedSurfaceLift(wx, wz), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+    // A bridge deck, or the terrain with kerbs / kostka / the asphalt's lift (shared with NPC traffic)
+    const y = getWheelSurfaceY(wx, wz, onRoad);
+    if (getBridgeDeckHeight(wx, wz) !== null) return y;
     // Float just below the surface instead of following the lakebed down
-    return Math.max(getWaterFloorY(wx, wz, 0.55), getTerrainHeight(wx, wz) + lift);
+    return Math.max(getWaterFloorY(wx, wz, 0.55), y);
   }
 
   /**

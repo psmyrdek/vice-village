@@ -1,0 +1,6 @@
+[
+ {"name":"split-sienkiewicza-aerial","pos":[1905,2180,180],"snap":true,"vehicle":"foot","time":17,"weather":"clear","ui":false,"cam":[1960,60,2200],"look":[1900,0,2149],"fov":55,
+  "eval":"(async()=>{await __vv.frames(400);const tn=await import('/src/world/trafficNetwork.ts');const g=tn.trafficGraph();const cw=g.edges.filter(e=>e.oneWay&&e.a!==e.b&&!/rondo/i.test(e.name)&&Math.abs((e.minX+e.maxX)/2-1900)<120&&Math.abs((e.minZ+e.maxZ)/2-2149)<120).map(e=>({id:e.id,name:e.name,from:[Math.round(e.pts[0][0]),Math.round(e.pts[0][1])],to:[Math.round(e.pts[e.pts.length-1][0]),Math.round(e.pts[e.pts.length-1][1])]}));const cars=__vv.traffic().filter(c=>Math.hypot(c.pos[0]-1900,c.pos[2]-2149)<150).map(c=>({road:c.road,pos:[Math.round(c.pos[0]),Math.round(c.pos[2])],h:Math.round(c.headingDeg),kmh:Math.round(c.speedKmh),gap:c.wheelGap}));return {carriageways:cw,cars,stats:__vv.trafficStats().wheelGap}})()"},
+ {"name":"split-sienkiewicza-street","pos":[1897,2190,0],"snap":true,"vehicle":"roadbike","time":17,"weather":"clear","ui":false,
+  "eval":"(async()=>{await __vv.frames(300);return __vv.trafficStats().wheelGap})()"}
+]

@@ -114,6 +114,8 @@ interface SourceRoad {
   name: string;
   basinRoad: number;
   net: 0 | 1;
+  /** One carriageway of a pair round a splitter island (roadNetwork.ts lane model): +1 traffic flows along the points, -1 against them, 0 two-way. */
+  flow: 0 | 1 | -1;
 }
 
 let graph: TrafficGraph | null = null;
@@ -148,7 +150,8 @@ export function trafficGraph(): TrafficGraph {
   core.layout.centrelines.forEach((pts, i) => {
     const poly = OSM_POLYLINES[i];
     if (pts.length < 2) return;
-    sources.push({ pts, width: core.roads[i].width, rank: RANK_BY_HIGHWAY[poly.highway] ?? 1, name: poly.name, basinRoad: -1, net: 0 });
+    const r = core.roads[i];
+    sources.push({ pts, width: r.width, rank: RANK_BY_HIGHWAY[poly.highway] ?? 1, name: poly.name, basinRoad: -1, net: 0, flow: r.oneway ? (r.flow ?? 1) : 0 });
   });
   const basin = basinRoadNetwork();
   const index = basinRoadIndex as unknown as Array<[string, number, number[][], number?]>;
@@ -157,7 +160,8 @@ export function trafficGraph(): TrafficGraph {
     basinFirstSegKey[i] = segKey(raw[0][0], raw[0][1], raw[1][0], raw[1][1]);
     basinLive[i] = false;
     if (pts.length < 2) return;
-    sources.push({ pts, width: basin.roads[i].width, rank: rankByRawWidth(rawW), name, basinRoad: i, net: 1 });
+    const r = basin.roads[i];
+    sources.push({ pts, width: r.width, rank: rankByRawWidth(rawW), name, basinRoad: i, net: 1, flow: r.oneway ? (r.flow ?? 1) : 0 });
   });
 
   // ---- nodes: shared vertices and way ends
@@ -224,10 +228,14 @@ export function trafficGraph(): TrafficGraph {
     const last = s.pts[s.pts.length - 1];
     const ring = Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.6 && s.pts.length > 3;
     const named = ringName(s.name);
-    const closed = ring || named;
+    // One-way: a roundabout, or one carriageway of a pair round a splitter island (its own lane,
+    // driven in its flow direction only; the lane runs along its centreline, never over the island)
+    const closed = ring || named || s.flow !== 0;
     // Rondo: one-way counter-clockwise on the map (north up: x east, -z north)
     let ccwReversed = false;
-    if (ring) {
+    if (s.flow !== 0) {
+      ccwReversed = s.flow === -1;
+    } else if (ring) {
       let area = 0;
       for (let i = 0; i < s.pts.length - 1; i++) area += s.pts[i][0] * -s.pts[i + 1][1] - s.pts[i + 1][0] * -s.pts[i][1];
       ccwReversed = area < 0;
@@ -316,7 +324,7 @@ export function trafficGraph(): TrafficGraph {
       const head = e.pts.slice(0, best.seg + 1);
       head.push([best.x, best.z]);
       const tail: Array<[number, number]> = [[best.x, best.z], ...e.pts.slice(best.seg + 1)];
-      const src: SourceRoad = { pts: [], width: e.width, rank: e.rank, name: e.name, basinRoad: e.basinRoad, net: netOf[e.id] as 0 | 1 };
+      const src: SourceRoad = { pts: [], width: e.width, rank: e.rank, name: e.name, basinRoad: e.basinRoad, net: netOf[e.id] as 0 | 1, flow: 0 };
       const e2 = makeEdge(src, tail, target, e.b, 0);
       const e1 = makeEdge(src, head, e.a, target, 0);
       e1.id = e.id;

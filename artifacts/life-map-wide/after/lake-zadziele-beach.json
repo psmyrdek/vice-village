@@ -140,13 +140,13 @@
       }
     },
     "render": {
-      "fps": 60.3,
-      "jsMs": 2.9,
-      "jsMsMax": 6.4,
-      "frame": 477,
-      "calls": 350,
-      "triangles": 2239996,
-      "geometries": 634,
+      "fps": 61.6,
+      "jsMs": 4.3,
+      "jsMsMax": 15.6,
+      "frame": 481,
+      "calls": 352,
+      "triangles": 2157155,
+      "geometries": 638,
       "textures": 70
     }
   },

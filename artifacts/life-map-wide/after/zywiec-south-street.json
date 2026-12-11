@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 1,
+    "hitches": 3,
     "ui": false,
     "viewport": [
       1440,
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 60,
-      "jsMs": 3.7,
-      "jsMsMax": 4,
-      "frame": 686,
-      "calls": 662,
-      "triangles": 2446386,
-      "geometries": 715,
+      "fps": 60.1,
+      "jsMs": 4.8,
+      "jsMsMax": 15,
+      "frame": 696,
+      "calls": 651,
+      "triangles": 2356949,
+      "geometries": 722,
       "textures": 70
     }
   },
@@ -163,7 +163,7 @@
       "CylinderGeometry": 4,
       "ConeGeometry": 4,
       "villagers-hips": 22,
-      "villagers-skirt": 4,
+      "villagers-skirt": 8,
       "villagers-torso": 22,
       "villagers-head": 22,
       "villagers-hair": 22,
@@ -173,10 +173,10 @@
       "villagers-thigh": 44,
       "villagers-shin": 44,
       "villagers-shoe": 44,
-      "villagers-bag": 7
+      "villagers-bag": 5
     },
     "pointLights": 1,
-    "trafficWithin400": 9,
+    "trafficWithin400": 7,
     "villagers": 22,
     "signs": {
       "total": 123,
@@ -203,12 +203,12 @@
     },
     "render": {
       "fps": 60,
-      "jsMs": 4.8,
-      "jsMsMax": 15.2,
-      "frame": 716,
-      "calls": 662,
-      "triangles": 2446386,
-      "geometries": 715,
+      "jsMs": 3.6,
+      "jsMsMax": 4.2,
+      "frame": 726,
+      "calls": 651,
+      "triangles": 2356949,
+      "geometries": 722,
       "textures": 70
     }
   }

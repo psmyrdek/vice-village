@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 1,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       390,
@@ -111,7 +111,7 @@
       "pixelRatio": 1.5
     },
     "villagers": {
-      "count": 2,
+      "count": 4,
       "desired": 9
     },
     "traffic": {
@@ -127,14 +127,14 @@
       }
     },
     "render": {
-      "fps": 59.6,
-      "jsMs": 7.7,
-      "jsMsMax": 37.3,
-      "frame": 538,
-      "calls": 327,
-      "triangles": 932064,
-      "geometries": 561,
-      "textures": 64
+      "fps": 61.3,
+      "jsMs": 7.6,
+      "jsMsMax": 12.2,
+      "frame": 551,
+      "calls": 259,
+      "triangles": 855348,
+      "geometries": 556,
+      "textures": 65
     }
   },
   "eval": {
@@ -166,6 +166,11 @@
         "busy": 0,
         "yielding": 0,
         "yieldedTotal": 0
+      },
+      "wheelGap": {
+        "maxAbs": 0.202,
+        "drawnMaxAbs": 0.038,
+        "worst": "kombi 0.202 m at 2361,-2162 ul. Plażowa"
       }
     },
     "v": {
@@ -173,14 +178,14 @@
       "desired": 9
     },
     "r": {
-      "fps": 60.1,
-      "jsMs": 2.6,
-      "jsMsMax": 3.1,
-      "frame": 938,
-      "calls": 327,
-      "triangles": 972112,
-      "geometries": 562,
-      "textures": 64
+      "fps": 59.9,
+      "jsMs": 3.8,
+      "jsMsMax": 5.7,
+      "frame": 951,
+      "calls": 257,
+      "triangles": 874124,
+      "geometries": 556,
+      "textures": 65
     }
   }
 }

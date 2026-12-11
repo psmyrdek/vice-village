@@ -28,18 +28,18 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      -3174.75,
-      316.05,
-      -8422.93
+      -3174.67,
+      316.04,
+      -8422.91
     ],
     "headingDeg": 75,
-    "speedKmh": 2,
+    "speedKmh": 3,
     "onRoad": true,
     "inWater": false,
     "inLake": false,
     "drifting": false,
     "reversing": true,
-    "terrainY": 315.95,
+    "terrainY": 315.94,
     "location": "ul. Bielska",
     "place": {
       "kind": "street",
@@ -113,7 +113,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 3,
     "ui": false,
     "viewport": [
       1440,
@@ -125,7 +125,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 3,
+      "count": 2,
       "desired": 3
     },
     "traffic": {
@@ -141,13 +141,13 @@
       }
     },
     "render": {
-      "fps": 61.3,
-      "jsMs": 6.2,
-      "jsMsMax": 16.7,
-      "frame": 949,
-      "calls": 249,
-      "triangles": 2019054,
-      "geometries": 668,
+      "fps": 49.3,
+      "jsMs": 10.1,
+      "jsMsMax": 65.3,
+      "frame": 959,
+      "calls": 252,
+      "triangles": 2001446,
+      "geometries": 669,
       "textures": 67
     }
   },
@@ -163,19 +163,19 @@
       0
     ],
     [
-      -3254,
-      375,
-      -8164
+      -3301,
+      392,
+      -8528
     ],
     [
-      -2946,
-      323,
-      -8253
+      -3179,
+      418,
+      -8788
     ],
     [
-      -2890,
-      322,
-      -8531
+      -3338,
+      379,
+      -8349
     ]
   ]
 }

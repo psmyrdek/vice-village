@@ -17,9 +17,9 @@
     "vehicle": "roadbike",
     "pose": null,
     "pos": [
-      4158.82,
+      4158.81,
       27.92,
-      -595.31
+      -595.3
     ],
     "headingDeg": 126,
     "speedKmh": 1,
@@ -48,9 +48,9 @@
     "camera": {
       "mode": "chase",
       "pos": [
-        4162.55,
+        4162.54,
         30.12,
-        -598.02
+        -598.01
       ],
       "fov": 60
     },
@@ -99,7 +99,7 @@
     },
     "streaming": false,
     "features": "",
-    "hitches": 0,
+    "hitches": 2,
     "ui": false,
     "viewport": [
       1440,
@@ -111,7 +111,7 @@
       "pixelRatio": 1
     },
     "villagers": {
-      "count": 2,
+      "count": 3,
       "desired": 39
     },
     "traffic": {
@@ -127,13 +127,13 @@
       }
     },
     "render": {
-      "fps": 61,
-      "jsMs": 6.8,
-      "jsMsMax": 14.3,
-      "frame": 357,
-      "calls": 587,
-      "triangles": 2087955,
-      "geometries": 659,
+      "fps": 60,
+      "jsMs": 3.8,
+      "jsMsMax": 4.2,
+      "frame": 362,
+      "calls": 590,
+      "triangles": 2069990,
+      "geometries": 672,
       "textures": 66
     }
   },
@@ -165,22 +165,23 @@
       "lamp-bulbs": 22,
       "CylinderGeometry": 13,
       "ConeGeometry": 13,
-      "villagers-hips": 4,
-      "villagers-skirt": 1,
-      "villagers-torso": 4,
-      "villagers-head": 4,
-      "villagers-hair": 4,
-      "villagers-upperArm": 8,
-      "villagers-forearm": 8,
-      "villagers-hand": 8,
-      "villagers-thigh": 8,
-      "villagers-shin": 8,
-      "villagers-shoe": 8,
-      "villagers-bag": 3
+      "villagers-hips": 9,
+      "villagers-skirt": 2,
+      "villagers-torso": 9,
+      "villagers-head": 9,
+      "villagers-hair": 9,
+      "villagers-hat": 1,
+      "villagers-upperArm": 18,
+      "villagers-forearm": 18,
+      "villagers-hand": 18,
+      "villagers-thigh": 18,
+      "villagers-shin": 18,
+      "villagers-shoe": 18,
+      "villagers-bag": 2
     },
     "pointLights": 1,
-    "trafficWithin400": 11,
-    "villagers": 4,
+    "trafficWithin400": 8,
+    "villagers": 9,
     "signs": {
       "total": 92,
       "near": [
@@ -226,11 +227,11 @@
     "render": {
       "fps": 60,
       "jsMs": 3.6,
-      "jsMsMax": 4,
-      "frame": 387,
-      "calls": 590,
-      "triangles": 2101699,
-      "geometries": 659,
+      "jsMsMax": 3.9,
+      "frame": 392,
+      "calls": 594,
+      "triangles": 2110790,
+      "geometries": 672,
       "textures": 66
     }
   }

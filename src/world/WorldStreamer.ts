@@ -30,7 +30,10 @@ import {
 import { buildStreamedHouses } from './BuildingBuilder';
 import { FurnitureBuild, buildChunkFurniture, goLiveFurniture, loadChunkFurniture, releaseFurniture } from './StreetFurniture';
 import { createAsphaltMaterial } from './ProceduralSurfaces';
-import { RoadNode, basinRoadNetwork, buildRoadSurfaceSteps, roadShapeKey } from './roadNetwork';
+import { RoadNode, basinRoadNetwork, junctionPolygons, roadShapeKey } from './roadNetwork';
+import { buildRoadAreaSteps, chunkSquares, roadAreas } from './roadSurface';
+import { type IslandBuild, buildIslandsSteps, roadIslands } from './roadIslands';
+import { type RaisedStripArgs, registerRaisedStrips } from './RoadBuilder';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
@@ -77,6 +80,8 @@ interface LoadedChunk {
   /** Its road segments and the junction polygons it draws: registered when it goes live. */
   roads: RoadSegment[];
   junctions: Array<Array<[number, number]>>;
+  /** Raised strips of the splitter islands this chunk draws (owner `${key}#islands`). */
+  islandStrips: RaisedStripArgs[];
   /** Pavements, lamps, crossings, stops, signs, guardrails (StreetFurniture.ts): live with the chunk. */
   furniture: FurnitureBuild | null;
 }
@@ -675,6 +680,7 @@ export class WorldStreamer {
     // Roads, junction asphalt and colliders go live in the same step as the meshes
     registerStreamedRoads(key, chunk.roads);
     for (const poly of chunk.junctions) registerJunctionArea(key, poly);
+    registerRaisedStrips(chunk.islandStrips, `${key}#islands`);
     goLiveFurniture(chunk.furniture);
   }
 
@@ -713,7 +719,7 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
     // Held from the start, so a job dropped half way can dispose what it made
-    built.chunk = { key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], furniture: null };
+    built.chunk = { key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], islandStrips: [], furniture: null };
 
     // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
     //    is a road bridge itself lies on the bridge deck, not on the ground under it.
@@ -722,9 +728,12 @@ export class WorldStreamer {
     group.add(rondo.group);
     colliders.push(...rondo.colliders);
     yield;
+    const net = basinRoadNetwork();
     for (const r of data.roads) {
       if (r.points.length < 2) continue;
-      const roadW = widenForDrift(r.width);
+      // As drawn: the lane model gives a one-way carriageway one lane's width
+      const gi = net.byKey.get(roadShapeKey(r.points));
+      const roadW = gi !== undefined ? net.roads[gi].width : widenForDrift(r.width);
       for (let i = 0; i < r.points.length - 1; i++) {
         roadSegs.push({
           id: `${r.id}-${i}`,
@@ -741,7 +750,6 @@ export class WorldStreamer {
     }
     // The chunk's carriageways and every junction they meet, laid out with the whole basin's
     // roads (a side street often lives in a neighbouring chunk): one mesh, one draw call
-    const net = basinRoadNetwork();
     const own = new Set<number>();
     for (const r of data.roads) {
       if (r.points.length < 2 || rondo.ringRoadIds.has(r.id)) continue;
@@ -763,14 +771,16 @@ export class WorldStreamer {
       const meets = (node: RoadNode) => node.arms.some((a) => ownAny.has(a.pi));
       // The junctions this chunk draws become asphalt for the movers when it goes live
       for (const node of net.layout.nodes) {
-        if (node.kind === 'junction' && node.boundary.length >= 3 && meets(node)) built.chunk.junctions.push(node.boundary);
+        if (meets(node)) built.chunk.junctions.push(...junctionPolygons(node));
       }
+      // One surface for the whole basin, carved into disjoint regions (roadSurface.ts); this
+      // chunk draws the part inside its square(s). Bridges and roundabout rings stay ribbons.
+      const areas = roadAreas(net.layout, net.roads, (pi) => net.bridge[pi] || !!net.roads[pi].ring);
       const surface = { geo: null as THREE.BufferGeometry | null };
-      yield* buildRoadSurfaceSteps(net.layout, net.roads, {
+      yield* buildRoadAreaSteps(areas, chunkSquares(areas, data.cx, data.cz, CHUNK_SIZE, AVAILABLE_CHUNKS), {
         groundForRoad: (pi) => (net.bridge[pi] ? deckRoad : terrainRoad),
         groundForNode: (node) => (node.arms.some((a) => net.bridge[a.pi]) ? deckRoad : terrainRoad),
-        includeRoad: (pi) => own.has(pi),
-        includeNode: meets,
+        includeRibbon: (pi) => own.has(pi),
       }, surface);
       const geo = surface.geo;
       if (geo) {
@@ -778,6 +788,16 @@ export class WorldStreamer {
         roadMesh.name = 'road-surface';
         roadMesh.receiveShadow = true;
         group.add(roadMesh);
+      }
+      // Splitter islands whose centre lies in a square this chunk draws
+      const rects = chunkSquares(areas, data.cx, data.cz, CHUNK_SIZE, AVAILABLE_CHUNKS);
+      const mine = roadIslands(net.layout, net.roads).filter((i) => rects.some((r) => i.cx >= r.minX && i.cx < r.maxX && i.cz >= r.minZ && i.cz < r.maxZ));
+      if (mine.length > 0) {
+        const isl = { build: null as IslandBuild | null };
+        yield* buildIslandsSteps(mine, STREAMED_ROAD_LIFT, isl);
+        group.add(isl.build!.group);
+        built.chunk.islandStrips = isl.build!.strips;
+        yield;
       }
     }
     // Registered when the chunk goes live (chunkJob), with its junctions and colliders
