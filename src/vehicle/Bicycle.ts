@@ -1591,112 +1591,279 @@ export class Bicycle {
     head.position.set(0, -0.1, 0);
     headGroup.add(head);
 
-    // Wraparound pro cycling sunglasses (curved cylinder segment)
+    // Wraparound pro cycling shield eyewear (Oakley Sutro / POC Aspire style)
     const shades = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.102, 0.102, 0.044, 14, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+      new THREE.CylinderGeometry(0.104, 0.102, 0.048, 16, 1, true, Math.PI * 0.66, Math.PI * 0.68),
       visorMat
     );
     shades.scale.set(0.84, 1, 1);
-    shades.position.set(0, 0.085, -0.004);
+    shades.position.set(0, 0.086, -0.005);
     headGroup.add(shades);
+
+    // Thin matte top frame bar on the sunglasses
+    const shadeFrame = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.105, 0.007, 16, 1, true, Math.PI * 0.66, Math.PI * 0.68),
+      mats.matteBlackMat
+    );
+    shadeFrame.scale.set(0.84, 1, 1);
+    shadeFrame.position.set(0, 0.111, -0.005);
+    headGroup.add(shadeFrame);
+
+    // Subtle Y-straps descending along both cheeks
+    const strapMat = mats.matteBlackMat;
+    for (const side of [-1, 1]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.095, 0.014), strapMat);
+      strap.position.set(side * 0.082, 0.04, -0.012);
+      strap.rotation.z = side * 0.24;
+      strap.rotation.x = -0.18;
+      headGroup.add(strap);
+    }
+
+    const epsMat = new THREE.MeshStandardMaterial({
+      color: 0x15181d,
+      roughness: 0.88,
+      metalness: 0.04,
+    });
 
     // Helmet shell
     if (isRoad) {
-      // Sleek aero road helmet (elongated Kamm-tail, no visor, dark vent channels)
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.118, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        mats.helmetMat
+      // Pro aero road helmet inspired by Specialized S-Works Evade 3 / Giro Eclipse / POC Ventral:
+      // pearl-white elongated Kamm-tail upper shell, matte black lower EPS & rear diffuser,
+      // longitudinal sculpted aero ribs, recessed dark vent channels, crimson pro-team stripe,
+      // and rear occipital retention dial.
+      const roadWhiteMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf4f6f9,
+        roughness: 0.22,
+        metalness: 0.04,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.18,
+      });
+      const roadCrimsonMat = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        roughness: 0.35,
+        metalness: 0.08,
+      });
+
+      // Lower matte-black in-mold EPS core (visible inside vents & along lower temple line)
+      const epsCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.111, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        epsMat
       );
-      shell.scale.set(0.98, 0.94, 1.24);
-      shell.position.set(0, 0.09, 0.018);
+      epsCore.scale.set(0.95, 0.88, 1.24);
+      epsCore.position.set(0, 0.09, 0.02);
+      headGroup.add(epsCore);
+
+      // Sculpted pearl-white aero upper shell
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.116, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.49),
+        roadWhiteMat
+      );
+      shell.scale.set(0.97, 0.9, 1.26);
+      shell.position.set(0, 0.095, 0.02);
       shell.castShadow = true;
       headGroup.add(shell);
 
-      const lowerRim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.11, 0.011, 8, 22),
-        mats.carbonMat
+      // Elongated Kamm-tail aero rear fairing (flared, clipped back like S-Works Evade)
+      const kammTail = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.092, 0.085, 14),
+        roadWhiteMat
       );
-      lowerRim.rotation.x = Math.PI / 2;
-      lowerRim.scale.set(0.98, 1.2, 1);
-      lowerRim.position.set(0, 0.082, 0.018);
-      headGroup.add(lowerRim);
-    } else {
-      // Modern open-face MTB trail helmet (matte sculpted shell, vents, lower EPS rim,
-      // rear retention cradle, and a subtle curved brow peak — no glossy dome or boxy slab)
-      const mtbShellMat = new THREE.MeshStandardMaterial({
-        color: 0x26323a,
-        roughness: 0.74,
-        metalness: 0.06,
-      });
-      const mtbAccentMat = new THREE.MeshStandardMaterial({
-        color: 0x168077,
-        roughness: 0.62,
-        metalness: 0.12,
-      });
+      kammTail.rotation.x = Math.PI / 2 - 0.16;
+      kammTail.scale.set(1.02, 1.0, 0.68);
+      kammTail.position.set(0, 0.122, 0.115);
+      kammTail.castShadow = true;
+      headGroup.add(kammTail);
 
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.116, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-        mtbShellMat
+      // Recessed dark Kamm-tail rear exhaust diffuser port (iconic pro-aero rear signature)
+      const rearDiffuser = new THREE.Mesh(
+        new THREE.BoxGeometry(0.082, 0.032, 0.018),
+        epsMat
       );
-      shell.scale.set(0.96, 0.9, 1.15);
-      shell.position.set(0, 0.092, 0.014);
-      shell.castShadow = true;
-      headGroup.add(shell);
+      rearDiffuser.position.set(0, 0.117, 0.151);
+      rearDiffuser.rotation.x = -0.18;
+      headGroup.add(rearDiffuser);
 
-      // Subtle matte teal crown stripe & lower EPS foam rim
-      const stripe = new THREE.Mesh(
-        new THREE.SphereGeometry(0.1175, 16, 10, -Math.PI * 0.09, Math.PI * 0.18, 0.08, Math.PI * 0.5),
-        mtbAccentMat
-      );
-      stripe.scale.set(0.96, 0.9, 1.15);
-      stripe.position.set(0, 0.092, 0.014);
-      headGroup.add(stripe);
-
-      const lowerRim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.108, 0.011, 8, 22),
-        mats.matteBlackMat
-      );
-      lowerRim.rotation.x = Math.PI / 2;
-      lowerRim.scale.set(0.96, 1.13, 1);
-      lowerRim.position.set(0, 0.072, 0.016);
-      headGroup.add(lowerRim);
-
-      // Rear exhaust vents & retention fit-dial cradle (clearly visible from chase camera)
-      for (const vx of [-0.042, 0, 0.042]) {
-        const vent = new THREE.Mesh(
-          new THREE.BoxGeometry(0.022, 0.014, 0.036),
-          mats.matteBlackMat
+      // Twin crimson pro-team aero stripes hugging the curved crown flush
+      for (const side of [-1, 1]) {
+        const stripe = new THREE.Mesh(
+          new THREE.TorusGeometry(0.109, 0.005, 6, 18, Math.PI * 0.72),
+          roadCrimsonMat
         );
-        vent.position.set(vx, 0.122, 0.118 - Math.abs(vx) * 0.35);
-        vent.rotation.x = -0.62;
-        vent.rotation.y = vx * 2.4;
-        headGroup.add(vent);
+        stripe.rotation.set(0, Math.PI / 2, Math.PI * 0.14);
+        stripe.scale.set(1.25, 0.91, 1);
+        stripe.position.set(side * 0.032, 0.095, 0.02);
+        headGroup.add(stripe);
       }
-      const cradle = new THREE.Mesh(
-        new THREE.TorusGeometry(0.068, 0.008, 6, 12, Math.PI * 0.72),
-        mats.matteBlackMat
+
+      // Recessed dark longitudinal aero vent channels (front intake + rear exhaust slots)
+      for (const vx of [-0.046, -0.018, 0.018, 0.046]) {
+        const frontVent = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.046), epsMat);
+        frontVent.position.set(vx, 0.152 - Math.abs(vx) * 0.25, -0.072 + Math.abs(vx) * 0.35);
+        frontVent.rotation.x = 0.55;
+        frontVent.rotation.y = -vx * 2.2;
+        headGroup.add(frontVent);
+
+        const rearVent = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.016, 0.05), epsMat);
+        rearVent.position.set(vx * 0.92, 0.156 - Math.abs(vx) * 0.22, 0.104 - Math.abs(vx) * 0.25);
+        rearVent.rotation.x = -0.45;
+        rearVent.rotation.y = vx * 2.0;
+        headGroup.add(rearVent);
+      }
+
+      // Crisp lower EPS rim wrapping temples and tail
+      const lowerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.108, 0.01, 8, 24),
+        epsMat
       );
-      cradle.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * 0.14);
-      cradle.position.set(0, 0.044, 0.046);
+      lowerRim.rotation.x = Math.PI / 2 - 0.06;
+      lowerRim.scale.set(0.96, 1.23, 1);
+      lowerRim.position.set(0, 0.086, 0.022);
+      headGroup.add(lowerRim);
+
+      // Rear occipital fit cradle + crimson micro-dial
+      const cradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.062, 0.0065, 6, 12, Math.PI * 0.72),
+        epsMat
+      );
+      cradle.rotation.set(Math.PI / 2 + 0.26, 0, Math.PI * 0.14);
+      cradle.position.set(0, 0.054, 0.055);
       headGroup.add(cradle);
 
-      const dial = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 0.009, 10),
-        mtbAccentMat
-      );
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.008, 10), roadCrimsonMat);
       dial.rotation.x = Math.PI / 2;
-      dial.position.set(0, 0.042, 0.104);
+      dial.position.set(0, 0.052, 0.112);
       headGroup.add(dial);
+    } else {
+      // Enduro / trail open-face MTB helmet inspired by Fox Speedframe Pro / POC Tectal Race / TLD A3:
+      // two-tone matte slate + vibrant teal crown/rear ribs, deep occipital drop, flush dark
+      // exhaust vents, rear goggle-strap clip, Kashima-gold micro-dial & visor pivot bolts.
+      const mtbShellMat = new THREE.MeshStandardMaterial({
+        color: 0x2a3b44,
+        roughness: 0.72,
+        metalness: 0.06,
+      });
+      const mtbTealMat = new THREE.MeshStandardMaterial({
+        color: 0x14b8a6,
+        roughness: 0.52,
+        metalness: 0.1,
+      });
+      const mtbGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xe59824,
+        roughness: 0.28,
+        metalness: 0.72,
+      });
 
-      // Sleek tapered curved brow peak (open-face trail visor, blends into the shell contour)
-      const peak = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.102, 0.114, 0.014, 14, 1, false, Math.PI * 0.72, Math.PI * 0.56),
+      // Matte-black EPS core underneath
+      const epsCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.113, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.6),
+        epsMat
+      );
+      epsCore.scale.set(0.95, 0.9, 1.15);
+      epsCore.position.set(0, 0.09, 0.016);
+      headGroup.add(epsCore);
+
+      // Main matte slate-teal trail shell
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.118, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
         mtbShellMat
       );
-      peak.scale.set(0.96, 1, 0.75);
-      peak.position.set(0, 0.122, -0.052);
-      peak.rotation.x = 0.22;
-      headGroup.add(peak);
+      shell.scale.set(0.97, 0.92, 1.17);
+      shell.position.set(0, 0.094, 0.016);
+      shell.castShadow = true;
+      headGroup.add(shell);
+
+      // Sculpted matte-teal crown ribs hugging the shell flush (Fox / TLD signature)
+      for (const side of [-1, 1]) {
+        const rib = new THREE.Mesh(
+          new THREE.TorusGeometry(0.109, 0.0075, 6, 18, Math.PI * 0.68),
+          mtbTealMat
+        );
+        rib.rotation.set(0, Math.PI / 2, Math.PI * 0.16);
+        rib.scale.set(1.16, 0.92, 1);
+        rib.position.set(side * 0.036, 0.094, 0.016);
+        headGroup.add(rib);
+      }
+
+      // Rear sculpted spoiler brow above the exhaust vents
+      const rearCrest = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.096, 0.104, 0.018, 16, 1, false, -Math.PI * 0.28, Math.PI * 0.56),
+        mtbTealMat
+      );
+      rearCrest.scale.set(0.98, 1, 1.16);
+      rearCrest.position.set(0, 0.118, 0.032);
+      rearCrest.rotation.x = -0.2;
+      headGroup.add(rearCrest);
+
+      // Bold recessed dark rear exhaust ports & top crown vents (flush on outer contour)
+      for (const vx of [-0.044, 0, 0.044]) {
+        const rearPort = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.022, 0.02), epsMat);
+        rearPort.position.set(vx, 0.102 - Math.abs(vx) * 0.15, 0.144 - Math.abs(vx) * 0.45);
+        rearPort.rotation.x = -0.32;
+        rearPort.rotation.y = vx * 3.0;
+        headGroup.add(rearPort);
+
+        const topPort = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.044), epsMat);
+        topPort.position.set(vx * 0.85, 0.194 - Math.abs(vx) * 0.45, -0.015 + Math.abs(vx) * 0.2);
+        topPort.rotation.x = 0.15;
+        headGroup.add(topPort);
+      }
+
+      // Lower matte-black EPS wrap rim
+      const lowerRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.11, 0.011, 8, 22),
+        epsMat
+      );
+      lowerRim.rotation.x = Math.PI / 2 + 0.06;
+      lowerRim.scale.set(0.96, 1.14, 1);
+      lowerRim.position.set(0, 0.074, 0.018);
+      headGroup.add(lowerRim);
+
+      // Rear goggle-strap retention clip + occipital cradle with Kashima-gold micro-dial
+      const goggleClip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.032, 0.014), mtbTealMat);
+      goggleClip.position.set(0, 0.072, 0.144);
+      goggleClip.rotation.x = -0.14;
+      headGroup.add(goggleClip);
+
+      const cradle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.066, 0.007, 6, 12, Math.PI * 0.72),
+        epsMat
+      );
+      cradle.rotation.set(Math.PI / 2 + 0.24, 0, Math.PI * 0.14);
+      cradle.position.set(0, 0.042, 0.048);
+      headGroup.add(cradle);
+
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 10), mtbGoldMat);
+      dial.rotation.x = Math.PI / 2;
+      dial.position.set(0, 0.042, 0.112);
+      headGroup.add(dial);
+
+      // Sculpted contoured MTB trail visor (curved arch hugging the brow + gold pivot bolts)
+      const peakOuter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.104, 0.122, 0.014, 16, 1, false, Math.PI * 0.7, Math.PI * 0.6),
+        mtbShellMat
+      );
+      peakOuter.scale.set(0.98, 1, 0.86);
+      peakOuter.position.set(0, 0.126, -0.064);
+      peakOuter.rotation.x = 0.16;
+      peakOuter.castShadow = true;
+      headGroup.add(peakOuter);
+
+      // Thin teal underside trim lip on the visor + anodized gold side pivot screws
+      const peakLip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.105, 0.121, 0.0045, 16, 1, true, Math.PI * 0.72, Math.PI * 0.56),
+        mtbTealMat
+      );
+      peakLip.scale.set(0.98, 1, 0.87);
+      peakLip.position.set(0, 0.118, -0.065);
+      peakLip.rotation.x = 0.16;
+      headGroup.add(peakLip);
+
+      for (const side of [-1, 1]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.009, 8), mtbGoldMat);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.set(side * 0.108, 0.112, -0.052);
+        headGroup.add(bolt);
+      }
     }
 
     // === DYNAMIC 2-BONE IK ARMS (track steering handlebars live!) ===
