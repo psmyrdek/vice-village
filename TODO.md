@@ -1,8 +1,27 @@
 # Vice Village: work in progress and handoff
 
-Last updated: 2026-12-11. Everything below is on local `main` unless noted. **Nothing has been pushed.**
+Last updated: 2026-12-11. `main` is pushed and live (GitHub Pages) at `fd2e7bf` plus this handoff commit.
 
-How the work runs: each feature is built by an agent in its own git worktree (`.claude/worktrees/agent-*`, gitignored) on branch `worktree-agent-<id>`. When it reports, its work is checked (`npm run build`, `npm run shot`, before/after captures in `artifacts/<task>/`), squash-merged into `main`, and the worktree and branch are removed. Binding rules: `AGENTS.md` (World Consistency rules 1–7, especially **rule 6: no quality difference between the Zarzecze core and the rest of the map**).
+How the work runs: each feature is built by an agent in its own git worktree (`.claude/worktrees/agent-*`, gitignored). When it reports, its work is checked (`npm run build`, `npm run shot`, `node scripts/road-check.mjs`, `__vv.treeCheck()`, before/after captures in `artifacts/<task>/`), squash-merged into `main`, and the worktree and branch are removed. Long agents are rotated: WIP commit plus `artifacts/<task>/HANDOFF.md`, then a fresh agent continues. Binding rules: `AGENTS.md` (World Consistency rules 1–7, especially **rule 6: no quality difference between the Zarzecze core and the rest of the map**).
+
+## Machine handoff (2026-12-11): MacBook → Mac Studio
+
+Work moved to the Mac Studio (`ssh 100.82.247.31`), fresh clone at `~/dev/vice-village-studio`. The older clone at `~/dev/vice-village` there (branch `perf/scene-graph-matrices`, 42 uncommitted changes incl. traffic `.glb` models) was left untouched.
+
+To resume on any machine:
+1. `git clone https://github.com/psmyrdek/vice-village && cd vice-village && npm install`
+2. `data-raw/` (377 MB, gitignored: LiDAR tiles, relief, furniture and Overpass caches) is needed only to re-run the bake / fetch scripts; the game and `npm run shot` work without it. Copy it with `rsync -a <old-machine>:~/dev/vice-village/data-raw/ data-raw/`.
+3. Two unfinished packages are on pushed WIP branches. Continue each in its own worktree: `git worktree add ../vv-life wip/life-map-wide`, `git worktree add ../vv-mtb wip/mtb-downhill`, `npm install` in each, then start an agent with the HANDOFF named below. Squash-merge into `main` only after review.
+
+### Open packages
+
+- [ ] **WP-C Life map-wide**: branch `wip/life-map-wide` (`d801423`), main merged up to `fd2e7bf`. Next steps with exact commands: `artifacts/life-map-wide/HANDOFF.md` (Checkpoint 3).
+  - Done: map-wide traffic (`trafficNetwork.ts`, rewritten `TrafficSystem.ts`), villagers without core limits, lake and sky life at the real places, `lifePlaces.ts` wired to WP-B POIs and WP-A lamps / bus stops / pavements, cars yield at zebras, honour rail gates, drive one-way carriageways in their flow, roundabouts counter-clockwise, Zadziele beach fixed, sunk-van fix (`getWheelSurfaceY()`: every car on its four tyre contacts, `wheelGap` in `__vv.traffic()`).
+  - To do: full Odcinki drive with traffic on against main's new medal times; the Przegibek stop at 567 m near (-2305,-8544) is not reproduced alone, only in the full eight-run sequence (suspects: something left by earlier runs, a guardrail in `BRIDGE_BARRIERS` that `__vv.colliders` doesn't list); wheel-gap sweep on the graded ground (target < 5 cm); soak; split-carriageway check; perf vs a main baseline; after captures; README; one squashed `feat(life): …` commit.
+- [ ] **MTB trails downhill** (user request: the four trails traverse instead of descending; build new shapes with more real downhill): branch `wip/mtb-downhill` (`ba575be`). Next steps: `artifacts/mtb-downhill/HANDOFF.md`.
+  - Done: before metrics (`stats-before.json`: 66–78 % of length descends > 6 %, 16–28 % near-flat, drop 174–193 m over 1.3–1.8 km), before captures, `src/world/trailStats.ts` + `scripts/trail-report.mjs`, `build-mtb-trails.mjs` rewritten around a downhill-only cost.
+  - Finding: the pass is a saddle; the reachable drop without climbing is ~150–190 m, so the fix is shorter, steeper lines with road ends nearer the pass. Designs: szus DH straight down the fall line (~25 %), agrafki technical switchbacks down the 40 % face, listonosz all-mountain via the road crossing at s 10060, maslo flow with berms (~11 %).
+  - To do: the planner fails on listonosz's second leg (houses block the slope; end it at road s 9760–9800 or drop the crossing); tune until all four pass the no-climb / ≤ 60 m flat checks; wire `__vv.trailStats()`; rebuild routes, drive all four, update `MEASURED`; after captures, mobile hitch run, road-check, README with rule-7 cases.
 
 ## Done (merged into main)
 
@@ -14,15 +33,6 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
 - [x] `a887eb9` One sliced streaming scheduler and masked teleports (frost, then hold, then reveal). The 1 s MTB freeze is gone. `artifacts/smart-streaming/`
 - [x] `b18d655` Zapora w Tresnej rebuilt on real LiDAR ground (5 m NMT grid around the dam): the real 6.7 m crest, a dam body with paved and rip-rap faces and a spillway chute, flush roads and bridges, crest and chute railings. `artifacts/fix-tresna-dam/`. The stopped session's uncommitted dam edits were saved in the scratchpad (`tresna-wip/`) and removed from the checkout; this commit replaces them.
 - [x] `d4fe009`, `3fafedf`, `b7f983d` AGENTS.md rule 6: same quality across the whole map, density follows the real place, no core/outside split in code
-
-## In progress (agents running)
-
-- [ ] **Real relief, forest and skyline across the whole map**: branch `worktree-agent-ae34312f01c72e6cd`.
-  - Replaces the coarse basin elevation (EU-DEM, about 153 m cells) with ≤ 25–30 m real terrain.
-  - Adds forest and landcover outside the core.
-  - Rebuilds the horizon skyline so near ridges hide Skrzyczne.
-  - Reports RMS height error before and after, and medal times. Output goes to `artifacts/real-relief/`.
-  - The Tresna fix is already on main. This branch must merge `main` first: `sampleBasinDem()` in `elevation.ts` now blends the dam's LiDAR grid on top.
 - [x] **Audit of core vs outside quality gaps**: done. Full report at scratchpad `audit/AUDIT.md`.
   - Buildings are not the gap: LiDAR measured 96% of chunk footprints, and houses per km of road are about the same (49 core, 45 outside).
   - What's missing is everything around them. Outside the core there are 0 NPC cars, 0 lamps, 0 km of pavement, no crossings, bus stops, town signs or rail, and villagers are thinned and gone at night.
@@ -44,31 +54,11 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
   - localities from OSM village boundaries.
   - Medal routes unchanged. `basinRoadIndex.json` was regenerated at merge to keep the junction fix's main-road and bridge flags.
   - Open: Żywiec centre (the cathedral and the castle) lies south of the playable area. Międzybrodzie Kobiernickie isn't reached. Some deep, tall untagged buildings may come out as halls.
-- [ ] **WP-C Life**: NPC traffic over the whole road network, villagers without the core limits, lake and sky life at every real place. It will plug into WP-A (lamps, bus stops) and WP-B (POIs) at merge. Output: `artifacts/life-map-wide/`.
 - [x] **WP-D Railway line 139**, merged as `df65f23`:
   - 4.76 km of track and overhead line across the map, the Pietrzykowice halt, and an OSM-accurate core crossing (half barriers) plus a field crossing with signs only;
   - a full-line train with a timetable and night lights;
   - `getLevelCrossings()` / `isCrossingClosed()` for traffic.
   - Open: movers ride through the ballast 16–30 cm low. Rail bridges can't be walked on. The line doesn't reach the dam or the corridor (that's the real geography).
-- The terrain agent also took over grass, bushes and reeds outside the core, solid real-species chunk trees, and the `TERRAIN_BODY` core blend.
-- **Merge order:** terrain, then WP-B (data), then WP-A, then WP-D, then WP-C (consumes the A and B APIs). Each package adds exactly one step to `WorldStreamer.buildChunkScene`, between houses (3) and signs (5).
-
-
-## Handoffs (2026-12-11, context rotation)
-
-Long-running agents were checkpointed (WIP commit plus `artifacts/<task>/HANDOFF.md`) and handed to fresh agents in the same worktrees:
-- **Real relief and forest:** `worktree-agent-ae34312f01c72e6cd`, notes in `artifacts/real-relief/HANDOFF.md`.
-  - Built: 25 m NMT terrain map-wide, height fog, a real-relief horizon, map-wide land cover, `ForestStreamer` (LiDAR crowns, species, colliders), map-wide grass, bushes and reeds, and the lower lake level corrected to -21.8 m.
-  - Fresh agent: also put the **core** on real terrain (rule 6), merge main, move the rail tree clearance into `ForestStreamer`, re-drive the medals.
-- **WP-A streets:** merged as `b956363`, worktree removed.
-- **WP-C life:** `worktree-agent-adf0859c445f15345`, notes in `artifacts/life-map-wide/HANDOFF.md`.
-  - Built: traffic over the whole network, villagers without the core limits, lake and sky life at the real places.
-  - Fresh agent: merge main, wire in WP-B's POIs, take captures, drive the Odcinki.
-
-## Next
-
-- [ ] LiDAR trees for the whole basin and corridor; today only the core has measured trees. This may be covered by the relief agent; check its report.
-- [ ] Push `main` (WP-A is merged locally, not pushed).
 
 ## Known follow-ups (not started)
 
