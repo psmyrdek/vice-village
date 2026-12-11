@@ -364,6 +364,9 @@ export class RunTracker {
   private offFor = 0;
   /** Index of the next checkpoint to pass. */
   private nextCp = 0;
+  private splits: number[] = [];
+  private reference?: number[];
+  public splitLabel = '';
   /** Arc length along the route reached so far (m). */
   private progressS = 0;
   /** Distance from the route now (m). */
@@ -388,6 +391,7 @@ export class RunTracker {
       if (saved.best[run.id] !== undefined && saved.rev[run.id] !== run.route.rev) {
         delete saved.best[run.id];
         delete saved.rev[run.id];
+        delete saved.splits[run.id];
         this.droppedOnLoad.push(run.id);
         dropped = true;
       }
@@ -545,6 +549,12 @@ export class RunTracker {
           this.lastZ = z;
           return this.finish(s);
         }
+        const split = Math.round(this.elapsed * 10) / 10;
+        this.splits.push(split);
+        const previous = this.reference?.[this.nextCp];
+        const diff = previous === undefined ? null : split - previous;
+        this.splitLabel = diff === null ? (this.nextCp+1) + '/' + r.checkpoints.length
+          : (diff < 0 ? '−' : '+') + Math.abs(diff).toFixed(1);
         this.nextCp++;
         this.onCheckpoint?.(s, this.nextCp - 1);
       }
@@ -601,6 +611,10 @@ export class RunTracker {
       this.offFor = 0;
       this.offDist = 0;
       this.nextCp = 0;
+      this.splits = [];
+      this.splitLabel = '';
+      const ref = progress.doc.runs.splits[inside.run.id];
+      this.reference = this.bestTime(inside.run) && ref?.length === inside.run.route.checkpoints.length - 1 ? ref : undefined;
       this.progressS = 0;
       this.lastX = x;
       this.lastZ = z;
@@ -635,6 +649,7 @@ export class RunTracker {
     const record = previousBest === null || seconds < previousBest;
     const pointsBefore = this.earnedPoints;
     const saved = progress.doc.runs;
+    if (record || (seconds === previousBest && !this.reference)) saved.splits[s.run.id] = this.splits;
     if (record) {
       saved.best[s.run.id] = seconds;
       saved.rev[s.run.id] = s.run.route.rev;
@@ -664,7 +679,7 @@ export class RunTracker {
   /** Debug: forget every time and paint (also the saved copy). */
   public reset(): void {
     this.abort('reset');
-    progress.doc.runs = { best: {}, rev: {}, earned: 0 };
+    progress.doc.runs = { splits: {}, best: {}, rev: {}, earned: 0 };
     progress.doc.paint = { id: CAR_PAINTS[0].id, at: Date.now() };
     this.revision++;
     progress.debugOverwrite();

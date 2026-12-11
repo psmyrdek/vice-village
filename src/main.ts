@@ -796,7 +796,7 @@ class ViceVillageGame {
         cue.kind = remaining > 1000 ? 'straight' : 'finish';
         cue.dist = remaining;
       }
-      this.runsHud.showRunning(site.run, this.runs.time, remaining, cue as TurnCue, this.runs.isOffRoute);
+      this.runsHud.showRunning(site.run, this.runs.time, remaining, cue as TurnCue, this.runs.isOffRoute, this.runs.splitLabel);
       return;
     }
     if (near) this.runsHud.showNear(near.run, this.runs.bestOf(near.run.id), this.runs.medalOf(near.run.id), phase === 'armed', this.runs.holdTime);
@@ -1124,6 +1124,7 @@ class ViceVillageGame {
           time: Math.round(this.runs.time * 10) / 10,
           hold: Math.round(this.runs.holdTime * 10) / 10,
           progress: Math.round(this.runs.progress * 10) / 10,
+          split: this.runs.currentPhase === 'running' ? this.runs.splitLabel : '',
           nextCp: this.runs.nextCheckpoint,
           offRoute: Math.round(this.runs.distanceFromRoute * 10) / 10,
           best: Object.fromEntries(RUN_SITES.map((g) => [g.run.id, this.runs.bestOf(g.run.id)])),

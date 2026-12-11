@@ -37,3 +37,33 @@ for (const loop of LOOPS) {
   assert(!visit(b));
 }
 console.log(LOOPS.length,'loops passed');
+
+const tracker = new RunTracker();
+function drive(site, step) {
+  const {run, gx, gz} = site;
+  const tick = (dt,x,z,speed=20) => tracker.update(dt,x,z,speed,run.mover,true,false);
+  tick(6,gx,gz,0);
+  assert.equal(tracker.currentPhase,'running',run.id);
+  const point={x:0,z:0};
+  let first = '';
+  for(let s=1; s<=Math.ceil(run.route.length) && tracker.currentPhase==='running'; s++){
+    run.route.pointAt(s,point);
+    tick(step,point.x,point.z);
+    if(!first && tracker.nextCheckpoint) first=tracker.splitLabel;
+  }
+  assert.equal(tracker.currentPhase,'idle');
+  return first;
+}
+for(const site of RUN_SITES){
+  const {id,route} = site.run;
+  const step = site.run.medals[1]/route.length;
+  assert.match(drive(site,step),/^1\//);
+  const old = structuredClone(progress.doc);
+  assert.match(drive(site,step*1.1),/^\+/);
+  assert.match(drive(site,step*0.8),/^−/);
+  const saved = mergeDocs(old,progress.doc);
+  assert.deepEqual(saved.runs.splits[id],progress.doc.runs.splits[id]);
+  assert.equal(saved.runs.splits[id].length,route.checkpoints.length-1);
+  assert.equal(tracker.medalOf(id),'gold');
+}
+console.log(RUN_SITES.length,'record, slower and faster runs passed');

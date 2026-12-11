@@ -55,7 +55,7 @@ export interface SaveDoc {
   discoveries: Record<string, { mover: string; at: number }>;
   /** Odcinki: best time per run (s), the route revision it was set on, most medal points ever held. */
   loops: Record<string, number>;
-  runs: { best: Record<string, number>; rev: Record<string, string>; earned: number };
+  runs: { splits: Record<string, number[]>; best: Record<string, number>; rev: Record<string, string>; earned: number };
   /** The car's paint (CAR_PAINTS id) and when it was chosen (the later choice wins a merge). */
   paint: { id: string; at: number };
   /** Achievement id -> when it was earned (ms). */
@@ -90,7 +90,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 export function freshDoc(): SaveDoc {
-  return { v: SAVE_VERSION, discoveries: {}, loops: {}, runs: { best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
+  return { v: SAVE_VERSION, discoveries: {}, loops: {}, runs: { splits: {}, best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
 }
 
 /** Keeps the fields this version understands with the right types; unknown fields stay as they are. */
@@ -107,6 +107,11 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
     const r = raw.runs;
     if (isObj(r.best)) for (const [id, t] of Object.entries(r.best)) if (finite(t) && t > 0) doc.runs.best[id] = t;
     if (isObj(r.rev)) for (const [id, rev] of Object.entries(r.rev)) if (typeof rev === 'string') doc.runs.rev[id] = rev;
+    if (isObj(r.splits)) for (const [id, times] of Object.entries(r.splits)) {
+      if (Array.isArray(times) && times.every((t,i) => finite(t) && t >= 0 && t <= doc.runs.best[id] && (!i || t >= times[i-1]))) {
+        doc.runs.splits[id] = times;
+      }
+    }
     doc.runs.earned = finite(r.earned) ? Math.max(0, Math.floor(r.earned)) : 0;
   }
   if (isObj(raw.paint) && typeof raw.paint.id === 'string') doc.paint = { id: raw.paint.id, at: finite(raw.paint.at) ? raw.paint.at : 0 };
@@ -165,11 +170,14 @@ export function mergeDocs(into: SaveDoc, other: SaveDoc): SaveDoc {
   for (const [id, t] of Object.entries(other.runs.best)) {
     const mine = into.runs.best[id];
     const rev = other.runs.rev[id];
-    if (mine === undefined) {
+    if (mine === undefined || (rev === into.runs.rev[id] && t < mine)) {
+      // The record and its splits are one attempt, even across tabs.
+      if (other.runs.splits[id]) into.runs.splits[id] = other.runs.splits[id];
+      else delete into.runs.splits[id];
       into.runs.best[id] = t;
       if (rev !== undefined) into.runs.rev[id] = rev;
-    } else if (rev === into.runs.rev[id] && t < mine) {
-      into.runs.best[id] = t;
+    } else if (rev === into.runs.rev[id] && t === mine && !into.runs.splits[id] && other.runs.splits[id]) {
+      into.runs.splits[id] = other.runs.splits[id];
     }
   }
   into.runs.earned = Math.max(into.runs.earned, other.runs.earned);

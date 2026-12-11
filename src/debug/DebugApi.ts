@@ -104,6 +104,8 @@ export interface DebugHost {
   resetDiscoveries(): void;
   /** Odcinki (src/world/Runs.ts): phase, run, clock, progress, best times, medals, paint, panel, gates. */
   getRuns(): {
+    loop: { id: string; target: string | null; index: number; time: number; record: boolean } | null;
+    split: string;
     phase: string;
     id: string | null;
     time: number;

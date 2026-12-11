@@ -317,7 +317,7 @@ export class RunsHud {
    * The clock, the next bend (or the finish) with the distance to it, and the distance left
    * along the route. `off`: the mover is off the route (the indicator turns warning red).
    */
-  public showRunning(run: RunDef, seconds: number, remaining: number, cue: TurnCue, off: boolean): void {
+  public showRunning(run: RunDef, seconds: number, remaining: number, cue: TurnCue, off: boolean, split: string): void {
     this.setRun(run);
     this.setState('running');
     this.fitDest();
@@ -351,7 +351,10 @@ export class RunsHud {
       this.lastOff = off;
       this.el.classList.toggle('off', off);
     }
-    this.setTag('', null);
+    if (this.tagEl.textContent !== split) {
+      this.setTag(split, null);
+      this.tagEl.style.color = split.startsWith('−') ? '#b7ff80' : split.startsWith('+') ? '#ff9787' : '';
+    }
     this.setLadder(null, seconds, run);
   }
 
