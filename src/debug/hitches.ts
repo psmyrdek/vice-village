@@ -60,8 +60,8 @@ export interface HitchRecord {
 let recorder: HitchRecorder | null = null;
 
 /** Reports something the world did (a tile built, a chunk mounted...) for the next frame's record. */
-export function hitchEvent(kind: string, detail: string, ms = 0): void {
-  recorder?.event(kind, detail, ms);
+export function hitchEvent(kind: string, detail: string, ms = 0): HitchEvent | null {
+  return recorder?.event(kind, detail, ms) ?? null;
 }
 
 /** Adds `ms` to a named section of the current frame (used by the timing wrappers in gameFeatures.ts). */
@@ -121,9 +121,32 @@ export class HitchRecorder {
     for (const e of entries) this.pendingTasks.push(round(e.duration));
   }
 
-  event(kind: string, detail: string, ms: number): void {
-    if (this.pendingEvents.length < 64) this.pendingEvents.push({ kind, detail, ms: round(ms) });
+  event(kind: string, detail: string, ms: number): HitchEvent | null {
+    if (this.pendingEvents.length >= 64) return null;
+    const e = { kind, detail, ms: round(ms) };
+    this.pendingEvents.push(e);
+    return e;
   }
+
+  /**
+   * A texture reached the GPU for the first time (see installTextureUploadTracker). Kept for
+   * the summary's `textureUploads` when the frame it happened in is drawn (not behind a jump's
+   * veil), whether or not that frame became a hitch: a first upload in a drawn frame is a
+   * texture nobody warmed.
+   */
+  textureUpload(detail: string, inDraw: boolean): { detail: string; ms: number } {
+    const phase = this.phase();
+    const u = { t: round(performance.now(), 0), frame: this.frames, phase, detail, ms: 0, pos: [0, 0] as [number, number], inDraw };
+    const c = this.context();
+    u.pos = [c.pos[0], c.pos[2]];
+    if (phase !== 'mask') {
+      if (this.uploads.length < 2000) this.uploads.push(u);
+    } else this.maskedUploads++;
+    return u;
+  }
+
+  private uploads: Array<{ t: number; frame: number; phase: string; detail: string; ms: number; pos: [number, number]; inDraw: boolean }> = [];
+  private maskedUploads = 0;
 
   section(name: string, ms: number): void {
     this.sectionNow.set(name, (this.sectionNow.get(name) ?? 0) + ms);
@@ -207,6 +230,8 @@ export class HitchRecorder {
     this.records = [];
     this.intervals = [];
     this.masked = { frames: 0, ms: 0, long: 0 };
+    this.uploads = [];
+    this.maskedUploads = 0;
     this.frames = 0;
     this.dropped = 0;
     this.since = performance.now();
@@ -247,7 +272,15 @@ export class HitchRecorder {
       over: { '33ms': iv.filter((v) => v > 33.4).length, '50ms': iv.filter((v) => v > 50).length, '100ms': iv.filter((v) => v > 100).length, '250ms': iv.filter((v) => v > 250).length },
       hitches: this.records.length,
       dropped: this.dropped,
-      masked: { frames: this.masked.frames, seconds: round(this.masked.ms / 1000, 2), over50ms: this.masked.long },
+      masked: { frames: this.masked.frames, seconds: round(this.masked.ms / 1000, 2), over50ms: this.masked.long, textureUploads: this.maskedUploads },
+      /**
+       * Textures uploaded to the GPU for the first time in a drawn frame (phase other than
+       * 'mask'): "[<object> / <material>]" when a draw call uploaded it (nobody warmed it),
+       * "[outside a draw]" when code did (renderer.initTexture() in a streaming job).
+       */
+      textureUploads: this.uploads.map((u) => `${u.phase} frame ${u.frame} @${u.pos[0]},${u.pos[1]}: ${u.detail} ${round(u.ms)} ms`),
+      /** How many of textureUploads a draw call made (cold textures met on screen). */
+      textureUploadsInDraw: this.uploads.filter((u) => u.inDraw).length,
       byPhase,
       byCause: Object.fromEntries(Object.entries(byCause).sort((a, b) => b[1].totalMs - a[1].totalMs)),
       sections,
@@ -293,4 +326,103 @@ function classify(r: HitchRecord): string {
   if (built.length) return `${built[0].kind}-build`;
   if (r.geometries > 0) return 'geometry-upload';
   return 'gpu-or-idle';
+}
+
+/**
+ * Names every texture upload. three.js does not say which texture it uploads, so this wraps
+ * the renderer's texture-state calls (texImage2D, texStorage2D, ...) and its property lookup
+ * (the texture three is working on) and draw call (the object and material being drawn). The
+ * first allocation of a texture becomes a `texture` hitch event ("<name or source> <w>x<h>
+ * [<object> / <material>]") with the ms of its upload calls, and an entry in the summary's
+ * `textureUploads` when the frame is drawn; a re-upload of a known texture over 1 ms becomes a
+ * `texture-update` event. Installed by the debug API only.
+ */
+export function installTextureUploadTracker(renderer: {
+  properties: unknown;
+  state: unknown;
+  renderBufferDirect: (...args: never[]) => unknown;
+}): void {
+  type Tex = { isTexture?: boolean; isRenderTargetTexture?: boolean; isCubeTexture?: boolean; name: string; image: unknown; constructor: { name: string } };
+  type Named = { name?: string; type?: string; parent?: Named | null };
+  const props = renderer.properties as { get: (o: object) => unknown };
+  const state = renderer.state as Record<string, (...args: unknown[]) => unknown>;
+  let current: Tex | null = null;
+  let drawObj: Named | null = null;
+  let drawMat: Named | null = null;
+  const seen = new WeakSet<object>();
+  const live = new WeakMap<object, { ms: number }>();
+
+  const getProp = props.get.bind(props);
+  props.get = (o: object) => {
+    if ((o as Tex).isTexture) current = o as Tex;
+    return getProp(o);
+  };
+  const draw = renderer.renderBufferDirect as unknown as (this: unknown, ...a: unknown[]) => unknown;
+  (renderer as unknown as { renderBufferDirect: unknown }).renderBufferDirect = function (this: unknown, ...a: unknown[]) {
+    drawObj = a[4] as Named;
+    drawMat = a[3] as Named;
+    try {
+      return draw.apply(this, a);
+    } finally {
+      drawObj = null;
+      drawMat = null;
+    }
+  };
+
+  /** The object's name, or its type, then up to two named ancestors: "Mesh < bus-stop < chunk 3_-2". */
+  const ownerName = (o: Named | null): string => {
+    const names = [o?.name || o?.type || '?'];
+    for (let n = o?.parent ?? null; n && names.length < 3; n = n.parent ?? null) if (n.name) names.push(n.name);
+    return names.join(' < ');
+  };
+  const describe = (t: Tex): string => {
+    const img = (Array.isArray(t.image) ? t.image[0] : t.image) as { width?: number; height?: number; currentSrc?: string; src?: string; data?: unknown } | null;
+    let src = '';
+    const url = img?.currentSrc || img?.src;
+    if (url) src = url.startsWith('data:') ? 'data-url' : url.split('/').pop()!.split('?')[0];
+    else if (t.isRenderTargetTexture) src = 'render-target';
+    else if (img && 'data' in img) src = 'data';
+    else if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) src = 'canvas';
+    else if (typeof OffscreenCanvas !== 'undefined' && img instanceof OffscreenCanvas) src = 'offscreen-canvas';
+    else if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) src = 'bitmap';
+    const label = [t.name, src].filter(Boolean).join(' ') || t.constructor.name;
+    const where = drawObj ? `${ownerName(drawObj)} / ${drawMat?.name || drawMat?.type || '?'}` : 'outside a draw';
+    return `${label}${t.isCubeTexture ? ' cube' : ''} ${img?.width ?? 0}x${img?.height ?? 0} [${where}]`;
+  };
+
+  const ALLOC = ['texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexImage3D'];
+  const DATA = ['texSubImage2D', 'texSubImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D'];
+  for (const fn of [...ALLOC, ...DATA]) {
+    const orig = state[fn];
+    if (typeof orig !== 'function') continue;
+    const alloc = ALLOC.includes(fn);
+    state[fn] = (...args: unknown[]) => {
+      const t0 = performance.now();
+      const res = orig(...args);
+      const ms = performance.now() - t0;
+      const tex = current;
+      if (!tex) return res;
+      if (alloc && !seen.has(tex)) {
+        seen.add(tex);
+        const detail = describe(tex);
+        const ev = hitchEvent('texture', detail, ms);
+        const up = recorder?.textureUpload(detail, drawObj !== null);
+        const acc = { ms, ev, up };
+        if (up) up.ms = ms;
+        live.set(tex, acc);
+        // The rest of this upload (mip levels, sub-images) lands in the same task
+        queueMicrotask(() => live.delete(tex));
+        return res;
+      }
+      const acc = live.get(tex) as { ms: number; ev: HitchEvent | null; up?: { ms: number } } | undefined;
+      if (acc) {
+        acc.ms += ms;
+        if (acc.ev) acc.ev.ms = round(acc.ms);
+        if (acc.up) acc.up.ms = acc.ms;
+      } else if (ms >= 1) {
+        hitchEvent('texture-update', describe(tex), ms);
+      }
+      return res;
+    };
+  }
 }

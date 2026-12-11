@@ -1,0 +1,679 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      5.74,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -424.57,
+        9.24,
+        684.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 26,
+    "ui": true,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 17,
+      "desired": 17
+    },
+    "traffic": {
+      "count": 19,
+      "desired": 19,
+      "ringRadius": 675,
+      "perKm": 1.93,
+      "byArea": {
+        "core": 18,
+        "basin": 1,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 11.4,
+      "jsMs": 8.9,
+      "jsMsMax": 12.3,
+      "frame": 69,
+      "calls": 470,
+      "triangles": 1346862,
+      "geometries": 487,
+      "textures": 63
+    }
+  },
+  "eval": {
+    "jumps": [
+      {
+        "name": "zywiec",
+        "controlMs": 2289,
+        "settledMs": 4320,
+        "pos": [
+          2604,
+          71.5,
+          2489
+        ],
+        "drawnTextureUploads": [
+          "jump frame 33 @2604,2489: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 33 @2604,2489: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 6,
+        "hitches": 19,
+        "textureHitches": 1
+      },
+      {
+        "name": "core-245-246",
+        "controlMs": 1666,
+        "settledMs": 3111,
+        "pos": [
+          -269.79,
+          8.84,
+          210.46
+        ],
+        "drawnTextureUploads": [
+          "jump frame 118 @-269.8,210.5: canvas 128x64 [Mesh / MeshStandardMaterial] 0 ms",
+          "jump frame 118 @-269.8,210.5: canvas 512x160 [Mesh / MeshStandardMaterial] 0.1 ms",
+          "jump frame 118 @-269.8,210.5: canvas 64x512 [Mesh / MeshStandardMaterial] 0 ms",
+          "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+          "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+          "jump frame 118 @-269.8,210.5: canvas 512x128 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+          "jump frame 121 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 121 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 9,
+        "hitches": 21,
+        "textureHitches": 2
+      },
+      {
+        "name": "p1644--1624",
+        "controlMs": 1929,
+        "settledMs": 5405,
+        "pos": [
+          1644,
+          71.05,
+          -1624
+        ],
+        "drawnTextureUploads": [
+          "jump frame 214 @1644,-1624: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 214 @1644,-1624: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "play frame 233 @1644,-1624: canvas 2048x222 [outside a draw] 0.4 ms"
+        ],
+        "maskedTextureUploadsTotal": 15,
+        "hitches": 18,
+        "textureHitches": 2
+      },
+      {
+        "name": "tresna-dam",
+        "controlMs": 1831,
+        "settledMs": 4890,
+        "pos": [
+          2468,
+          6.78,
+          -2984
+        ],
+        "drawnTextureUploads": [
+          "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+          "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+          "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+          "play frame 342 @2468,-2984: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "play frame 342 @2468,-2984: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 17,
+        "hitches": 14,
+        "textureHitches": 4
+      },
+      {
+        "name": "przegibek-pass",
+        "controlMs": 2303,
+        "settledMs": 4381,
+        "pos": [
+          -3287.77,
+          315.98,
+          -8214.95
+        ],
+        "drawnTextureUploads": [
+          "jump frame 469 @-3287.8,-8214.9: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0.1 ms",
+          "jump frame 469 @-3287.8,-8214.9: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 22,
+        "hitches": 7,
+        "textureHitches": 4
+      },
+      {
+        "name": "core-245-246-again",
+        "controlMs": 1512,
+        "settledMs": 3036,
+        "pos": [
+          -269.79,
+          8.84,
+          210.46
+        ],
+        "drawnTextureUploads": [
+          "jump frame 605 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 605 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 25,
+        "hitches": 11,
+        "textureHitches": 4
+      },
+      {
+        "name": "trails",
+        "controlMs": 1787,
+        "settledMs": 3905,
+        "pos": [
+          -3276.7,
+          315.98,
+          -8216.5
+        ],
+        "drawnTextureUploads": [
+          "jump frame 723 @-3276.7,-8216.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 723 @-3276.7,-8216.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 25,
+        "hitches": 29,
+        "textureHitches": 4
+      },
+      {
+        "name": "oczkow",
+        "controlMs": 2166,
+        "settledMs": 4558,
+        "pos": [
+          4207.77,
+          23.24,
+          -801.93
+        ],
+        "drawnTextureUploads": [
+          "jump frame 821 @4206.9,-803.6: canvas 512x384 [town-sign-faces < street-furniture-5_-1 / MeshStandardMaterial] 0 ms",
+          "jump frame 824 @4206.9,-803.6: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 824 @4206.9,-803.6: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 29,
+        "hitches": 26,
+        "textureHitches": 5
+      },
+      {
+        "name": "core-245-246-third",
+        "controlMs": 1670,
+        "settledMs": 2305,
+        "pos": [
+          -269.21,
+          8.83,
+          210.46
+        ],
+        "drawnTextureUploads": [
+          "jump frame 927 @-269.2,210.5: canvas 512x384 [town-sign-faces < street-furniture--2_0 / MeshStandardMaterial] 0.1 ms",
+          "jump frame 929 @-269.2,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+          "jump frame 929 @-269.2,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+        ],
+        "maskedTextureUploadsTotal": 32,
+        "hitches": 32,
+        "textureHitches": 6
+      }
+    ],
+    "frameMs": {
+      "p50": 33.7,
+      "p90": 107.1,
+      "p99": 146.3,
+      "max": 151.1
+    },
+    "over": {
+      "33ms": 469,
+      "50ms": 222,
+      "100ms": 107,
+      "250ms": 0
+    },
+    "hitches": 199,
+    "byCause": {
+      "gpu-or-idle": {
+        "count": 88,
+        "totalMs": 9225.9,
+        "maxMs": 148.6
+      },
+      "scenery-build": {
+        "count": 79,
+        "totalMs": 8453.3,
+        "maxMs": 149.1
+      },
+      "tile-build": {
+        "count": 25,
+        "totalMs": 2678.9,
+        "maxMs": 145.7
+      },
+      "texture-upload": {
+        "count": 3,
+        "totalMs": 338.9,
+        "maxMs": 151.1
+      },
+      "chunk-build": {
+        "count": 2,
+        "totalMs": 198.2,
+        "maxMs": 108.6
+      },
+      "geometry-upload": {
+        "count": 1,
+        "totalMs": 89.9,
+        "maxMs": 89.9
+      },
+      "js:streaming": {
+        "count": 1,
+        "totalMs": 61.6,
+        "maxMs": 61.6
+      }
+    },
+    "masked": {
+      "frames": 138,
+      "seconds": 7.42,
+      "over50ms": 45,
+      "textureUploads": 32
+    },
+    "textureUploads": [
+      "jump frame 33 @2604,2489: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 33 @2604,2489: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x64 [Mesh / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 512x160 [Mesh / MeshStandardMaterial] 0.1 ms",
+      "jump frame 118 @-269.8,210.5: canvas 64x512 [Mesh / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 512x128 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 121 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 121 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 214 @1644,-1624: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 214 @1644,-1624: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "play frame 233 @1644,-1624: canvas 2048x222 [outside a draw] 0.4 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "play frame 342 @2468,-2984: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "play frame 342 @2468,-2984: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 469 @-3287.8,-8214.9: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0.1 ms",
+      "jump frame 469 @-3287.8,-8214.9: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 605 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 605 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 723 @-3276.7,-8216.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 723 @-3276.7,-8216.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 821 @4206.9,-803.6: canvas 512x384 [town-sign-faces < street-furniture-5_-1 / MeshStandardMaterial] 0 ms",
+      "jump frame 824 @4206.9,-803.6: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 824 @4206.9,-803.6: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 927 @-269.2,210.5: canvas 512x384 [town-sign-faces < street-furniture--2_0 / MeshStandardMaterial] 0.1 ms",
+      "jump frame 929 @-269.2,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 929 @-269.2,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+    ],
+    "worst": [
+      "151.1 ms (js 14.6, median 33.7)  |  texture-upload  |  @36026 ms frame 334  |  car 2468,-2984 0 km/h  |  [jump]  |  stream 56 jobs, 3.5/3.0 ms  |  render 10.3 streaming 3.5  |  tile tile:4_-3:high (part) 3.5ms; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]  |  +3 textures",
+      "149.1 ms (js 14.4, median 36.5)  |  scenery-build  |  @30512 ms frame 216  |  car 1644,-1624 0 km/h  |  [jump]  |  stream 102 jobs, 6.8/6.0 ms  |  render 6.9 streaming 6.8  |  scenery vegetation:cell:5_-6 2.6ms; scenery vegetation:cell:5_-5 (part) 4.2ms",
+      "148.6 ms (js 5.5, median 33.7)  |  gpu-or-idle  |  @45576 ms frame 564  |  car -3287.8,-8214.9 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.9",
+      "147.5 ms (js 11.9, median 32.9)  |  scenery-build  |  @59927 ms frame 863  |  mtb 4207.1,-803.2 3 km/h  |  stream 64 jobs, 4.0/3.0 ms  |  render 7.2 streaming 4  |  scenery forest:9_-6 (part) 4ms",
+      "147.4 ms (js 11.3, median 40.3)  |  scenery-build  |  @26060 ms frame 137  |  car -269.8,210.5 0 km/h  |  stream 80 jobs, 3.5/3.0 ms  |  render 7.1 streaming 3.5  |  scenery rail:-3_-1 (part) 3.3ms",
+      "147.4 ms (js 16.4, median 33.8)  |  scenery-build  |  @33443 ms frame 274  |  car 1644,-1624 0 km/h  |  stream 77 jobs, 4.4/3.0 ms  |  render 10.2 streaming 4.4 hud 1.5  |  scenery forest:6_-8 4.3ms",
+      "146.6 ms (js 11.3, median 33.4)  |  gpu-or-idle  |  @49659 ms frame 665  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 8.9 villagers 2",
+      "146.4 ms (js 10.8, median 26.1)  |  gpu-or-idle  |  @66776 ms frame 997  |  mtb -269.2,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 10.3",
+      "146.3 ms (js 11.5, median 33.7)  |  gpu-or-idle  |  @56742 ms frame 797  |  mtb -3276.7,-8216.5 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.3",
+      "145.7 ms (js 14.3, median 33.4)  |  tile-build  |  @48643 ms frame 636  |  car -269.8,210.5 0 km/h  |  stream 78 jobs, 3.0/3.0 ms  |  render 10.7 streaming 3  |  tile tile:-2_-3:far 1.9ms",
+      "145.5 ms (js 7.4, median 42.8)  |  gpu-or-idle  |  @23978 ms frame 100  |  car 2604,2489 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 5 hud 1.9",
+      "145.3 ms (js 10.8, median 33.4)  |  scenery-build  |  @53993 ms frame 748  |  mtb -3276.7,-8216.5 0 km/h  |  stream 57 jobs, 3.0/3.0 ms  |  render 7.3 streaming 3  |  scenery forest:-12_-21 (part) 2.9ms",
+      "145.1 ms (js 10.5, median 32.8)  |  scenery-build  |  @54476 ms frame 761  |  mtb -3276.7,-8216.5 0 km/h  |  stream 52 jobs, 3.0/3.0 ms  |  render 7.2 streaming 3  |  scenery forest:-12_-23 (part) 3ms",
+      "144.9 ms (js 8, median 26.7)  |  gpu-or-idle  |  @62011 ms frame 906  |  mtb 4207.9,-801.7 6 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.3",
+      "144.7 ms (js 14.7, median 40.4)  |  scenery-build  |  @30661 ms frame 217  |  car 1644,-1624 0 km/h  |  [jump]  |  stream 101 jobs, 6.3/6.0 ms  |  render 7.5 streaming 6.3  |  scenery vegetation:cell:5_-5 0.6ms; scenery vegetation:cell:4_-6 (part) 5.6ms",
+      "144.2 ms (js 10.6, median 53.7)  |  scenery-build  |  @21411 ms frame 56  |  car 2604,2489 0 km/h  |  stream 38 jobs, 4.6/3.0 ms  |  streaming 4.6 render 3.7  |  scenery forest:9_5 0.8ms; tile tile:1_3:mid (part) 3.7ms",
+      "143.7 ms (js 12.4, median 40.9)  |  tile-build  |  @26346 ms frame 142  |  car -269.8,210.5 0 km/h  |  stream 67 jobs, 3.3/3.0 ms  |  render 7.6 streaming 3.3 colliders 1.2  |  tile tile:2_1:far (part) 3ms",
+      "143.5 ms (js 8.1, median 35.7)  |  gpu-or-idle  |  @27479 ms frame 166  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.5",
+      "143.2 ms (js 17.2, median 37.1)  |  gpu-or-idle  |  @28129 ms frame 174  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 16.6",
+      "141 ms (js 11.8, median 35.3)  |  scenery-build  |  @32679 ms frame 258  |  car 1644,-1624 0 km/h  |  stream 87 jobs, 3.2/3.0 ms  |  render 8 streaming 3.2  |  scenery forest:7_-4 (part) 3.2ms",
+      "139.3 ms (js 8.1, median 29.1)  |  gpu-or-idle  |  @65026 ms frame 962  |  mtb -269.2,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.6",
+      "138.9 ms (js 3.7, median 43.4)  |  gpu-or-idle  |  @23620 ms frame 94  |  car 2604,2489 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.3",
+      "137.3 ms (js 7.3, median 44.5)  |  gpu-or-idle  |  @22551 ms frame 75  |  car 2604,2489 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 6.9",
+      "137.2 ms (js 8.2, median 32.9)  |  gpu-or-idle  |  @56061 ms frame 787  |  mtb -3276.7,-8216.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.7",
+      "136.9 ms (js 10, median 27.8)  |  gpu-or-idle  |  @64761 ms frame 958  |  mtb -269.2,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.5",
+      "136.8 ms (js 14.6, median 31.9)  |  scenery-build  |  @52728 ms frame 728  |  mtb -3276.7,-8216.5 0 km/h  |  [jump]  |  stream 72 jobs, 7.0/6.0 ms  |  render 7.1 streaming 7  |  scenery vegetation:cell:-10_-28 2.9ms; scenery vegetation:cell:-10_-27 0.9ms; scenery vegetation:cell:-13_-28 (part) 3.2ms",
+      "136.5 ms (js 14.1, median 53.7)  |  scenery-build  |  @20644 ms frame 44  |  car 2604,2489 0 km/h  |  stream 44 jobs, 6.5/6.0 ms  |  streaming 6.5 render 4.9 traffic 1.7 colliders 0.5  |  scenery vegetation:cell:9_6 4.1ms; scenery vegetation:cell:10_7 (part) 2.4ms",
+      "135.6 ms (js 9.9, median 27.5)  |  gpu-or-idle  |  @65762 ms frame 976  |  mtb -269.2,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.3",
+      "134.4 ms (js 12.4, median 33.9)  |  scenery-build  |  @58622 ms frame 833  |  mtb 4206.9,-803.6 1 km/h  |  [jump]  |  stream 75 jobs, 6.5/6.0 ms  |  streaming 6.5 render 5.3  |  scenery vegetation:cell:15_-2 0.5ms; scenery vegetation:cell:12_-2 (part) 6ms",
+      "134.1 ms (js 17.5, median 46.4)  |  scenery-build  |  @20473 ms frame 42  |  car 2604,2489 0 km/h  |  stream 47 jobs, 6.5/6.0 ms  |  render 7 streaming 6.5 world 2.6  |  scenery vegetation:cell:8_6 (part) 6.1ms",
+      "131.9 ms (js 7.1, median 33.7)  |  gpu-or-idle  |  @56610 ms frame 796  |  mtb -3276.7,-8216.5 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 5.5 colliders 1.1",
+      "130.5 ms (js 10.9, median 33.9)  |  scenery-build  |  @33261 ms frame 270  |  car 1644,-1624 0 km/h  |  stream 80 jobs, 3.8/3.0 ms  |  render 6.6 streaming 3.8  |  scenery forest:2_-8 (part) 3.8ms",
+      "130.4 ms (js 8.6, median 33.3)  |  gpu-or-idle  |  @51061 ms frame 696  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.8",
+      "130 ms (js 14.5, median 29.1)  |  scenery-build  |  @63376 ms frame 931  |  mtb -269.2,210.5 0 km/h  |  [jump]  |  stream 86 jobs, 6.2/6.0 ms  |  render 7.7 streaming 6.2  |  scenery vegetation:cell:-2_0 4ms; scenery vegetation:cell:-1_1 (part) 2.2ms",
+      "129.8 ms (js 9.8, median 33.7)  |  gpu-or-idle  |  @56928 ms frame 800  |  mtb -3276.7,-8216.5 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.4",
+      "129.4 ms (js 14.8, median 38.5)  |  scenery-build  |  @30946 ms frame 222  |  car 1644,-1624 0 km/h  |  [jump]  |  stream 93 jobs, 7.4/6.0 ms  |  streaming 7.4 render 5.2 hud 1.9  |  scenery vegetation:cell:5_-4 2.7ms; chunk chunk:3_-4 (part) 4.6ms",
+      "129.2 ms (js 12.4, median 27.5)  |  tile-build  |  @64377 ms frame 952  |  mtb -269.2,210.5 0 km/h  |  stream 12 jobs, 4.3/3.0 ms  |  render 7.6 streaming 4.3  |  tile tile:3_-4:far 0.5ms; tile tile:-6_2:far (part) 3.1ms",
+      "129.1 ms (js 14.4, median 40.4)  |  gpu-or-idle  |  @28313 ms frame 176  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 13.9",
+      "128.9 ms (js 10.1, median 32.9)  |  gpu-or-idle  |  @55810 ms frame 784  |  mtb -3276.7,-8216.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.5",
+      "128.7 ms (js 15.1, median 33.4)  |  scenery-build  |  @47794 ms frame 615  |  car -269.8,210.5 0 km/h  |  stream 111 jobs, 6.2/6.0 ms  |  render 8 streaming 6.2  |  scenery vegetation:cell:-3_0 5.8ms"
+    ]
+  },
+  "hitches": {
+    "seconds": 49.3,
+    "frames": 1007,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 33.7,
+      "p90": 107.1,
+      "p99": 146.3,
+      "max": 151.1
+    },
+    "over": {
+      "33ms": 469,
+      "50ms": 222,
+      "100ms": 107,
+      "250ms": 0
+    },
+    "hitches": 199,
+    "dropped": 0,
+    "masked": {
+      "frames": 138,
+      "seconds": 7.42,
+      "over50ms": 45,
+      "textureUploads": 32
+    },
+    "textureUploads": [
+      "jump frame 33 @2604,2489: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 33 @2604,2489: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x64 [Mesh / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 512x160 [Mesh / MeshStandardMaterial] 0.1 ms",
+      "jump frame 118 @-269.8,210.5: canvas 64x512 [Mesh / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 118 @-269.8,210.5: canvas 512x128 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms",
+      "jump frame 121 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 121 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 214 @1644,-1624: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 214 @1644,-1624: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "play frame 233 @1644,-1624: canvas 2048x222 [outside a draw] 0.4 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms",
+      "play frame 342 @2468,-2984: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "play frame 342 @2468,-2984: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 469 @-3287.8,-8214.9: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0.1 ms",
+      "jump frame 469 @-3287.8,-8214.9: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 605 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 605 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 723 @-3276.7,-8216.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 723 @-3276.7,-8216.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 821 @4206.9,-803.6: canvas 512x384 [town-sign-faces < street-furniture-5_-1 / MeshStandardMaterial] 0 ms",
+      "jump frame 824 @4206.9,-803.6: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 824 @4206.9,-803.6: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 927 @-269.2,210.5: canvas 512x384 [town-sign-faces < street-furniture--2_0 / MeshStandardMaterial] 0.1 ms",
+      "jump frame 929 @-269.2,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms",
+      "jump frame 929 @-269.2,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms"
+    ],
+    "byPhase": {
+      "jump": 59,
+      "play": 140
+    },
+    "byCause": {
+      "gpu-or-idle": {
+        "count": 88,
+        "totalMs": 9225.9,
+        "maxMs": 148.6
+      },
+      "scenery-build": {
+        "count": 79,
+        "totalMs": 8453.3,
+        "maxMs": 149.1
+      },
+      "tile-build": {
+        "count": 25,
+        "totalMs": 2678.9,
+        "maxMs": 145.7
+      },
+      "texture-upload": {
+        "count": 3,
+        "totalMs": 338.9,
+        "maxMs": 151.1
+      },
+      "chunk-build": {
+        "count": 2,
+        "totalMs": 198.2,
+        "maxMs": 108.6
+      },
+      "geometry-upload": {
+        "count": 1,
+        "totalMs": 89.9,
+        "maxMs": 89.9
+      },
+      "js:streaming": {
+        "count": 1,
+        "totalMs": 61.6,
+        "maxMs": 61.6
+      }
+    },
+    "sections": [
+      {
+        "name": "streaming",
+        "avgMs": 8.09,
+        "maxMs": 51.2
+      },
+      {
+        "name": "render",
+        "avgMs": 6.69,
+        "maxMs": 109.4
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0.45,
+        "maxMs": 19.2
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.34,
+        "maxMs": 120.2
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.18,
+        "maxMs": 3.7
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.11,
+        "maxMs": 3.2
+      },
+      {
+        "name": "world",
+        "avgMs": 0.09,
+        "maxMs": 9.9
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.03,
+        "maxMs": 3.1
+      },
+      {
+        "name": "train",
+        "avgMs": 0.03,
+        "maxMs": 3
+      },
+      {
+        "name": "physics:mtb",
+        "avgMs": 0.03,
+        "maxMs": 3.1
+      },
+      {
+        "name": "grass",
+        "avgMs": 0.02,
+        "maxMs": 3.1
+      },
+      {
+        "name": "physics:car",
+        "avgMs": 0.02,
+        "maxMs": 3
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0.02,
+        "maxMs": 1.9
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0.01,
+        "maxMs": 2
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.01,
+        "maxMs": 1.9
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0.01,
+        "maxMs": 1.8
+      },
+      {
+        "name": "mood",
+        "avgMs": 0.01,
+        "maxMs": 3
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.01,
+        "maxMs": 3.1
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.01,
+        "maxMs": 0.2
+      },
+      {
+        "name": "mud",
+        "avgMs": 0.01,
+        "maxMs": 3
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0,
+        "maxMs": 2
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0.1
+      }
+    ],
+    "worst": [
+      "151.1 ms (js 14.6, median 33.7)  |  texture-upload  |  @36026 ms frame 334  |  car 2468,-2984 0 km/h  |  [jump]  |  stream 56 jobs, 3.5/3.0 ms  |  render 10.3 streaming 3.5  |  tile tile:4_-3:high (part) 3.5ms; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]; texture canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial]  |  +3 textures",
+      "149.1 ms (js 14.4, median 36.5)  |  scenery-build  |  @30512 ms frame 216  |  car 1644,-1624 0 km/h  |  [jump]  |  stream 102 jobs, 6.8/6.0 ms  |  render 6.9 streaming 6.8  |  scenery vegetation:cell:5_-6 2.6ms; scenery vegetation:cell:5_-5 (part) 4.2ms",
+      "148.6 ms (js 5.5, median 33.7)  |  gpu-or-idle  |  @45576 ms frame 564  |  car -3287.8,-8214.9 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.9",
+      "147.5 ms (js 11.9, median 32.9)  |  scenery-build  |  @59927 ms frame 863  |  mtb 4207.1,-803.2 3 km/h  |  stream 64 jobs, 4.0/3.0 ms  |  render 7.2 streaming 4  |  scenery forest:9_-6 (part) 4ms",
+      "147.4 ms (js 11.3, median 40.3)  |  scenery-build  |  @26060 ms frame 137  |  car -269.8,210.5 0 km/h  |  stream 80 jobs, 3.5/3.0 ms  |  render 7.1 streaming 3.5  |  scenery rail:-3_-1 (part) 3.3ms",
+      "147.4 ms (js 16.4, median 33.8)  |  scenery-build  |  @33443 ms frame 274  |  car 1644,-1624 0 km/h  |  stream 77 jobs, 4.4/3.0 ms  |  render 10.2 streaming 4.4 hud 1.5  |  scenery forest:6_-8 4.3ms",
+      "146.6 ms (js 11.3, median 33.4)  |  gpu-or-idle  |  @49659 ms frame 665  |  car -269.8,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 8.9 villagers 2",
+      "146.4 ms (js 10.8, median 26.1)  |  gpu-or-idle  |  @66776 ms frame 997  |  mtb -269.2,210.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 10.3",
+      "146.3 ms (js 11.5, median 33.7)  |  gpu-or-idle  |  @56742 ms frame 797  |  mtb -3276.7,-8216.5 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 9.3",
+      "145.7 ms (js 14.3, median 33.4)  |  tile-build  |  @48643 ms frame 636  |  car -269.8,210.5 0 km/h  |  stream 78 jobs, 3.0/3.0 ms  |  render 10.7 streaming 3  |  tile tile:-2_-3:far 1.9ms",
+      "145.5 ms (js 7.4, median 42.8)  |  gpu-or-idle  |  @23978 ms frame 100  |  car 2604,2489 0 km/h  |  [jump]  |  stream 0 jobs, 0.0/3.0 ms  |  render 5 hud 1.9",
+      "145.3 ms (js 10.8, median 33.4)  |  scenery-build  |  @53993 ms frame 748  |  mtb -3276.7,-8216.5 0 km/h  |  stream 57 jobs, 3.0/3.0 ms  |  render 7.3 streaming 3  |  scenery forest:-12_-21 (part) 2.9ms",
+      "145.1 ms (js 10.5, median 32.8)  |  scenery-build  |  @54476 ms frame 761  |  mtb -3276.7,-8216.5 0 km/h  |  stream 52 jobs, 3.0/3.0 ms  |  render 7.2 streaming 3  |  scenery forest:-12_-23 (part) 3ms",
+      "144.9 ms (js 8, median 26.7)  |  gpu-or-idle  |  @62011 ms frame 906  |  mtb 4207.9,-801.7 6 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 7.3",
+      "144.7 ms (js 14.7, median 40.4)  |  scenery-build  |  @30661 ms frame 217  |  car 1644,-1624 0 km/h  |  [jump]  |  stream 101 jobs, 6.3/6.0 ms  |  render 7.5 streaming 6.3  |  scenery vegetation:cell:5_-5 0.6ms; scenery vegetation:cell:4_-6 (part) 5.6ms"
+    ]
+  }
+}

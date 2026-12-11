@@ -33,7 +33,8 @@ import { allTrailStats } from '../world/trailStats';
 import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
 import { FEATURE_DEFS, FEATURES, applyFeatureSpec, featureString } from './features';
 import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from './gameFeatures';
-import { HitchRecorder, type HitchContext, hitchEvent } from './hitches';
+import { textureWarmStats } from '../world/textureWarm';
+import { HitchRecorder, type HitchContext, hitchEvent, installTextureUploadTracker } from './hitches';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
@@ -175,7 +176,7 @@ export interface DebugHost {
   endJump?(): void;
   /** What the touch controls offer: during a jump, whether the driving controls show, the label of the button to get in or out. */
   getTouch?(): { jumping: boolean; drive: boolean; interact: string | null };
-  /** A jump holds the view frosted and undrawn while the destination is built. */
+  /** A jump holds the view frosted and undrawn while the destination is built (the hold only: cover and reveal frames are drawn). */
   isMasked?(): boolean;
   getTrailScenery?(): MtbTrailsScenery;
   /** Railway line 139: the train and crossings' state, the streamed track, and a train put on the line now. */
@@ -285,13 +286,18 @@ export function installDebugApi(host: DebugHost) {
       stream: host.featureTargets?.().world.debugParts().scheduler.brief ?? '',
     };
   };
-  /** 'apply' while a scene moves the player, 'mask' while a jump holds the view (nothing drawn). */
-  const framePhase = (): string => (applying > 0 ? 'apply' : host.isMasked?.() ? 'mask' : host.isIntro() ? 'intro' : 'play');
+  /**
+   * 'apply' while a scene moves the player, 'mask' while a jump holds the view (nothing drawn),
+   * 'jump' in a jump's drawn frames (the cover and the reveal: frosted, but on screen).
+   */
+  const framePhase = (): string =>
+    applying > 0 ? 'apply' : host.isMasked?.() ? 'mask' : host.isJumping?.() ? 'jump' : host.isIntro() ? 'intro' : 'play';
   const hitchRec = new HitchRecorder(
     () => ({ programs: host.renderer.info.programs?.length ?? 0, textures: host.renderer.info.memory.textures, geometries: host.renderer.info.memory.geometries }),
     hitchContext,
     framePhase
   );
+  installTextureUploadTracker(host.renderer);
   const isDev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
   const hitchSession = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${Math.random().toString(36).slice(2, 6)}`;
   /** Sends every hitch so far to the dev server (vite.config.ts), which writes .vv-debug/hitches/. */
@@ -720,6 +726,8 @@ export function installDebugApi(host: DebugHost) {
       geometryCount: geometries.size,
       /** Objects three.js has on the GPU right now; a number that only grows while driving is a leak. */
       gpu: { ...host.renderer.info.memory, programs: host.renderer.info.programs?.length ?? 0 },
+      /** Textures uploaded ahead of their first draw (src/world/textureWarm.ts): sweeps, count, ms. */
+      textureWarm: { ...textureWarmStats, uploadedMB: round(textureWarmStats.uploadedMB, 2), sweepMs: round(textureWarmStats.sweepMs, 1) },
       jsHeapMB: heap ? round(heap / 1048576, 1) : null,
       topTextures: sized.sort((a, b) => b.mb - a.mb).slice(0, top).map((t) => `${round(t.mb, 1)} MB ${t.text}`),
     };

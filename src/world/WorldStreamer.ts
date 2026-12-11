@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { warmTextures } from './textureWarm';
 import { freezeStatic, unfreeze } from './sceneGraph';
 import {
   AVAILABLE_CHUNKS,
@@ -664,6 +665,9 @@ export class WorldStreamer {
   private *chunkJob(key: string, data: ChunkJson, built: { chunk: LoadedChunk | null }): JobStep {
     yield* this.buildChunkScene(key, data, built);
     const chunk = built.chunk!;
+    // Its canvases (town signs, ...) reach the GPU in a step of their own, before it is seen
+    warmTextures(chunk.group);
+    yield;
     const old = this.loadedChunks.get(key);
     if (old) this.unmountChunk(key, old);
     // roads, houses, bridges and trees of a chunk never move; the chunk's own group may rise

@@ -1,0 +1,46 @@
+
+== artifacts/jump-texture-warm/after/desktop-seq.json
+zywiec: control 3281 ms, hitches 6, textures first uploaded in drawn frames: 2 (by a draw call: 0, by code outside a draw: 2)
+    jump frame 26 @2604,2489: data 81x81 [outside a draw] 0 ms
+    jump frame 26 @2604,2489: data 400x400 [outside a draw] 0 ms
+core-245-246: control 2575 ms, hitches 9, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+p1644--1624: control 2632 ms, hitches 4, textures first uploaded in drawn frames: 4 (by a draw call: 0, by code outside a draw: 4)
+    jump frame 202 @1644,-1624: data 81x81 [outside a draw] 0 ms
+    jump frame 202 @1644,-1624: data 400x400 [outside a draw] 0 ms
+    jump frame 204 @1644,-1624: canvas 2048x222 [outside a draw] 0.4 ms
+    jump frame 204 @1644,-1624: canvas 512x384 [outside a draw] 0 ms
+tresna-dam: control 2608 ms, hitches 4, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+przegibek-pass: control 2514 ms, hitches 4, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+core-245-246-again: control 2233 ms, hitches 0, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+trails: control 2298 ms, hitches 3, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+oczkow: control 2494 ms, hitches 12, textures first uploaded in drawn frames: 2 (by a draw call: 0, by code outside a draw: 2)
+    jump frame 684 @4206.9,-803.6: data 81x81 [outside a draw] 0 ms
+    jump frame 684 @4206.9,-803.6: data 400x400 [outside a draw] 0.1 ms
+core-245-246-third: control 2190 ms, hitches 14, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+total drawn-frame uploads by a draw call: 0
+warm stats: {"sweeps":10,"uploaded":82,"uploadedMB":43.93,"sweepMs":11.8,"firstSweep":{"uploaded":27,"mb":5.36,"ms":1.6,"objects":3531},"lastSweep":{"uploaded":0,"mb":0,"ms":1.2,"objects":4127}}; gpu: {"geometries":1177,"textures":104,"programs":233}
+total drawn-frame uploads in the sequence: 8; behind the veil: 71
+byCause: {"gpu-or-idle":{"count":56,"totalMs":7049,"maxMs":143.6},"scenery-build":{"count":6,"totalMs":768.9,"maxMs":142.9},"geometry-upload":{"count":1,"totalMs":140.5,"maxMs":140.5}}
+
+== artifacts/jump-texture-warm/after/mobile-seq.json
+zywiec: control 2265 ms, hitches 3, textures first uploaded in drawn frames: 2 (by a draw call: 0, by code outside a draw: 2)
+    play frame 56 @2604,2489: data 81x81 [outside a draw] 0 ms
+    play frame 56 @2604,2489: data 200x200 [outside a draw] 0 ms
+core-245-246: control 1823 ms, hitches 2, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+p1644--1624: control 2003 ms, hitches 1, textures first uploaded in drawn frames: 4 (by a draw call: 0, by code outside a draw: 4)
+    play frame 218 @1644,-1624: data 81x81 [outside a draw] 0.1 ms
+    play frame 218 @1644,-1624: data 200x200 [outside a draw] 0.1 ms
+    play frame 228 @1644,-1624: canvas 2048x222 [outside a draw] 0.3 ms
+    play frame 228 @1644,-1624: canvas 512x384 [outside a draw] 0 ms
+tresna-dam: control 1809 ms, hitches 5, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+przegibek-pass: control 2021 ms, hitches 8, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+core-245-246-again: control 1766 ms, hitches 9, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+trails: control 1677 ms, hitches 13, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+oczkow: control 2161 ms, hitches 15, textures first uploaded in drawn frames: 2 (by a draw call: 0, by code outside a draw: 2)
+    jump frame 691 @4206.9,-803.6: data 81x81 [outside a draw] 0.1 ms
+    jump frame 691 @4206.9,-803.6: data 200x200 [outside a draw] 0 ms
+core-245-246-third: control 1590 ms, hitches 13, textures first uploaded in drawn frames: 0 (by a draw call: 0, by code outside a draw: 0)
+total drawn-frame uploads by a draw call: 0
+warm stats: {"sweeps":10,"uploaded":88,"uploadedMB":52.36,"sweepMs":31.6,"firstSweep":{"uploaded":31,"mb":20.03,"ms":3.3,"objects":3119},"lastSweep":{"uploaded":0,"mb":0,"ms":3.9,"objects":3887}}; gpu: {"geometries":865,"textures":104,"programs":232}
+total drawn-frame uploads in the sequence: 8; behind the veil: 73
+byCause: {"gpu-or-idle":{"count":26,"totalMs":3057.4,"maxMs":143.3},"scenery-build":{"count":24,"totalMs":3008.5,"maxMs":143.7},"tile-build":{"count":18,"totalMs":2162.7,"maxMs":142.3},"chunk-build":{"count":4,"totalMs":496,"maxMs":141.5},"geometry-upload":{"count":2,"totalMs":264.5,"maxMs":141.8},"js:render":{"count":1,"totalMs":123,"maxMs":123}}

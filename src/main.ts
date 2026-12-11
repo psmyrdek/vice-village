@@ -63,6 +63,7 @@ import { AchievementsHud } from './hud/AchievementsHud';
 import { progress } from './save/ProgressStore';
 import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
 import { isInTrailArea } from './world/mtbTrails';
+import { setTextureUploader, warmScene } from './world/textureWarm';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -402,6 +403,11 @@ class ViceVillageGame {
 
     // Street name plates upload their atlas as they are built (core now, chunks as they stream)
     setStreetSignTextureInit((tex) => this.renderer.initTexture(tex));
+    // Textures go to the GPU where nobody looks: at load, in streaming jobs, behind a jump's veil
+    setTextureUploader(
+      (tex) => this.renderer.initTexture(tex),
+      (tex) => (this.renderer.properties.get(tex) as { __version?: number }).__version === tex.version
+    );
 
     // Resolve the actual initial spawn/resume spot BEFORE building WorldStreamer so the right
     // terrain ring and chunks load first instead of building (0, 0) and discarding it on frame 1.
@@ -932,6 +938,10 @@ class ViceVillageGame {
     this.frame(0);
     await nextFrame();
     this.frame(0);
+    // Every texture the world holds that those frames did not draw goes to the GPU now, still
+    // behind the loading screen, not the first time it comes into view (a building's windows
+    // behind the camera, the dam's or the pass's signs): see textureWarm.ts
+    warmScene(this.scene);
   }
 
   /** Called by the boot sequence once shaders & warmup frames are done, right before reveal. */
@@ -1126,7 +1136,8 @@ class ViceVillageGame {
       freezeJump: (on: boolean) => { this.jumpFrozen = on && this.relocation !== null; },
       endJump: () => this.finishRelocation(),
       getTouch: () => this.mobile.offered,
-      isMasked: () => this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
+      // Only the hold is undrawn: the cover and the reveal draw every frame (frosted, but seen)
+      isMasked: () => this.relocation !== null && this.relocation.phase === 'hold',
       getTrailScenery: () => this.world.trails,
       getRail: () => ({
         state: () => this.crossing.debugState(),
@@ -1935,6 +1946,9 @@ class ViceVillageGame {
       const ready = this.world.isReadyAround(r.destX, r.destZ, RELOC_READY_RADIUS);
       if ((ready || r.t >= RELOC_HOLD_CAP) && !this.jumpFrozen) {
         r.settle?.(r);
+        // Still undrawn: whatever the hold built (and the core's or a chunk's textures never
+        // drawn so far) goes to the GPU now, not in the reveal's first frame
+        warmScene(this.scene);
         r.phase = 'reveal';
         r.t = 0;
         this.camHeading = r.destHeading;
@@ -3116,7 +3130,12 @@ class ViceVillageGame {
       }
     }
     this.camera.updateMatrixWorld();
-    this.vegetation.update(dt, elapsed, this.camera, this.weather.wind);
+    // While a jump holds, the grass and bushes are planned where the view will open (the camera
+    // is still over the start), so they are built and uploaded behind the veil; and in the
+    // reveal, whose first frame still has the camera over the start
+    const r = this.relocation;
+    const held = r && r.arrived && (r.phase === 'hold' || r.phase === 'reveal') ? r : null;
+    this.vegetation.update(dt, elapsed, this.camera, this.weather.wind, held ? { x: held.destX, z: held.destZ } : null);
     // Portrait thumbs occupy the lower part of the screen. Lift the chase view
     // above them (including during the intro, where touch controls are already shown),
     // and damp smoothly so switching modes or leaving the intro never jolts vertically.

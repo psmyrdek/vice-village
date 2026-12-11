@@ -1,0 +1,97 @@
+
+== artifacts/jump-texture-warm/before/desktop-seq.json
+zywiec: control 2615 ms, hitches 28, textures first uploaded in drawn frames: 3 (by a draw call: 3, by code outside a draw: 0)
+    jump frame 28 @2604,2489: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0.1 ms
+    jump frame 28 @2604,2489: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    play frame 49 @2604,2489: canvas 512x384 [town-sign-faces < street-furniture-4_3 / MeshStandardMaterial] 0.1 ms
+core-245-246: control 2659 ms, hitches 32, textures first uploaded in drawn frames: 7 (by a draw call: 7, by code outside a draw: 0)
+    jump frame 128 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 128 @-269.8,210.5: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    play frame 145 @-269.8,210.5: canvas 128x64 [Mesh / MeshStandardMaterial] 0 ms
+    play frame 145 @-269.8,210.5: canvas 512x160 [Mesh / MeshStandardMaterial] 0 ms
+    play frame 145 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms
+    play frame 145 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms
+    play frame 145 @-269.8,210.5: canvas 512x128 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0.1 ms
+p1644--1624: control 2477 ms, hitches 24, textures first uploaded in drawn frames: 3 (by a draw call: 2, by code outside a draw: 1)
+    jump frame 228 @1644,-1624: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 228 @1644,-1624: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 237 @1644,-1624: canvas 2048x222 [outside a draw] 0.3 ms
+tresna-dam: control 2128 ms, hitches 15, textures first uploaded in drawn frames: 6 (by a draw call: 6, by code outside a draw: 0)
+    jump frame 326 @1644,-1624: canvas 512x384 [town-sign-faces < street-furniture-3_-4 / MeshStandardMaterial] 0 ms
+    jump frame 340 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    jump frame 340 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    jump frame 340 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    jump frame 346 @2468,-2984: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 346 @2468,-2984: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+przegibek-pass: control 2229 ms, hitches 12, textures first uploaded in drawn frames: 10 (by a draw call: 10, by code outside a draw: 0)
+    jump frame 456 @2468,-2984: canvas 512x384 [town-sign-faces < street-furniture-2_-4 / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 512x224 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 471 @-3287.8,-8214.9: canvas 256x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 472 @-3287.8,-8214.9: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 472 @-3287.8,-8214.9: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+core-245-246-again: control 1531 ms, hitches 5, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 616 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 616 @-269.8,210.5: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+trails: control 2281 ms, hitches 31, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 754 @-3276.7,-8216.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 754 @-3276.7,-8216.5: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+oczkow: control 2481 ms, hitches 28, textures first uploaded in drawn frames: 3 (by a draw call: 3, by code outside a draw: 0)
+    jump frame 873 @4206.9,-803.6: canvas 512x384 [town-sign-faces < street-furniture-5_-1 / MeshStandardMaterial] 0 ms
+    jump frame 874 @4206.9,-803.6: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 874 @4206.9,-803.6: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+core-245-246-third: control 2507 ms, hitches 39, textures first uploaded in drawn frames: 3 (by a draw call: 3, by code outside a draw: 0)
+    jump frame 989 @-269.2,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 989 @-269.2,210.5: data 400x400 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    play frame 1017 @-269.2,210.5: canvas 512x384 [town-sign-faces < street-furniture--2_0 / MeshStandardMaterial] 0 ms
+total drawn-frame uploads by a draw call: 38
+total drawn-frame uploads in the sequence: 39; behind the veil: 32
+byCause: {"gpu-or-idle":{"count":193,"totalMs":20938.8,"maxMs":147.1},"scenery-build":{"count":21,"totalMs":2087.7,"maxMs":138.9},"geometry-upload":{"count":13,"totalMs":1262,"maxMs":127.4},"tile-build":{"count":6,"totalMs":642.1,"maxMs":146.2},"texture-upload":{"count":2,"totalMs":247.4,"maxMs":128.3},"chunk-build":{"count":1,"totalMs":90.4,"maxMs":90.4},"shader-compile":{"count":1,"totalMs":75.2,"maxMs":75.2}}
+
+== artifacts/jump-texture-warm/before/mobile-seq.json
+zywiec: control 2289 ms, hitches 19, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 33 @2604,2489: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 33 @2604,2489: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+core-245-246: control 1666 ms, hitches 21, textures first uploaded in drawn frames: 8 (by a draw call: 8, by code outside a draw: 0)
+    jump frame 118 @-269.8,210.5: canvas 128x64 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 118 @-269.8,210.5: canvas 512x160 [Mesh / MeshStandardMaterial] 0.1 ms
+    jump frame 118 @-269.8,210.5: canvas 64x512 [Mesh / MeshStandardMaterial] 0 ms
+    jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms
+    jump frame 118 @-269.8,210.5: canvas 128x256 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms
+    jump frame 118 @-269.8,210.5: canvas 512x128 [Mesh < ZarzeczeBuildings / MeshStandardMaterial] 0 ms
+    jump frame 121 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 121 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+p1644--1624: control 1929 ms, hitches 18, textures first uploaded in drawn frames: 3 (by a draw call: 2, by code outside a draw: 1)
+    jump frame 214 @1644,-1624: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 214 @1644,-1624: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    play frame 233 @1644,-1624: canvas 2048x222 [outside a draw] 0.4 ms
+tresna-dam: control 1831 ms, hitches 14, textures first uploaded in drawn frames: 5 (by a draw call: 5, by code outside a draw: 0)
+    jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    jump frame 333 @2468,-2984: canvas 256x256 [Mesh < zapora-w-tresnej / MeshStandardMaterial] 0 ms
+    play frame 342 @2468,-2984: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    play frame 342 @2468,-2984: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+przegibek-pass: control 2303 ms, hitches 7, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 469 @-3287.8,-8214.9: data 81x81 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0.1 ms
+    jump frame 469 @-3287.8,-8214.9: data 200x200 [vegetation-grass-blades < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+core-245-246-again: control 1512 ms, hitches 11, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 605 @-269.8,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 605 @-269.8,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+trails: control 1787 ms, hitches 29, textures first uploaded in drawn frames: 2 (by a draw call: 2, by code outside a draw: 0)
+    jump frame 723 @-3276.7,-8216.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 723 @-3276.7,-8216.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+oczkow: control 2166 ms, hitches 26, textures first uploaded in drawn frames: 3 (by a draw call: 3, by code outside a draw: 0)
+    jump frame 821 @4206.9,-803.6: canvas 512x384 [town-sign-faces < street-furniture-5_-1 / MeshStandardMaterial] 0 ms
+    jump frame 824 @4206.9,-803.6: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 824 @4206.9,-803.6: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+core-245-246-third: control 1670 ms, hitches 32, textures first uploaded in drawn frames: 3 (by a draw call: 3, by code outside a draw: 0)
+    jump frame 927 @-269.2,210.5: canvas 512x384 [town-sign-faces < street-furniture--2_0 / MeshStandardMaterial] 0.1 ms
+    jump frame 929 @-269.2,210.5: data 81x81 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+    jump frame 929 @-269.2,210.5: data 200x200 [vegetation-grass-plants < vegetation-grass < vegetation / MeshStandardMaterial] 0 ms
+total drawn-frame uploads by a draw call: 29
+total drawn-frame uploads in the sequence: 30; behind the veil: 32
+byCause: {"gpu-or-idle":{"count":88,"totalMs":9225.9,"maxMs":148.6},"scenery-build":{"count":79,"totalMs":8453.3,"maxMs":149.1},"tile-build":{"count":25,"totalMs":2678.9,"maxMs":145.7},"texture-upload":{"count":3,"totalMs":338.9,"maxMs":151.1},"chunk-build":{"count":2,"totalMs":198.2,"maxMs":108.6},"geometry-upload":{"count":1,"totalMs":89.9,"maxMs":89.9},"js:streaming":{"count":1,"totalMs":61.6,"maxMs":61.6}}

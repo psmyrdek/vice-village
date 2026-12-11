@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { warmTextures } from './textureWarm';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHUNK_SIZE, ColliderBox, getRailBedHeight, getTerrainHeight } from './mapData';
 import {
@@ -791,6 +792,8 @@ export class RailTrackStreamer {
     const t0 = performance.now();
     yield* this.buildCell(plan, built);
     const cell = built.cell!;
+    // A halt's nameboard reaches the GPU in a step of its own, before the cell is seen
+    if (warmTextures(cell.group) > 0) yield;
     const old = this.cells.get(plan.key);
     if (old) this.unmount(old);
     for (const child of cell.group.children) {

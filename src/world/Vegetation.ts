@@ -29,6 +29,7 @@ import type { StreamJob, StreamScheduler } from './StreamScheduler';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import { EMBANKMENT_FOOTPRINT } from './zarzeczeEmbankment';
 import { terrainData } from './terrainData';
+import { warmTexture } from './textureWarm';
 
 /**
  * Low-poly vegetation for the whole map, by distance from the camera:
@@ -1311,7 +1312,8 @@ export class Vegetation {
     return { window: Number.isFinite(this.winX) ? [this.winX, this.winZ] : null, cells: this.cells.size, bushes, reeds };
   }
 
-  update(_dt: number, elapsed: number, camera: THREE.Camera, wind: THREE.Vector2): void {
+  /** `focus`: where to plan the grass window and the cells instead of the camera (a jump's destination while it holds). */
+  update(_dt: number, elapsed: number, camera: THREE.Camera, wind: THREE.Vector2, focus: { x: number; z: number } | null = null): void {
     const cameraPos = camera.position;
     this.uniforms.uCam.value.set(cameraPos.x, cameraPos.z);
     if (GRASS_AHEAD > 0) {
@@ -1323,8 +1325,9 @@ export class Vegetation {
     this.uniforms.uTime.value = elapsed;
     // Switched off (feature switch `grass`): nothing planned or built either
     if (!this.src || !this.group.visible) return;
-    this.planWindow(cameraPos.x, cameraPos.z, elapsed);
-    this.planCells(cameraPos.x, cameraPos.z);
+    const at = focus ?? cameraPos;
+    this.planWindow(at.x, at.z, elapsed);
+    this.planCells(at.x, at.z);
     // Streamed buildings arrive after the masks were drawn: redraw what they now stand in
     if (elapsed - this.lastSolidsCheck > 2) {
       this.lastSolidsCheck = elapsed;
@@ -1405,6 +1408,9 @@ export class Vegetation {
       maskTex.magFilter = THREE.LinearFilter;
       maskTex.generateMipmaps = false;
       maskTex.needsUpdate = true;
+      // Uploaded here, in the job (behind the veil after a jump), not in the first frame drawn with them
+      warmTexture(heightTex);
+      warmTexture(maskTex);
       self.win.uHeight.value.dispose();
       self.win.uMask.value.dispose();
       self.win.uHeight.value = heightTex;

@@ -1,0 +1,4 @@
+[
+  { "name": "core-245-246", "vehicle": "car", "pos": [-245, 246], "snap": true, "time": 13, "weather": "clear", "ui": false },
+  { "name": "p1644--1624", "vehicle": "car", "pos": [1644, -1624], "snap": true, "time": 13, "weather": "clear", "ui": false }
+]
