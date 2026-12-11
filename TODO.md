@@ -27,7 +27,13 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
   - Buildings are not the gap: LiDAR measured 96% of chunk footprints, and houses per km of road are about the same (49 core, 45 outside).
   - What's missing is everything around them. Outside the core there are 0 NPC cars, 0 lamps, 0 km of pavement, no crossings, bus stops, town signs or rail, and villagers are thinned and gone at night.
 - [ ] **WP-A Streets and roadside furniture**: pavements and kerbs, lamps and their lights, crossings, bus stops, town signs, delineators and guardrails, map-wide. Data in sidecar files `public/chunks/f_*.json`. Output: `artifacts/streets-furniture/`.
-- [ ] **WP-B Settlements and buildings**: real building sizes (removes the 22×18 m clamp), archetypes (blok, church, hall, school, shed), basin POIs and landmarks, Przegibek side streets, localities. Owns `fetch-basin-osm.mjs` and `c_*.json`. Output: `artifacts/settlements/`.
+- [x] **WP-B Settlements and buildings**, merged as `adfdf60`:
+  - real building sizes and 7 archetypes (house, blok, public, hall, retail, garage, church), classified from OSM tags and LiDAR;
+  - 97 side streets in the Przegibek corridor (13.8 km);
+  - 258 POIs via `getPoisNear()` in `basinPois.ts`;
+  - localities from OSM village boundaries.
+  - Medal routes unchanged. `basinRoadIndex.json` was regenerated at merge to keep the junction fix's main-road and bridge flags.
+  - Open: Żywiec centre (the cathedral and the castle) lies south of the playable area. Międzybrodzie Kobiernickie isn't reached. Some deep, tall untagged buildings may come out as halls.
 - [ ] **WP-C Life**: NPC traffic over the whole road network, villagers without the core limits, lake and sky life at every real place. It will plug into WP-A (lamps, bus stops) and WP-B (POIs) at merge. Output: `artifacts/life-map-wide/`.
 - [ ] **WP-D Railway line 139**: the whole line to Żywiec, every level crossing, a train running the full line, and the minimap. Output: `artifacts/rail-139/`.
 - The terrain agent also took over grass, bushes and reeds outside the core, solid real-species chunk trees, and the `TERRAIN_BODY` core blend.
