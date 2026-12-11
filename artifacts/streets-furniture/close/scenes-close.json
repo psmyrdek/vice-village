@@ -1,0 +1,7 @@
+[
+ {"name":"c-shelter","pos":[1913,2300],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[1898,23,2338],"look":[1913,17,2319],"fov":55},
+ {"name":"c-zebra","pos":[1903,2270],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[1890,26,2305],"look":[1903,16,2282],"fov":55},
+ {"name":"c-town","pos":[1917,2000],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[1905,25,2050],"look":[1917,23,2021],"fov":50},
+ {"name":"c-guardrail","pos":[-2405,-8540],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[-2370,222,-8530],"look":[-2405,206,-8565],"fov":60},
+ {"name":"c-core-sign","pos":[-73,-450],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[-55,30,-445],"look":[-73,26,-472],"fov":55}
+]

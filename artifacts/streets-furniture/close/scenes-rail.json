@@ -1,0 +1,4 @@
+[
+  {"name": "rail-beskidzka-aerial", "pos": [-793, 652], "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "cam": [-770, 40, 625], "look": [-793, 14, 652]},
+  {"name": "rail-dw946-aerial", "pos": [624, 3093], "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "cam": [648, 36, 3068], "look": [624, 9.7, 3093]}
+]

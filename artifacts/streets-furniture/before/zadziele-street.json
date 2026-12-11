@@ -1,0 +1,185 @@
+{
+  "scene": {
+    "pos": [
+      2761,
+      712,
+      220
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2761.51,
+      12.92,
+      711.52
+    ],
+    "headingDeg": 220,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 12.82,
+    "location": "os. na Wzgórzu",
+    "place": {
+      "kind": "street",
+      "title": "os. na Wzgórzu",
+      "detail": "Zadziele"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2758.56,
+        15.12,
+        707.99
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 3.2,
+      "jsMsMax": 6.6,
+      "frame": 590,
+      "calls": 530,
+      "triangles": 2013747,
+      "geometries": 738,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "x": 2761,
+    "z": 711,
+    "loc": {
+      "kind": "street",
+      "title": "os. na Wzgórzu",
+      "detail": "Zadziele",
+      "street": {
+        "prefix": "os.",
+        "main": "na Wzgórzu",
+        "full": "os. na Wzgórzu"
+      },
+      "roadName": "ul. Osiedle na Wzgórzu",
+      "locality": "Zadziele"
+    },
+    "colliders": 56,
+    "cls": {
+      "house": 14,
+      "tree": 0,
+      "post": 0,
+      "other": 42
+    },
+    "inst": {
+      "BoxGeometry": 24,
+      "BufferGeometry": 14,
+      "CylinderGeometry": 13,
+      "ConeGeometry": 13,
+      "villagers-hips": 2,
+      "villagers-torso": 2,
+      "villagers-head": 2,
+      "villagers-hair": 2,
+      "villagers-upperArm": 4,
+      "villagers-forearm": 4,
+      "villagers-hand": 4,
+      "villagers-thigh": 4,
+      "villagers-shin": 4,
+      "villagers-shoe": 4
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 2,
+    "signs": {
+      "total": 115,
+      "near": []
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.8,
+      "jsMsMax": 3.2,
+      "frame": 620,
+      "calls": 530,
+      "triangles": 2020427,
+      "geometries": 738,
+      "textures": 73
+    }
+  }
+}

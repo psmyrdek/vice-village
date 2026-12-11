@@ -26,7 +26,9 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
 - [x] **Audit of core vs outside quality gaps**: done. Full report at scratchpad `audit/AUDIT.md`.
   - Buildings are not the gap: LiDAR measured 96% of chunk footprints, and houses per km of road are about the same (49 core, 45 outside).
   - What's missing is everything around them. Outside the core there are 0 NPC cars, 0 lamps, 0 km of pavement, no crossings, bus stops, town signs or rail, and villagers are thinned and gone at night.
-- [ ] **WP-A Streets and roadside furniture**: pavements and kerbs, lamps and their lights, crossings, bus stops, town signs, delineators and guardrails, map-wide. Data in sidecar files `public/chunks/f_*.json`. Output: `artifacts/streets-furniture/`.
+- [x] **WP-A Streets and roadside furniture**, merged as `b956363`: 7.0 km of pavement in the core and 58.0 km outside, 407 + 2,524 lamps, 134 crossings, 85 bus stops, 95 town signs, 870 delineators, 4.7 km of guardrail, 3 speed bumps. Data in `streetPlan.json`, `coreFurniture.json` and `public/chunks/f_*.json`. Output and README: `artifacts/streets-furniture/`.
+  - About +10% draw calls in towns. No new hitches during play. Upfront JS gzip 990 → 1,018 KB.
+  - Open: the level-crossing road panel isn't widened for the pavement; 238 OSM crossings sit on streets the game doesn't have; Międzybrodzie Kobiernickie has no town sign (no locality in the data); rain and fog not checked visually.
 - [x] **WP-B Settlements and buildings**, merged as `adfdf60`:
   - real building sizes and 7 archetypes (house, blok, public, hall, retail, garage, church), classified from OSM tags and LiDAR;
   - 97 side streets in the Przegibek corridor (13.8 km);
@@ -50,9 +52,7 @@ Long-running agents were checkpointed (WIP commit plus `artifacts/<task>/HANDOFF
 - **Real relief and forest:** `worktree-agent-ae34312f01c72e6cd`, notes in `artifacts/real-relief/HANDOFF.md`.
   - Built: 25 m NMT terrain map-wide, height fog, a real-relief horizon, map-wide land cover, `ForestStreamer` (LiDAR crowns, species, colliders), map-wide grass, bushes and reeds, and the lower lake level corrected to -21.8 m.
   - Fresh agent: also put the **core** on real terrain (rule 6), merge main, move the rail tree clearance into `ForestStreamer`, re-drive the medals.
-- **WP-A streets:** `worktree-agent-a4adcd841e9320b49`, notes in `artifacts/streets-furniture/HANDOFF.md`.
-  - Built: 64.7 km of pavements outside the core, about 2,500 lamps, 144 crossings, 84 bus stops, 96 town signs, guardrails.
-  - Fresh agent: merge main, re-run the furniture data, take the after captures.
+- **WP-A streets:** merged as `b956363`, worktree removed.
 - **WP-C life:** `worktree-agent-adf0859c445f15345`, notes in `artifacts/life-map-wide/HANDOFF.md`.
   - Built: traffic over the whole network, villagers without the core limits, lake and sky life at the real places.
   - Fresh agent: merge main, wire in WP-B's POIs, take captures, drive the Odcinki.
@@ -60,7 +60,7 @@ Long-running agents were checkpointed (WIP commit plus `artifacts/<task>/HANDOFF
 ## Next
 
 - [ ] LiDAR trees for the whole basin and corridor; today only the core has measured trees. This may be covered by the relief agent; check its report.
-- [ ] Push `main` when the user decides to; nothing is pushed yet.
+- [ ] Push `main` (WP-A is merged locally, not pushed).
 
 ## Known follow-ups (not started)
 

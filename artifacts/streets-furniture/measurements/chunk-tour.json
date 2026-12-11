@@ -1,0 +1,748 @@
+{
+ "core": {
+  "pavementM": 7020,
+  "lamps": 407,
+  "crossings": 3,
+  "busStops": 8,
+  "townSigns": 8,
+  "delineators": 27,
+  "guardrailM": 15,
+  "bumps": 0,
+  "owners": 1
+ },
+ "outside": {
+  "pavementM": 57994,
+  "lamps": 2524,
+  "crossings": 131,
+  "busStops": 77,
+  "townSigns": 87,
+  "delineators": 843,
+  "guardrailM": 4743,
+  "bumps": 3,
+  "owners": 71
+ },
+ "perOwner": {
+  "street-furniture--2_0": {
+   "pavementM": 237.49248944270386,
+   "lamps": 17,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 4,
+   "delineators": 2,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--2_1": {
+   "pavementM": 452.21474763704003,
+   "lamps": 47,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 30.66940418196468,
+   "bumps": 0
+  },
+  "street-furniture--1_1": {
+   "pavementM": 413.8671640023639,
+   "lamps": 78,
+   "crossings": 1,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 10,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--2_-1": {
+   "pavementM": 521.2257321593231,
+   "lamps": 38,
+   "crossings": 1,
+   "busStops": 2,
+   "townSigns": 4,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-0_1": {
+   "pavementM": 2500.2801247451703,
+   "lamps": 55,
+   "crossings": 6,
+   "busStops": 3,
+   "townSigns": 0,
+   "delineators": 16,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-core": {
+   "pavementM": 7020.29457611733,
+   "lamps": 407,
+   "crossings": 3,
+   "busStops": 8,
+   "townSigns": 8,
+   "delineators": 27,
+   "guardrailM": 14.957372816602014,
+   "bumps": 0
+  },
+  "street-furniture--1_-10": {
+   "pavementM": 1137.4540188056858,
+   "lamps": 58,
+   "crossings": 1,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 4,
+   "guardrailM": 28.677681060144636,
+   "bumps": 0
+  },
+  "street-furniture--2_-10": {
+   "pavementM": 598.5293729408268,
+   "lamps": 41,
+   "crossings": 0,
+   "busStops": 3,
+   "townSigns": 0,
+   "delineators": 25,
+   "guardrailM": 280.3090091156296,
+   "bumps": 0
+  },
+  "street-furniture-0_-10": {
+   "pavementM": 553.101954237921,
+   "lamps": 17,
+   "crossings": 0,
+   "busStops": 3,
+   "townSigns": 2,
+   "delineators": 9,
+   "guardrailM": 15.117678605688893,
+   "bumps": 0
+  },
+  "street-furniture--2_-9": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-0_-9": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--1_-2": {
+   "pavementM": 833.7173419604949,
+   "lamps": 119,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 22.253197866517464,
+   "bumps": 0
+  },
+  "street-furniture--2_-2": {
+   "pavementM": 893.0386152565771,
+   "lamps": 48,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 7.9999999999999645,
+   "bumps": 0
+  },
+  "street-furniture--1_-3": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-0_-2": {
+   "pavementM": 0,
+   "lamps": 13,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--2_-3": {
+   "pavementM": 0,
+   "lamps": 4,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--1_2": {
+   "pavementM": 967.2850872368218,
+   "lamps": 83,
+   "crossings": 7,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--2_2": {
+   "pavementM": 1255.406432324081,
+   "lamps": 82,
+   "crossings": 3,
+   "busStops": 1,
+   "townSigns": 2,
+   "delineators": 8,
+   "guardrailM": 13.413765374970648,
+   "bumps": 0
+  },
+  "street-furniture-0_2": {
+   "pavementM": 1252.5342283839907,
+   "lamps": 64,
+   "crossings": 2,
+   "busStops": 2,
+   "townSigns": 0,
+   "delineators": 22,
+   "guardrailM": 20.536397329522558,
+   "bumps": 0
+  },
+  "street-furniture--1_3": {
+   "pavementM": 498.5643214775722,
+   "lamps": 53,
+   "crossings": 5,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 10,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--2_3": {
+   "pavementM": 377.47014071073613,
+   "lamps": 59,
+   "crossings": 7,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 34,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-0_3": {
+   "pavementM": 4541.244207946137,
+   "lamps": 102,
+   "crossings": 18,
+   "busStops": 7,
+   "townSigns": 4,
+   "delineators": 6,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--3_-10": {
+   "pavementM": 94.77648101648396,
+   "lamps": 15,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 6,
+   "guardrailM": 244.5230979626488,
+   "bumps": 0
+  },
+  "street-furniture--3_-11": {
+   "pavementM": 322.29889064062854,
+   "lamps": 14,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 5,
+   "guardrailM": 88.46392523395573,
+   "bumps": 0
+  },
+  "street-furniture--4_-11": {
+   "pavementM": 29.31453990478928,
+   "lamps": 3,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 31,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--3_-12": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture--4_-12": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 7,
+   "guardrailM": 31.986647103543916,
+   "bumps": 0
+  },
+  "street-furniture--5_-11": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 2,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-1_-10": {
+   "pavementM": 1816.2190088115058,
+   "lamps": 62,
+   "crossings": 7,
+   "busStops": 4,
+   "townSigns": 4,
+   "delineators": 3,
+   "guardrailM": 0,
+   "bumps": 3
+  },
+  "street-furniture-1_-9": {
+   "pavementM": 18.796256914337203,
+   "lamps": 9,
+   "crossings": 1,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 12.91363236189038,
+   "bumps": 0
+  },
+  "street-furniture-1_-2": {
+   "pavementM": 2604.8333074322913,
+   "lamps": 56,
+   "crossings": 1,
+   "busStops": 2,
+   "townSigns": 4,
+   "delineators": 0,
+   "guardrailM": 149.43882893689738,
+   "bumps": 0
+  },
+  "street-furniture-1_-3": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-0_-5": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-1_-5": {
+   "pavementM": 194.4615101411459,
+   "lamps": 42,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 29.184736024917427,
+   "bumps": 0
+  },
+  "street-furniture-1_-4": {
+   "pavementM": 0,
+   "lamps": 4,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 8.000000000000082,
+   "bumps": 0
+  },
+  "street-furniture-1_3": {
+   "pavementM": 2662.6666431981544,
+   "lamps": 61,
+   "crossings": 17,
+   "busStops": 2,
+   "townSigns": 8,
+   "delineators": 58,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-2_-10": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-2_-9": {
+   "pavementM": 1380.4928955622029,
+   "lamps": 37,
+   "crossings": 0,
+   "busStops": 2,
+   "townSigns": 2,
+   "delineators": 4,
+   "guardrailM": 32.947384640264424,
+   "bumps": 0
+  },
+  "street-furniture-2_-2": {
+   "pavementM": 615.3232029349163,
+   "lamps": 16,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 29,
+   "guardrailM": 168.16169250707,
+   "bumps": 0
+  },
+  "street-furniture-2_-3": {
+   "pavementM": 162.51735806363547,
+   "lamps": 18,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 16,
+   "guardrailM": 42.469422268245594,
+   "bumps": 0
+  },
+  "street-furniture-2_-4": {
+   "pavementM": 915.4051987975936,
+   "lamps": 32,
+   "crossings": 1,
+   "busStops": 2,
+   "townSigns": 2,
+   "delineators": 34,
+   "guardrailM": 452.59631135413235,
+   "bumps": 0
+  },
+  "street-furniture-2_-5": {
+   "pavementM": 1879.0383707283472,
+   "lamps": 111,
+   "crossings": 1,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 4,
+   "guardrailM": 537.5764296692021,
+   "bumps": 0
+  },
+  "street-furniture-2_-6": {
+   "pavementM": 77.59163647994282,
+   "lamps": 7,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 6,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-2_-8": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 2,
+   "townSigns": 0,
+   "delineators": 29,
+   "guardrailM": 183.14853161368455,
+   "bumps": 0
+  },
+  "street-furniture-2_3": {
+   "pavementM": 1131.6272500086218,
+   "lamps": 48,
+   "crossings": 5,
+   "busStops": 2,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 75.10865844707921,
+   "bumps": 0
+  },
+  "street-furniture-2_2": {
+   "pavementM": 4637.0952193775365,
+   "lamps": 106,
+   "crossings": 6,
+   "busStops": 3,
+   "townSigns": 3,
+   "delineators": 10,
+   "guardrailM": 25.95512978969866,
+   "bumps": 0
+  },
+  "street-furniture-3_-2": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 51,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-3_-3": {
+   "pavementM": 510.2559254807207,
+   "lamps": 17,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 2,
+   "delineators": 22,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-3_-1": {
+   "pavementM": 29.844983057385807,
+   "lamps": 24,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-3_-4": {
+   "pavementM": 2024.835010523442,
+   "lamps": 33,
+   "crossings": 4,
+   "busStops": 3,
+   "townSigns": 2,
+   "delineators": 0,
+   "guardrailM": 275.8592476295721,
+   "bumps": 0
+  },
+  "street-furniture-3_-5": {
+   "pavementM": 833.5594969643698,
+   "lamps": 40,
+   "crossings": 3,
+   "busStops": 2,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 793.0208826981736,
+   "bumps": 0
+  },
+  "street-furniture-3_-6": {
+   "pavementM": 833.6016106428891,
+   "lamps": 55,
+   "crossings": 9,
+   "busStops": 2,
+   "townSigns": 2,
+   "delineators": 12,
+   "guardrailM": 430.5655491827631,
+   "bumps": 0
+  },
+  "street-furniture-2_-7": {
+   "pavementM": 106.86606134439384,
+   "lamps": 20,
+   "crossings": 0,
+   "busStops": 2,
+   "townSigns": 2,
+   "delineators": 39,
+   "guardrailM": 396.8149572245861,
+   "bumps": 0
+  },
+  "street-furniture-3_-7": {
+   "pavementM": 0,
+   "lamps": 0,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 69.72936534335777,
+   "bumps": 0
+  },
+  "street-furniture-2_0": {
+   "pavementM": 0,
+   "lamps": 3,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-3_0": {
+   "pavementM": 134.65544584737154,
+   "lamps": 33,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 4,
+   "delineators": 8,
+   "guardrailM": 30.464456644187297,
+   "bumps": 0
+  },
+  "street-furniture-2_1": {
+   "pavementM": 600.1838766399501,
+   "lamps": 27,
+   "crossings": 2,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 11,
+   "guardrailM": 10.663194691666968,
+   "bumps": 0
+  },
+  "street-furniture-3_1": {
+   "pavementM": 1043.5798825339725,
+   "lamps": 14,
+   "crossings": 2,
+   "busStops": 2,
+   "townSigns": 2,
+   "delineators": 35,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-3_2": {
+   "pavementM": 696.4918657816609,
+   "lamps": 44,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 2,
+   "delineators": 14,
+   "guardrailM": 10.855146994325484,
+   "bumps": 0
+  },
+  "street-furniture-3_3": {
+   "pavementM": 4434.4074394118825,
+   "lamps": 93,
+   "crossings": 7,
+   "busStops": 6,
+   "townSigns": 0,
+   "delineators": 6,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-4_-1": {
+   "pavementM": 352.82633981273096,
+   "lamps": 26,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 68.50394368854911,
+   "bumps": 0
+  },
+  "street-furniture-4_-2": {
+   "pavementM": 173.81323289923404,
+   "lamps": 3,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 96,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-4_0": {
+   "pavementM": 476.14751331613706,
+   "lamps": 8,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-4_1": {
+   "pavementM": 2789.939193070127,
+   "lamps": 97,
+   "crossings": 1,
+   "busStops": 3,
+   "townSigns": 4,
+   "delineators": 59,
+   "guardrailM": 32.9842206366264,
+   "bumps": 0
+  },
+  "street-furniture-4_2": {
+   "pavementM": 293.4230837915938,
+   "lamps": 47,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 58.81856910226238,
+   "bumps": 0
+  },
+  "street-furniture-4_3": {
+   "pavementM": 258.57056256714014,
+   "lamps": 42,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 2,
+   "delineators": 20,
+   "guardrailM": 22.954708211400764,
+   "bumps": 0
+  },
+  "street-furniture-5_-1": {
+   "pavementM": 2311.102587449374,
+   "lamps": 82,
+   "crossings": 8,
+   "busStops": 6,
+   "townSigns": 8,
+   "delineators": 17,
+   "guardrailM": 9.805257573254146,
+   "bumps": 0
+  },
+  "street-furniture-5_-2": {
+   "pavementM": 1478.9674898552819,
+   "lamps": 50,
+   "crossings": 0,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 7.999999999999931,
+   "bumps": 0
+  },
+  "street-furniture-5_0": {
+   "pavementM": 739.3413397829983,
+   "lamps": 55,
+   "crossings": 1,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-5_1": {
+   "pavementM": 1881.6037431246345,
+   "lamps": 62,
+   "crossings": 3,
+   "busStops": 2,
+   "townSigns": 6,
+   "delineators": 25,
+   "guardrailM": 22.03411269916268,
+   "bumps": 0
+  },
+  "street-furniture-5_2": {
+   "pavementM": 290.24224092825284,
+   "lamps": 21,
+   "crossings": 0,
+   "busStops": 0,
+   "townSigns": 0,
+   "delineators": 0,
+   "guardrailM": 0,
+   "bumps": 0
+  },
+  "street-furniture-5_3": {
+   "pavementM": 124.23759054239396,
+   "lamps": 9,
+   "crossings": 1,
+   "busStops": 1,
+   "townSigns": 0,
+   "delineators": 38,
+   "guardrailM": 0,
+   "bumps": 0
+  }
+ },
+ "postsInsideHouses": [],
+ "postsInsideHousesCount": 0
+}

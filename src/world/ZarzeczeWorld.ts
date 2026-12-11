@@ -23,7 +23,15 @@ import {
   pointToSegmentDistance,
   signedLakeDistance,
 } from './mapData';
-import { SpeedBump, buildRoadNetwork, findBeskidzkaThroughCentre } from './RoadBuilder';
+import { SpeedBump, ZARZECZE_CENTRUM_SHELTER, buildRoadNetwork } from './RoadBuilder';
+import {
+  bindSpeedBumps,
+  buildCoreFurniture,
+  furnitureGlowMaterials,
+  furnitureStandIns,
+  getLampSpots,
+  getLampSpotsNear,
+} from './StreetFurniture';
 import { basinRoadNetwork } from './roadNetwork';
 import { RailTrackStreamer } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
@@ -53,8 +61,13 @@ interface Sailboat {
   phase: number;
 }
 
-/** Street-lamp PointLights kept on the mobile tier (the desktop tier lights all ten lamps). */
-const MOBILE_LAMP_LIGHTS = 4;
+/**
+ * Street-lamp PointLights, moved every frame to the lamps nearest the player (every light in the
+ * scene is evaluated for every lit pixel, so there is a fixed pool, not one light per lamp).
+ */
+const LAMP_LIGHTS = QUALITY.name === 'mobile' ? 4 : 10;
+/** Lamps farther than this are never lit (their light would not reach the player's view). */
+const LAMP_LIGHT_REACH = 125;
 
 export class ZarzeczeWorld {
   // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
@@ -89,13 +102,13 @@ export class ZarzeczeWorld {
   private readonly shadowUp = new THREE.Vector3();
   private readonly shadowTarget = new THREE.Vector3();
   private farShadowFrame = 0;
-  /** Where the lit street lamps stand. The mobile tier moves a few lights between them. */
-  private readonly lampLightSpots: THREE.Vector3[] = [];
-  /** Where the lit street lamps hang (core): people out after dark keep to these. */
+  /** Where the street lamps hang (core and loaded chunks): people out after dark keep to these. */
   get lampSpots(): readonly THREE.Vector3[] {
-    return this.lampLightSpots;
+    return getLampSpots();
   }
-  private readonly lampSpotOrder: number[] = [];
+  private readonly lampNear: THREE.Vector3[] = [];
+  private readonly lampDist: number[] = [];
+  private readonly lampOrder: number[] = [];
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: BeskidySkylineResult;
   private streamer!: WorldStreamer;
@@ -159,10 +172,9 @@ export class ZarzeczeWorld {
     onProgress?.(0.84);
     await yieldFrame();
 
-    this.buildStreetLamps();
+    this.buildStreetFurniture();
     this.buildTrees();
     this.buildStreetNameSigns();
-    this.buildTownSigns();
     this.freezeStaticScenery();
     onProgress?.(1);
   }
@@ -523,6 +535,8 @@ export class ZarzeczeWorld {
   }
 
   private buildRoads(): void {
+    // Speed bumps of streamed chunks join this list while their chunk is loaded
+    bindSpeedBumps(this.speedBumps);
     const { group, colliders, speedBumps } = buildRoadNetwork();
     this.group.add(group);
     this.colliders.push(...colliders);
@@ -548,101 +562,21 @@ export class ZarzeczeWorld {
   }
 
   /**
-   * Street lamps positioned dynamically on the roadside shoulder (width/2 + 1.2m)
-   * along real ul. Beskidzka & ul. Wyszyńskiego, skipping any spot near another road.
+   * Pavements, street lamps, crossings, bus stops, town signs, delineators and guardrails of the
+   * core, by the same rules as every streamed chunk (StreetFurniture.ts). After the houses (it
+   * keeps clear of them), before the trees and street name posts (they keep clear of it).
    */
-  private buildStreetLamps(): void {
-    const poleMat = new THREE.MeshStandardMaterial({
-      color: 0x475569,
-      metalness: 0.6,
-      roughness: 0.4,
-    });
-
-    const lampCoords: Array<{ x: number; z: number; nx: number; nz: number; light: boolean; base: number | null }> = [];
-    const targetPolys = OSM_POLYLINES.filter(
-      (p) => p.name.includes('Beskidzka') || p.name.includes('Wyszyńskiego')
-    );
-
-    let lampCounter = 0;
-    for (const poly of targetPolys) {
-      const off = poly.width / 2 + 1.2;
-      for (let i = 0; i < poly.points.length - 1; i++) {
-        const [x1, z1] = poly.points[i];
-        const [x2, z2] = poly.points[i + 1];
-        const dx = x2 - x1;
-        const dz = z2 - z1;
-        const len = Math.hypot(dx, dz);
-        if (len < 24) continue;
-
-        const ux = dx / len;
-        const uz = dz / len;
-        const nx = uz;
-        const nz = -ux;
-
-        for (let d = 18; d <= len - 18; d += 52) {
-          // On a bridge the lamp stands on the deck's edge behind the railing, not in the river below
-          const deck = getBridgeDeckHeight(x1 + ux * d, z1 + uz * d);
-          const o = deck !== null ? poly.width / 2 + 0.6 : off;
-          const px = x1 + ux * d + nx * o;
-          const pz = z1 + uz * d + nz * o;
-
-          // Never place inside another road segment
-          if (this.isNearOtherRoad(px, pz, poly.id, 1.2)) continue;
-
-          lampCoords.push({
-            x: px,
-            z: pz,
-            nx,
-            nz,
-            light: lampCounter % 3 === 0,
-            base: deck,
-          });
-          lampCounter++;
-        }
-      }
+  private buildStreetFurniture(): void {
+    const core = buildCoreFurniture(this.colliders.slice(), ZARZECZE_CENTRUM_SHELTER);
+    this.group.add(core.group);
+    this.colliders.push(...core.colliders);
+    this.group.add(furnitureStandIns());
+    this.streetLampBulbMats.push(...furnitureGlowMaterials());
+    for (let i = 0; i < LAMP_LIGHTS; i++) {
+      const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
+      this.group.add(pl);
+      this.streetPointLights.push(pl);
     }
-
-    const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 6.8, 6);
-    const bulbGeo = new THREE.BoxGeometry(0.65, 0.22, 0.35);
-
-    // All lamps as two InstancedMeshes (was one Mesh + one bulb material each):
-    // ~280 draw calls in the main pass and ~140 per shadow cascade become 2 and 1.
-    const poleMesh = new THREE.InstancedMesh(poleGeo, poleMat, lampCoords.length);
-    const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff7d6,
-      emissive: 0xffd27d,
-      emissiveIntensity: 0.1,
-    });
-    this.streetLampBulbMats.push(bulbMat);
-    const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, lampCoords.length);
-    poleMesh.castShadow = true;
-    const lampM = new THREE.Matrix4();
-
-    for (let li = 0; li < lampCoords.length; li++) {
-      const lc = lampCoords[li];
-      const baseY = lc.base ?? getTerrainHeight(lc.x, lc.z);
-      lampM.makeTranslation(lc.x, baseY + 3.4 - 0.15, lc.z); // sunk so the base never floats on a slope
-      poleMesh.setMatrixAt(li, lampM);
-      lampM.makeTranslation(lc.x - lc.nx * 0.45, baseY + 6.75, lc.z - lc.nz * 0.45);
-      bulbMesh.setMatrixAt(li, lampM);
-
-      if (lc.light) {
-        const spot = new THREE.Vector3(lc.x - lc.nx * 0.6, baseY + 6.2, lc.z - lc.nz * 0.6);
-        this.lampLightSpots.push(spot);
-        // Every light in the scene is evaluated for every lit pixel. The mobile tier keeps
-        // MOBILE_LAMP_LIGHTS of them and moves those to the lamps nearest the player.
-        if (QUALITY.name === 'mobile' && this.streetPointLights.length >= MOBILE_LAMP_LIGHTS) continue;
-        const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
-        pl.position.copy(spot);
-        this.group.add(pl);
-        this.streetPointLights.push(pl);
-      }
-    }
-    poleMesh.instanceMatrix.needsUpdate = true;
-    bulbMesh.instanceMatrix.needsUpdate = true;
-    poleMesh.computeBoundingSphere();
-    bulbMesh.computeBoundingSphere();
-    this.group.add(poleMesh, bulbMesh);
   }
 
   /**
@@ -781,10 +715,6 @@ export class ZarzeczeWorld {
   }
 
   /**
-   * Classic Polish "ZARZECZE" entry (E-17a) and crossed-out exit (E-18a) signs positioned
-   * dynamically on the north-east and south-west boundaries of real ul. Beskidzka.
-   */
-  /**
    * Street name plates at the junctions of the core. Built after the buildings and trees,
    * whose colliders a post must not stand in; the posts are solid themselves.
    */
@@ -803,153 +733,6 @@ export class ZarzeczeWorld {
     this.group.add(built.mesh);
     this.colliders.push(...built.colliders);
     this.streetSigns = built.info;
-  }
-
-  private buildTownSigns(): void {
-    // ul. Beskidzka is several OSM ways: the north-east boundary is the start of the way through
-    // the centre, the south-west boundary is the end of whichever way reaches furthest out.
-    const beskidzka = findBeskidzkaThroughCentre(OSM_POLYLINES)?.poly;
-    if (!beskidzka || beskidzka.points.length < 2) return;
-    const farEnd = (p: { points: Array<[number, number]> }) =>
-      Math.hypot(...p.points[p.points.length - 1]);
-    const southWay = OSM_POLYLINES.filter(
-      (p) => p.name.includes('Beskidzka') && p.points.length >= 2
-    ).reduce((a, b) => (farEnd(b) > farEnd(a) ? b : a), beskidzka);
-
-    const entryTex = this.createSignTexture('ZARZECZE', '#f8fafc', '#0f172a', false);
-    const exitTex = this.createSignTexture('ZARZECZE', '#f8fafc', '#0f172a', true);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.45 });
-    const backMat = new THREE.MeshStandardMaterial({ color: 0xb4bec8, metalness: 0.35, roughness: 0.55 });
-    const entryFrontMat = new THREE.MeshStandardMaterial({ map: entryTex, roughness: 0.4 });
-    const exitFrontMat = new THREE.MeshStandardMaterial({ map: exitTex, roughness: 0.4 });
-
-    // BoxGeometry material order: [+X, -X, +Y, -Y, +Z (front), -Z (back)]
-    const entryBoardMats = [backMat, backMat, backMat, backMat, entryFrontMat, backMat];
-    const exitBoardMats = [backMat, backMat, backMat, backMat, exitFrontMat, backMat];
-
-    /**
-     * Places a single-sided town sign on the right-hand side of travel direction `pFrom -> pTo`,
-     * facing approaching drivers (`+Z` points opposite to travel direction).
-     */
-    const placeDirectionalSign = (
-      pFrom: [number, number],
-      pTo: [number, number],
-      t: number,
-      roadWidth: number,
-      isExit: boolean
-    ) => {
-      const dx = pTo[0] - pFrom[0];
-      const dz = pTo[1] - pFrom[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 2) return;
-      const ux = dx / len;
-      const uz = dz / len;
-      // Right-hand normal of (ux, uz) in XZ with +Y up is (-uz, ux)
-      const rx = -uz;
-      const rz = ux;
-      const off = roadWidth / 2 + 2.4;
-
-      const sx = pFrom[0] + dx * t + rx * off;
-      const sz = pFrom[1] + dz * t + rz * off;
-
-      const g = new THREE.Group();
-      g.position.set(sx, getTerrainHeight(sx, sz), sz);
-      // Local +Z faces (-ux, -uz), directly toward drivers moving along (ux, uz)
-      g.rotation.y = Math.atan2(-ux, -uz);
-
-      for (const px of [-1.2, 1.2]) {
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 6), poleMat);
-        p.position.set(px, 1.45, 0); // base 0.15 m below ground
-        g.add(p);
-      }
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(3.6, 1.35, 0.14),
-        isExit ? exitBoardMats : entryBoardMats
-      );
-      board.position.set(0, 2.75, 0);
-      g.add(board);
-      this.group.add(g);
-    };
-
-    // North-east boundary of ul. Beskidzka (points[0] -> points[1] heads INWARD into Zarzecze)
-    placeDirectionalSign(beskidzka.points[0], beskidzka.points[1], 0.08, beskidzka.width, false);
-    placeDirectionalSign(beskidzka.points[1], beskidzka.points[0], 0.92, beskidzka.width, true);
-
-    // South-west boundary of ul. Beskidzka (points[last-1] -> points[last] heads OUTWARD from Zarzecze)
-    const lastIdx = southWay.points.length - 1;
-    placeDirectionalSign(
-      southWay.points[lastIdx - 1],
-      southWay.points[lastIdx],
-      0.55,
-      southWay.width,
-      true
-    );
-    placeDirectionalSign(
-      southWay.points[lastIdx],
-      southWay.points[lastIdx - 1],
-      0.45,
-      southWay.width,
-      false
-    );
-  }
-
-  private createSignTexture(
-    title: string,
-    bg: string,
-    fg: string,
-    crossedOut = false
-  ): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 192;
-    const ctx = canvas.getContext('2d')!;
-
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 192);
-
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(10, 10, 492, 172);
-
-    ctx.fillStyle = fg;
-    ctx.font = '900 68px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, 256, 98);
-
-    // Polish E-18a town-exit diagonal red slash (bottom-left to top-right)
-    if (crossedOut) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(15, 15, 482, 162);
-      ctx.clip();
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 22;
-      ctx.beginPath();
-      ctx.moveTo(14, 178);
-      ctx.lineTo(498, 14);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  private isNearOtherRoad(
-    px: number,
-    pz: number,
-    ownPolyId: string,
-    pad: number
-  ): boolean {
-    for (const r of ROADS) {
-      if (r.id.startsWith(`${ownPolyId}-`)) continue;
-      if (pointToSegmentDistance(px, pz, r.x1, r.z1, r.x2, r.z2) < r.width / 2 + pad) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private isTooCloseToRail(x: number, z: number, minClearance: number): boolean {
@@ -1090,24 +873,38 @@ export class ZarzeczeWorld {
     // all-lamps-on and all-lamps-off shader variants are compiled at boot (prewarm in
     // main.ts), so dusk flips `.visible` without a recompile hitch.
     const lampsOn = nightGlow > 0.001;
-    const pooled = this.streetPointLights.length < this.lampLightSpots.length;
-    if (pooled && lampsOn) {
-      // Nearest lit lamps first. A lamp's light reaches 36 m, so one that is handed over
-      // far from the player (dimmed to nothing by then) changes no visible pixel.
-      const spots = this.lampLightSpots;
-      const order = this.lampSpotOrder;
-      if (order.length !== spots.length) for (let i = 0; i < spots.length; i++) order[i] = i;
-      order.sort((a, b) => spots[a].distanceToSquared(carPos) - spots[b].distanceToSquared(carPos));
+    if (lampsOn) this.placeLampLights(carPos, nightGlow * 32);
+    for (const pl of this.streetPointLights) pl.visible = lampsOn;
+  }
+
+  /**
+   * Puts the pooled lamp lights on the lamps nearest the player, wherever on the map. A light is
+   * faded out before the lamp it sits on drops out of the nearest few, so a hand-over never shows.
+   * Spare lights stay visible at intensity 0 (the light count, and so the shaders, never change).
+   */
+  private placeLampLights(carPos: THREE.Vector3, intensity: number): void {
+    const near = getLampSpotsNear(carPos.x, carPos.z, LAMP_LIGHT_REACH + 30, this.lampNear);
+    const dist = this.lampDist;
+    const order = this.lampOrder;
+    dist.length = near.length;
+    order.length = near.length;
+    for (let i = 0; i < near.length; i++) {
+      dist[i] = near[i].distanceTo(carPos);
+      order[i] = i;
     }
-    for (let i = 0; i < this.streetPointLights.length; i++) {
+    order.sort((a, b) => dist[a] - dist[b]);
+    const n = this.streetPointLights.length;
+    // Fade out by the distance of the first lamp that gets no light
+    const cut = Math.min(LAMP_LIGHT_REACH, near.length > n ? dist[order[n]] : LAMP_LIGHT_REACH);
+    for (let i = 0; i < n; i++) {
       const pl = this.streetPointLights[i];
-      pl.visible = lampsOn;
-      pl.intensity = nightGlow * 32;
-      if (pooled && lampsOn) {
-        const spot = this.lampLightSpots[this.lampSpotOrder[i]];
-        pl.position.copy(spot);
-        pl.intensity *= 1 - THREE.MathUtils.smoothstep(spot.distanceTo(carPos), 85, 125);
+      if (i >= near.length) {
+        pl.intensity = 0;
+        continue;
       }
+      const spot = near[order[i]];
+      pl.position.copy(spot);
+      pl.intensity = intensity * (1 - THREE.MathUtils.smoothstep(dist[order[i]], cut * 0.7, cut));
     }
   }
 
