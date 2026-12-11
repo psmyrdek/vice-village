@@ -1,0 +1,9 @@
+[
+  { "name": "rondo-street", "pos": [1906, 2215, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false },
+  { "name": "rondo-aerial", "pos": [1906, 2150, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1960, 70, 2215], "look": [1900, 0, 2120] },
+  { "name": "rondo-west-aerial", "pos": [1860, 2110, 90], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1830, 55, 2160], "look": [1870, 0, 2100] },
+  { "name": "wesola-aerial", "pos": [470, 3080, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [520, 60, 3040], "look": [472, 0, 3095] },
+  { "name": "janicha-aerial", "pos": [1300, 2960, 90], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [1290, 80, 2900], "look": [1300, 0, 2960] },
+  { "name": "core-aerial", "pos": [-418, 700, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [-370, 60, 760], "look": [-418, 0, 700] },
+  { "name": "przegibek-aerial", "pos": [-2120, -8270, 0], "vehicle": "car", "time": 14, "weather": "clear", "ui": false, "cam": [-2080, 50, -8230], "look": [-2120, 0, -8270] }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "name": "mobile-rondo-street",
+  "pos": [
+   1906,
+   2215,
+   0
+  ],
+  "vehicle": "car",
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "mobile-rondo-aerial",
+  "pos": [
+   1906,
+   2150,
+   0
+  ],
+  "vehicle": "car",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1960,
+   70,
+   2215
+  ],
+  "look": [
+   1900,
+   0,
+   2120
+  ]
+ },
+ {
+  "name": "mobile-core-aerial",
+  "pos": [
+   -418,
+   700,
+   0
+  ],
+  "vehicle": "car",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -370,
+   60,
+   760
+  ],
+  "look": [
+   -418,
+   0,
+   700
+  ]
+ }
+]

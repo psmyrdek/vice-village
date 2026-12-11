@@ -22,6 +22,7 @@ import {
   isPointInLake,
   pointToSegmentDistance,
   signedLakeDistance,
+  registerJunctionLayout,
 } from './mapData';
 import { SpeedBump, ZARZECZE_CENTRUM_SHELTER, buildRoadNetwork } from './RoadBuilder';
 import {
@@ -33,6 +34,7 @@ import {
   getLampSpotsNear,
 } from './StreetFurniture';
 import { basinRoadNetwork } from './roadNetwork';
+import { islandStandIns, roadIslands } from './roadIslands';
 import { RailTrackStreamer } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
@@ -542,8 +544,10 @@ export class ZarzeczeWorld {
     this.colliders.push(...colliders);
     this.speedBumps.push(...speedBumps);
     // The streamed basin's road network (its junctions) is laid out once, here during loading,
-    // instead of inside the first chunk that streams in
-    basinRoadNetwork();
+    // instead of inside the first chunk that streams in; its splitter islands keep trees and
+    // posts off them wherever the chunk is that draws them
+    const net = basinRoadNetwork();
+    for (const isl of roadIslands(net.layout, net.roads)) registerJunctionLayout(isl.outline);
   }
 
   /** Line 139 across the whole map, streamed per 800 m cell like the chunks (RailroadBuilder.ts). */
@@ -571,6 +575,7 @@ export class ZarzeczeWorld {
     this.group.add(core.group);
     this.colliders.push(...core.colliders);
     this.group.add(furnitureStandIns());
+    this.group.add(islandStandIns());
     this.streetLampBulbMats.push(...furnitureGlowMaterials());
     for (let i = 0; i < LAMP_LIGHTS; i++) {
       const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);

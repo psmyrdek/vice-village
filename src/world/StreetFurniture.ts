@@ -54,7 +54,7 @@ import {
   registerRaisedStrips,
   runAll,
 } from './RoadBuilder';
-import { RoadLayout, basinRoadNetwork, coreRoadNetwork, roadShapeKey } from './roadNetwork';
+import { type NetworkRoad, RoadLayout, basinRoadNetwork, coreRoadNetwork, roadEdgeOffset, roadShapeKey } from './roadNetwork';
 import { clearanceAt } from './roadClearance';
 import { tagFeature } from '../debug/features';
 import streetPlan from './streetPlan.json';
@@ -466,10 +466,14 @@ export function furnitureStandIns(): THREE.Group {
 
 interface RoadSet {
   layout: RoadLayout;
+  road: (pi: number) => NetworkRoad;
   width: (pi: number) => number;
   points: (pi: number) => Array<[number, number]>;
   index: Map<string, number>;
   plan: (pi: number) => PlanEntry | undefined;
+  /** Side (-1 / +1, +1 = right of +u) facing the partner of a one-way carriageway pair, else 0:
+   *  that side is the splitter island, no pavement. */
+  innerSide: (pi: number) => number;
 }
 
 interface RoadGeo {
@@ -512,6 +516,12 @@ function turnAt(g: RoadGeo, s: number, span: number): number {
 
 const inIntervals = (iv: Interval[] | undefined, s: number): boolean => !!iv && iv.some(([a, b]) => s >= a - 0.01 && s <= b + 0.01);
 
+/** Right-hand traffic: the partner carriageway lies on the left of the direction of travel. */
+function innerSideOf(road: NetworkRoad): number {
+  if (!road.oneway || !road.flow) return 0;
+  return road.flow === 1 ? -1 : 1;
+}
+
 let coreSet: RoadSet | null = null;
 function coreRoads(): RoadSet {
   if (coreSet) return coreSet;
@@ -520,10 +530,12 @@ function coreRoads(): RoadSet {
   OSM_POLYLINES.forEach((p, i) => index.set(roadShapeKey(p.points), i));
   coreSet = {
     layout,
-    width: (pi) => OSM_POLYLINES[pi].width,
+    road: (pi) => coreRoadNetwork().roads[pi],
+    width: (pi) => coreRoadNetwork().roads[pi].width,
     points: (pi) => OSM_POLYLINES[pi].points,
     index,
     plan: (pi) => PLAN[roadShapeKey(OSM_POLYLINES[pi].points)],
+    innerSide: (pi) => innerSideOf(coreRoadNetwork().roads[pi]),
   };
   return coreSet;
 }
@@ -534,10 +546,12 @@ function basinRoads(): RoadSet {
   const net = basinRoadNetwork();
   basinSet = {
     layout: net.layout,
+    road: (pi) => net.roads[pi],
     width: (pi) => net.roads[pi].width,
     points: (pi) => net.roads[pi].points,
     index: net.byKey,
     plan: (pi) => PLAN[roadShapeKey(net.roads[pi].points)],
+    innerSide: (pi) => innerSideOf(net.roads[pi]),
   };
   return basinSet;
 }
@@ -665,7 +679,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
     return !hitsSolid(x, z, solidMargin);
   };
 
-  const pavementAt = (pi: number, side: 1 | -1, s: number): boolean => inIntervals(set.plan(pi)?.p[side < 0 ? 0 : 1], s);
+  const pavementAt = (pi: number, side: 1 | -1, s: number): boolean =>
+    side !== set.innerSide(pi) && inIntervals(set.plan(pi)?.p[side < 0 ? 0 : 1], s);
   /** Ground under a post: the pavement's top where it stands on one. */
   const groundAt = (x: number, z: number, onPavement: boolean) => getTerrainHeight(x, z) + (onPavement ? PAVE_H : 0);
 
@@ -761,12 +776,13 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
     {
       layout: set.layout,
       width: set.width,
+      edge: (pi, side, s, x, z) => roadEdgeOffset(set.road(pi), side, s, x, z),
       roads,
       emit: (pi) => ctx.own.has(pi),
       emitCorner: (corner) => ctx.own.has(corner.a.pi),
       wanted: (pi, side, s, len) => {
         const p = set.plan(pi);
-        if (!p) return false;
+        if (!p || side === set.innerSide(pi)) return false;
         let raw = lens.get(pi);
         if (raw === undefined) lens.set(pi, (raw = roadGeo(set, pi).len));
         return inIntervals(p.p[side < 0 ? 0 : 1], (s / (len || 1)) * raw);

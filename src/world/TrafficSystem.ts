@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { TRAFFIC_CAR_SPECS, TrafficCarSpec, TrafficCarTemplate, buildTrafficCarTemplate } from './TrafficCarModels';
 import { freezeStatic, skipMatricesWhileHidden } from './sceneGraph';
+import { coreRoadNetwork } from './roadNetwork';
 import {
   ColliderBox,
   OSM_POLYLINES,
@@ -561,11 +562,15 @@ export class TrafficSystem {
       return buildRoundedLoop(`osm_${poly.id}`, poly.name, corners, 2.8, 4);
     };
 
-    const sortedPolys = OSM_POLYLINES.map((poly) => ({
+    // Routes run out and back along one way: never on a one-way carriageway of a pair (the lane
+    // model, roadNetwork.ts), whose traffic only flows one way
+    const lanes = coreRoadNetwork().roads;
+    const sortedPolys = OSM_POLYLINES.map((poly, i) => ({
       poly,
       length: polylineLength(poly),
+      oneway: !!lanes[i]?.oneway,
     }))
-      .filter((entry) => entry.poly.points.length >= 2 && entry.length >= 80)
+      .filter((entry) => entry.poly.points.length >= 2 && entry.length >= 80 && !entry.oneway)
       .sort((a, b) => b.length - a.length);
 
     const preferredKeywords = ['Beskidzka', 'Wyszyńskiego', 'Kopernika', 'Plażowa'];

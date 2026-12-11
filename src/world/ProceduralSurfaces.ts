@@ -242,7 +242,9 @@ export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec
  * One asphalt shader for every carriageway, ribbon and junction alike (one program, one look).
  * What differs comes from the `roadMark` vertex attribute written by roadNetwork.ts:
  *   x = carriageway width (m); 0 on junction polygons, which have no lane direction
- *   y = ROAD_MARK_* flags: 1 painted, 2 / 4 start / end at a junction, 8 / 16 give way there
+ *   y = ROAD_MARK_* flags: 1 painted, 2 / 4 start / end at a junction, 8 / 16 give way there,
+ *       32 through road on a junction, 64 one-way carriageway (no centre line), 128 hatched
+ *       approach to a splitter island (u > 1 beyond the lane line, uv.y from the split)
  *   z = metres from the piece's start, w = metres to its end
  * uv = (0..1 across the carriageway, metres along / 22) on ribbons.
  * Surface grain, aggregate and cracks are in world metres, so they run continuously across
@@ -303,23 +305,29 @@ float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, 
 col *= 1.0 + 0.3 * track;
 rough -= 0.2 * track;
 
-// Crumbling, dusty edge where the surfacing meets the verge
-float verge = smoothstep(0.045, 0.0, min(u, 1.0 - u)) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
+// Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
+// inner lane line of a tapered carriageway, u > 1, there is no verge)
+float verge = smoothstep(0.045, 0.0, min(abs(u), abs(1.0 - u))) * step(u, 1.0) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
 col = mix(col, ${C('#6b6558')}, verge * 0.55);
 
-// Fresh rectangular repair patches, never cut by the end of a piece
+// Repair patches: a re-laid stretch of one wheel path, 1.2-2.6 m by 2-6 m, cut roughly along
+// the lane (edges wander with the noise, corners are not square), a shade darker and smoother
+// than the worn surface round it. Never cut by the end of a piece, none in the last 18 m
+// before a junction, and only inside the lane (not on a hatched approach).
 vec2 pg = vec2(floor(v / 14.0), floor(u * 2.0));
 vec2 pr = pHash2(pg + 3.1);
 vec2 pc = vec2((pg.y + 0.3 + 0.4 * pr.x) * 0.5, (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
-float pd = pBox(vec2((u - pc.x) * 6.5, v - pc.y), vec2(0.6 + pr.y * 0.5, 0.9 + pr.x * 1.6));
-// Room around the patch centre within this piece (dS / dE measured here, shifted to the
-// centre): never cut by a piece's end, and none in the last 18 m before a junction
+vec2 pq = vec2((u - pc.x) * max(roadW, 1.0), v - pc.y);
+float pd = pBox(pq, vec2(0.6 + pr.y * 0.7, 1.0 + pr.x * 2.0)) - 0.25;
+pd += (pNoise(w * 0.9 + pr * 40.0) - 0.5) * 0.35 + (pNoise(w * 3.1) - 0.5) * 0.08;
 float roomS = dS - (v - pc.y) - mix(6.0, 18.0, jS);
 float roomE = dE + (v - pc.y) - mix(6.0, 18.0, jE);
-float hasPatch = step(0.72, pHash(pg + 9.4)) * isLane * step(0.0, min(roomS, roomE));
-float pAA = fp * 0.8 + 0.004;
-col = mix(col, col * 0.62, pFill(pd, pAA) * hasPatch);
-float patchSeam = pBand(pd, -0.03, 0.03, pAA) * hasPatch;
+float hasPatch = step(0.72, pHash(pg + 9.4)) * isLane * step(0.0, min(roomS, roomE)) * step(pg.y, 1.5) * step(-0.5, pg.y);
+float pAA = fp * 0.8 + 0.01;
+float pIn = pFill(pd, pAA) * hasPatch;
+col = mix(col, col * (0.86 + 0.06 * pr.y), pIn);
+rough = mix(rough, rough - 0.08, pIn);
+float patchSeam = pBand(pd, -0.025, 0.025, pAA) * hasPatch * (0.5 + 0.5 * pNoise(w * 2.3));
 
 // Tar-sealed cracks, clustered in the worn stretches
 vec2 cw = w + 0.7 * (vec2(pNoise(w * 0.8), pNoise(w * 0.8 + 50.0)) - 0.5);
@@ -342,7 +350,17 @@ float painted = max(pFlag(flags, 1.0) * isLane, thru);
 float edgeLine = pBand(uu, 0.035, 0.035 + 0.0176, fuu) + (1.0 - thru) * pBand(uu, 1.0 - 0.035 - 0.0176, 1.0 - 0.035, fuu);
 float dashPos = fract(v / 2.75) * 2.75;
 float dash = pBand(dashPos, 0.0, 2.75 * 0.53, fwidth(v) * 0.75);
-float paint = max(edgeLine, pBand(uu, 0.5 - 0.0098, 0.5 + 0.0098, fuu) * dash) * painted;
+// One-way carriageways (ROAD_MARK_ONEWAY) have edge lines only
+float centreLine = pBand(uu, 0.5 - 0.0098, 0.5 + 0.0098, fuu) * dash * (1.0 - pFlag(flags, 64.0) * isLane);
+float paint = max(edgeLine, centreLine) * painted;
+
+// P-21 hatching before a splitter island's nose: diagonal bars between the two carriageways'
+// inner lane lines (u > 1 on each; v = metres from the split, the same on both, so the bars
+// meet in the middle as chevrons)
+float hatchOn = pFlag(flags, 128.0) * pFlag(flags, 1.0) * isLane;
+float he = (u - 1.0) * roadW;
+float hbar = pBand(fract((v + he) / 3.0) * 3.0, 0.0, 0.5, fwidth(v + he) * 0.75 + 0.004);
+paint = max(paint, hatchOn * hbar * smoothstep(0.18, 0.28, he));
 
 // Give-way line (P-13, a row of triangles pointing at the driver) across the lane that
 // enters a priority road: at a piece's start that lane is u > 0.5, at its end u < 0.5

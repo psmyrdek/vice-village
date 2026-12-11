@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import polygonClipping, { type Ring } from 'polygon-clipping';
 import { OSM_POLYLINES, pointToSegmentDistance, registerJunctionLayout, widenForDrift } from './mapData';
 import basinRoadIndex from './basinRoadIndex.json';
 
@@ -34,6 +35,14 @@ export const ROAD_MARK_GIVE_WAY_END = 16;
  * = metres along / 22 (in step with the through road's dashes), roadMark.z = its width.
  */
 export const ROAD_MARK_THROUGH = 32;
+/** A one-way carriageway: edge lines, no centre line. */
+export const ROAD_MARK_ONEWAY = 64;
+/**
+ * The approach to a splitter island (P-21): where a road splits into a pair of one-way
+ * carriageways, the ground between their inner lane lines before the island's nose is hatched.
+ * uv.x > 1 there (beyond the lane line), uv.y * 22 = metres from the split.
+ */
+export const ROAD_MARK_HATCH = 128;
 
 export interface NetworkRoad {
   points: Array<[number, number]>;
@@ -43,6 +52,48 @@ export interface NetworkRoad {
   painted: boolean;
   /** false: shapes the junctions it meets, but its own ribbon is drawn elsewhere (roundabout rings). */
   render?: boolean;
+  /** Street name (OSM), when known. */
+  name?: string;
+  /** A roundabout's ring way: arms entering it give way. */
+  ring?: boolean;
+  /**
+   * Set by the lane model (computeRoadLayout): one of a pair of one-way carriageways (a dual
+   * carriageway, a roundabout approach split round a splitter island). Its width is then one
+   * lane's, and it has edge lines but no centre line.
+   */
+  oneway?: boolean;
+  /** Direction of travel on a one-way carriageway: +1 from points[0] to the last point, -1 back. */
+  flow?: 1 | -1;
+  /** Set by the lane model on a one-way carriageway: its partner and the tapers where it splits. */
+  lane?: LaneInfo;
+}
+
+/** Where a pair of one-way carriageways leaves a two-way road (a 'split' node), seen from one of them. */
+export interface LaneTaper {
+  /** Metres from the split at s = 0 of this road's centreline, and +1 / -1 as s grows. */
+  sigma0: number;
+  dir: 1 | -1;
+  /** Taper length (m): the carriageway reaches its own width and the island its kerb line here. */
+  L: number;
+  /** Width of the two-way road at the split. */
+  W: number;
+  /** Tangent of the angle between this carriageway and the two-way road's direction at the split. */
+  tanTheta: number;
+}
+
+export interface LaneInfo {
+  /** Index of the pair in RoadLayout.pairs. */
+  pair: number;
+  /** The side facing away from the partner: +1 = the joints' l side (left normal (-uz, ux)). */
+  outer: 1 | -1;
+  /** The partner carriageway's centreline (its whole chain of ways). */
+  partner: Array<[number, number]>;
+  tapers: LaneTaper[];
+}
+
+/** A pair of one-way carriageways round a splitter island: each side a chain of ways. */
+export interface CarriagewayPair {
+  sides: Array<{ roads: number[]; fwd: boolean[] }>;
 }
 
 export interface RoadFillet {
@@ -69,6 +120,8 @@ export interface RoadCorner {
   b: RoadArm;
   phi: number;
   fillet: RoadFillet | null;
+  /** A fillet added outside the junction polygon (addCornerFillets): the asphalt patch it rounds. */
+  patch?: Array<[number, number]>;
 }
 
 export interface RoadArm {
@@ -94,8 +147,18 @@ export interface RoadNode {
   arms: RoadArm[]; // sorted by angle
   /** corners[i] lies between arms[i] and arms[i + 1]. */
   corners: RoadCorner[];
-  /** 'mitre': a plain way split, ribbons meet on a cut through the node; 'junction': a polygon. */
-  kind: 'junction' | 'mitre';
+  /**
+   * 'mitre': a plain way split, ribbons meet on a cut through the node; 'junction': a polygon;
+   * 'split': a two-way road parting into a pair of one-way carriageways (they taper out of its
+   * end section, no polygon).
+   */
+  kind: 'junction' | 'mitre' | 'split';
+  /** On a 'split' node: the two-way road's arm. */
+  trunk?: RoadArm;
+  /** Draw the boundary as it is, even where it crosses itself (validator baseline only). */
+  rawOutline?: boolean;
+  /** On a 'split' node: the outlines of the carriageways within their taper (asphalt for the movers). */
+  taperPolys?: Array<Array<[number, number]>>;
   /** Cut direction (unit) of a mitre node, and the half-width scale along it. */
   cutX: number;
   cutZ: number;
@@ -109,13 +172,19 @@ export interface RoadNode {
 export interface RoadLayout {
   centrelines: Array<Array<[number, number]>>;
   nodes: RoadNode[];
+  /** Pairs of one-way carriageways (the lane model). */
+  pairs: CarriagewayPair[];
+  /** LayoutOptions.kerbFixes (validator baselines turn them off). */
+  kerbFixes: boolean;
   arm(pi: number, vi: number, dir: 1 | -1): RoadArm | undefined;
 }
 
 const ROAD_COLS = 5;
 const ROAD_ROW_STEP = 2.5;
-const DASH_PERIOD = 22;
+export const DASH_PERIOD = 22;
 const MAX_FILLET_TANGENT = 16;
+/** A width change at a junction tapers over at least this many metres along per metre across. */
+const TAPER_RATIO = 5;
 
 /** Kerb radius of a corner by the class (width) of the two roads meeting there. */
 function kerbRadius(wA: number, wB: number): number {
@@ -301,7 +370,9 @@ function clusterVertices(pts: Array<Array<[number, number]>>): Array<{ x: number
 /** Nodes, arms, setbacks and fillets of the network over the given centrelines. */
 function layoutNodes(
   pts: Array<Array<[number, number]>>,
-  roads: NetworkRoad[]
+  roads: NetworkRoad[],
+  splits = true,
+  fixes = true
 ): { nodes: RoadNode[]; armByKey: Map<string, RoadArm> } {
   const junctionClusters = clusterVertices(pts).filter((c) => new Set(c.members.map((m) => m[0])).size >= 2);
   const nodeVertices = new Set<string>();
@@ -403,6 +474,30 @@ function layoutNodes(
       continue;
     }
 
+    // A two-way road parting into a pair of one-way carriageways: no polygon, the carriageways
+    // taper out of its end section (ribbonPieces)
+    if (splits && n === 3) {
+      const lanes = arms.filter((a) => roads[a.pi].lane);
+      const trunk = arms.find((a) => !roads[a.pi].lane);
+      if (lanes.length === 2 && trunk && roads[lanes[0].pi].lane!.pair === roads[lanes[1].pi].lane!.pair && lanes[0].pi !== lanes[1].pi) {
+        const cx = -trunk.ux;
+        const cz = -trunk.uz;
+        const [p, q] = lanes;
+        const cos45 = Math.SQRT1_2;
+        const sideP = cx * p.uz - cz * p.ux;
+        const sideQ = cx * q.uz - cz * q.ux;
+        if (p.ux * cx + p.uz * cz > cos45 && q.ux * cx + q.uz * cz > cos45 && sideP * sideQ < 0) {
+          node.kind = 'split';
+          node.trunk = trunk;
+          for (const a of arms) {
+            a.required = 0;
+            a.setback = 0;
+          }
+          continue;
+        }
+      }
+    }
+
     // Setback: where the facing edge lines of angular neighbours intersect
     const corners: RoadCorner[] = [];
     for (let i = 0; i < n; i++) {
@@ -470,6 +565,21 @@ function layoutNodes(
         node.capped = true;
         arm.setback = Math.min(arm.required, arm.maxSetback, 3 * widest);
       }
+    }
+    // A nearly straight side between arms of different width: the polygon's chord from one edge
+    // to the other is the taper, so it gets at least TAPER_RATIO metres along per metre across
+    // (the narrower arm is set back further, as far as its segment and other corner allow)
+    for (const corner of fixes ? corners : []) {
+      if (corner.phi <= (120 * Math.PI) / 180 || corner.fillet) continue;
+      const { a: A, b: B } = corner;
+      const lateral = Math.abs(A.h - B.h);
+      if (lateral < 0.3) continue;
+      const narrow = A.h < B.h ? A : B;
+      const wide = narrow === A ? B : A;
+      const other = narrow === A ? narrow.right : narrow.left;
+      const otherTan = other?.fillet ? (other.a === narrow ? other.fillet.tA : other.fillet.tB) : Infinity;
+      const want = lateral * TAPER_RATIO - wide.setback;
+      narrow.setback = Math.max(narrow.setback, Math.min(want, narrow.maxSetback, otherTan - 0.05));
     }
     node.boundary = junctionBoundary(node);
   }
@@ -567,11 +677,428 @@ function straightenApproaches(pts: Array<Array<[number, number]>>, nodes: RoadNo
   return true;
 }
 
+/** Width of one lane of a one-way carriageway cut from a two-way road of (widened) width w. */
+export function onewayCarriagewayWidth(w: number): number {
+  return Math.min(w, Math.max(4.2, 0.55 * w + 0.3));
+}
+
+/** Distance from (x, z) to a polyline. */
+function distToLine(x: number, z: number, line: Array<[number, number]>): number {
+  let d = Infinity;
+  for (let i = 0; i < line.length - 1; i++) d = Math.min(d, pointToSegmentDistance(x, z, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
+  return d;
+}
+
+/**
+ * Lane model: finds pairs of one-way carriageways. OSM draws a dual carriageway, and every
+ * roundabout approach split round a splitter island, as two ways that leave one node at a
+ * narrow angle, run side by side and end next to each other (at the ring, or where they join
+ * again). Each was carrying the full two-way width, so the two ribbons lay over each other and
+ * their markings crossed. Here each gets one lane's width (the island between them is what the
+ * surface leaves open, roadSurface.ts) and is flagged one-way (no centre line).
+ * The source data has no oneway tags, so the pairing is geometric.
+ */
+function detectCarriagewayPairs(pts: Array<Array<[number, number]>>, roads: NetworkRoad[]): CarriagewayPair[] {
+  const clusters = clusterVertices(pts).filter((c) => new Set(c.members.map((m) => m[0])).size >= 2);
+  const clusterAt = new Map<string, (typeof clusters)[number]>();
+  for (const c of clusters) for (const [pi, vi] of c.members) clusterAt.set(`${pi}:${vi}`, c);
+  const isEnd = (pi: number, vi: number) => vi === 0 || vi === pts[pi].length - 1;
+
+  /** The way from its end at vi, continued through plain way splits, as one polyline. */
+  const chain = (pi0: number, vi0: number): { roads: number[]; fwd: boolean[]; line: Array<[number, number]> } => {
+    const used: number[] = [];
+    const fwd: boolean[] = [];
+    const line: Array<[number, number]> = [];
+    let pi = pi0;
+    let fromStart = vi0 === 0;
+    let len = 0;
+    for (;;) {
+      used.push(pi);
+      fwd.push(fromStart);
+      const l = fromStart ? pts[pi] : pts[pi].slice().reverse();
+      for (const p of line.length ? l.slice(1) : l) {
+        const q = line[line.length - 1];
+        if (q) len += Math.hypot(p[0] - q[0], p[1] - q[1]);
+        line.push(p);
+      }
+      const endVi = fromStart ? pts[pi].length - 1 : 0;
+      const c = clusterAt.get(`${pi}:${endVi}`);
+      if (!c || c.members.length !== 2 || len > 600) break;
+      const [qi, qv] = c.members[0][0] === pi ? c.members[1] : c.members[0];
+      if (qi === pi || used.includes(qi) || roads[qi].ring || !isEnd(qi, qv)) break;
+      if (Math.abs(roads[qi].width - roads[pi].width) > 1.6) break;
+      pi = qi;
+      fromStart = qv === 0;
+    }
+    return { roads: used, fwd, line };
+  };
+  const dirAt = (line: Array<[number, number]>, d: number): [number, number] => {
+    let acc = 0;
+    for (let i = 0; i < line.length - 1; i++) {
+      const l = Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+      acc += l;
+      if (acc >= d || i === line.length - 2) {
+        const dx = line[i + 1][0] - line[0][0];
+        const dz = line[i + 1][1] - line[0][1];
+        const n = Math.hypot(dx, dz) || 1;
+        return [dx / n, dz / n];
+      }
+    }
+    return [1, 0];
+  };
+  const lengthOf = (line: Array<[number, number]>) => {
+    let s = 0;
+    for (let i = 1; i < line.length; i++) s += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    return s;
+  };
+
+  const endCluster = (C: { roads: number[]; fwd: boolean[] }) => {
+    const r = C.roads[C.roads.length - 1];
+    return clusterAt.get(`${r}:${C.fwd[C.roads.length - 1] ? pts[r].length - 1 : 0}`);
+  };
+  const waysAt = (c: (typeof clusters)[number] | undefined, skip: number[]) => new Set((c?.members ?? []).map((m) => m[0]).filter((r) => !skip.includes(r)));
+  const endsOf = (r: number) => [clusterAt.get(`${r}:0`), clusterAt.get(`${r}:${pts[r].length - 1}`)].filter((c) => c !== undefined);
+  const sameFarEnd = (A: { roads: number[]; fwd: boolean[] }, B: { roads: number[]; fwd: boolean[] }): boolean => {
+    const ca = endCluster(A);
+    const cb = endCluster(B);
+    if (!ca || !cb) return false;
+    if (ca === cb) return true;
+    const skip = [...A.roads, ...B.roads];
+    const wa = waysAt(ca, skip);
+    const wb = waysAt(cb, skip);
+    for (const r of wa) if (wb.has(r)) return true;
+    for (const r of wa) {
+      const ends = new Set(endsOf(r));
+      for (const q of wb) if (endsOf(q).some((c) => ends.has(c))) return true;
+    }
+    return false;
+  };
+  const narrowed = new Map<number, number>();
+  const flows = new Map<number, 1 | -1>();
+  const pairs: CarriagewayPair[] = [];
+  const pairKeys = new Set<string>();
+  for (const c of clusters) {
+    const ends = c.members.filter(([pi, vi]) => isEnd(pi, vi) && !roads[pi].ring && pts[pi].length >= 2);
+    for (let i = 0; i < ends.length; i++) {
+      for (let j = i + 1; j < ends.length; j++) {
+        const [pa, va] = ends[i];
+        const [pb, vb] = ends[j];
+        if (pa === pb || Math.abs(roads[pa].width - roads[pb].width) > 1.6) continue;
+        if ((roads[pa].name ?? '') !== (roads[pb].name ?? '')) continue;
+        const A = chain(pa, va);
+        const B = chain(pb, vb);
+        if (A.roads.some((r) => B.roads.includes(r))) continue;
+        const la = lengthOf(A.line);
+        const lb = lengthOf(B.line);
+        if (la < 12 || lb < 12 || Math.max(la, lb) > 1.8 * Math.min(la, lb) + 20) continue;
+        const [ax, az] = dirAt(A.line, 10);
+        const [bx, bz] = dirAt(B.line, 10);
+        if (ax * bx + az * bz < Math.cos((50 * Math.PI) / 180)) continue;
+        const ea = A.line[A.line.length - 1];
+        const eb = B.line[B.line.length - 1];
+        if (Math.hypot(ea[0] - eb[0], ea[1] - eb[1]) > 60) continue;
+        // ... and end on the same thing: the same node, a way both ends meet (the road they join,
+        // a roundabout ring), or ways one hop apart (the ring's segments). A fork whose branches
+        // lead to different places is two two-way roads, not a pair
+        if (!sameFarEnd(A, B)) continue;
+        // Side by side all along: samples of A stay within 45 m of B
+        const ds: number[] = [];
+        let ok = true;
+        for (let k = 1; k < A.line.length && ok; k++) {
+          const d = distToLine(A.line[k][0], A.line[k][1], B.line);
+          if (d > 45) ok = false;
+          ds.push(d);
+        }
+        if (!ok || ds.length === 0) continue;
+        ds.sort((x, y) => x - y);
+        const dMed = ds[Math.floor(ds.length / 2)];
+        // Right-hand traffic: the carriageway on the right of the way out of the split carries
+        // traffic away from it, the other one back towards it
+        const nx = c.x;
+        const nz = c.z;
+        const mx = (ea[0] + eb[0]) / 2 - nx;
+        const mz = (ea[1] + eb[1]) / 2 - nz;
+        const midA = A.line[Math.floor(A.line.length / 2)];
+        const aRight = (midA[0] - nx) * -mz + (midA[1] - nz) * mx > 0;
+        A.roads.forEach((r, k) => flows.set(r, A.fwd[k] === aRight ? 1 : -1));
+        B.roads.forEach((r, k) => flows.set(r, B.fwd[k] === !aRight ? 1 : -1));
+        // Found from both ends when the two carriageways join again: recorded once
+        const ka = [...A.roads].sort((x, y) => x - y).join(',');
+        const kb = [...B.roads].sort((x, y) => x - y).join(',');
+        const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+        if (!pairKeys.has(key)) {
+          pairKeys.add(key);
+          pairs.push({ sides: [A, B].map((c) => ({ roads: c.roads, fwd: c.fwd })) });
+        }
+        for (const r of [...A.roads, ...B.roads]) {
+          // One lane each, and room for an island where the two run parallel
+          const w = Math.max(3.8, Math.min(onewayCarriagewayWidth(roads[r].width), dMed - 1));
+          narrowed.set(r, Math.min(narrowed.get(r) ?? Infinity, Math.min(roads[r].width, w)));
+        }
+      }
+    }
+  }
+  for (const [r, w] of narrowed) {
+    roads[r].width = w;
+    roads[r].oneway = true;
+    roads[r].flow = flows.get(r);
+  }
+  // A way in two pairs (it should not be) keeps the first
+  pairs.forEach((p, id) => {
+    for (const side of p.sides) {
+      for (const r of side.roads) roads[r].lane ??= { pair: id, outer: 1, partner: [], tapers: [] };
+    }
+  });
+  return pairs;
+}
+
+/** Longest taper (m) over which a one-way carriageway parts from the two-way road. */
+const TAPER_MAX = 32;
+/** Kerb of the splitter island this far beyond the lane line at its nose (closes to 0 by L). */
+const NOSE_GAP = 0.6;
+/** The island's nose is this far into the taper (fraction of L); the P-21 hatching lies before it. */
+const NOSE_AT = 0.45;
+
+/**
+ * Fills in each one-way carriageway's LaneInfo once the layout is final: which side faces away
+ * from its partner, the partner's centreline, and a taper at every end where the pair parts
+ * from a two-way road ('split' node).
+ */
+function attachLanes(pts: Array<Array<[number, number]>>, roads: NetworkRoad[], pairs: CarriagewayPair[], nodes: RoadNode[]): void {
+  const splitAt = new Map<string, RoadNode>();
+  for (const n of nodes) if (n.kind === 'split') splitAt.set(`${n.x.toFixed(2)},${n.z.toFixed(2)}`, n);
+  const segLen = (l: Array<[number, number]>) => {
+    let t = 0;
+    for (let i = 1; i < l.length; i++) t += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
+    return t;
+  };
+  const chainLine = (side: { roads: number[]; fwd: boolean[] }) => {
+    const line: Array<[number, number]> = [];
+    side.roads.forEach((r, k) => {
+      const l = side.fwd[k] ? pts[r] : pts[r].slice().reverse();
+      for (const p of line.length ? l.slice(1) : l) line.push(p);
+    });
+    return line;
+  };
+  pairs.forEach((pair, id) => {
+    const lines = pair.sides.map(chainLine);
+    pair.sides.forEach((side, si) => {
+      const line = lines[si];
+      const partner = lines[1 - si];
+      if (line.length < 2 || partner.length < 2) return;
+      const chainLen = segLen(line);
+      const L = Math.min(TAPER_MAX, 0.4 * chainLen);
+      const ends: Array<{ node: RoadNode; atStart: boolean }> = [];
+      for (const atStart of [true, false]) {
+        const p = atStart ? line[0] : line[line.length - 1];
+        const node = splitAt.get(`${p[0].toFixed(2)},${p[1].toFixed(2)}`);
+        const r = atStart ? side.roads[0] : side.roads[side.roads.length - 1];
+        if (node && node.arms.some((a) => a.pi === r)) ends.push({ node, atStart });
+      }
+      let off = 0;
+      side.roads.forEach((r, k) => {
+        const lane = roads[r].lane;
+        if (!lane || lane.pair !== id) return;
+        const len = segLen(pts[r]);
+        const fwd = side.fwd[k];
+        lane.partner = partner;
+        // The partner's side: from the middle of this way
+        const l = pts[r];
+        const i = Math.max(0, Math.floor((l.length - 2) / 2));
+        const [x1, z1] = l[i];
+        const [x2, z2] = l[i + 1];
+        const sl = Math.hypot(x2 - x1, z2 - z1) || 1;
+        const mx = (x1 + x2) / 2;
+        const mz = (z1 + z2) / 2;
+        const q = nearestOnLine(mx, mz, partner);
+        const left = (q[0] - mx) * (-(z2 - z1) / sl) + (q[1] - mz) * ((x2 - x1) / sl) > 0;
+        lane.outer = left ? -1 : 1;
+        lane.tapers = [];
+        for (const { node, atStart } of ends) {
+          const trunk = node.trunk!;
+          const arm = node.arms.find((a) => a.pi === side.roads[atStart ? 0 : side.roads.length - 1] && a !== trunk)!;
+          const cos = Math.max(0.5, Math.min(1, -(arm.ux * trunk.ux + arm.uz * trunk.uz)));
+          const tanTheta = Math.min(Math.tan(Math.PI / 6), Math.sqrt(1 - cos * cos) / cos);
+          // sigma = metres from this split; along the chain from its start: off + (fwd ? s : len - s)
+          if (atStart) lane.tapers.push(fwd ? { sigma0: off, dir: 1, L, W: trunk.h * 2, tanTheta } : { sigma0: off + len, dir: -1, L, W: trunk.h * 2, tanTheta });
+          else lane.tapers.push(fwd ? { sigma0: chainLen - off, dir: -1, L, W: trunk.h * 2, tanTheta } : { sigma0: chainLen - off - len, dir: 1, L, W: trunk.h * 2, tanTheta });
+        }
+        off += len;
+      });
+    });
+  });
+}
+
+function nearestOnLine(x: number, z: number, line: Array<[number, number]>): [number, number] {
+  let best = Infinity;
+  let q: [number, number] = line[0];
+  for (let i = 0; i < line.length - 1; i++) {
+    const [x1, z1] = line[i];
+    const [x2, z2] = line[i + 1];
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const l2 = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+    const px = x1 + dx * t;
+    const pz = z1 + dz * t;
+    const d = (x - px) ** 2 + (z - pz) ** 2;
+    if (d < best) {
+      best = d;
+      q = [px, pz];
+    }
+  }
+  return q;
+}
+
+export interface LaneSection {
+  /** Half-widths from the centreline (m): outer asphalt edge, inner lane line, inner asphalt edge. */
+  ho: number;
+  li: number;
+  ai: number;
+  /** Metres from the nearest split (Infinity when none is within its taper). */
+  sigma: number;
+  taper: LaneTaper | null;
+  /** Before the island's nose: the ground between the lane lines is hatched (P-21). */
+  hatch: boolean;
+}
+
+/**
+ * Cross-section of a one-way carriageway at s metres along its render centreline (point x, z):
+ *  - the outer edge leaves the two-way road's edge tangentially (Hermite, slope -tan(theta)) and
+ *    eases to the carriageway's own half-width by the end of the taper;
+ *  - the inner lane line leaves the two-way road's centre line (smoothstep) for its own place;
+ *  - the asphalt runs on to the middle between the pair until the island's nose (NOSE_AT * L),
+ *    from where the island widens from a point to its kerb line NOSE_GAP beyond the lane line
+ *    (closing to the line by the end of the taper, where the carriageway is symmetric again).
+ */
+export function laneSection(road: NetworkRoad, s: number, x: number, z: number): LaneSection {
+  const hw = road.width / 2;
+  const lane = road.lane;
+  let best: LaneTaper | null = null;
+  let sig = Infinity;
+  for (const t of lane?.tapers ?? []) {
+    const sg = t.sigma0 + t.dir * s;
+    if (sg >= -0.05 && sg < t.L && sg < sig) {
+      sig = Math.max(0, sg);
+      best = t;
+    }
+  }
+  if (!best || !lane) return { ho: hw, li: hw, ai: hw, sigma: sig, taper: null, hatch: false };
+  const k = sig / best.L;
+  const k2 = k * k;
+  const k3 = k2 * k;
+  const herm = (2 * k3 - 3 * k2 + 1) * (best.W / 2) + (k3 - 2 * k2 + k) * (-best.tanTheta * best.L) + (-2 * k3 + 3 * k2) * hw;
+  const ho = Math.max(hw, herm);
+  const sm = k2 * (3 - 2 * k);
+  const li = hw * sm;
+  const mo = distToLine(x, z, lane.partner) / 2;
+  const g = NOSE_GAP * (1 - sm);
+  const nose = NOSE_AT * best.L;
+  const ramp = Math.min(6, 0.5 * best.L);
+  const r = Math.max(0, Math.min(1, (sig - nose) / ramp));
+  // Island half-width from the middle between the pair (0 before the nose)
+  const rs = r * r * (3 - 2 * r);
+  const ih = Math.max(0, mo - li - g) * rs;
+  // Before the nose the two carriageways meet in the middle (0.15 m overlap, resolved by the area)
+  // Where the pair runs closer than a lane apart no island fits: the asphalt reaches the lane line
+  // (and the partner's, which the area resolves), as it does past the taper
+  const ai = Math.max(li, mo + 0.15 * (1 - rs) - ih);
+  return { ho, li, ai, sigma: sig, taper: best, hatch: sig < nose };
+}
+
+/**
+ * Distance from the centreline to road pi's drawn asphalt edge on `side` (+1 = the l side, as
+ * the pavement builder counts it) at s metres along its render centreline: the taper profile
+ * on a one-way carriageway, half the width elsewhere.
+ */
+export function roadEdgeOffset(road: NetworkRoad, side: 1 | -1, s: number, x: number, z: number): number {
+  if (!road.lane || road.lane.tapers.length === 0) return road.width / 2;
+  const p = laneSection(road, s, x, z);
+  return side === road.lane.outer ? p.ho : p.ai;
+}
+
+/**
+ * Kerb fillets in the corners the junction polygon could not round (no room between the node
+ * and the arms' tangent points, or a capped node whose polygon stops short of the edges'
+ * crossing): a patch of asphalt bounded by the two edges and the kerb arc, added to the area
+ * surface (roadSurface.ts) next to the polygon. The corner then gets a fillet like any other, so
+ * pavements turn it on a kerb return and the movers count the patch as asphalt.
+ */
+function addCornerFillets(_pts: Array<Array<[number, number]>>, nodes: RoadNode[]): void {
+  for (const node of nodes) {
+    if (node.kind !== 'junction') continue;
+    for (const corner of node.corners) {
+      if (corner.fillet) continue;
+      const { a: A, b: B, phi } = corner;
+      if (phi > PHI_STRAIGHT || phi < (25 * Math.PI) / 180) continue;
+      const s = Math.sin(phi);
+      const co = Math.cos(phi);
+      const a0 = (B.h + A.h * co) / s;
+      const b0 = (A.h + B.h * co) / s;
+      const tan = Math.tan(phi / 2);
+      // Tangent points past the polygon's own edge points and on the arms' first straight segment
+      const tMin = Math.max(0, A.setback - a0, B.setback - b0) + 0.3;
+      const tMax = Math.min(A.segLen - a0, B.segLen - b0) - 0.5;
+      const t = Math.min(kerbRadius(A.h * 2, B.h * 2) / tan, MAX_FILLET_TANGENT, tMax);
+      if (t < tMin) continue;
+      const r = t * tan;
+      if (r < 1) continue;
+      const px = node.x + A.ux * a0 - A.uz * A.h;
+      const pz = node.z + A.uz * a0 + A.ux * A.h;
+      const ax = px + A.ux * t;
+      const az = pz + A.uz * t;
+      const bx = px + B.ux * t;
+      const bz = pz + B.uz * t;
+      const ccx = ax - A.uz * r;
+      const ccz = az + A.ux * r;
+      const angA = Math.atan2(az - ccz, ax - ccx);
+      const angB = Math.atan2(bz - ccz, bx - ccx);
+      let sweep = angB - angA;
+      while (sweep > Math.PI) sweep -= Math.PI * 2;
+      while (sweep <= -Math.PI) sweep += Math.PI * 2;
+      corner.fillet = { r, cx: ccx, cz: ccz, ax, az, bx, bz, tA: a0 + t, tB: b0 + t, angA, sweep };
+      // The patch: from the edges' crossing along A's edge, round the arc, back along B's edge
+      const patch: Array<[number, number]> = [[px, pz]];
+      const steps = Math.max(3, Math.ceil((Math.abs(sweep) * r) / 1.5));
+      for (let j = 0; j <= steps; j++) {
+        const ang = angA + (sweep * j) / steps;
+        patch.push([ccx + Math.cos(ang) * r, ccz + Math.sin(ang) * r]);
+      }
+      corner.patch = patch;
+    }
+  }
+}
+
+/**
+ * Every asphalt polygon of a node the movers' road test must know beyond the carriageways' own
+ * widths: a junction's outline and the fillet patches in its corners, a split's taper outlines.
+ */
+export function junctionPolygons(node: RoadNode): Array<Array<[number, number]>> {
+  if (node.kind === 'split') return node.taperPolys ?? [];
+  if (node.kind !== 'junction') return [];
+  const out: Array<Array<[number, number]>> = [];
+  if (node.boundary.length >= 3) out.push(junctionOutline(node));
+  for (const c of node.corners) if (c.patch) out.push(c.patch);
+  return out;
+}
+
 /**
  * Lays out the network: render centrelines (T-junctions snapped, bends smoothed), the nodes
  * where ways meet, how far each way is trimmed back from them and the kerb fillet of each corner.
  */
-export function computeRoadLayout(roads: NetworkRoad[]): RoadLayout {
+export interface LayoutOptions {
+  /** Detect pairs of one-way carriageways (default true; false = the data as drawn before). */
+  laneModel?: boolean;
+  /** Taper the carriageways out of the two-way road where a pair splits (default true). */
+  tapers?: boolean;
+  /** Kerb fillets in the corners the junction polygon could not round (default true). */
+  fillets?: boolean;
+  /** Kerb-line fixes: unfolded ribbon edges, tapered width changes at junctions, junction
+   *  outlines that cross themselves drawn as their fan (default true). */
+  kerbFixes?: boolean;
+}
+
+export function computeRoadLayout(roads: NetworkRoad[], opts: LayoutOptions = {}): RoadLayout {
   let pts = roads.map((r) => r.points.map(([x, z]) => [x, z] as [number, number]));
   snapTJunctions(pts, roads);
   pts = pts.map((line) => line.filter((v, i, arr) => i === 0 || Math.hypot(v[0] - arr[i - 1][0], v[1] - arr[i - 1][1]) > 0.05));
@@ -601,14 +1128,47 @@ export function computeRoadLayout(roads: NetworkRoad[]): RoadLayout {
     return merged;
   });
 
-  let { nodes, armByKey } = layoutNodes(pts, roads);
-  if (straightenApproaches(pts, nodes)) ({ nodes, armByKey } = layoutNodes(pts, roads));
+  const pairs = opts.laneModel !== false ? detectCarriagewayPairs(pts, roads) : [];
+  const tapers = opts.tapers !== false && pairs.length > 0;
+  const fixes = opts.kerbFixes !== false;
+  let { nodes, armByKey } = layoutNodes(pts, roads, tapers, fixes);
+  if (straightenApproaches(pts, nodes)) ({ nodes, armByKey } = layoutNodes(pts, roads, tapers, fixes));
+  if (!fixes) for (const n of nodes) n.rawOutline = true;
+  if (opts.fillets !== false) addCornerFillets(pts, nodes);
+  attachLanes(pts, roads, pairs, nodes);
 
-  return {
+  const layout: RoadLayout = {
     centrelines: pts,
     nodes,
+    pairs,
+    kerbFixes: fixes,
     arm: (pi, vi, dir) => armByKey.get(armKey(pi, vi, dir)),
   };
+  // The flared part of each taper is asphalt beyond the carriageway's own width: the movers'
+  // road test (and scenery placement) read it with the junction polygons (junctionPolygons())
+  for (const n of nodes) if (n.kind === 'split') n.taperPolys = splitTaperPolygons(layout, roads, n);
+  return layout;
+}
+
+/** Outlines of the carriageways' pieces within their taper at a split node. */
+function splitTaperPolygons(layout: RoadLayout, roads: NetworkRoad[], node: RoadNode): Array<Array<[number, number]>> {
+  const pieces = ribbonPieces(layout, roads);
+  const out: Array<Array<[number, number]>> = [];
+  for (const arm of node.arms) {
+    if (arm === node.trunk) continue;
+    const road = roads[arm.pi];
+    const joints: RibbonJoint[] = [];
+    for (const pc of pieces[arm.pi]) {
+      for (const j of pc.joints) {
+        if (laneSection(road, j.cum, (j.lx + j.rx) / 2, (j.lz + j.rz) / 2).taper) joints.push(j);
+      }
+    }
+    if (joints.length < 2) continue;
+    const ring: Array<[number, number]> = joints.map((j) => [j.lx, j.lz]);
+    for (let i = joints.length - 1; i >= 0; i--) ring.push([joints[i].rx, joints[i].rz]);
+    out.push(ring);
+  }
+  return out;
 }
 
 /** The point at fraction f (0 = right edge, 1 = left edge) of an arm's end section. */
@@ -662,7 +1222,7 @@ function junctionBoundary(node: RoadNode): Array<[number, number]> {
 type Ground = (x: number, z: number) => number;
 
 /** World-space triangles with the attributes the asphalt shader reads. */
-class SurfaceAccumulator {
+export class SurfaceAccumulator {
   private pos: number[] = [];
   private uv: number[] = [];
   private mark: number[] = [];
@@ -788,34 +1348,71 @@ export function buildRoadSurfaceGeometry(layout: RoadLayout, roads: NetworkRoad[
   return out.geo;
 }
 
-/**
- * buildRoadSurfaceGeometry() in slices for the streaming scheduler: a step per road and per
- * junction, the same vertices in the same order; the geometry is left in `out.geo`.
- */
-export function* buildRoadSurfaceSteps(
-  layout: RoadLayout,
-  roads: NetworkRoad[],
-  opts: SurfaceOptions,
-  out: { geo: THREE.BufferGeometry | null }
-): Generator<unknown, void, unknown> {
-  const acc = new SurfaceAccumulator();
+export interface RibbonJoint {
+  lx: number;
+  lz: number;
+  rx: number;
+  rz: number;
+  cum: number;
+  /** Lane coordinate u at the l and r edge points and the lane's width (default 1, 0, road width):
+   *  a tapered one-way carriageway's lane is not its asphalt (roadSurface pieceAttr). */
+  ul?: number;
+  ur?: number;
+  lw?: number;
+}
+
+/** A stretch of one way's ribbon between two nodes (or its ends), trimmed to the junctions. */
+export interface RibbonPiece {
+  pi: number;
+  /** Cross-sections along the piece: left / right edge points and metres along the way. */
+  joints: RibbonJoint[];
+  sStart: number;
+  sEnd: number;
+  /** ROAD_MARK_* flags of the piece. */
+  flags: number;
+  /** A hatched approach (ROAD_MARK_HATCH): uv.y counts metres from the split, sigma0 + dir * s. */
+  vFrom?: { sigma0: number; dir: 1 | -1 };
+}
+
+const piecesCache = new WeakMap<RoadLayout, RibbonPiece[][]>();
+const nodeOfCache = new WeakMap<RoadLayout, Map<RoadArm, RoadNode>>();
+
+export function nodeOfArm(layout: RoadLayout): Map<RoadArm, RoadNode> {
+  let m = nodeOfCache.get(layout);
+  if (!m) {
+    m = new Map();
+    for (const node of layout.nodes) for (const a of node.arms) m.set(a, node);
+    nodeOfCache.set(layout, m);
+  }
+  return m;
+}
+
+/** Every way's ribbon pieces (index = road), computed once per layout. */
+export function ribbonPieces(layout: RoadLayout, roads: NetworkRoad[]): RibbonPiece[][] {
+  const cached = piecesCache.get(layout);
+  if (cached) return cached;
   const { centrelines: pts } = layout;
-  const nodeOf = new Map<RoadArm, RoadNode>();
-  for (const node of layout.nodes) for (const a of node.arms) nodeOf.set(a, node);
+  const nodeOf = nodeOfArm(layout);
 
   // Side roads give way where they meet a painted (priority) road at a real junction
   const givesWay = (pi: number, arm: RoadArm | undefined): boolean => {
-    if (!arm || roads[pi].painted) return false;
+    if (!arm || roads[pi].ring) return false;
     const node = nodeOf.get(arm)!;
-    return node.kind === 'junction' && node.arms.length >= 3 && node.arms.some((a) => a.pi !== pi && roads[a.pi].painted);
+    if (node.kind !== 'junction') return false;
+    // Every way entering a roundabout gives way to the ring (P-13 at the entry); on a one-way
+    // carriageway only where traffic runs into the node (against the arm's direction)
+    if (node.arms.some((a) => roads[a.pi].ring)) return !roads[pi].oneway || roads[pi].flow === -arm.dir;
+    if (roads[pi].painted) return false;
+    return node.arms.length >= 3 && node.arms.some((a) => a.pi !== pi && roads[a.pi].painted);
   };
 
+  const all: RibbonPiece[][] = [];
   for (let pi = 0; pi < pts.length; pi++) {
+    const list: RibbonPiece[] = [];
+    all.push(list);
     const line = pts[pi];
     const road = roads[pi];
-    if (line.length < 2 || road.render === false || (opts.includeRoad && !opts.includeRoad(pi))) continue;
-    yield;
-    const ground = opts.groundForRoad(pi);
+    if (line.length < 2) continue;
     const h = road.width / 2;
 
     const cum = [0];
@@ -884,14 +1481,324 @@ export function* buildRoadSurfaceSteps(
       const [eux, euz] = unit(a1 - 1);
       endSection(nodeE, armE, a1, eux, euz, cum[a1] - dE, -1);
 
+      if (road.lane && road.lane.tapers.length > 0) {
+        list.push(...lanePieces(road, pi, line, cum, a0, a1, cum[a0] + dS, cum[a1] - dE, nodeS, armS, nodeE, armE, givesWay(pi, armS), givesWay(pi, armE)));
+        continue;
+      }
+
+      if (layout.kerbFixes) unfoldJoints(joints);
       const sStart = cum[a0] + dS;
       const sEnd = cum[a1] - dE;
-      let flags = road.painted ? ROAD_MARK_PAINTED : 0;
+      let flags = (road.painted ? ROAD_MARK_PAINTED : 0) | (road.oneway ? ROAD_MARK_ONEWAY : 0);
       if (nodeS?.kind === 'junction') flags |= ROAD_MARK_START_JUNCTION;
       if (nodeE?.kind === 'junction') flags |= ROAD_MARK_END_JUNCTION;
       if (givesWay(pi, armS)) flags |= ROAD_MARK_GIVE_WAY_START;
       if (givesWay(pi, armE)) flags |= ROAD_MARK_GIVE_WAY_END;
 
+      list.push({ pi, joints, sStart, sEnd, flags });
+    }
+  }
+  piecesCache.set(layout, all);
+  return all;
+}
+
+/**
+ * Drops interior cross-sections an edge would run back through: a junction's section set back
+ * past the mitred section of a sharp bend just beyond it (the edge then doubles back, and the
+ * area's boolean ops turn the fold into a notch in the kerb line).
+ */
+function unfoldJoints(joints: RibbonJoint[]): void {
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (let j = 1; j < joints.length - 1; j++) {
+      const a = joints[j - 1];
+      const b = joints[j];
+      const c = joints[j + 1];
+      const back = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
+        (bx - ax) * (cx - bx) + (bz - az) * (cz - bz) < 0 && Math.hypot(bx - ax, bz - az) > 1e-3;
+      if (back(a.lx, a.lz, b.lx, b.lz, c.lx, c.lz) || back(a.rx, a.rz, b.rx, b.rz, c.rx, c.rz)) {
+        joints.splice(j, 1);
+        j--;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+/**
+ * The drawn outline of a junction polygon. Where the arms' sections lie over each other (a
+ * capped node) the boundary crosses itself; the area is then the union of its fan from the node
+ * (as the old fan builder drew it), so no fold can cut a notch out of it.
+ */
+const outlineCache = new WeakMap<RoadNode, Array<[number, number]>>();
+export function junctionOutline(node: RoadNode): Array<[number, number]> {
+  const hit = outlineCache.get(node);
+  if (hit) return hit;
+  let out = node.boundary;
+  if (!node.rawOutline && ringCrossesItself(out)) {
+    const fan: Ring[][] = [];
+    for (let j = 0; j < out.length; j++) {
+      const a = out[j];
+      const b = out[(j + 1) % out.length];
+      if ((a[0] - node.x) * (b[1] - node.z) - (a[1] - node.z) * (b[0] - node.x) <= 1e-6) continue;
+      fan.push([[[node.x, node.z], [a[0], a[1]], [b[0], b[1]], [node.x, node.z]]]);
+    }
+    try {
+      const u = fan.length ? polygonClipping.union(fan[0], ...fan.slice(1)) : [];
+      let best: Ring | null = null;
+      let area = 0;
+      for (const poly of u) {
+        const r = poly[0];
+        let s2 = 0;
+        for (let i = 0, k = r.length - 1; i < r.length; k = i++) s2 += (r[k][0] + r[i][0]) * (r[k][1] - r[i][1]);
+        if (Math.abs(s2) > area) {
+          area = Math.abs(s2);
+          best = r;
+        }
+      }
+      if (best) out = best.slice(0, -1).map(([x, z]) => [x, z] as [number, number]);
+    } catch {
+      // keep the boundary
+    }
+  }
+  outlineCache.set(node, out);
+  return out;
+}
+
+export function ringCrossesItself(b: ReadonlyArray<readonly [number, number] | readonly number[]>): boolean {
+  for (let i = 0; i < b.length; i++) {
+    const p1 = b[i];
+    const p2 = b[(i + 1) % b.length];
+    for (let j = i + 2; j < b.length; j++) {
+      if (i === 0 && j === b.length - 1) continue;
+      const q1 = b[j];
+      const q2 = b[(j + 1) % b.length];
+      const d1 = (q2[0] - q1[0]) * (p1[1] - q1[1]) - (q2[1] - q1[1]) * (p1[0] - q1[0]);
+      const d2 = (q2[0] - q1[0]) * (p2[1] - q1[1]) - (q2[1] - q1[1]) * (p2[0] - q1[0]);
+      const d3 = (p2[0] - p1[0]) * (q1[1] - p1[1]) - (p2[1] - p1[1]) * (q1[0] - p1[0]);
+      const d4 = (p2[0] - p1[0]) * (q2[1] - p1[1]) - (p2[1] - p1[1]) * (q2[0] - p1[0]);
+      if (d1 * d2 < -1e-9 && d3 * d4 < -1e-9) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The pieces of a one-way carriageway that tapers out of a two-way road: cross-sections from
+ * laneSection() (every 2 m within a taper, else at the centreline's vertices), the first one at
+ * a split lying exactly on the two-way road's end section; cut where the hatched approach ends.
+ */
+function lanePieces(
+  road: NetworkRoad,
+  pi: number,
+  line: Array<[number, number]>,
+  cum: number[],
+  a0: number,
+  a1: number,
+  sA: number,
+  sB: number,
+  nodeS: RoadNode | undefined,
+  armS: RoadArm | undefined,
+  nodeE: RoadNode | undefined,
+  armE: RoadArm | undefined,
+  gwS: boolean,
+  gwE: boolean
+): RibbonPiece[] {
+  const lane = road.lane!;
+  const hw = road.width / 2;
+  const unit = (i: number): [number, number] => {
+    const l = cum[i + 1] - cum[i] || 1;
+    return [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l];
+  };
+  // Sample positions: the ends, the vertices, every 2 m and the nose within a taper
+  const ss: number[] = [sA, sB];
+  for (let k = a0 + 1; k < a1; k++) ss.push(cum[k]);
+  for (const t of lane.tapers) {
+    const lo = t.dir > 0 ? -t.sigma0 : t.sigma0 - t.L;
+    const hi = t.dir > 0 ? t.L - t.sigma0 : t.sigma0;
+    for (let x = Math.max(sA, lo); x < Math.min(sB, hi); x += 2) ss.push(x);
+    const nose = t.dir > 0 ? NOSE_AT * t.L - t.sigma0 : t.sigma0 - NOSE_AT * t.L;
+    if (nose > sA && nose < sB) ss.push(nose);
+  }
+  ss.sort((p, q) => p - q);
+  // Clear of a split's section: a short last segment there would fold the edge back on itself
+  const clearS = nodeS?.kind === 'split' ? 2 : 0.05;
+  const clearE = nodeE?.kind === 'split' ? 2 : 0.05;
+  const inner = ss.filter((v) => v > sA + clearS && v < sB - clearE);
+  const samples = [sA, ...inner.filter((v, i) => i === 0 || v - inner[i - 1] > 0.05), sB];
+
+  const joints: RibbonJoint[] = [];
+  const hatchAt: boolean[] = [];
+  let seg = a0;
+  const put = (c: [number, number], nx: number, nz: number, sec: LaneSection, at: number, outerIsL: boolean) => {
+    const o: [number, number] = [c[0] + (outerIsL ? nx : -nx) * sec.ho, c[1] + (outerIsL ? nz : -nz) * sec.ho];
+    const n: [number, number] = [c[0] - (outerIsL ? nx : -nx) * sec.ai, c[1] - (outerIsL ? nz : -nz) * sec.ai];
+    const lw = Math.max(0.5, sec.ho + sec.li);
+    const ui = (sec.ho + sec.ai) / lw;
+    const [l, r] = outerIsL ? [o, n] : [n, o];
+    joints.push({ lx: l[0], lz: l[1], rx: r[0], rz: r[1], cum: at, ul: outerIsL ? 0 : ui, ur: outerIsL ? ui : 0, lw });
+  };
+  samples.forEach((sv, idx) => {
+    const first = idx === 0;
+    const last = idx === samples.length - 1;
+    const node = first ? nodeS : last ? nodeE : undefined;
+    const arm = first ? armS : last ? armE : undefined;
+    while (seg < a1 - 1 && cum[seg + 1] < sv - 1e-6) seg++;
+    const segLen = cum[seg + 1] - cum[seg] || 1;
+    const t = Math.max(0, Math.min(1, (sv - cum[seg]) / segLen));
+    const c: [number, number] = [line[seg][0] + (line[seg + 1][0] - line[seg][0]) * t, line[seg][1] + (line[seg + 1][1] - line[seg][1]) * t];
+    const [ux, uz] = unit(seg);
+    const sec = laneSection(road, sv, c[0], c[1]);
+    hatchAt.push(sec.hatch);
+    if (node && arm && node.kind === 'split') {
+      // On the two-way road's end section: its edge on the outer side, the middle on the inner
+      const trunk = node.trunk!;
+      const nCx = trunk.uz; // left normal of the continuation (-trunk.u)
+      const nCz = -trunk.ux;
+      const sg = arm.ux * nCx + arm.uz * nCz >= 0 ? 1 : -1;
+      const W2 = trunk.h;
+      const o: [number, number] = [node.x + nCx * sg * W2, node.z + nCz * sg * W2];
+      const n: [number, number] = [node.x - nCx * sg * 0.15, node.z - nCz * sg * 0.15];
+      const dx = first ? arm.ux : -arm.ux;
+      const dz = first ? arm.uz : -arm.uz;
+      const outerIsL = (o[0] - node.x) * -dz + (o[1] - node.z) * dx > 0;
+      const lw = Math.max(0.5, W2);
+      const ui = (W2 + 0.15) / lw;
+      const [l, r] = outerIsL ? [o, n] : [n, o];
+      joints.push({ lx: l[0], lz: l[1], rx: r[0], rz: r[1], cum: sv, ul: outerIsL ? 0 : ui, ur: outerIsL ? ui : 0, lw });
+      return;
+    }
+    if (node && arm && node.kind === 'junction') {
+      // Exactly the junction polygon's section points (outside any taper: symmetric)
+      const pr = armSectionPoint(node, arm, 0);
+      const pl = armSectionPoint(node, arm, 1);
+      const [l, r] = first ? [pl, pr] : [pr, pl];
+      const outerIsL = lane.outer === 1;
+      joints.push({ lx: l[0], lz: l[1], rx: r[0], rz: r[1], cum: sv, ul: outerIsL ? 0 : 1, ur: outerIsL ? 1 : 0, lw: road.width });
+      return;
+    }
+    let nx = -uz;
+    let nz = ux;
+    let scale = 1;
+    if (node && arm && node.kind === 'mitre') {
+      const sgn = node.cutX * -uz + node.cutZ * ux >= 0 ? 1 : -1;
+      nx = node.cutX * sgn;
+      nz = node.cutZ * sgn;
+      scale = node.cutScale;
+    } else if (!first && !last && Math.abs(sv - cum[seg]) < 1e-6 && seg > a0) {
+      // At an interior vertex: mitred like every other ribbon
+      const [u1x, u1z] = unit(seg - 1);
+      const mx = -u1z - uz;
+      const mz = u1x + ux;
+      const ml = Math.hypot(mx, mz);
+      if (ml > 1e-3) {
+        nx = mx / ml;
+        nz = mz / ml;
+        scale = Math.min(2, 1 / Math.max(1e-3, nx * -u1z + nz * u1x));
+      }
+    } else if (!first && !last && Math.abs(sv - cum[seg + 1]) < 1e-6 && seg + 1 < a1) {
+      const [u2x, u2z] = unit(seg + 1);
+      const mx = -uz - u2z;
+      const mz = ux + u2x;
+      const ml = Math.hypot(mx, mz);
+      if (ml > 1e-3) {
+        nx = mx / ml;
+        nz = mz / ml;
+        scale = Math.min(2, 1 / Math.max(1e-3, nx * -uz + nz * ux));
+      }
+    }
+    put(c, nx * scale, nz * scale, sec, sv, lane.outer === 1);
+  });
+  void hw;
+
+  // Pieces: runs of segments that are (not) hatched, sharing their boundary cross-section
+  const base = (road.painted ? ROAD_MARK_PAINTED : 0) | ROAD_MARK_ONEWAY;
+  const out: RibbonPiece[] = [];
+  let start = 0;
+  const segHatch = (j: number) => hatchAt[j] && hatchAt[j + 1];
+  for (let j = 1; j <= joints.length - 1; j++) {
+    if (j < joints.length - 1 && segHatch(j) === segHatch(j - 1)) continue;
+    const js = joints.slice(start, j + 1);
+    const hatched = segHatch(start);
+    let flags = base | (hatched ? ROAD_MARK_HATCH : 0);
+    if (start === 0 && nodeS?.kind === 'junction') flags |= ROAD_MARK_START_JUNCTION | (gwS ? ROAD_MARK_GIVE_WAY_START : 0);
+    if (j === joints.length - 1 && nodeE?.kind === 'junction') flags |= ROAD_MARK_END_JUNCTION | (gwE ? ROAD_MARK_GIVE_WAY_END : 0);
+    const piece: RibbonPiece = { pi, joints: js, sStart: js[0].cum, sEnd: js[js.length - 1].cum, flags };
+    if (hatched) {
+      const mid = (js[0].cum + js[js.length - 1].cum) / 2;
+      const c = laneSection(road, mid, (js[0].lx + js[0].rx) / 2, (js[0].lz + js[0].rz) / 2).taper;
+      if (c) piece.vFrom = { sigma0: c.sigma0, dir: c.dir };
+    }
+    out.push(piece);
+    start = j;
+  }
+  return out;
+}
+
+type VertexAttr = (x: number, z: number) => { u: number; v: number; mark: [number, number, number, number] };
+const NONE_MARK: [number, number, number, number] = [0, 0, 0, 0];
+
+/** uv and roadMark of a point on a junction polygon (the through road's lines on a T-junction). */
+export function junctionAttr(layout: RoadLayout, roads: NetworkRoad[], node: RoadNode): VertexAttr {
+  const pts = layout.centrelines;
+  let attr: VertexAttr = () => ({ u: 0.5, v: 0, mark: NONE_MARK });
+  // A painted road straight through (two opposite painted arms with no side street between)
+  const thru = node.corners.find(
+    (c) =>
+      c.phi > PHI_STRAIGHT &&
+      roads[c.a.pi].painted &&
+      roads[c.b.pi].painted &&
+      c.a.ux * c.b.ux + c.a.uz * c.b.uz < -0.9 &&
+      Math.abs(c.a.h - c.b.h) < 0.2
+  );
+  if (thru) {
+    const [p0x, p0z] = armSectionPoint(node, thru.a, 1);
+    const [p1x, p1z] = armSectionPoint(node, thru.b, 0);
+    const dl = Math.hypot(p1x - p0x, p1z - p0z) || 1;
+    let nx = -(p1z - p0z) / dl;
+    let nz = (p1x - p0x) / dl;
+    if ((node.x - p0x) * nx + (node.z - p0z) * nz < 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    // Along: the arc length of arm A's way, continued through the node
+    const A = thru.a;
+    const line = pts[A.pi];
+    let sNode = 0;
+    for (let i = 1; i <= A.vi; i++) sNode += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    const fx = A.dir === 1 ? A.ux : -A.ux;
+    const fz = A.dir === 1 ? A.uz : -A.uz;
+    const mark: [number, number, number, number] = [0, ROAD_MARK_THROUGH, A.h * 2, 0];
+    attr = (x: number, z: number) => ({
+      u: (x - p0x) * nx + (z - p0z) * nz,
+      v: (sNode + (x - node.x) * fx + (z - node.z) * fz) / DASH_PERIOD,
+      mark,
+    });
+  }
+  return attr;
+}
+
+/**
+ * buildRoadSurfaceGeometry() in slices for the streaming scheduler: a step per road and per
+ * junction, the same vertices in the same order; the geometry is left in `out.geo`.
+ */
+export function* buildRoadSurfaceSteps(
+  layout: RoadLayout,
+  roads: NetworkRoad[],
+  opts: SurfaceOptions,
+  out: { geo: THREE.BufferGeometry | null },
+  /** Add to this accumulator and leave it open (roadSurface.ts adds its areas to it). */
+  into?: SurfaceAccumulator
+): Generator<unknown, void, unknown> {
+  const acc = into ?? new SurfaceAccumulator();
+  const pieces = ribbonPieces(layout, roads);
+  for (let pi = 0; pi < pieces.length; pi++) {
+    const road = roads[pi];
+    if (pieces[pi].length === 0 || road.render === false || (opts.includeRoad && !opts.includeRoad(pi))) continue;
+    yield;
+    const ground = opts.groundForRoad(pi);
+    for (const { joints, sStart, sEnd, flags } of pieces[pi]) {
       let prevRow: number[] | null = null;
       for (let j = 0; j < joints.length - 1; j++) {
         const J0 = joints[j];
@@ -924,51 +1831,16 @@ export function* buildRoadSurfaceSteps(
   }
 
   // Junction polygons: fan around the node through the exact ribbon end vertices
-  const NONE: [number, number, number, number] = [0, 0, 0, 0];
   for (const node of layout.nodes) {
     const boundary = node.boundary;
     if (node.kind !== 'junction' || boundary.length < 3 || (opts.includeNode && !opts.includeNode(node))) continue;
     yield;
     const ground = opts.groundForNode(node);
-    let vert = (x: number, z: number, seam = false) => acc.vertex(x, z, ground, 0.5, 0, NONE, seam);
-    // A painted road straight through (two opposite painted arms with no side street between)
-    const thru = node.corners.find(
-      (c) =>
-        c.phi > PHI_STRAIGHT &&
-        roads[c.a.pi].painted &&
-        roads[c.b.pi].painted &&
-        c.a.ux * c.b.ux + c.a.uz * c.b.uz < -0.9 &&
-        Math.abs(c.a.h - c.b.h) < 0.2
-    );
-    if (thru) {
-      const [p0x, p0z] = armSectionPoint(node, thru.a, 1);
-      const [p1x, p1z] = armSectionPoint(node, thru.b, 0);
-      const dl = Math.hypot(p1x - p0x, p1z - p0z) || 1;
-      let nx = -(p1z - p0z) / dl;
-      let nz = (p1x - p0x) / dl;
-      if ((node.x - p0x) * nx + (node.z - p0z) * nz < 0) {
-        nx = -nx;
-        nz = -nz;
-      }
-      // Along: the arc length of arm A's way, continued through the node
-      const A = thru.a;
-      const line = pts[A.pi];
-      let sNode = 0;
-      for (let i = 1; i <= A.vi; i++) sNode += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-      const fx = A.dir === 1 ? A.ux : -A.ux;
-      const fz = A.dir === 1 ? A.uz : -A.uz;
-      const mark: [number, number, number, number] = [0, ROAD_MARK_THROUGH, A.h * 2, 0];
-      vert = (x: number, z: number, seam = false) =>
-        acc.vertex(
-          x,
-          z,
-          ground,
-          (x - p0x) * nx + (z - p0z) * nz,
-          (sNode + (x - node.x) * fx + (z - node.z) * fz) / DASH_PERIOD,
-          mark,
-          seam
-        );
-    }
+    const attr = junctionAttr(layout, roads, node);
+    const vert = (x: number, z: number, seam = false) => {
+      const a = attr(x, z);
+      return acc.vertex(x, z, ground, a.u, a.v, a.mark, seam);
+    };
     const m = boundary.length;
     const maxR = Math.max(...boundary.map(([x, z]) => Math.hypot(x - node.x, z - node.z)));
     const rings = Math.max(1, Math.ceil(maxR / 4));
@@ -995,22 +1867,37 @@ export function* buildRoadSurfaceSteps(
     }
   }
 
+  if (into) return;
   yield;
   out.geo = acc.vertexCount > 0 ? acc.toGeometry() : null;
 }
 
 /** Core road layout, computed once: RoadBuilder draws it, Vegetation keeps grass off it. */
-let coreLayout: RoadLayout | null = null;
+let coreNet: { layout: RoadLayout; roads: NetworkRoad[] } | null = null;
 export function coreRoadNetwork(): { layout: RoadLayout; roads: NetworkRoad[] } {
-  const roads: NetworkRoad[] = OSM_POLYLINES.map((p) => ({
+  if (coreNet) return coreNet;
+  const roads = coreRoads();
+  // The lane model may narrow one-way carriageways: the roads are kept with the layout
+  coreNet = { layout: computeRoadLayout(roads), roads };
+  return coreNet;
+}
+
+/** Fresh NetworkRoads of the core (roadCheck's legacy mode lays them out without the lane model). */
+export function coreRoads(): NetworkRoad[] {
+  return OSM_POLYLINES.map((p) => ({
     points: p.points,
     width: p.width,
+    name: p.name,
+    ring: isRingName(p.name),
     // Only ul. Beskidzka and ul. Piastowska are marked two-lane roads; every other street is
     // plain unpainted asphalt
     painted: /Beskidzka|Piastowska/.test(p.name),
   }));
-  coreLayout ??= computeRoadLayout(roads);
-  return { layout: coreLayout, roads };
+}
+
+/** A roundabout's ring way (RoundaboutBuilder draws it). */
+export function isRingName(name: string): boolean {
+  return /^(ul\.\s*)?rondo\b/i.test(name.trim());
 }
 
 /** Identifies a road polyline by its shape (streamed chunks and basinRoadIndex.json share it). */
@@ -1034,27 +1921,38 @@ export interface BasinRoadNetwork {
  * once. A way lives in the chunk of its first point but runs on into its neighbours, so a side
  * street and the road it joins are often stored in different chunks: laid out per chunk, their
  * junction would not exist (both ribbons ran into each other with square ends and crossing
- * markings). Each chunk draws its own ways' ribbons from this layout, plus every junction one of
- * its ways takes part in. A junction two loaded chunks share is drawn by both from the same
- * vertices, so the copies are pixel-identical and cannot z-fight.
+ * markings). The surface is one area carved into disjoint regions (roadSurface.ts); each chunk
+ * draws the part inside its square, so nothing is drawn twice.
  */
 let basinNetwork: BasinRoadNetwork | null = null;
 export function basinRoadNetwork(): BasinRoadNetwork {
   if (basinNetwork) return basinNetwork;
-  const index = basinRoadIndex as unknown as Array<[string, number, number[][], number?]>;
-  const roads: NetworkRoad[] = [];
-  const bridge: boolean[] = [];
-  const byKey = new Map<string, number>();
-  for (const [, w, pts, flags = 0] of index) {
-    byKey.set(roadShapeKey(pts), roads.length);
-    roads.push({ points: pts.map((p) => [p[0], p[1]] as [number, number]), width: widenForDrift(w), painted: (flags & 1) !== 0 });
-    bridge.push((flags & 2) !== 0);
-  }
+  const { roads, bridge, byKey } = basinRoads();
   basinNetwork = { layout: computeRoadLayout(roads), roads, bridge, byKey };
   // Every junction of the basin keeps trees and sign posts off it, whichever chunk draws it;
   // for the movers it becomes asphalt when the chunk that draws it goes live (WorldStreamer)
   for (const node of basinNetwork.layout.nodes) {
-    if (node.kind === 'junction' && node.boundary.length >= 3) registerJunctionLayout(node.boundary);
+    for (const poly of junctionPolygons(node)) registerJunctionLayout(poly);
   }
   return basinNetwork;
+}
+
+/** Fresh NetworkRoads of the streamed basin (basinRoadIndex.json). */
+export function basinRoads(): Omit<BasinRoadNetwork, 'layout'> {
+  const index = basinRoadIndex as unknown as Array<[string, number, number[][], number?]>;
+  const roads: NetworkRoad[] = [];
+  const bridge: boolean[] = [];
+  const byKey = new Map<string, number>();
+  for (const [name, w, pts, flags = 0] of index) {
+    byKey.set(roadShapeKey(pts), roads.length);
+    roads.push({
+      points: pts.map((p) => [p[0], p[1]] as [number, number]),
+      width: widenForDrift(w),
+      painted: (flags & 1) !== 0,
+      name,
+      ring: isRingName(name),
+    });
+    bridge.push((flags & 2) !== 0);
+  }
+  return { roads, bridge, byKey };
 }

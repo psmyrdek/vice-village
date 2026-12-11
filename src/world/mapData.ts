@@ -305,6 +305,8 @@ export function registerStreamedRoads(chunkKey: string, segments: RoadSegment[])
 export function unregisterStreamedRoads(chunkKey: string): void {
   streamedRoadMap.delete(chunkKey);
   unregisterJunctionAreas(chunkKey);
+  // The chunk's splitter islands go with its roads (WorldStreamer registers them at go-live)
+  unregisterRaisedStrips(`${chunkKey}#islands`);
   streamedRoadsRevision++;
 }
 

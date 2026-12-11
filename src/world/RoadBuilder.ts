@@ -14,10 +14,13 @@ import {
   isPointInPlaza,
   pointToSegmentDistance,
   registerJunctionArea,
+  registerJunctionLayout,
   registerRaisedStrip,
 } from './mapData';
 import { createAsphaltMaterial, createPaverMaterial, makeMasonry } from './ProceduralSurfaces';
-import { RoadCorner, RoadLayout, RoadNode, buildRoadSurfaceGeometry, coreRoadNetwork } from './roadNetwork';
+import { RoadCorner, RoadLayout, RoadNode, coreRoadNetwork, junctionPolygons } from './roadNetwork';
+import { buildIslands, roadIslands } from './roadIslands';
+import { buildRoadAreaGeometry, roadAreas } from './roadSurface';
 import { BALLAST_HALF_W, RAIL_CROSSINGS } from './railLine';
 
 /**
@@ -503,7 +506,9 @@ function buildOsmAsphaltRoads(group: THREE.Group): { nodes: RoadJunction[]; cent
   const { layout, roads } = coreRoadNetwork();
   // The surface the movers drive on: terrain + lift, or the deck on a bridge (so the ribbon of a
   // bridge way lies on its deck instead of dipping into the river channel under it)
-  const geo = buildRoadSurfaceGeometry(layout, roads, {
+  // One surface carved into disjoint regions (roadSurface.ts), as in every streamed chunk
+  const areas = roadAreas(layout, roads);
+  const geo = buildRoadAreaGeometry(areas, [{ minX: -1e5, minZ: -1e5, maxX: 1e5, maxZ: 1e5 }], {
     groundForRoad: () => getRoadSurfaceHeight,
     groundForNode: () => getRoadSurfaceHeight,
   });
@@ -515,7 +520,15 @@ function buildOsmAsphaltRoads(group: THREE.Group): { nodes: RoadJunction[]; cent
   }
   // A car, bike or walker on a junction's corner fillet is on asphalt too
   for (const node of layout.nodes) {
-    if (node.kind === 'junction' && node.boundary.length >= 3) registerJunctionArea('core', node.boundary);
+    for (const poly of junctionPolygons(node)) registerJunctionArea('core', poly);
+  }
+  // Splitter islands (the core's roads have no carriageway pairs today; the same rules apply)
+  const islands = roadIslands(layout, roads);
+  if (islands.length > 0) {
+    const isl = buildIslands(islands, ROAD_SURFACE_LIFT.secondary);
+    group.add(isl.group);
+    registerRaisedStrips(isl.strips, 'core');
+    for (const i of islands) registerJunctionLayout(i.outline);
   }
   return { nodes: layout.nodes, centrelines: layout.centrelines };
 }
@@ -554,6 +567,9 @@ export interface PavementOptions {
   layout: RoadLayout;
   /** Carriageway width (m) of road `pi`, as drawn. */
   width: (pi: number) => number;
+  /** Distance from the centreline to the drawn asphalt edge on `side` at s metres along the render
+   *  centreline (point x, z): a tapered carriageway's kerb line. Default: half the width. */
+  edge?: (pi: number, side: 1 | -1, s: number, x: number, z: number) => number;
   /** Roads whose runs are worked out: the ones drawn plus their neighbours at junctions (their
    *  runs decide whether a kerb return joins a pavement on the other road or ends lowered). */
   roads: Iterable<number>;
@@ -926,22 +942,26 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
         st.cx + st.mx * off * side,
         st.cz + st.mz * off * side,
       ];
+      /** The kerb's inner edge: on the asphalt's edge, wherever the carriageway's width goes. */
+      const kerbOff = (st: Station): number => (opts.edge ? opts.edge(pi, side, st.s, st.cx, st.cz) : offCurbIn);
       const free = (st: Station): boolean => {
         if (!opts.wanted(pi, side, st.s, lineLen)) return false;
         if (blocked.some(([a, b]) => st.s > a + 1e-6 && st.s < b - 1e-6)) return false;
         // The pavement stops at a bridge: its deck has kerbs and railings of its own
         if (getBridgeDeckHeight(st.cx, st.cz) !== null) return false;
+        const kIn = kerbOff(st);
+        const kOut = kIn + (offWalkOut - offCurbIn);
         if (railCrossings.length > 0) {
-          for (const off of [offCurbIn, offWalkOut]) {
+          for (const off of [kIn, kOut]) {
             const [px, pz] = at(st, off);
             if (onTrack(px, pz)) return false;
           }
         }
         const cont = st.s < endZone ? contStart : st.s > cum[last] - endZone ? contEnd : null;
         const zone = zones.filter((z) => st.s >= z.a && st.s <= z.b);
-        for (const off of [offCurbIn, offWalkOut]) {
+        for (const off of [kIn, kOut]) {
           const skip = new Set<number>(cont ?? []);
-          if (off === offCurbIn) for (const z of zone) for (const q of z.skip) skip.add(q);
+          if (off === kIn) for (const z of zone) for (const q of z.skip) skip.add(q);
           const [px, pz] = at(st, off);
           if (onOtherRoad(px, pz, skip) || isPointInPlaza(px, pz, 1.2)) return false;
           if (opts.blocked?.(px, pz)) return false;
@@ -994,7 +1014,7 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
           }
           if (drawn) {
             const pav: PavementStation[] = run.map((st) => {
-              const [kx, kz] = at(st, offCurbIn);
+              const [kx, kz] = at(st, kerbOff(st));
               const ml = Math.hypot(st.mx, st.mz) || 1;
               return { s: st.s, kx, kz, nx: (st.mx / ml) * side, nz: (st.mz / ml) * side, drop: crossingDrop(st.s), low: LOWERED };
             });

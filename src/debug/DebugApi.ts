@@ -14,6 +14,7 @@ import type { CarState } from '../vehicle/CarPhysics';
 import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
 import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isPointInLake } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
+import { roadCheck } from '../world/roadCheck';
 import type { PlayerLocation } from '../world/StreetLocator';
 import type { StreetSignInfo } from '../world/StreetSigns';
 import { countFrozen, findFrozenDrift } from '../world/sceneGraph';
@@ -912,6 +913,13 @@ export function installDebugApi(host: DebugHost) {
       host.setMapView(open, zoom, x, z);
       return open;
     },
+    /**
+     * Map-wide road validator (src/world/roadCheck.ts, also `node scripts/road-check.mjs`): counts
+     * and positions of ribbon overlap, crossing markings, terrain through the asphalt, junctions
+     * without kerb fillets and height steps, over the core and every chunk (loaded or not).
+     * `roadCheck({ mode: 'legacy' })` checks the old per-way ribbons; `places` caps the list per class.
+     */
+    roadCheck: (opts: { mode?: 'area' | 'legacy'; places?: number } = {}) => roadCheck(opts),
     /** Solid boxes the movers collide with within `radius` m (default 10) of (x, z): `{ minX, maxX, minZ, maxZ, label }`. */
     colliders: (x: number, z: number, radius = 10) => host.getColliders(num(x, 'x'), num(z, 'z'), num(radius, 'radius')),
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
