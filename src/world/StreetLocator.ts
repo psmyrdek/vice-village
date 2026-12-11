@@ -28,6 +28,7 @@ import {
   pointToSegmentDistance,
 } from './mapData';
 import { StreetName, formatRouteNumber, isRouteNumber, splitStreetName } from './streetNames';
+import { LOCALITY_DATA } from './basinPois';
 
 export type PlaceKind =
   | 'street' // a named street
@@ -68,6 +69,54 @@ const LOCALITIES: Array<{ name: string; test: (x: number, z: number) => boolean 
   { name: 'Oczków', test: (x, z) => x > 2900 && z > -2000 && z <= 0 },
 ];
 
+/**
+ * Everywhere the hand-drawn areas above do not decide: the OSM village boundaries
+ * (fetch-basin-osm.mjs step 6c), and inside a town the nearest of its parts
+ * (Żywiec: Moszczanica, Rędzina, Zabłocie...). Covers Pietrzykowice south of the line above,
+ * Czernichów, both Międzybrodzia and the villages along the corridor.
+ */
+interface LocalityArea {
+  name: string;
+  poly: Array<[number, number]>;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+const OSM_LOCALITY_AREAS: LocalityArea[] = LOCALITY_DATA.areas.map((a) => {
+  const poly = a.poly.map((p): [number, number] => [p[0], p[1]]);
+  return {
+    name: a.name,
+    poly,
+    minX: Math.min(...poly.map((p) => p[0])),
+    maxX: Math.max(...poly.map((p) => p[0])),
+    minZ: Math.min(...poly.map((p) => p[1])),
+    maxZ: Math.max(...poly.map((p) => p[1])),
+  };
+});
+/** Town parts that name themselves (a town's centre point is named after the town). */
+const TOWN_PARTS = LOCALITY_DATA.places.filter((p) => p.kind === 'suburb' && p.name !== 'Śródmieście');
+const TOWN_PART_RADIUS = 1300;
+
+function osmLocalityAt(x: number, z: number): string {
+  for (const a of OSM_LOCALITY_AREAS) {
+    if (x < a.minX || x > a.maxX || z < a.minZ || z > a.maxZ) continue;
+    if (!pointInPolygon(x, z, a.poly)) continue;
+    // A town's own parts, the nearest one within reach
+    let part = '';
+    let bestD = TOWN_PART_RADIUS;
+    for (const p of TOWN_PARTS) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bestD && pointInPolygon(p.x, p.z, a.poly)) {
+        bestD = d;
+        part = p.name;
+      }
+    }
+    return part || a.name;
+  }
+  return '';
+}
+
 /** Never-empty fallback: the landscape around, where no village or street is close. */
 function regionAt(x: number, z: number): string {
   if (!isBelowDam(x, z)) return 'Kotlina Żywiecka';
@@ -76,7 +125,7 @@ function regionAt(x: number, z: number): string {
 
 export function localityAt(x: number, z: number): string {
   for (const l of LOCALITIES) if (l.test(x, z)) return l.name;
-  return '';
+  return osmLocalityAt(x, z);
 }
 
 /** "60 m" below a kilometre (10 m steps), "1.2 km" above. */

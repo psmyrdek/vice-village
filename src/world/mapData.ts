@@ -71,6 +71,14 @@ export interface OsmBuilding {
    * roof colour 0xRRGGBB or -1]. Absent where LiDAR does not confirm the footprint.
    */
   l?: [number, number, number, number, number];
+  /** OSM `building=*` when more specific than `yes` (apartments, church, school, garage...). */
+  bt?: string;
+  /** OSM `building:levels`. */
+  lv?: number;
+  /** What the building is used for: amenity, `shop:<kind>`, `tourism:<kind>`, `historic:<kind>`. */
+  use?: string;
+  /** OSM name. */
+  n?: string;
 }
 
 export interface OsmRailway {
@@ -120,6 +128,8 @@ export interface Landmark {
   z: number;
   color: string;
   icon: string;
+  /** Small places (shops, cafés, hotels outside the core): the map labels them only when zoomed in. */
+  minor?: boolean;
 }
 
 interface RawOsmRoad {
@@ -136,6 +146,7 @@ interface RawOsmLandmark {
   type: string;
   x: number;
   z: number;
+  minor?: number;
 }
 
 /**
@@ -634,6 +645,7 @@ export const LANDMARKS: Landmark[] = [
     z: fix ? fix[1] : lm.z,
     color: style.color,
     icon: style.icon,
+    ...(lm.minor ? { minor: true } : {}),
   };
 });
 

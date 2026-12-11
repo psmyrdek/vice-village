@@ -10,6 +10,8 @@ import {
   pointToSegmentDistance,
   VENUES,
 } from './mapData';
+import { ArchetypeFacadeKind, createArchetypeFacade } from './ArchetypeFacades';
+import { forEachClearSegment } from './roadClearance';
 import {
   createBrickMaterial,
   createFacadeMaterial,
@@ -44,6 +46,16 @@ interface PlacedBuilding {
   roofH: number;
   rot: number;
   archetype: HouseArchetype;
+  /** What the footprint is built as (house = one of the archetypes above) */
+  kind: BuildingKind;
+  /** Flat roof with parapet (kostka, most bloks, halls); roofH is then the parapet height */
+  flat: boolean;
+  /** Church tower (or chapel turret) side length, 0 = none */
+  towerW: number;
+  /** Height of the tower top above the building's base y */
+  towerTop: number;
+  /** Which end of the nave the tower stands at (local ±x) */
+  towerSide: number;
   variant: number;
   roofColor: RoofColorKey;
   /** Pitched roof shape (ignored for flat-roofed kostka) */
@@ -1191,27 +1203,42 @@ function buildHalnyClubHero(
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Shared house kit: one set of facade / roof materials and geometries for every ordinary house,
-// in the village and in the streamed lake-basin chunks alike
+// Shared building kit: one set of facade / roof materials and geometries for every ordinary
+// building, in the village and in the streamed lake-basin chunks alike
 // ---------------------------------------------------------------------------
+
+/**
+ * What a footprint is built as. `house` keeps the village house archetypes (kostka, beskidzki,
+ * cottage); the others have their own facades (ArchetypeFacades.ts) and roof furniture.
+ */
+type BuildingKind = 'house' | 'blok' | 'public' | 'hall' | 'retail' | 'garage' | 'church';
 
 interface HouseKit {
   kostkaMats: THREE.MeshStandardMaterial[];
   beskidzkiMats: THREE.MeshStandardMaterial[];
   cottageMats: THREE.MeshStandardMaterial[];
+  /** Facades of the other kinds, a few colour variants each */
+  kindMats: Record<Exclude<BuildingKind, 'house'>, THREE.MeshStandardMaterial[]>;
   roofMats: Record<RoofColorKey, THREE.MeshStandardMaterial>;
+  copperRoofMat: THREE.MeshStandardMaterial;
   beskidGableMat: THREE.MeshStandardMaterial;
   cottageGableMat: THREE.MeshStandardMaterial;
+  /** Plain rendered gable triangles (blok, school, garage) and the white ones of churches */
+  plainGableMat: THREE.MeshStandardMaterial;
+  churchGableMat: THREE.MeshStandardMaterial;
   flatRoofMat: THREE.MeshStandardMaterial;
   parapetMat: THREE.MeshStandardMaterial;
   chimneyMat: THREE.MeshStandardMaterial;
   foundationMat: THREE.MeshStandardMaterial;
+  crossMat: THREE.MeshStandardMaterial;
   /** Materials whose windows light up at night */
   windowMaterials: THREE.MeshStandardMaterial[];
   boxGeo: THREE.BufferGeometry;
   gableRoofGeo: THREE.BufferGeometry;
   hipRoofGeo: THREE.BufferGeometry;
   gableEndsGeo: THREE.BufferGeometry;
+  /** Four-sided spire / tower cap, unit base square (1 × 1) at y = 0, apex at y = 1 */
+  spireGeo: THREE.BufferGeometry;
 }
 
 let houseKit: HouseKit | null = null;
@@ -1235,6 +1262,23 @@ function getHouseKit(): HouseKit {
     lit(createFacadeMaterial({ arch: 'cottage', wall, trim: '#8a5a36', accent: '#3d5a45', shutters: true }))
   );
 
+  const variants = (
+    kind: ArchetypeFacadeKind,
+    walls: string[],
+    accents: string[],
+    trim?: string
+  ): THREE.MeshStandardMaterial[] =>
+    walls.map((wall, i) => lit(createArchetypeFacade({ kind, wall, accent: accents[i % accents.length], trim })));
+  const kindMats: HouseKit['kindMats'] = {
+    // Pastel render of thermo-modernised bloks, with coloured bands and balcony panels
+    blok: variants('blok', ['#e9e1cf', '#dfe5e6', '#efe3d3', '#e2e7d8'], ['#c9774f', '#5f8fb5', '#d8a845', '#7ea56e'], '#d8d4cb'),
+    public: variants('public', ['#efe2bf', '#e8d6bd', '#dcd8cf'], ['#8a6a4a'], '#f6f3ea'),
+    hall: variants('hall', ['#a7adb2', '#7b8a98', '#c8c0a8'], ['#3f5f86', '#8a8f94', '#a8542f']),
+    retail: variants('retail', ['#e9e9e5', '#d9d5cc'], ['#c0392b', '#2f6fb3']),
+    garage: variants('garage', ['#cfc8bb', '#b9b2a6'], ['#5b6f86', '#8c3b2e']),
+    church: variants('church', ['#f1ede2', '#ebe0c6'], ['#8d877c']),
+  };
+
   const roofMats: Record<RoofColorKey, THREE.MeshStandardMaterial> = {
     terracotta: createRoofMaterial('terracotta', { roughness: 0.78, ridge: true }),
     brown: createRoofMaterial('brown', { roughness: 0.8, ridge: true }),
@@ -1249,31 +1293,176 @@ function getHouseKit(): HouseKit {
     seams: true,
   });
   const parapetMat = makeMasonry(new THREE.MeshStandardMaterial({ color: 0xbcb6ab, roughness: 0.86 }));
+  const plainGableMat = makeMasonry(new THREE.MeshStandardMaterial({ color: 0xe2dccf, roughness: 0.88 }));
+  const churchGableMat = makeMasonry(new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.86 }));
   const chimneyMat = createBrickMaterial();
   const foundationMat = createFoundationMaterial();
+  const copperRoofMat = createRoofMaterial('copper', { roughness: 0.5, metalness: 0.32 });
+  const crossMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.35, metalness: 0.7 });
+
+  const spireGeo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1);
+  spireGeo.rotateY(Math.PI / 4);
+  spireGeo.translate(0, 0.5, 0);
 
   houseKit = {
     kostkaMats,
     beskidzkiMats,
     cottageMats,
+    kindMats,
     roofMats,
+    copperRoofMat,
     beskidGableMat,
     cottageGableMat,
+    plainGableMat,
+    churchGableMat,
     flatRoofMat,
     parapetMat,
     chimneyMat,
     foundationMat,
+    crossMat,
     windowMaterials,
     boxGeo: new THREE.BoxGeometry(1, 1, 1),
     gableRoofGeo: createGableRoofGeometry(),
     hipRoofGeo: createHipRoofGeometry(),
     gableEndsGeo: createGableEndsGeometry(),
+    spireGeo,
   };
   // Shared by every chunk: WorldStreamer must not dispose these when a chunk unloads
-  for (const geo of [houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.hipRoofGeo, houseKit.gableEndsGeo]) {
+  for (const geo of [houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.hipRoofGeo, houseKit.gableEndsGeo, spireGeo]) {
     geo.userData.shared = true;
   }
   return houseKit;
+}
+
+// ---------------------------------------------------------------------------
+// Classification: OSM tags + LiDAR heights -> building kind
+// ---------------------------------------------------------------------------
+
+const CHURCH_BT = /^(church|chapel|cathedral|basilica|temple|religious|monastery|shrine)$/;
+const GARAGE_BT = /^(garage|garages|shed|carport|hut|boathouse|toilets|service|transformer_tower|bunker|cabin|outbuilding)$/;
+const BLOK_BT = /^(apartments|dormitory)$/;
+const PUBLIC_BT = /^(school|kindergarten|university|college|public|civic|government|hospital|office|townhall|fire_station|train_station|transportation|sports_hall|hotel)$/;
+const RETAIL_BT = /^(retail|supermarket|commercial|kiosk)$/;
+const HALL_BT = /^(industrial|warehouse|manufacture|factory|brewery|hangar|sports_centre|grandstand|parking|storage_tank)$/;
+/** A roof on posts (petrol station canopy): nothing to wall in, and vehicles pass under it */
+const CANOPY_BT = /^(roof)$/;
+/** Farm buildings: timber walls, a pitched roof, no chimney */
+const BARN_BT = /^(barn|farm_auxiliary|stable|cowshed|sty|greenhouse)$/;
+const PUBLIC_USE = /^(school|kindergarten|college|townhall|library|post_office|police|clinic|hospital|community_centre|fire_station|arts_centre|theatre|cinema|bank|doctors|tourism:hotel|tourism:museum)$/;
+/** `building=*` values that only say "somebody lives here" (never a reason for a special kind) */
+const DWELLING_BT = /^(house|detached|semidetached_house|terrace|residential|bungalow|farm)$/;
+
+/** `w` >= `d` (the footprint's long and short side). */
+function classifyBuilding(b: OsmBuilding, w: number, d: number): BuildingKind {
+  const area = w * d;
+  const bt = b.bt ?? '';
+  const use = b.use ?? '';
+  const eave = b.l ? b.l[0] : 0;
+  const flat = b.l ? b.l[2] === 0 : false;
+  if ((CHURCH_BT.test(bt) || use === 'place_of_worship') && area >= 25) return 'church';
+  if (GARAGE_BT.test(bt)) return 'garage';
+  if (BLOK_BT.test(bt)) return 'blok';
+  if (PUBLIC_BT.test(bt) || (PUBLIC_USE.test(use) && area >= 120)) return 'public';
+  if (RETAIL_BT.test(bt) || (use.startsWith('shop:') && area >= 250)) return area < 40 ? 'garage' : 'retail';
+  if (HALL_BT.test(bt)) return 'hall';
+  if (BARN_BT.test(bt)) return 'house';
+  const plainDwelling = !bt || DWELLING_BT.test(bt);
+  if (plainDwelling) {
+    // Four or more storeys: a block of flats, mapped or measured
+    // (a blok is a slab: deeper footprints are halls, markets or schools)
+    if (((b.lv ?? 0) >= 4 && d <= 24) || (eave >= 10 && area >= 150 && d <= 20)) return 'blok';
+    if (!bt && area < 30) return 'garage';
+    // Big and unnamed: a hall (workshop, warehouse, market, farm shed)
+    if (!bt && area >= 420 && (flat || !b.l) && (d > 20 || eave < 9)) return 'hall';
+  }
+  return 'house';
+}
+
+// ---------------------------------------------------------------------------
+// Road clearance of a real (unclamped) footprint
+// ---------------------------------------------------------------------------
+
+/** Gap (m) between segment (x1,z1)-(x2,z2) and the footprint rectangle; 0 when they touch. */
+function footprintSegmentGap(
+  cx: number,
+  cz: number,
+  w: number,
+  d: number,
+  rot: number,
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number
+): number {
+  // World -> footprint frame (three rotation.y = rot: local x = (cos, -sin), local z = (sin, cos))
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const ax = (x1 - cx) * c - (z1 - cz) * s;
+  const az = (x1 - cx) * s + (z1 - cz) * c;
+  const bx = (x2 - cx) * c - (z2 - cz) * s;
+  const bz = (x2 - cx) * s + (z2 - cz) * c;
+  const hw = w / 2;
+  const hd = d / 2;
+  // Liang-Barsky: does the segment cross the rectangle?
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const clip = (p: number, q: number): boolean => {
+    if (Math.abs(p) < 1e-9) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  if (clip(-dx, ax + hw) && clip(dx, hw - ax) && clip(-dz, az + hd) && clip(dz, hd - az)) return 0;
+  const boxDist = (px: number, pz: number) => Math.hypot(Math.max(0, Math.abs(px) - hw), Math.max(0, Math.abs(pz) - hd));
+  let gap = Math.min(boxDist(ax, az), boxDist(bx, bz));
+  for (const [qx, qz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) {
+    gap = Math.min(gap, pointToSegmentDistance(qx, qz, ax, az, bx, bz));
+  }
+  return gap;
+}
+
+/** Largest footprint the village house kit was tuned for (the old size clamp): smaller ones keep its road rule. */
+const HOUSE_MAX_W = 22;
+const HOUSE_MAX_D = 18;
+/** Room left between a large building and the asphalt edge (verge, pavement, parking). */
+const LARGE_ROAD_GAP = 1.5;
+
+/**
+ * True where a footprint would stand on a road of `roads` or of any streamed chunk, loaded or
+ * not (roadClearance.ts: basin roads, the Przegibek road, the railway).
+ */
+function footprintBlocksRoad(
+  b: OsmBuilding,
+  w: number,
+  d: number,
+  rot: number,
+  roads: RoadSegment[],
+  allChunks: boolean
+): boolean {
+  const small = Math.max(w, d) <= HOUSE_MAX_W && Math.min(w, d) <= HOUSE_MAX_D;
+  // Houses: the rule they always had (centre distance against a footprint radius)
+  const footRadius = Math.hypot(Math.min(w, HOUSE_MAX_W), Math.min(d, HOUSE_MAX_D)) * 0.42;
+  const blocked = (x1: number, z1: number, x2: number, z2: number, half: number): boolean =>
+    small
+      ? pointToSegmentDistance(b.x, b.z, x1, z1, x2, z2) < half + footRadius + 1.2
+      : footprintSegmentGap(b.x, b.z, w, d, rot, x1, z1, x2, z2) < half + LARGE_ROAD_GAP;
+  for (const r of roads) {
+    if (blocked(r.x1, r.z1, r.x2, r.z2, r.width / 2)) return true;
+  }
+  if (!allChunks) return false;
+  let hit = false;
+  forEachClearSegment(b.x, b.z, Math.hypot(w, d) * 0.5 + 20, (s) => {
+    if (!hit && s.kind !== 'river' && blocked(s.x1, s.z1, s.x2, s.z2, s.half)) hit = true;
+  });
+  return hit;
 }
 
 interface PlaceHousesOptions {
@@ -1285,9 +1474,14 @@ interface PlaceHousesOptions {
    */
   rotSign: 1 | -1;
   isLakeside: (b: OsmBuilding) => boolean;
+  /** Also keep clear of every streamed chunk's roads (a chunk's houses vs its neighbours' streets) */
+  clearAllChunkRoads: boolean;
 }
 
-/** Classifies OSM footprints into house archetypes and adds them to `group` as instanced meshes. */
+/** Number of buildings placed per kind since load (debug / reports). */
+export const BUILDING_KIND_COUNTS: Record<string, number> = {};
+
+/** Classifies OSM footprints into building kinds and adds them to `group` as instanced meshes. */
 function placeHouses(
   osmBuildings: OsmBuilding[],
   roads: RoadSegment[],
@@ -1295,24 +1489,31 @@ function placeHouses(
   colliders: ColliderBox[],
   opts: PlaceHousesOptions
 ): void {
+  const kit = getHouseKit();
   const {
     kostkaMats,
     beskidzkiMats,
     cottageMats,
+    kindMats,
     roofMats,
     beskidGableMat,
     cottageGableMat,
+    plainGableMat,
+    churchGableMat,
     flatRoofMat,
     parapetMat,
     chimneyMat,
     foundationMat,
+    copperRoofMat,
+    crossMat,
     boxGeo,
     gableRoofGeo,
     hipRoofGeo,
     gableEndsGeo,
-  } = getHouseKit();
+    spireGeo,
+  } = kit;
 
-  // 3. Filter & classify the ~587 real OSM buildings
+  // 3. Filter & classify the real OSM footprints
   const placed: PlacedBuilding[] = [];
 
   for (const b of osmBuildings) {
@@ -1327,22 +1528,11 @@ function placeHouses(
       }
     }
     if (nearHero) continue;
+    if (CANOPY_BT.test(b.bt ?? '')) continue;
 
-    // Strict road clearance check against ALL road segments
-    const footRadius = Math.hypot(b.w, b.d) * 0.42;
-    let touchesRoad = false;
-    for (const r of roads) {
-      const dist = pointToSegmentDistance(b.x, b.z, r.x1, r.z1, r.x2, r.z2);
-      if (dist < r.width / 2 + footRadius + 1.2) {
-        touchesRoad = true;
-        break;
-      }
-    }
-    if (touchesRoad) continue;
-
-    // Normalize orientation so w >= d (ridge always runs along the long axis)
-    let w = clamp(b.w, 5.5, 22);
-    let d = clamp(b.d, 5.0, 18);
+    // Real footprint, normalised so w >= d (ridge along the long axis unless LiDAR says otherwise)
+    let w = b.w;
+    let d = b.d;
     let rot = b.rot * opts.rotSign;
     // LiDAR ridge axis is given against the footprint's own w / d; follow the swap below
     let ridgeAcross = b.l ? b.l[3] === 1 : false;
@@ -1353,6 +1543,41 @@ function placeHouses(
       rot += Math.PI / 2;
       ridgeAcross = !ridgeAcross;
     }
+    const area = w * d;
+    const kind = classifyBuilding(b, w, d);
+    // The house kit draws houses down to a small cottage; sheds and garages keep their real size
+    if (kind === 'house') {
+      w = Math.max(w, 5.5);
+      d = Math.max(d, 5.0);
+    }
+
+    // A large footprint whose bounding box reaches a road (a cross-shaped church, an L-shaped
+    // school, a road widened for drifting) shrinks about its centre until it clears, never below
+    // the size it was always drawn at; a footprint that cannot clear even then is dropped as before.
+    if (footprintBlocksRoad(b, w, d, rot, roads, opts.clearAllChunkRoads)) {
+      const minS = Math.min(1, Math.max(HOUSE_MAX_W / w, HOUSE_MAX_D / d));
+      let fitted = false;
+      for (let i = 1; i <= 6 && minS < 1; i++) {
+        const sc = 1 - ((1 - minS) * i) / 6;
+        if (!footprintBlocksRoad(b, w * sc, d * sc, rot, roads, opts.clearAllChunkRoads)) {
+          w *= sc;
+          d *= sc;
+          fitted = true;
+          break;
+        }
+      }
+      // Last resort: the old house-size clamp and its rule (what stood here before)
+      if (!fitted && (w > HOUSE_MAX_W || d > HOUSE_MAX_D)) {
+        const cw = Math.min(w, HOUSE_MAX_W);
+        const cd = Math.min(d, HOUSE_MAX_D);
+        if (!footprintBlocksRoad(b, cw, cd, rot, roads, opts.clearAllChunkRoads)) {
+          w = cw;
+          d = cd;
+          fitted = true;
+        }
+      }
+      if (!fitted) continue;
+    }
 
     const r1 = hashCoords(b.x, b.z, 11);
     const r2 = hashCoords(b.x, b.z, 23);
@@ -1360,7 +1585,9 @@ function placeHouses(
     const r4 = hashCoords(b.x, b.z, 53);
 
     let archetype: HouseArchetype;
-    if (opts.isLakeside(b)) {
+    if (BARN_BT.test(b.bt ?? '')) {
+      archetype = 'cottage';
+    } else if (opts.isLakeside(b)) {
       // Lakeside cottages near Jezioro Żywieckie
       archetype = r1 < 0.65 ? 'cottage' : 'beskidzki';
     } else {
@@ -1395,11 +1622,15 @@ function placeHouses(
     // colour replace the procedural guesses; facade style still comes from the archetype mix.
     let roofForm: 'gable' | 'hip' = 'gable';
     let roofTint: THREE.Color | null = null;
+    let flat = archetype === 'kostka';
     if (b.l) {
       const [eaveH, measuredRoofH, form, , rgb] = b.l;
       if (form === 0) {
-        archetype = 'kostka';
-        variant = Math.floor(r3 * kostkaMats.length);
+        if (kind === 'house') {
+          archetype = 'kostka';
+          variant = Math.floor(r3 * kostkaMats.length);
+        }
+        flat = true;
         wallH = eaveH;
         roofH = 0.45;
         roofColor = 'graphite';
@@ -1409,6 +1640,7 @@ function placeHouses(
           archetype = 'beskidzki';
           variant = Math.floor(r3 * beskidzkiMats.length);
         }
+        flat = false;
         roofForm = form === 2 ? 'hip' : 'gable';
         wallH = eaveH;
         roofH = measuredRoofH;
@@ -1420,8 +1652,51 @@ function placeHouses(
     } else {
       ridgeAcross = false;
     }
+
+    // The other kinds: their own height rules where LiDAR did not measure, flat unless measured pitched
+    let towerW = 0;
+    let towerTop = 0;
+    if (kind !== 'house') {
+      variant = Math.floor(r3 * kindMats[kind].length);
+      const levels = b.lv ?? 0;
+      if (!b.l) {
+        flat = kind !== 'church';
+        roofH = 0.45;
+        roofColor = 'graphite';
+        if (kind === 'blok') wallH = (levels || 4 + Math.floor(r2 * 2)) * 2.8 + 1.1;
+        else if (kind === 'public') wallH = (levels || 2 + Math.floor(r2 * 2)) * 3.6 + 1.1;
+        else if (kind === 'hall' || kind === 'retail') wallH = levels ? levels * 4 + 0.6 : 5.5 + r2 * 2.5;
+        else if (kind === 'garage') wallH = 2.5 + r2 * 0.4;
+        else wallH = clamp(0.6 * d, 6, 12);
+      }
+      if (kind === 'garage') wallH = clamp(wallH, 2.2, 4.5);
+      if (kind === 'blok') wallH = Math.max(wallH, 7);
+      if (kind === 'church') {
+        // Always a pitched nave: LiDAR often reads a tall nave with a tower as "flat"
+        flat = false;
+        roofForm = 'gable';
+        // The nave's ridge runs along it (the tower or turret stands on its axis)
+        ridgeAcross = false;
+        wallH = Math.max(wallH, 6);
+        if (!b.l || b.l[2] === 0) {
+          roofH = clamp(0.55 * d, 3, 9);
+          if (!b.l) roofColor = r4 < 0.5 ? 'graphite' : 'brown';
+          roofTint = null;
+        }
+        if (area >= 120) {
+          towerW = clamp(d * 0.45, 3.5, 7);
+          towerTop = clamp(wallH + roofH + 0.9 * d, 20, 45);
+        } else {
+          // Chapel: a small ridge turret (sygnaturka) instead of a tower
+          towerW = 1.3;
+          towerTop = wallH + roofH + 1.6;
+        }
+      }
+    }
     // A hip ridge always runs along the long side
     if (roofForm === 'hip') ridgeAcross = false;
+    if (flat) roofH = kind === 'garage' ? 0.25 : 0.45;
+    BUILDING_KIND_COUNTS[kind] = (BUILDING_KIND_COUNTS[kind] ?? 0) + 1;
 
     const terrain = sampleFootprintTerrain(b.x, b.z, w, d, rot);
     const y = Math.max(terrain.centerY, terrain.maxY - 0.25);
@@ -1437,18 +1712,23 @@ function placeHouses(
       roofH,
       rot,
       archetype,
+      kind,
+      flat,
       variant,
       roofColor,
       roofForm,
       ridgeAcross,
       roofTint,
-      hasChimney: r2 > 0.2,
+      towerW,
+      towerTop,
+      towerSide: r2 < 0.5 ? -1 : 1,
+      hasChimney: kind === 'house' && !BARN_BT.test(b.bt ?? '') && r2 > 0.2,
       // Near the ridge, wherever it runs
       chimneyOffsetX: ridgeAcross ? (r4 - 0.5) * w * 0.25 : (r3 - 0.5) * w * 0.45,
       chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
-    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + wallH + roofH);
+    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop));
   }
 
   // 4. Build InstancedMeshes per archetype/variant for locked 60 FPS rendering
@@ -1483,13 +1763,20 @@ function placeHouses(
   const roofTintOf = (b: PlacedBuilding) => b.roofTint;
 
   // 4a. Walls by archetype & variant
-  const kostkaByVar: PlacedBuilding[][] = [[], [], []];
-  const beskidzkiByVar: PlacedBuilding[][] = [[], [], []];
-  const cottageByVar: PlacedBuilding[][] = [[], []];
+  const kostkaByVar: PlacedBuilding[][] = kostkaMats.map(() => []);
+  const beskidzkiByVar: PlacedBuilding[][] = beskidzkiMats.map(() => []);
+  const cottageByVar: PlacedBuilding[][] = cottageMats.map(() => []);
+  const kindByVar = Object.fromEntries(
+    (Object.keys(kindMats) as Array<keyof typeof kindMats>).map((k) => [k, kindMats[k].map((): PlacedBuilding[] => [])])
+  ) as Record<keyof typeof kindMats, PlacedBuilding[][]>;
 
-  const allKostka: PlacedBuilding[] = [];
+  const flatRoofs: PlacedBuilding[] = [];
   const beskidzkiGables: PlacedBuilding[] = [];
   const cottageGables: PlacedBuilding[] = [];
+  const plainGables: PlacedBuilding[] = [];
+  const churchGables: PlacedBuilding[] = [];
+  const hallGablesByVar: PlacedBuilding[][] = kindMats.hall.map(() => []);
+  const retailGablesByVar: PlacedBuilding[][] = kindMats.retail.map(() => []);
   const gableRoofsByColor: Record<RoofColorKey, PlacedBuilding[]> = {
     terracotta: [],
     brown: [],
@@ -1501,23 +1788,37 @@ function placeHouses(
     graphite: [],
   };
   const allChimneys: PlacedBuilding[] = [];
+  const churches: PlacedBuilding[] = [];
+  const roofHousings: Array<{ b: PlacedBuilding; lx: number }> = [];
 
   for (const b of placed) {
-    if (b.archetype === 'kostka') {
-      kostkaByVar[b.variant].push(b);
-      allKostka.push(b);
-    } else {
-      if (b.archetype === 'beskidzki') beskidzkiByVar[b.variant].push(b);
+    if (b.kind === 'house') {
+      if (b.archetype === 'kostka') kostkaByVar[b.variant].push(b);
+      else if (b.archetype === 'beskidzki') beskidzkiByVar[b.variant].push(b);
       else cottageByVar[b.variant].push(b);
+    } else {
+      kindByVar[b.kind][b.variant].push(b);
+    }
+    if (b.flat) {
+      flatRoofs.push(b);
+    } else {
       if (b.roofForm === 'hip') {
         hipRoofsByColor[b.roofColor].push(b);
       } else {
         gableRoofsByColor[b.roofColor].push(b);
-        (b.archetype === 'beskidzki' ? beskidzkiGables : cottageGables).push(b);
+        if (b.kind === 'house') (b.archetype === 'cottage' ? cottageGables : beskidzkiGables).push(b);
+        else if (b.kind === 'church') churchGables.push(b);
+        else if (b.kind === 'hall') hallGablesByVar[b.variant].push(b);
+        else if (b.kind === 'retail') retailGablesByVar[b.variant].push(b);
+        else plainGables.push(b);
       }
     }
-    if (b.hasChimney) {
-      allChimneys.push(b);
+    if (b.hasChimney) allChimneys.push(b);
+    if (b.kind === 'church') churches.push(b);
+    // Stair and lift housings on a flat-roofed blok
+    if (b.kind === 'blok' && b.flat && b.w >= 18) {
+      const n = Math.max(1, Math.round(b.w / 22));
+      for (let i = 0; i < n; i++) roofHousings.push({ b, lx: ((i + 0.5) / n - 0.5) * b.w });
     }
   }
 
@@ -1530,19 +1831,22 @@ function placeHouses(
   kostkaByVar.forEach((list, v) => buildInstanced(list, boxGeo, kostkaMats[v], placeWall));
   beskidzkiByVar.forEach((list, v) => buildInstanced(list, boxGeo, beskidzkiMats[v], placeWall));
   cottageByVar.forEach((list, v) => buildInstanced(list, boxGeo, cottageMats[v], placeWall));
+  (Object.keys(kindByVar) as Array<keyof typeof kindByVar>).forEach((k) =>
+    kindByVar[k].forEach((list, v) => buildInstanced(list, boxGeo, kindMats[k][v], placeWall))
+  );
 
-  // 4b. Kostka flat roofs (parapet rim + dark tar-paper membrane)
-  buildInstanced(allKostka, boxGeo, parapetMat, (b, obj) => {
-    obj.position.set(b.x, b.y + b.wallH + 0.24, b.z);
+  // 4b. Flat roofs (parapet rim + dark tar-paper membrane)
+  buildInstanced(flatRoofs, boxGeo, parapetMat, (b, obj) => {
+    obj.position.set(b.x, b.y + b.wallH + b.roofH / 2 + 0.005, b.z);
     obj.rotation.set(0, b.rot, 0);
-    obj.scale.set(b.w + 0.28, 0.48, b.d + 0.28);
+    obj.scale.set(b.w + 0.28, b.roofH + 0.01, b.d + 0.28);
   });
   buildInstanced(
-    allKostka,
+    flatRoofs,
     boxGeo,
     flatRoofMat,
     (b, obj) => {
-      obj.position.set(b.x, b.y + b.wallH + 0.49, b.z);
+      obj.position.set(b.x, b.y + b.wallH + b.roofH + 0.04, b.z);
       obj.rotation.set(0, b.rot, 0);
       obj.scale.set(Math.max(1, b.w - 0.35), 0.08, Math.max(1, b.d - 0.35));
     },
@@ -1568,9 +1872,14 @@ function placeHouses(
     buildInstanced(hipRoofsByColor[colorKey], hipRoofGeo, roofMats[colorKey], placeGable, true, roofTintOf);
   });
 
-  // 4d. Closed wood-trimmed gable end triangles (szczyty), gable roofs only
+  // 4d. Closed gable end triangles (szczyty), gable roofs only: wood-trimmed on houses, plain
+  // render on bloks, schools and garages, white on churches, the hall's own cladding on halls
   buildInstanced(beskidzkiGables, gableEndsGeo, beskidGableMat, placeGable, false);
   buildInstanced(cottageGables, gableEndsGeo, cottageGableMat, placeGable, false);
+  buildInstanced(plainGables, gableEndsGeo, plainGableMat, placeGable, false);
+  buildInstanced(churchGables, gableEndsGeo, churchGableMat, placeGable, false);
+  hallGablesByVar.forEach((list, v) => buildInstanced(list, gableEndsGeo, kindMats.hall[v], placeGable, false));
+  retailGablesByVar.forEach((list, v) => buildInstanced(list, gableEndsGeo, kindMats.retail[v], placeGable, false));
 
   // 4e. Chimneys across all house archetypes
   buildInstanced(allChimneys, boxGeo, chimneyMat, (b, obj) => {
@@ -1578,10 +1887,7 @@ function placeHouses(
     const sin = Math.sin(b.rot);
     const cx = b.x + b.chimneyOffsetX * cos + b.chimneyOffsetZ * sin;
     const cz = b.z - b.chimneyOffsetX * sin + b.chimneyOffsetZ * cos;
-    const topY =
-      b.archetype === 'kostka'
-        ? b.y + b.wallH + 1.1
-        : b.y + b.wallH + b.roofH * 0.78 + 0.65;
+    const topY = b.flat ? b.y + b.wallH + 1.1 : b.y + b.wallH + b.roofH * 0.78 + 0.65;
     obj.position.set(cx, topY, cz);
     obj.rotation.set(0, b.rot, 0);
     obj.scale.set(0.68, 1.45, 0.68);
@@ -1595,11 +1901,74 @@ function placeHouses(
     obj.rotation.set(0, b.rot, 0);
     obj.scale.set(b.w + 0.12, foundH, b.d + 0.12);
   });
+
+  // 4g. Blok roofs: stair and lift housings
+  if (roofHousings.length) {
+    const mesh = new THREE.InstancedMesh(boxGeo, parapetMat, roofHousings.length);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    roofHousings.forEach(({ b, lx }, i) => {
+      const hd = Math.min(4.5, b.d * 0.35);
+      dummy.position.set(b.x + lx * Math.cos(b.rot), b.y + b.wallH + b.roofH + 1.2, b.z - lx * Math.sin(b.rot));
+      dummy.rotation.set(0, b.rot, 0);
+      dummy.scale.set(3.0, 2.4, hd);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  }
+
+  // 4h. Church towers (or a chapel's ridge turret), their spires and crosses. The tower stands
+  // in one end of the nave and juts 0.35 m out of it (its door is drawn on the outer face).
+  const towerX = (b: PlacedBuilding) => b.towerSide * (b.w / 2 - b.towerW / 2 + (b.towerW > 2 ? 0.35 : -0.6));
+  const atLocal = (b: PlacedBuilding, lx: number, y: number, obj: THREE.Object3D) => {
+    obj.position.set(b.x + lx * Math.cos(b.rot), y, b.z - lx * Math.sin(b.rot));
+    obj.rotation.set(0, b.rot, 0);
+  };
+  const towers = churches.filter((b) => b.towerW > 2);
+  const turrets = churches.filter((b) => b.towerW <= 2);
+  buildInstanced(towers, boxGeo, kindMats.church[0], (b, obj) => {
+    const bottom = b.foundationBottomY + 0.3;
+    atLocal(b, towerX(b), (bottom + b.y + b.towerTop) / 2, obj);
+    obj.scale.set(b.towerW, b.y + b.towerTop - bottom, b.towerW);
+  });
+  buildInstanced(turrets, boxGeo, churchGableMat, (b, obj) => {
+    const base = b.y + b.wallH + b.roofH * 0.6;
+    atLocal(b, towerX(b), (base + b.towerTop + b.y) / 2, obj);
+    obj.scale.set(b.towerW, b.y + b.towerTop - base, b.towerW);
+  });
+  const spireH = (b: PlacedBuilding) => (b.towerW > 2 ? b.towerW * 1.6 : 1.6);
+  const placeSpire = (b: PlacedBuilding, obj: THREE.Object3D) => {
+    atLocal(b, towerX(b), b.y + b.towerTop, obj);
+    obj.scale.set(b.towerW + 0.3, spireH(b), b.towerW + 0.3);
+  };
+  const copperSpires = churches.filter((b) => hashCoords(b.x, b.z, 71) < 0.55);
+  const slateSpires = churches.filter((b) => hashCoords(b.x, b.z, 71) >= 0.55);
+  buildInstanced(copperSpires, spireGeo, copperRoofMat, placeSpire);
+  buildInstanced(slateSpires, spireGeo, roofMats.graphite, placeSpire);
+  const crossParts: Array<{ b: PlacedBuilding; vertical: boolean }> = [];
+  for (const b of churches) crossParts.push({ b, vertical: true }, { b, vertical: false });
+  if (crossParts.length) {
+    const mesh = new THREE.InstancedMesh(boxGeo, crossMat, crossParts.length);
+    mesh.castShadow = true;
+    crossParts.forEach(({ b, vertical }, i) => {
+      const top = b.y + b.towerTop + spireH(b);
+      const s = b.towerW > 2 ? 1 : 0.6;
+      atLocal(b, towerX(b), vertical ? top + 1.0 * s : top + 1.35 * s, dummy);
+      dummy.scale.set(vertical ? 0.16 * s : 1.0 * s, vertical ? 2.0 * s : 0.16 * s, 0.16 * s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  }
 }
 
 /**
  * Houses for a streamed lake-basin chunk, built from the same kit as the village so they get the
- * same facades, tiled gable roofs, chimneys and night-lit windows.
+ * same facades, tiled gable roofs, chimneys and night-lit windows. Footprints keep clear of this
+ * chunk's `roads` and of every other chunk's roads too (roadClearance.ts), loaded or not.
  */
 export function buildStreamedHouses(
   osmBuildings: OsmBuilding[],
@@ -1611,8 +1980,55 @@ export function buildStreamedHouses(
     heroExclusionPoints: [],
     rotSign: -1,
     isLakeside: (b) => signedLakeDistance(b.x, b.z) > -220,
+    clearAllChunkRoads: true,
   });
   return { group, colliders };
+}
+
+/**
+ * One tiny instance of every kit material that the village itself did not use, under the
+ * ground at the origin: the start-up shader prewarm (compileAsync over the scene) then compiles
+ * the blok, hall, church... programs before play, so the first streamed chunk that has one does
+ * not freeze a frame compiling it.
+ */
+function buildKitWarmers(group: THREE.Group): void {
+  const kit = getHouseKit();
+  const used = new Set<THREE.Material>();
+  group.traverse((o) => {
+    if ((o as THREE.InstancedMesh).isInstancedMesh) used.add((o as THREE.InstancedMesh).material as THREE.Material);
+  });
+  const all: Array<[THREE.BufferGeometry, THREE.Material, boolean]> = [];
+  for (const list of Object.values(kit.kindMats)) for (const m of list) all.push([kit.boxGeo, m, false]);
+  for (const m of [...kit.kostkaMats, ...kit.beskidzkiMats, ...kit.cottageMats]) all.push([kit.boxGeo, m, false]);
+  for (const m of Object.values(kit.roofMats)) all.push([kit.gableRoofGeo, m, true]);
+  all.push(
+    [kit.gableEndsGeo, kit.plainGableMat, false],
+    [kit.gableEndsGeo, kit.churchGableMat, false],
+    [kit.spireGeo, kit.copperRoofMat, false],
+    [kit.boxGeo, kit.crossMat, false],
+    [kit.boxGeo, kit.flatRoofMat, true]
+  );
+  const m4 = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, -60, 0),
+    new THREE.Quaternion(),
+    new THREE.Vector3(0.01, 0.01, 0.01)
+  );
+  for (const [geo, mat, tinted] of all) {
+    if (used.has(mat)) continue;
+    const mesh = new THREE.InstancedMesh(geo, mat, 1);
+    mesh.setMatrixAt(0, m4);
+    if (tinted) mesh.setColorAt(0, WHITE);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.name = 'kit-shader-warmer';
+    // Drawn by the prewarm and the warm-up frames only
+    let frames = 0;
+    mesh.onAfterRender = () => {
+      if (++frames > 3) mesh.visible = false;
+    };
+    group.add(mesh);
+  }
 }
 
 
@@ -1714,7 +2130,9 @@ export function buildZarzeczeBuildings(
     heroExclusionPoints,
     rotSign: -1, // same frame as the basin footprints: local x along (cos rot, sin rot), checked against LiDAR
     isLakeside: (b) => b.x > 280,
+    clearAllChunkRoads: false,
   });
+  buildKitWarmers(group);
 
   return { group, colliders, windowMaterials };
 }

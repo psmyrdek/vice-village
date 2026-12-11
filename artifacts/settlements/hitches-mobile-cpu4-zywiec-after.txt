@@ -1,0 +1,15 @@
+Hitches (zywiec): 10 in 7714 frames / 132.4 s; frame ms p50 16.7 p90 18.3 p99 22.8 max 260.6; over 50 ms 11, over 100 ms 4
+  tile-build                6x  total 396.2 ms  max 107.3 ms
+  debug-tool                1x  total 260.6 ms  max 260.6 ms
+  chunk-build               2x  total 253.8 ms  max 165.2 ms
+  shader-compile            1x  total 170.7 ms  max 170.7 ms
+  sections (avg / max ms per frame): render 9.6/29, villagers 0.98/10, colliders 0.49/3.6, hud 0.3/2.2, traffic 0.28/1.6, physics:car 0.16/2.4, world 0.15/39.8, streaming 0.11/39.8, skyTraffic 0.05/1.1, lakeLife 0.05/0.9
+  - 260.6 ms (js 11.1, median 16.7)  |  debug-tool  |  @11344 ms frame 286  |  car 1341.5,3064 0 km/h  |  render 8 villagers 1.4 mood 0.9  |  debug autopilot setup 247ms  |  long tasks 247 ms
+  - 170.7 ms (js 79.6, median 25.8)  |  shader-compile  |  @6350 ms frame 6  |  car 1341.5,3064 0 km/h  |  [apply]  |  world 38.6 streaming 38.5 render 29 villagers 5.5 physics:car 0.8 traffic 0.7  |  tile 2_2 high 38.5ms; chunk 2_3 34.8ms; chunk 0_2 16.9ms; chunk 0_3 35.8ms  |  +1 programs  |  +2 textures  |  long tasks 81 ms
+  - 165.2 ms (js 40, median 25.8)  |  chunk-build  |  @6185 ms frame 5  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 29.9 world 29.9 render 7.2 traffic 0.8 hud 0.8  |  tile 1_2 high 29.8ms; chunk 2_2 67.7ms; chunk 1_3 55.9ms  |  long tasks 67/55 ms
+  - 107.3 ms (js 47.2, median 16.6)  |  tile-build  |  @79236 ms frame 4326  |  car -1.3,2292 160 km/h  |  streaming 31.2 world 31.2 render 12.3 skyTraffic 0.7 physics:car 0.7  |  tile -2_3 high 30.6ms; chunk -2_1 11.1ms; chunk -2_2 27.7ms; chunk -2_3 19.6ms
+  - 88.6 ms (js 38.3, median 16.7)  |  chunk-build  |  @35728 ms frame 1732  |  car 794.8,3055.1 188 km/h  |  streaming 27.7 world 27.7 render 8.1 hud 0.9 colliders 0.5  |  tile -1_4 high 27.6ms; chunk -1_2 35.1ms; chunk -1_3 13.9ms
+  - 70.9 ms (js 65.8, median 25.6)  |  tile-build  |  @6059 ms frame 3  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 39.8 world 39.8 render 8.5 colliders 0.7 villagers 0.7  |  tile 1_3 high 34.6ms  |  long tasks 69 ms
+  - 60.5 ms (js 58.2, median 28.1)  |  tile-build  |  @6521 ms frame 7  |  car 1341.5,3064 0 km/h  |  [apply]  |  world 31.1 streaming 30.6 render 14.5 villagers 6.8 colliders 1.7 hud 1.3  |  tile 0_3 high 30.5ms  |  +1 programs  |  +3 textures  |  long tasks 59 ms
+  - 54.5 ms (js 49.9, median 25.6)  |  tile-build  |  @6130 ms frame 4  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 33.6 world 33.6 render 6.7 villagers 5.2 hud 1.1 physics:car 0.7  |  tile 0_2 high 33.1ms  |  long tasks 52 ms
+  saved: /Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-a7bea3d267fcf7836/.vv-debug/hitches/2026-12-11T11-33-28-6h2s.json

@@ -292,6 +292,15 @@ for (const el of data.elements) {
   const box = fitBuildingBox(pts);
   if (!box) continue;
   if (box.x < CLIP.minX - 10 || box.x > CLIP.maxX + 10 || box.z < CLIP.minZ - 10 || box.z > CLIP.maxZ + 10) continue;
+  // What it is (same fields as fetch-basin-osm.mjs, which also fills them in on an existing file;
+  // POIs mapped as points inside the outline are added there)
+  const t = el.tags;
+  if (t.building !== 'yes') box.bt = t.building;
+  const lv = parseFloat(t['building:levels']);
+  if (Number.isFinite(lv) && lv > 0 && lv < 40) box.lv = lv;
+  const use = t.amenity || (t.shop ? `shop:${t.shop}` : t.tourism ? `tourism:${t.tourism}` : t.historic ? `historic:${t.historic}` : '');
+  if (use) box.use = use;
+  if (t.name) box.n = t.name;
   buildings.push(box);
 }
 

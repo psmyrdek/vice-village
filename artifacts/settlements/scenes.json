@@ -1,0 +1,604 @@
+[
+ {
+  "name": "core-staszica-aerial",
+  "pos": [
+   -337,
+   240,
+   37
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -227,
+   134.2,
+   380
+  ],
+  "look": [
+   -337,
+   14.2,
+   240
+  ]
+ },
+ {
+  "name": "core-beskidzka-aerial",
+  "pos": [
+   0,
+   30,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   110,
+   141.1,
+   170
+  ],
+  "look": [
+   0,
+   21.1,
+   30
+  ]
+ },
+ {
+  "name": "tresna-wodna-street",
+  "pos": [
+   2869,
+   -2370,
+   117
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "tresna-wodna-aerial",
+  "pos": [
+   2869,
+   -2370,
+   117
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2979,
+   154.9,
+   -2230
+  ],
+  "look": [
+   2869,
+   34.9,
+   -2370
+  ]
+ },
+ {
+  "name": "oczkow-cyprysowa-aerial",
+  "pos": [
+   4158,
+   -597,
+   126
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   4268,
+   147.8,
+   -457
+  ],
+  "look": [
+   4158,
+   27.8,
+   -597
+  ]
+ },
+ {
+  "name": "zadziele-aerial",
+  "pos": [
+   2761,
+   712,
+   220
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2871,
+   132.9,
+   852
+  ],
+  "look": [
+   2761,
+   12.9,
+   712
+  ]
+ },
+ {
+  "name": "zywiec-makowa-street",
+  "pos": [
+   2344,
+   2087,
+   185
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "zywiec-makowa-aerial",
+  "pos": [
+   2344,
+   2087,
+   185
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2454,
+   192.1,
+   2227
+  ],
+  "look": [
+   2344,
+   72.1,
+   2087
+  ]
+ },
+ {
+  "name": "zywiec-sienkiewicza-street",
+  "pos": [
+   1927,
+   2366,
+   187
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "zywiec-sienkiewicza-aerial",
+  "pos": [
+   1927,
+   2366,
+   187
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2037,
+   136,
+   2506
+  ],
+  "look": [
+   1927,
+   16,
+   2366
+  ]
+ },
+ {
+  "name": "zywiec-south-aerial",
+  "pos": [
+   1612,
+   3140,
+   359
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1722,
+   129.8,
+   3280
+  ],
+  "look": [
+   1612,
+   9.8,
+   3140
+  ]
+ },
+ {
+  "name": "pietrzykowice-poselska-aerial",
+  "pos": [
+   -883,
+   2385,
+   203
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -773,
+   188.9,
+   2525
+  ],
+  "look": [
+   -883,
+   68.9,
+   2385
+  ]
+ },
+ {
+  "name": "miedzybrodzie-bielska-street",
+  "pos": [
+   1265,
+   -7561,
+   100
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "miedzybrodzie-bielska-aerial",
+  "pos": [
+   1265,
+   -7561,
+   100
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1375,
+   122.7,
+   -7421
+  ],
+  "look": [
+   1265,
+   2.7,
+   -7561
+  ]
+ },
+ {
+  "name": "bielska-west-aerial",
+  "pos": [
+   -697,
+   -7494,
+   105
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -587,
+   183.9,
+   -7354
+  ],
+  "look": [
+   -697,
+   63.9,
+   -7494
+  ]
+ },
+ {
+  "name": "zywiec-bloki-aerial",
+  "pos": [
+   2090,
+   2840,
+   90
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2290,
+   170,
+   2700
+  ],
+  "look": [
+   2060,
+   0,
+   2900
+  ]
+ },
+ {
+  "name": "zywiec-industrial-aerial",
+  "pos": [
+   1830,
+   2420,
+   90
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2030,
+   160,
+   2250
+  ],
+  "look": [
+   1820,
+   0,
+   2450
+  ]
+ },
+ {
+  "name": "miedzybrodzie-village-aerial",
+  "pos": [
+   1300,
+   -7600,
+   90
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1480,
+   140,
+   -7440
+  ],
+  "look": [
+   1290,
+   0,
+   -7640
+  ]
+ },
+ {
+  "name": "zywiec-bloki-night",
+  "pos": [
+   2090,
+   2840,
+   90
+  ],
+  "vehicle": "roadbike",
+  "time": 22,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2290,
+   170,
+   2700
+  ],
+  "look": [
+   2060,
+   0,
+   2900
+  ]
+ },
+ {
+  "name": "zywiec-blok-close",
+  "pos": [
+   2025,
+   2975,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2075,
+   40,
+   2985
+  ],
+  "look": [
+   2025,
+   18,
+   2927
+  ]
+ },
+ {
+  "name": "zywiec-school-close",
+  "pos": [
+   1960,
+   2830,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1985,
+   35,
+   2830
+  ],
+  "look": [
+   1933,
+   15,
+   2781
+  ]
+ },
+ {
+  "name": "zywiec-hall-close",
+  "pos": [
+   1870,
+   2400,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1890,
+   40,
+   2410
+  ],
+  "look": [
+   1827,
+   12,
+   2348
+  ]
+ },
+ {
+  "name": "zywiec-church-close",
+  "pos": [
+   2000,
+   2590,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2010,
+   35,
+   2600
+  ],
+  "look": [
+   1970,
+   25,
+   2558
+  ]
+ },
+ {
+  "name": "pietrzykowice-church-close",
+  "pos": [
+   -1110,
+   2590,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -1100,
+   105,
+   2600
+  ],
+  "look": [
+   -1152,
+   92,
+   2547
+  ]
+ },
+ {
+  "name": "miedzybrodzie-church-close",
+  "pos": [
+   1560,
+   -7570,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1580,
+   20,
+   -7560
+  ],
+  "look": [
+   1524,
+   6,
+   -7608
+  ]
+ },
+ {
+  "name": "czernichow-church-close",
+  "pos": [
+   2160,
+   -3580,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2180,
+   25,
+   -3570
+  ],
+  "look": [
+   2123,
+   8,
+   -3624
+  ]
+ },
+ {
+  "name": "core-kaplica-close",
+  "pos": [
+   -480,
+   -170,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -470,
+   52,
+   -160
+  ],
+  "look": [
+   -494,
+   42,
+   -186
+  ]
+ },
+ {
+  "name": "zywiec-blok-street",
+  "pos": [
+   2060,
+   2965,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2058,
+   15.5,
+   2962
+  ],
+  "look": [
+   2025,
+   20,
+   2927
+  ]
+ },
+ {
+  "name": "zywiec-blok-night-close",
+  "pos": [
+   2025,
+   2975,
+   0
+  ],
+  "vehicle": "roadbike",
+  "time": 22,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2075,
+   40,
+   2985
+  ],
+  "look": [
+   2025,
+   18,
+   2927
+  ]
+ }
+]

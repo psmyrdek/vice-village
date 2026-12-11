@@ -598,7 +598,7 @@ export type FacadeArch = 'kostka' | 'beskidzki' | 'cottage';
  * size, so a long wall gets more windows instead of wider ones. Each building and each window
  * draws its own random numbers (plaster shade, curtains, blinds, lights on at night).
  */
-const FACADE_PARS = /* glsl */ `
+export const FACADE_PARS = /* glsl */ `
 uniform vec3 uWall;
 uniform vec3 uTrim;
 uniform vec3 uAccent;
