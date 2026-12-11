@@ -679,28 +679,41 @@ vec3 emis = vec3(0.0);
 
 // ---- storeys & bays from the wall's real size -------------------------------
 float bodyH = H - plinthH - topBand;
-float nFl = clamp(floor(bodyH / 2.35), 1.0, 3.0);
+// Real Polish residential storeys are ~2.95 m floor-to-floor (prevents cramped 3-row grids)
+float nFl = clamp(floor((bodyH + 0.3) / 2.95), 1.0, 3.0);
 float flH = bodyH / nFl;
 float fl = clamp(floor((v - plinthH) / flH), 0.0, nFl - 1.0);
 float vf = v - plinthH - fl * flH;
 
-float nB = max(1.0, floor(W / BAY_W + 0.35));
-float bw = W / nB;
-float bay = clamp(floor(u / bw), 0.0, nB - 1.0);
-float ub = u - (bay + 0.5) * bw;
+// Keep solid masonry corner piers on both sides before placing window bays
+float cornerM = clamp(W * 0.11, 0.75, 1.45);
+float innerW = max(0.2, W - 2.0 * cornerM);
+float otherW = an.x > 0.5 ? S.x : S.z;
+bool isSideFace = W < otherW - 0.5 || (abs(W - otherW) <= 0.5 && (faceId == 1.0 || faceId == 3.0));
+float rawBays = max(1.0, floor(innerW / BAY_W + 0.45));
+// Short gable/end walls have at most 1–2 calm symmetrical bays (never a dense wall-to-wall grid)
+float nB = isSideFace ? min(rawBays, W > 11.5 ? 2.0 : 1.0) : min(rawBays, 5.0);
+float bw = innerW / nB;
+float uIn = u - cornerM;
+bool inMargin = uIn < 0.0 || uIn > innerW;
+float bay = clamp(floor(uIn / bw), 0.0, nB - 1.0);
+float ub = uIn - (bay + 0.5) * bw;
 
 vec2 wid = vec2(bay + faceId * 13.0, fl + seed * 191.0);
 float wr = pHash(wid);
 float wr2 = pHash(wid + 41.7);
 
-vec2 wb = vec2(min(WIN_HW, bw * 0.5 - 0.35), min(0.7, flH * 0.5 - 0.48));
-float vc = min(flH * 0.5 + 0.1, 1.75);
+vec2 wb = vec2(min(WIN_HW, bw * 0.5 - 0.4), min(0.64, flH * 0.5 - 0.52));
+float vc = min(flH * 0.5 + 0.08, 1.65);
 vec2 wp = vec2(ub, vf - vc);
 
-float doorBay = floor(bSeed2 * nB);
-bool isDoor = faceId < 0.5 && fl < 0.5 && abs(bay - doorBay) < 0.5;
-// Blank stretches of wall on the gable sides
-bool hasWin = !isDoor && !(faceId == 1.0 && wr2 > 0.7) && !(faceId == 3.0 && wr2 > 0.8);
+// Entrance door centered (or near-center) on the front ground floor
+float doorBay = floor(nB * 0.5);
+bool isDoor = !inMargin && faceId < 0.5 && fl < 0.5 && abs(bay - doorBay) < 0.5;
+// Only narrow gable/end walls (< 8.5 m) may be completely blank; wider walls always get calm bays
+float sideStyle = pHash(vec2(seed * 71.0, faceId * 17.0));
+bool sideBlank = isSideFace && (W < 4.5 || (W < 8.5 && sideStyle < 0.35));
+bool hasWin = !inMargin && !isDoor && !sideBlank && wb.x > 0.25 && wb.y > 0.28;
 #if OPENINGS == 0
   isDoor = false;
   hasWin = false;
@@ -735,8 +748,9 @@ if (hasWin) {
     col = mix(col, uTrim, surround * 0.92);
   #endif
   #if SHUTTERS == 1
-    float sw = 0.17;
-    if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && wr > 0.25) {
+    float sw = 0.16;
+    // Decide shutters per house (not randomly per window on the same wall)
+    if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && bSeed > 0.68) {
       vec2 sp = vec2(abs(wp.x) - wb.x - sw - 0.04, wp.y);
       float sm = pFill(pBox(sp, vec2(sw, wb.y)), aa);
       float slat = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(wp.y / 0.065) - 0.5));
@@ -758,7 +772,8 @@ if (hasWin) {
   col = mix(col, ${C('#cfcbc2')}, sill);
 
   #if FLOWERS == 1
-    if (wr2 > 0.45 && wr < 0.8) {
+    // Window boxes per house on front/back lower floors only
+    if (!isSideFace && fl < 1.5 && bSeed2 > 0.68) {
       // Window box of geraniums
       vec2 fb = vec2(wp.x, wp.y + wb.y - 0.02);
       float boxM = pFill(pBox(fb + vec2(0.0, 0.07), vec2(wb.x - 0.05, 0.075)), aa);
@@ -884,8 +899,8 @@ export function createFacadeMaterial(opts: FacadeOptions): THREE.MeshStandardMat
     OPENINGS: openings,
     SHUTTERS: shutters,
     FLOWERS: arch === 0 ? 0 : 1,
-    BAY_W: arch === 0 ? '3.1' : arch === 1 ? '2.8' : '2.9',
-    WIN_HW: arch === 0 ? '0.78' : arch === 1 ? '0.6' : '0.58',
+    BAY_W: arch === 0 ? '4.2' : arch === 1 ? '3.9' : '3.8',
+    WIN_HW: arch === 0 ? '0.7' : arch === 1 ? '0.56' : '0.52',
     PANES: arch === 0 ? '3.0' : '2.0',
     WIN_FRAME: arch === 2 ? C('#f1ebde') : C('#f2f2ef'),
     DOOR_COL: arch === 0 ? C('#6d5236') : arch === 1 ? C('#5c3820') : C('#4f321c'),
