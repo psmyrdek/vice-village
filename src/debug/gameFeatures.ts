@@ -16,6 +16,7 @@ import type { ZarzeczeWorld } from '../world/ZarzeczeWorld';
 import type { TrafficSystem } from '../world/TrafficSystem';
 import type { SkyTrafficSystem } from '../world/SkyTrafficSystem';
 import type { LakeLife } from '../world/LakeLife';
+import type { VillagerSystem } from '../world/Villagers';
 import type { LevelCrossingTrain } from '../world/LevelCrossingTrain';
 import type { Vegetation } from '../world/Vegetation';
 import type { WeatherSystem } from '../world/WeatherSystem';
@@ -40,6 +41,7 @@ export interface GameFeatureTargets {
   traffic: TrafficSystem;
   skyTraffic: SkyTrafficSystem;
   lakeLife: LakeLife;
+  villagers: VillagerSystem;
   crossing: LevelCrossingTrain;
   vegetation: Vegetation;
   weather: WeatherSystem;
@@ -121,6 +123,10 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.lakeLife, 'update', { section: 'lakeLife', feature: 'lakeLife' });
   hook(t.lakeLife, 'getCircles', { feature: 'lakeLife', off: () => NONE });
   toggleVisible('lakeLife', () => [t.lakeLife.group]);
+  hook(t.villagers, 'update', { section: 'villagers', feature: 'villagers' });
+  hook(t.villagers, 'getColliders', { feature: 'villagers', off: () => NONE });
+  hook(t.villagers, 'getWalkers', { feature: 'villagers', off: () => NONE });
+  toggleVisible('villagers', () => [t.villagers.group]);
 
   hook(t.crossing, 'update', { section: 'train', feature: 'train' });
   hook(t.crossing, 'getColliders', { feature: 'train', off: () => NONE });

@@ -20,6 +20,7 @@ export const FEATURE_DEFS = [
   { name: 'traffic', what: 'NPC cars: simulation, drawing, their colliders and honks' },
   { name: 'skyTraffic', what: 'aircraft and gulls over the basin' },
   { name: 'lakeLife', what: 'sailboats, swimmers and buoys on the lake, and their boat obstacles' },
+  { name: 'villagers', what: 'villagers on foot: simulation, drawing, their colliders, and NPC cars stopping for them' },
   { name: 'train', what: 'level-crossing train and barriers (traffic does not wait, nothing collides)' },
   // Scenery
   { name: 'grass', what: 'grass, bushes and reeds (Vegetation)' },

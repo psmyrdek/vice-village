@@ -1094,7 +1094,7 @@ class ViceVillageGame {
       // Feature switches and hitch sections (src/debug/gameFeatures.ts)
       featureTargets: () => ({
         renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world,
-        traffic: this.traffic, skyTraffic: this.skyTraffic, lakeLife: this.lakeLife, crossing: this.crossing,
+        traffic: this.traffic, skyTraffic: this.skyTraffic, lakeLife: this.lakeLife, villagers: this.villagers, crossing: this.crossing,
         vegetation: this.vegetation, weather: this.weather, envIbl: this.envIbl, mood: this.mood,
         carModel: this.carModel, tireSmoke: this.tireSmoke, mudSpray: this.mudSpray, waterFx: this.waterFx,
         speedLines: this.speedLines, hud: this.hud, audio: this.audio,
