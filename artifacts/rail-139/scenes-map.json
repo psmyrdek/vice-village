@@ -1,0 +1,13 @@
+[
+ {
+  "name": "map-line",
+  "vehicle": "car",
+  "pos": [
+   -700,
+   700
+  ],
+  "time": 15,
+  "weather": "clear",
+  "eval": "(async () => { __vv.map(true, 0.25, 0, 1500); await __vv.frames(10); return 1 })()"
+ }
+]

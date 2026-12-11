@@ -1,0 +1,136 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      185,
+      1300
+    ],
+    "cam": [
+      178.9,
+      8.2,
+      1310.9
+    ],
+    "look": [
+      250,
+      6.4,
+      1445
+    ],
+    "time": 21.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      185,
+      4.44,
+      1300
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 4.44,
+    "location": "Pietrzykowice",
+    "place": {
+      "kind": "offroad",
+      "title": "Pietrzykowice",
+      "detail": "ul. Wesoła • 80 m"
+    },
+    "time": 21.5,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        178.9,
+        8.2,
+        1310.9
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 5
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 4.5,
+      "jsMsMax": 4.9,
+      "frame": 307,
+      "calls": 327,
+      "triangles": 2160108,
+      "geometries": 738,
+      "textures": 69
+    }
+  }
+}

@@ -1,0 +1,4 @@
+Hitches (drive): 0 in 10636 frames / 177.3 s; frame ms p50 16.7 p90 17.2 p99 17.6 max 19.3; over 50 ms 0, over 100 ms 0
+  sections (avg / max ms per frame): render 2.37/10.9, villagers 0.21/2.7, hud 0.2/1.5, colliders 0.13/0.5, traffic 0.09/0.3, physics:car 0.04/0.2, streaming 0.03/28, train 0.01/0.2, world 0.01/0.6, skyTraffic 0.01/0.2
+  saved: /Users/psmyrdek/dev/vice-village/.claude/worktrees/agent-a269c60ff7333c59b/.vv-debug/hitches/2026-12-11T11-42-39-nlfk.json
+1 scene(s) in 184.5 s from http://localhost:5392/

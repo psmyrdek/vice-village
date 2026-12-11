@@ -1090,7 +1090,22 @@ export class HudManager {
     if (OSM_RAILWAYS.length > 0) {
       ctx.lineCap = 'butt';
       ctx.beginPath();
-      for (const rail of OSM_RAILWAYS) trace(rail.points);
+      // Line 139 across the whole map, one unbroken path through each visible stretch so the
+      // ticks run on round its bends instead of restarting at every vertex
+      for (const rail of OSM_RAILWAYS) {
+        let open = false;
+        for (let i = 0; i < rail.points.length - 1; i++) {
+          const [x1, z1] = rail.points[i];
+          const [x2, z2] = rail.points[i + 1];
+          if (!segNear(x1, z1, x2, z2)) {
+            open = false;
+            continue;
+          }
+          if (!open) ctx.moveTo(x1, z1);
+          ctx.lineTo(x2, z2);
+          open = true;
+        }
+      }
       ctx.strokeStyle = MAP.rail;
       ctx.lineWidth = 2.4 * u;
       ctx.stroke();

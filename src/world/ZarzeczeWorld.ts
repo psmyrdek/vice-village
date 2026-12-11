@@ -25,7 +25,7 @@ import {
 } from './mapData';
 import { SpeedBump, buildRoadNetwork, findBeskidzkaThroughCentre } from './RoadBuilder';
 import { basinRoadNetwork } from './roadNetwork';
-import { buildRailroadNetwork } from './RailroadBuilder';
+import { RailTrackStreamer } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
 import { TRAIL_LIPS } from './mtbTrails';
@@ -103,6 +103,8 @@ export class ZarzeczeWorld {
   public readonly scheduler = new StreamScheduler();
   /** MTB trails from Przełęcz Przegibek: ribbons, forest, trailhead (MtbTrailsBuilder.ts). */
   public trails!: MtbTrailsScenery;
+  /** Railway line 139: track, overhead line, crossings and halts, streamed (RailroadBuilder.ts). */
+  public rail!: RailTrackStreamer;
   private riversAndBridges!: RiverBridgeResult;
   private scene: THREE.Scene;
 
@@ -207,6 +209,7 @@ export class ZarzeczeWorld {
     const moving = new Set<THREE.Object3D>([
       this.skyline.group, // follows the player
       this.streamer.group, // tiles and chunks come and go; each is frozen as it is built
+      this.rail.group, // the railway's cells too (their barrier booms move)
       this.waterMesh,
       ...this.sailboats.map((b) => b.group), // bob on the waves
       ...this.streetPointLights, // the mobile tier moves them between lamps
@@ -229,6 +232,7 @@ export class ZarzeczeWorld {
       }
     }
     this.trails.collect(x, z, pad, out);
+    this.rail.collect(x, z, pad, out);
     const streamed = this.streamer.getStreamedColliders(x, z);
     for (const c of streamed) {
       if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
@@ -528,10 +532,12 @@ export class ZarzeczeWorld {
     basinRoadNetwork();
   }
 
+  /** Line 139 across the whole map, streamed per 800 m cell like the chunks (RailroadBuilder.ts). */
   private buildRailroad(): void {
-    const { group, colliders } = buildRailroadNetwork();
-    this.group.add(group);
-    this.colliders.push(...colliders);
+    this.rail = new RailTrackStreamer(this.scheduler);
+    this.group.add(this.rail.group);
+    // Plan the cells around where the streamer was told the mover is (spawn or resumed spot)
+    this.rail.update(this.scheduler.moverX, this.scheduler.moverZ);
   }
 
   private buildBuildings(): void {
@@ -991,6 +997,7 @@ export class ZarzeczeWorld {
     this.streamer.fogReach = reach;
     this.scheduler.fogReach = reach;
     this.streamer.update(carPos.x, carPos.z);
+    this.rail?.update(carPos.x, carPos.z);
     this.riversAndBridges.update(elapsedTime);
 
     // 1. Animate Jezioro Żywieckie ripples (vertex shader; game clock so it stays in

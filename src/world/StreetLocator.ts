@@ -12,6 +12,7 @@ import {
   HALNY_PIER,
   LANDMARKS,
   OSM_RAILWAYS,
+  RAIL_STATIONS,
   PRZEGIBEK_SUMMIT,
   RADAR_LOCAL_ROADS,
   RADAR_LOOP_ROADS,
@@ -358,13 +359,14 @@ export class StreetLocator {
       return this.offRoad('unnamed', x, z, landmark, locality, onDam ? 'Zapora w Tresnej' : '', raw);
     }
 
-    // Off every road
+    // Off every road: on line 139 (the whole line, core to Żywiec), at a halt when by its platform
     for (const rail of OSM_RAILWAYS) {
       for (let i = 0; i < rail.points.length - 1; i++) {
         const [x1, z1] = rail.points[i];
         const [x2, z2] = rail.points[i + 1];
         if (pointToSegmentDistance(x, z, x1, z1, x2, z2) < 6) {
-          return make('rail', 'Linia kolejowa nr 139', locality);
+          const stop = RAIL_STATIONS.find((st) => Math.hypot(st.x - x, st.z - z) < 60);
+          return make('rail', rail.name || 'Linia kolejowa nr 139', extras(stop ? `Przystanek ${stop.name}` : '', locality));
         }
       }
     }
