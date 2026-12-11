@@ -1,0 +1,174 @@
+{
+  "scene": {
+    "pos": [
+      -697,
+      -7494,
+      105
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -697,
+      63.96,
+      -7494
+    ],
+    "headingDeg": 105,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 63.86,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": ""
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -692.56,
+        66.16,
+        -7495.19
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 4.2,
+      "jsMsMax": 13.6,
+      "frame": 1132,
+      "calls": 398,
+      "triangles": 1849399,
+      "geometries": 684,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": -697,
+    "z": -7494,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": ""
+    },
+    "colliders": 102,
+    "cls": {
+      "house": 3,
+      "tree": 0,
+      "post": 0,
+      "other": 99
+    },
+    "inst": {
+      "BoxGeometry": 36,
+      "BufferGeometry": 25,
+      "CylinderGeometry": 15,
+      "ConeGeometry": 15
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 0,
+    "signs": {
+      "total": 63,
+      "near": []
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.1,
+      "jsMsMax": 2.5,
+      "frame": 1162,
+      "calls": 398,
+      "triangles": 1849399,
+      "geometries": 684,
+      "textures": 67
+    }
+  }
+}

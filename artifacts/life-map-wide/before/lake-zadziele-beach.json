@@ -1,0 +1,142 @@
+{
+  "scene": {
+    "pos": [
+      2940,
+      600,
+      90
+    ],
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      2990,
+      70,
+      640
+    ],
+    "look": [
+      2915,
+      0,
+      575
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2940,
+      0.77,
+      600
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 0.77,
+    "location": "Zadziele • Plaża",
+    "place": {
+      "kind": "offroad",
+      "title": "Zadziele • Plaża",
+      "detail": "os. na Wzgórzu • 210 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        2990,
+        70,
+        640
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "oczkow",
+        "zadziele"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 1.9,
+      "jsMsMax": 2.2,
+      "frame": 466,
+      "calls": 258,
+      "triangles": 2152408,
+      "geometries": 655,
+      "textures": 69
+    }
+  },
+  "eval": 1
+}

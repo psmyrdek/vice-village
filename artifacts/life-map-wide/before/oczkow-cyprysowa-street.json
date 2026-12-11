@@ -1,0 +1,224 @@
+{
+  "scene": {
+    "pos": [
+      4158,
+      -597,
+      126
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      4158.83,
+      27.92,
+      -595.32
+    ],
+    "headingDeg": 126,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 27.82,
+    "location": "ul. Cyprysowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Cyprysowa",
+      "detail": "Oczków"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        4162.57,
+        30.12,
+        -598.03
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 5,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 4,
+      "jsMsMax": 6.5,
+      "frame": 354,
+      "calls": 512,
+      "triangles": 2038357,
+      "geometries": 689,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": 4159,
+    "z": -595,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Cyprysowa",
+      "detail": "Oczków",
+      "street": {
+        "prefix": "ul.",
+        "main": "Cyprysowa",
+        "full": "ul. Cyprysowa"
+      },
+      "roadName": "ul. Cyprysowa",
+      "locality": "Oczków"
+    },
+    "colliders": 412,
+    "cls": {
+      "house": 83,
+      "tree": 0,
+      "post": 4,
+      "other": 325
+    },
+    "inst": {
+      "BoxGeometry": 137,
+      "BufferGeometry": 87,
+      "CylinderGeometry": 13,
+      "ConeGeometry": 13,
+      "villagers-hips": 6,
+      "villagers-skirt": 1,
+      "villagers-torso": 6,
+      "villagers-head": 6,
+      "villagers-hair": 6,
+      "villagers-upperArm": 12,
+      "villagers-forearm": 12,
+      "villagers-hand": 12,
+      "villagers-thigh": 12,
+      "villagers-shin": 12,
+      "villagers-shoe": 12,
+      "villagers-bag": 3
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 6,
+    "signs": {
+      "total": 92,
+      "near": [
+        {
+          "x": 4207.3,
+          "z": -631.6,
+          "names": [
+            "ul. Cyprysowa",
+            "ul. Chmielna"
+          ],
+          "d": 61
+        },
+        {
+          "x": 4109.3,
+          "z": -556.6,
+          "names": [
+            "ul. Cyprysowa",
+            "ul. Chabrowa"
+          ],
+          "d": 63
+        },
+        {
+          "x": 4095.5,
+          "z": -679.1,
+          "names": [
+            "ul. Oczkowska",
+            "ul. Krakowska",
+            "ul. Nad Jeziorem"
+          ],
+          "d": 105
+        },
+        {
+          "x": 4063.4,
+          "z": -534.1,
+          "names": [
+            "ul. Cyprysowa",
+            "ul. Krakowska"
+          ],
+          "d": 113
+        }
+      ]
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.7,
+      "jsMsMax": 3,
+      "frame": 384,
+      "calls": 512,
+      "triangles": 2045061,
+      "geometries": 689,
+      "textures": 67
+    }
+  }
+}

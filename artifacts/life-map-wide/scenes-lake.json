@@ -1,0 +1,7 @@
+[
+ {"name":"lake-oczkow-beach","pos":[3530,-800,90],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[3580,70,-760],"look":[3505,0,-825],"fov":60,"eval":"(async()=>{await __vv.frames(300);return {lake: __vv.lakeLife ? __vv.lakeLife() : null, villagers: __vv.villagers(3530,-800,150).count}})()"},
+ {"name":"lake-oczkow-sail","pos":[3330,-690,90],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[3330,260,-500],"look":[3323,0,-682],"fov":60},
+ {"name":"lake-zadziele-beach","pos":[2940,600,90],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[2990,70,640],"look":[2915,0,575],"fov":60,"eval":"(async()=>{await __vv.frames(300);return 1})()"},
+ {"name":"lake-miedzybrodzkie","pos":[1700,-6850,90],"vehicle":"foot","time":14,"weather":"clear","ui":false,"cam":[1700,120,-6700],"look":[1950,-32,-6900],"fov":60},
+ {"name":"sky-pass-hawks","pos":[-3175,-8423,75],"snap":true,"vehicle":"roadbike","time":12,"weather":"clear","ui":false,"cam":[-3175,700,-8300],"look":[-3175,640,-8500],"fov":70,"eval":"(async()=>{await __vv.frames(200);const T=__vv.THREE;const v=new T.Vector3();const out=[];__vv.scene.getObjectByName('SkyTrafficSystem').children.forEach(c=>{if(c.visible){c.getWorldPosition(v);out.push([Math.round(v.x),Math.round(v.y),Math.round(v.z)])}});return out})()"}
+]

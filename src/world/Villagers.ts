@@ -20,6 +20,7 @@ import {
   getStreamedRoadsRevision,
   getTerrainHeight,
   isOnHalnyPier,
+  isOnPavement,
   isPointInLake,
   isOnJunctionArea,
   isPointInPlaza,
@@ -28,15 +29,19 @@ import {
 import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
 import { freezeStatic } from './sceneGraph';
+import { LifePlace, hasLampSource, lampsNear, lifePlacesRevision, placesNear } from './lifePlaces';
 
 /**
- * Villagers: the people of Zarzecze out on foot. They walk the kostka pavements and the road
- * verges (on a street without a pavement they keep to the left, facing the traffic, as the
- * Polish highway code says), cross at the zebra crossings or wherever the street is quiet, sit
- * at the bus stop and on the football bleachers, fish off the Halny pier, kick about on the
- * pitch and stand chatting outside the shops and the church. Fewer after dark (and only where
- * the street lamps are), fewer in the rain (under umbrellas or hurrying), a hiker or two near
- * Przełęcz Przegibek, and nobody ever walks into the lake.
+ * Villagers: people out on foot, wherever the player is on the map (Zarzecze, Tresna, Oczków,
+ * Zadziele, Żywiec, Pietrzykowice, Międzybrodzie along the Przegibek road). They walk the kostka
+ * pavements and the road verges (on a street without a pavement they keep to the left, facing the
+ * traffic, as the Polish highway code says), cross at the zebra crossings or wherever the street
+ * is quiet, sit at the bus stops and on the football bleachers, fish off the piers, kick about on
+ * the pitch, stroll on the beaches and stand chatting outside the shops and churches and at the
+ * village junctions (lifePlaces.ts). How many: as many as the houses around the mover suggest (a
+ * town street, a hamlet, open country), fewer after dark (and only on lit streets), fewer in the
+ * rain (under umbrellas or hurrying), a hiker or two near Przełęcz Przegibek, and nobody ever
+ * walks into the lake.
  *
  * They exist only around the player (spawned out of sight, dropped once far away). They step
  * out of the way of the player's car and bikes, walk round parked vehicles and NPC cars, wait
@@ -130,6 +135,8 @@ interface Spot {
   taken: Villager | null;
   /** Kids' pitch: wander inside this rectangle (pitch-local half sizes). */
   area?: { halfL: number; halfW: number };
+  /** Wander within `area.halfL` m of (x, z) in the world (a beach), instead of the pitch. */
+  world?: boolean;
   kindOfPerson?: Kind;
 }
 
@@ -562,7 +569,16 @@ class WalkNet {
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
       if (len < 0.5) return;
       const halfW = r.width / 2;
-      const pavement = core && PAVEMENT_STREETS.some((n) => r.name.includes(n));
+      // Kostka where it is built (registered raised strips, any street, core or chunk), and the
+      // core streets known to have it
+      const mx = (r.x1 + r.x2) / 2;
+      const mz = (r.z1 + r.z2) / 2;
+      const nx = -(r.z2 - r.z1) / len;
+      const nz = (r.x2 - r.x1) / len;
+      const pavement =
+        (core && PAVEMENT_STREETS.some((n) => r.name.includes(n))) ||
+        isOnPavement(mx + nx * (halfW + 1.3), mz + nz * (halfW + 1.3)) ||
+        isOnPavement(mx - nx * (halfW + 1.3), mz - nz * (halfW + 1.3));
       const seg: WalkSeg = {
         x1: r.x1, z1: r.z1, x2: r.x2, z2: r.z2, len,
         ux: (r.x2 - r.x1) / len, uz: (r.z2 - r.z1) / len,
@@ -648,6 +664,8 @@ export interface VillagerUpdate {
   lamps: readonly THREE.Vector3[];
   /** Closed level crossings: centre and distance to each barrier along the road. */
   gates: ReadonlyArray<{ readonly x: number; readonly z: number; readonly half: number }>;
+  /** The view is frosted over (a jump's hold): the street fills while nobody can see it. */
+  masked?: boolean;
 }
 
 interface TierSettings {
@@ -666,7 +684,11 @@ const TIER: TierSettings =
     ? { max: 22, base: 16, spawnMin: 34, spawnMax: 100, despawn: 130, draw: 105, animNear: 30 }
     : { max: 48, base: 34, spawnMin: 45, spawnMax: 150, despawn: 190, draw: 170, animNear: 55 };
 
-const CORE_HALF = 1200;
+/** Houses within this of the mover give the crowd its size (a village centre, a hamlet, open country). */
+const HOUSE_R = 150;
+/** That many houses within HOUSE_R is a full street (the Zarzecze centre, Żywiec). */
+const HOUSES_FULL = 70;
+const HOUSE_CELL = 40;
 
 export class VillagerSystem {
   public readonly group = new THREE.Group();
@@ -686,6 +708,20 @@ export class VillagerSystem {
   private readonly colliders: ColliderBox[] = [];
   private readonly colliderPool: ColliderBox[] = [];
   private readonly walkerPoints: Array<{ x: number; z: number }> = [];
+  /** Houses around the mover (from the building colliders), binned for "how built-up is it here". */
+  private readonly houseGrid = new Map<number, number>();
+  private housesNearMover = 0;
+  /** Gathering spots made from places (lifePlaces.ts) near the mover, cached by place id. */
+  private readonly placeSpots = new Map<string, Spot[]>();
+  private placeRev = -1;
+  private placeTimer = 0;
+  private placeX = NaN;
+  private placeZ = NaN;
+  private readonly placeScratch: LifePlace[] = [];
+  /** The fixed spots (buildSpots) and the place spots in range: what trySpawnAtSpot picks from. */
+  private allSpots: Spot[] = [];
+  private readonly lampScratch: Array<{ x: number; z: number }> = [];
+  private lampTimer = 0;
 
   // Matrix scratch
   private readonly mRoot = new THREE.Matrix4();
@@ -783,7 +819,10 @@ export class VillagerSystem {
     const dt = Math.min(0.05, Math.max(0, u.dt));
     this.frame++;
     if (this.net.revision !== getStreamedRoadsRevision()) this.net.rebuild();
-    if (!this.spots) this.spots = this.buildSpots();
+    if (!this.spots) {
+      this.spots = this.buildSpots();
+      this.allSpots = this.spots.slice();
+    }
 
     // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
     const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
@@ -797,7 +836,18 @@ export class VillagerSystem {
     this.boxTimer -= dt;
     if (this.boxTimer <= 0 || jumped) {
       this.boxTimer = 0.5;
-      this.binBoxes(u.boxes);
+      this.binBoxes(u.boxes, u.moverX, u.moverZ);
+    }
+    this.placeTimer -= dt;
+    if (this.placeTimer <= 0 || jumped) {
+      this.placeTimer = 2;
+      this.refreshPlaceSpots(u.moverX, u.moverZ);
+    }
+    this.lampTimer -= dt;
+    if (this.lampTimer <= 0 || jumped) {
+      this.lampTimer = 1;
+      this.lampScratch.length = 0;
+      if (hasLampSource()) lampsNear(u.moverX, u.moverZ, TIER.spawnMax + 40, this.lampScratch);
     }
 
     // How many people are out: daylight, fewer at dusk, a handful at night; rain keeps people in
@@ -805,7 +855,9 @@ export class VillagerSystem {
     this.sunY = sunY;
     const daylight = THREE.MathUtils.clamp((sunY + 0.15) / 0.35, 0.16, 1);
     const rainF = 1 - 0.65 * THREE.MathUtils.clamp(u.rain, 0, 1);
-    this.desired = Math.min(TIER.max, Math.round(TIER.base * daylight * rainF));
+    // As many people as live here: the houses around the mover (a hiker or two in open country)
+    const placeF = THREE.MathUtils.clamp(this.housesNearMover / HOUSES_FULL, 0.08, 1.15);
+    this.desired = Math.min(TIER.max, Math.round(TIER.base * daylight * rainF * placeF));
 
     // Despawn the far away, and the surplus (dusk, rain) once out of sight: far off or behind the camera
     for (let i = this.villagers.length - 1; i >= 0; i--) {
@@ -817,12 +869,14 @@ export class VillagerSystem {
       if (d > TIER.despawn || surplus || spotClosed) this.remove(i);
     }
 
-    // Spawn: everyone at once after a jump (near is fine then), otherwise out of sight range
+    // Spawn: everyone at once after a jump and behind a jump's veil, while the destination's
+    // streets load (near is fine then), otherwise out of sight range
     this.spawnTimer -= dt;
-    if (jumped || this.spawnTimer <= 0) {
+    const burst = jumped || u.masked === true;
+    if (burst || this.spawnTimer <= 0) {
       this.spawnTimer = 0.4;
-      const minR = jumped ? 6 : TIER.spawnMin;
-      let attempts = jumped ? 160 : 6;
+      const minR = burst ? 6 : TIER.spawnMin;
+      let attempts = jumped ? 160 : u.masked ? 40 : 6;
       while (this.villagers.length < this.desired && attempts-- > 0) {
         if (Math.random() < 0.4) this.trySpawnAtSpot(u, sunY, minR);
         else this.trySpawnWalker(u, sunY, minR);
@@ -929,6 +983,154 @@ export class VillagerSystem {
     return spots;
   }
 
+  /**
+   * Gathering spots from the places around the mover (lifePlaces.ts: bus stops, churches, shops,
+   * beaches, piers, village meeting points), made once per place and kept while in range.
+   */
+  private refreshPlaceSpots(mx: number, mz: number): void {
+    if (lifePlacesRevision() !== this.placeRev) {
+      this.placeRev = lifePlacesRevision();
+      for (const [id, list] of this.placeSpots) if (!list.some((sp) => sp.taken)) this.placeSpots.delete(id);
+    }
+    const moved = !Number.isFinite(this.placeX) || Math.hypot(mx - this.placeX, mz - this.placeZ) > 15;
+    if (moved) {
+      this.placeX = mx;
+      this.placeZ = mz;
+    }
+    const places = this.placeScratch;
+    places.length = 0;
+    placesNear(mx, mz, TIER.spawnMax + 60, places);
+    for (const pl of places) {
+      if (this.placeSpots.has(pl.id)) continue;
+      const made = this.spotsForPlace(pl);
+      // Not laid out yet (its street not loaded): tried again on the next refresh
+      if (made) this.placeSpots.set(pl.id, made);
+    }
+    for (const [id, list] of this.placeSpots) {
+      if (list.some((sp) => sp.taken)) continue;
+      if (Math.hypot(list[0]?.x - mx, list[0]?.z - mz) > 700 || list.length === 0) this.placeSpots.delete(id);
+    }
+    const all = this.spots ? this.spots.slice() : [];
+    for (const list of this.placeSpots.values()) for (const sp of list) all.push(sp);
+    this.allSpots = all;
+  }
+
+  private chatGroup(out: Spot[], key: string, lx: number, lz: number, members: number, night: boolean, from = 7): void {
+    for (let m = 0; m < members; m++) {
+      const a = (m / members) * Math.PI * 2 + 0.4;
+      const x = lx + Math.cos(a) * 0.62;
+      const z = lz + Math.sin(a) * 0.62;
+      out.push({ kind: 'chat', x, z, y: NaN, heading: Math.atan2(x - lx, z - lz), group: key, from, to: night ? 22 : 20.5, maxRain: 0.35, night, taken: null });
+    }
+  }
+
+  /** The spots of one place, or null while the street it is on is not loaded. */
+  private spotsForPlace(pl: LifePlace): Spot[] | null {
+    const out: Spot[] = [];
+    const hash = [...pl.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+    const members = 2 + (Math.abs(hash) % 2);
+    switch (pl.kind) {
+      case 'busStop': {
+        if (pl.seats?.length) {
+          pl.seats.forEach((seat, k) => {
+            out.push({ kind: 'sit', x: seat.x, z: seat.z, y: seat.y, heading: seat.heading, group: `bus:${pl.id}:${k}`, from: 5, to: 23.5, maxRain: 1, night: true, taken: null });
+          });
+          return out;
+        }
+        const near = this.net.nearest(pl.x, pl.z, 40);
+        if (!near) return null;
+        const cx = near.seg.x1 + near.seg.ux * near.s;
+        const cz = near.seg.z1 + near.seg.uz * near.s;
+        const heading = Math.atan2(-(cx - pl.x), -(cz - pl.z));
+        for (let k = 0; k < 2; k++) {
+          out.push({ kind: 'stand', x: pl.x + near.seg.ux * (k - 0.5) * 1.6, z: pl.z + near.seg.uz * (k - 0.5) * 1.6, y: NaN, heading, group: `bus:${pl.id}:${k}`, from: 5, to: 22.5, maxRain: 1, night: true, taken: null });
+        }
+        return out;
+      }
+      case 'church':
+      case 'shop':
+      case 'school':
+      case 'restaurant': {
+        // On the place's side of its street, on the pavement or the verge (as in the core)
+        const near = this.net.nearest(pl.x, pl.z, 60);
+        if (!near) return null;
+        const { seg, s } = near;
+        const cx = seg.x1 + seg.ux * s;
+        const cz = seg.z1 + seg.uz * s;
+        const side = (pl.x - cx) * -seg.uz + (pl.z - cz) * seg.ux >= 0 ? 1 : -1;
+        const off = seg.halfW + (seg.pavement ? 1.4 : 1.7);
+        const gx = cx - seg.uz * off * side;
+        const gz = cz + seg.ux * off * side;
+        if (isPointInLake(gx, gz)) return out;
+        this.chatGroup(out, `${pl.kind}:${pl.id}`, gx, gz, members, pl.kind !== 'school', pl.kind === 'church' ? 8 : 7);
+        return out;
+      }
+      case 'square': {
+        // A corner of the junction, off the asphalt
+        const near = this.net.nearest(pl.x, pl.z, 25);
+        if (!near) return null;
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + 0.39 + (Math.abs(hash) % 7) * 0.1;
+          const d = near.seg.halfW + 6;
+          const gx = pl.x + Math.cos(a) * d;
+          const gz = pl.z + Math.sin(a) * d;
+          const n2 = this.net.nearest(gx, gz, 30);
+          if (n2 && n2.d < n2.seg.halfW + 1.4) continue;
+          if (isPointInLake(gx, gz) || isOnDamStructure(gx, gz) || getBridgeDeckHeight(gx, gz) !== null) continue;
+          this.chatGroup(out, `jn:${pl.id}`, gx, gz, members, true);
+          return out;
+        }
+        return out;
+      }
+      case 'beach':
+      case 'pier': {
+        // The water's edge: the nearest open water, then back to the last dry ground
+        let wx = pl.waterX ?? NaN;
+        let wz = pl.waterZ ?? NaN;
+        let sx = pl.x;
+        let sz = pl.z;
+        if (!Number.isFinite(wx)) {
+          let best = Infinity;
+          for (let r = 0; r <= 240 && best === Infinity; r += 12) {
+            for (let k = 0; k < 24; k++) {
+              const a = (k / 24) * Math.PI * 2;
+              const x = pl.x + Math.cos(a) * r;
+              const z = pl.z + Math.sin(a) * r;
+              if (isPointInLake(x, z) && isPointInLake(x + Math.cos(a) * 15, z + Math.sin(a) * 15)) {
+                best = r;
+                wx = Math.cos(a);
+                wz = Math.sin(a);
+                sx = x;
+                sz = z;
+                break;
+              }
+            }
+          }
+          if (best === Infinity) return out;
+          // back onto dry land
+          let g = 0;
+          while (isPointInLake(sx, sz) && g++ < 60) {
+            sx -= wx * 2;
+            sz -= wz * 2;
+          }
+        }
+        const look = Math.atan2(-wx, -wz);
+        const rx = -wz;
+        const rz = wx;
+        if (pl.kind === 'pier') {
+          for (let k = 0; k < 2; k++) out.push({ kind: 'fish', x: sx + rx * (k * 3 - 1.5), z: sz + rz * (k * 3 - 1.5), y: NaN, heading: look, group: `pier:${pl.id}:${k}`, from: 5, to: 21.5, maxRain: 0.5, night: false, taken: null, kindOfPerson: 'angler' });
+          return out;
+        }
+        const bx = sx - wx * 4;
+        const bz = sz - wz * 4;
+        for (let k = 0; k < 2; k++) out.push({ kind: 'stand', x: bx + rx * (k * 5 - 2.5), z: bz + rz * (k * 5 - 2.5), y: NaN, heading: look, group: `beach:${pl.id}:${k}`, from: 9, to: 20, maxRain: 0.15, night: false, taken: null });
+        for (let k = 0; k < 3; k++) out.push({ kind: 'wander', x: bx - wx * 3 + rx * (k * 6 - 6), z: bz - wz * 3 + rz * (k * 6 - 6), y: NaN, heading: look, group: `beachw:${pl.id}:${k}`, from: 10, to: 19.5, maxRain: 0.1, night: false, taken: null, area: { halfL: 7, halfW: 7 }, world: true });
+        return out;
+      }
+    }
+    return out;
+  }
+
   private spotOpen(s: Spot, u: VillagerUpdate, sunY: number): boolean {
     if (u.rain > s.maxRain) return false;
     const h = u.hour;
@@ -939,25 +1141,39 @@ export class VillagerSystem {
 
   // ------------------------------------------------------------ spawning
 
+  /** Is (x, z) lit after dark: near a street lamp (the core's, a lamp source's), or, where no lamp source exists yet, a built-up street. */
+  private isLit(x: number, z: number, lamps: readonly THREE.Vector3[]): boolean {
+    for (const l of lamps) {
+      if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) return true;
+    }
+    if (hasLampSource()) {
+      for (const l of this.lampScratch) {
+        if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) return true;
+      }
+      return false;
+    }
+    // No lamp data for this street yet (lifePlaces.ts): the built-up streets are the lit ones
+    return this.housesNear(x, z, 45) >= 3;
+  }
+
   private placeAllowed(x: number, z: number, night: boolean, lamps: readonly THREE.Vector3[]): boolean {
     if (isPointInLake(x, z)) return false;
     // Not on Zapora w Tresnej's faces or in its spillway chute (the crest road's verges are fine)
     if (isOnDamStructure(x, z)) return false;
-    const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
-    if (!inBasin) return false; // the Przegibek corridor gets hikers only (see trySpawnWalker)
-    if (night) {
-      // After dark people keep to the lamp-lit streets of the village
-      if (Math.abs(x) > CORE_HALF || Math.abs(z) > CORE_HALF) return false;
-      let lit = false;
-      for (const l of lamps) {
-        if (Math.abs(l.x - x) < 26 && Math.abs(l.z - z) < 26 && Math.hypot(l.x - x, l.z - z) < 26) {
-          lit = true;
-          break;
-        }
-      }
-      if (!lit) return false;
-    }
+    // After dark people keep to the lit streets
+    if (night && !this.isLit(x, z, lamps)) return false;
     return true;
+  }
+
+  /** Houses within `r` m of (x, z) (r ≤ ~60: the 40 m bins around the point). */
+  private housesNear(x: number, z: number, r: number): number {
+    let n = 0;
+    const c0x = Math.floor((x - r) / HOUSE_CELL);
+    const c1x = Math.floor((x + r) / HOUSE_CELL);
+    const c0z = Math.floor((z - r) / HOUSE_CELL);
+    const c1z = Math.floor((z + r) / HOUSE_CELL);
+    for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) n += this.houseGrid.get((cx + 4096) * 8192 + (cz + 4096)) ?? 0;
+    return n;
   }
 
   private clearOfSolids(x: number, z: number, pad: number): boolean {
@@ -989,19 +1205,18 @@ export class VillagerSystem {
     if (Math.hypot(x - u.moverX, z - u.moverZ) < minR) return;
     if (isPointInLake(cx, cz)) return;
 
-    const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
+    if (!this.placeAllowed(x, z, sunY < 0.02, u.lamps)) return;
+    // People walk where people live: the more houses along this street, the likelier
+    const houses = this.housesNear(x, z, 60);
+    const nearPass = Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) < 900;
     let kind: Kind;
-    if (!inBasin) {
-      // Przegibek corridor: a hiker or two near the pass in daylight, nobody else
+    if (houses < 2 && nearPass) {
+      // Up at Przełęcz Przegibek: hikers, in daylight and dry weather
       if (sunY < 0.05 || u.rain > 0.4) return;
-      if (Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) > 700) return;
-      if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 2) return;
-      if (isPointInLake(x, z)) return;
+      if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 3) return;
       kind = 'hiker';
     } else {
-      if (!this.placeAllowed(x, z, sunY < 0.02, u.lamps)) return;
-      // The rest of the basin is quieter than the village
-      if ((Math.abs(x) > CORE_HALF || Math.abs(z) > CORE_HALF) && Math.random() < 0.5) return;
+      if (Math.random() > THREE.MathUtils.clamp(houses / 6, 0.12, 1)) return;
       const roll = Math.random();
       kind = roll < 0.22 ? 'elder' : roll < 0.3 && sunY > 0.1 ? 'kid' : 'adult';
     }
@@ -1019,7 +1234,7 @@ export class VillagerSystem {
   }
 
   private trySpawnAtSpot(u: VillagerUpdate, sunY: number, minR: number): void {
-    const spots = this.spots!;
+    const spots = this.allSpots;
     // A random free, open spot in range (a whole chat group comes together)
     const start = Math.floor(Math.random() * spots.length);
     for (let k = 0; k < spots.length; k++) {
@@ -1028,6 +1243,8 @@ export class VillagerSystem {
       const d = Math.hypot(spot.x - u.moverX, spot.z - u.moverZ);
       if (d < minR || d > TIER.spawnMax) continue;
       if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
+      // A meeting point at a junction is one only where people live
+      if (spot.group.startsWith('jn') && this.housesNear(spot.x, spot.z, 50) < 4) continue;
       const members = spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot];
       let placed = 0;
       for (const m of members) {
@@ -1043,6 +1260,7 @@ export class VillagerSystem {
         v.mode = m.kind === 'wander' ? 'wander' : m.kind;
         v.heading = m.heading;
         v.timer = m.group.startsWith('bus') ? rand(25, 110) : rand(3, 8);
+        if (m.kind === 'wander' && m.world) v.look.pace = rand(0.9, 1.3); // a stroll on the beach
         v.tx = m.x;
         v.tz = m.z;
         this.villagers.push(v);
@@ -1097,39 +1315,14 @@ export class VillagerSystem {
 
   // ------------------------------------------------------------ behaviour
 
-  // 24 m spatial grid over static ROADS so ground() detects any road/junction in O(1)
-  private static readonly ROAD_GRID: Map<string, RoadSegment[]> = (() => {
-    const cell = 24;
-    const map = new Map<string, RoadSegment[]>();
-    for (const r of ROADS) {
-      const pad = r.width * 0.5 + 1.0;
-      const gx0 = Math.floor((Math.min(r.x1, r.x2) - pad) / cell);
-      const gx1 = Math.floor((Math.max(r.x1, r.x2) + pad) / cell);
-      const gz0 = Math.floor((Math.min(r.z1, r.z2) - pad) / cell);
-      const gz1 = Math.floor((Math.max(r.z1, r.z2) + pad) / cell);
-      for (let gx = gx0; gx <= gx1; gx++) {
-        for (let gz = gz0; gz <= gz1; gz++) {
-          const k = `${gx},${gz}`;
-          const list = map.get(k);
-          if (list) list.push(r);
-          else map.set(k, [r]);
-        }
-      }
-    }
-    return map;
-  })();
-
   private isOnAnyRoad(x: number, z: number): boolean {
     if (isPointInPlaza(x, z) || isOnJunctionArea(x, z, 0.15)) return true;
-    const list = VillagerSystem.ROAD_GRID.get(`${Math.floor(x / 24)},${Math.floor(z / 24)}`);
+    // The walk network's grid holds the core roads and every loaded chunk's (padded 12 m, wider
+    // than any half carriageway): one cell instead of every streamed segment on the map
+    const list = this.net.grid.get(`${Math.floor(x / NET_CELL)},${Math.floor(z / NET_CELL)}`);
     if (list) {
       for (const r of list) {
-        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.5 + 0.15) return true;
-      }
-    }
-    for (const chunk of getStreamedRoadSegments()) {
-      for (const r of chunk) {
-        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.5 + 0.15) return true;
+        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) < r.halfW + 0.15) return true;
       }
     }
     return false;
@@ -1606,7 +1799,18 @@ export class VillagerSystem {
       v.speed = 0;
       v.timer -= dt;
       v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 12);
-      if (v.timer <= 0 && area) {
+      if (v.timer <= 0 && area && v.spot?.world) {
+        // A stroll along the beach, never into the water
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * area.halfL;
+        const tx = v.spot.x + Math.cos(a) * r;
+        const tz = v.spot.z + Math.sin(a) * r;
+        if (!isPointInLake(tx, tz) && this.clearOfSolids(tx, tz, 0.3)) {
+          v.tx = tx;
+          v.tz = tz;
+        }
+        v.timer = rand(3, 9);
+      } else if (v.timer <= 0 && area) {
         [v.tx, v.tz] = fp.toWorld(rand(-area.halfL, area.halfL), rand(-area.halfW, area.halfW));
         v.timer = rand(0.8, 3);
         v.look.pace = rand(1.6, 3.4); // a jog or a sprint after the ball
@@ -1644,9 +1848,19 @@ export class VillagerSystem {
     return (Math.floor(x / BOX_CELL) + 4096) * 8192 + (Math.floor(z / BOX_CELL) + 4096);
   }
 
-  private binBoxes(boxes: readonly ColliderBox[]): void {
+  private binBoxes(boxes: readonly ColliderBox[], mx: number, mz: number): void {
     this.boxGrid.clear();
+    this.houseGrid.clear();
+    let houses = 0;
     for (const b of boxes) {
+      // Buildings (the only boxes with a roof height): how built-up it is here
+      if (b.topY !== undefined && (b.maxX - b.minX) * (b.maxZ - b.minZ) > 25) {
+        const hx = (b.minX + b.maxX) / 2;
+        const hz = (b.minZ + b.maxZ) / 2;
+        const k = (Math.floor(hx / HOUSE_CELL) + 4096) * 8192 + (Math.floor(hz / HOUSE_CELL) + 4096);
+        this.houseGrid.set(k, (this.houseGrid.get(k) ?? 0) + 1);
+        if (Math.hypot(hx - mx, hz - mz) < HOUSE_R) houses++;
+      }
       // Huge boxes (whole terrain features) are not street furniture
       if (b.maxX - b.minX > 80 || b.maxZ - b.minZ > 80) continue;
       const c0x = Math.floor((b.minX - 1) / BOX_CELL);
@@ -1662,6 +1876,7 @@ export class VillagerSystem {
         }
       }
     }
+    this.housesNearMover = houses;
   }
 
   private collectOutputs(u: VillagerUpdate): void {

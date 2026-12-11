@@ -1,0 +1,144 @@
+{
+  "scene": {
+    "pos": [
+      3530,
+      -800,
+      90
+    ],
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false,
+    "cam": [
+      3580,
+      70,
+      -760
+    ],
+    "look": [
+      3505,
+      0,
+      -825
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "wade",
+    "pos": [
+      3530,
+      -0.85,
+      -800
+    ],
+    "headingDeg": 90,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -0.85,
+    "location": "Jezioro Żywieckie",
+    "place": {
+      "kind": "lake",
+      "title": "Jezioro Żywieckie",
+      "detail": "ul. Krakowska • 100 m"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        3580,
+        70,
+        -760
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "oczkow"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.5,
+      "jsMs": 2.5,
+      "jsMsMax": 6.2,
+      "frame": 66,
+      "calls": 204,
+      "triangles": 2073703,
+      "geometries": 634,
+      "textures": 65
+    }
+  },
+  "eval": {
+    "lake": null,
+    "villagers": 5
+  }
+}

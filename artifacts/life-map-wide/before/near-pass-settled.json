@@ -1,0 +1,184 @@
+{
+  "scene": {
+    "pos": [
+      -3175,
+      -8423,
+      75
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -3174.76,
+      316.06,
+      -8422.94
+    ],
+    "headingDeg": 75,
+    "speedKmh": 2,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 315.96,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -3170.29,
+        318.26,
+        -8421.74
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60.4,
+      "jsMs": 2.7,
+      "jsMsMax": 6.9,
+      "frame": 9223,
+      "calls": 391,
+      "triangles": 1886146,
+      "geometries": 721,
+      "textures": 66
+    }
+  },
+  "eval": {
+    "x": -3153,
+    "z": -8417,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Przełęcz Przegibek",
+      "street": {
+        "prefix": "ul.",
+        "main": "Bielska",
+        "full": "ul. Bielska"
+      },
+      "roadName": "ul. Bielska",
+      "locality": "Przełęcz Przegibek"
+    },
+    "colliders": 83,
+    "cls": {
+      "house": 0,
+      "tree": 20,
+      "post": 63,
+      "other": 0
+    },
+    "inst": {
+      "CylinderGeometry": 5,
+      "ConeGeometry": 5,
+      "mtb-forest": 256,
+      "villagers-hips": 2,
+      "villagers-torso": 2,
+      "villagers-head": 2,
+      "villagers-hair": 2,
+      "villagers-upperArm": 4,
+      "villagers-forearm": 4,
+      "villagers-hand": 4,
+      "villagers-thigh": 4,
+      "villagers-shin": 4,
+      "villagers-shoe": 4,
+      "villagers-backpack": 2
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 2,
+    "signs": {
+      "total": 62,
+      "near": []
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.1,
+      "jsMsMax": 2.4,
+      "frame": 9823,
+      "calls": 426,
+      "triangles": 1910102,
+      "geometries": 736,
+      "textures": 66
+    }
+  }
+}

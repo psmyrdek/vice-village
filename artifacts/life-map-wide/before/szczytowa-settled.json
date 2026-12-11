@@ -1,0 +1,195 @@
+{
+  "scene": {
+    "pos": [
+      1102,
+      -1108,
+      11
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      1102.16,
+      56.75,
+      -1107.66
+    ],
+    "headingDeg": 11,
+    "speedKmh": 3,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 56.65,
+    "location": "ul. Szczytowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Szczytowa",
+      "detail": ""
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1103.05,
+        58.95,
+        -1103.11
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 4,
+      "desired": 34
+    },
+    "render": {
+      "fps": 61.2,
+      "jsMs": 4.9,
+      "jsMsMax": 12.2,
+      "frame": 6552,
+      "calls": 517,
+      "triangles": 2292710,
+      "geometries": 682,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "x": 1107,
+    "z": -1085,
+    "loc": {
+      "kind": "unnamed",
+      "title": "Kotlina Żywiecka",
+      "detail": "ul. Łączna • 10 m",
+      "street": null,
+      "roadName": "",
+      "locality": ""
+    },
+    "colliders": 514,
+    "cls": {
+      "house": 41,
+      "tree": 149,
+      "post": 0,
+      "other": 324
+    },
+    "inst": {
+      "BoxGeometry": 141,
+      "BufferGeometry": 69,
+      "CylinderGeometry": 4,
+      "ConeGeometry": 4,
+      "trees-oak-1": 14,
+      "trees-pine-1": 3,
+      "trees-lime-0": 12,
+      "trees-spruce-1": 17,
+      "trees-spruce-0": 25,
+      "trees-pine-0": 4,
+      "trees-oak-0": 20,
+      "trees-birch-0": 6,
+      "trees-birch-1": 8,
+      "trees-poplar-0": 3,
+      "trees-lime-1": 9,
+      "vegetation-bushes-3_-4": 37,
+      "villagers-hips": 33,
+      "villagers-skirt": 10,
+      "villagers-torso": 33,
+      "villagers-head": 33,
+      "villagers-hair": 33,
+      "villagers-hat": 1,
+      "villagers-upperArm": 66,
+      "villagers-forearm": 66,
+      "villagers-hand": 66,
+      "villagers-thigh": 66,
+      "villagers-shin": 66,
+      "villagers-shoe": 66,
+      "villagers-bag": 8
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 34,
+    "signs": {
+      "total": 71,
+      "near": []
+    },
+    "render": {
+      "fps": 59.9,
+      "jsMs": 2.5,
+      "jsMsMax": 2.8,
+      "frame": 7152,
+      "calls": 526,
+      "triangles": 2529935,
+      "geometries": 683,
+      "textures": 64
+    }
+  }
+}

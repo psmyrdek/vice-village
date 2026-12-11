@@ -1011,6 +1011,8 @@ class ViceVillageGame {
       isStreaming: () => this.world.isStreaming,
       getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
       getTraffic: () => this.traffic.debugCars(),
+      getTrafficStats: () => this.traffic.debugStats(),
+      getLakeLife: () => this.lakeLife.debugAnchors(),
       getVillagers: (x: number, z: number, r: number) => ({
         count: this.villagers.count,
         desired: this.villagers.desiredCount,
@@ -2599,6 +2601,7 @@ class ViceVillageGame {
       cars: this.traffic.getCarPoses(),
       lamps: this.world.lampSpots,
       gates: this.crossing.getTrafficGates(),
+      masked: this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
     });
   }
 
@@ -2721,11 +2724,21 @@ class ViceVillageGame {
       // Detail by distance from the eye (last frame's camera); nothing is drawn past the fog
       this.camera.position, (this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 620) + 25,
       // People on foot in a car's path (last frame's positions)
-      this.villagers.getWalkers()
+      this.villagers.getWalkers(),
+      // How busy the roads are, a jump's veil (cars may appear anywhere behind it), what the
+      // camera sees (no car appears in view) and wet roads
+      {
+        hour: this.timeOfDayHours,
+        masked: this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
+        camera: this.camera,
+        grip: this.weather.gripFactor,
+      }
     );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
     const sunDown = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) < 0.15;
-    this.skyTraffic.update(dt, elapsed, sunDown);
+    // Flights and birds over wherever the player is (gulls over the nearest water)
+    const skyFocus = this.getActiveState().position;
+    this.skyTraffic.update(dt, elapsed, sunDown, skyFocus.x, skyFocus.z);
 
     const input = this.readInput(dt);
     const activePos = this.getActiveState().position;

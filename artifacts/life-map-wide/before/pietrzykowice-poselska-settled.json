@@ -1,0 +1,254 @@
+{
+  "scene": {
+    "pos": [
+      -883,
+      2385,
+      203
+    ],
+    "snap": true,
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      -882.4,
+      68.93,
+      2384.73
+    ],
+    "headingDeg": 203,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 68.83,
+    "location": "ul. Poselska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": ""
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -884.2,
+        71.13,
+        2380.5
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 34
+    },
+    "render": {
+      "fps": 60,
+      "jsMs": 2.8,
+      "jsMsMax": 3.2,
+      "frame": 5881,
+      "calls": 502,
+      "triangles": 2052890,
+      "geometries": 684,
+      "textures": 67
+    }
+  },
+  "eval": {
+    "x": -890,
+    "z": 2367,
+    "loc": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "",
+      "street": {
+        "prefix": "ul.",
+        "main": "Poselska",
+        "full": "ul. Poselska"
+      },
+      "roadName": "ul. Poselska",
+      "locality": ""
+    },
+    "colliders": 553,
+    "cls": {
+      "house": 122,
+      "tree": 0,
+      "post": 9,
+      "other": 422
+    },
+    "inst": {
+      "BoxGeometry": 149,
+      "BufferGeometry": 83,
+      "CylinderGeometry": 7,
+      "ConeGeometry": 7,
+      "villagers-hips": 32,
+      "villagers-skirt": 5,
+      "villagers-torso": 32,
+      "villagers-head": 32,
+      "villagers-hair": 32,
+      "villagers-hat": 4,
+      "villagers-upperArm": 64,
+      "villagers-forearm": 64,
+      "villagers-hand": 64,
+      "villagers-thigh": 64,
+      "villagers-shin": 64,
+      "villagers-shoe": 64,
+      "villagers-bag": 10
+    },
+    "pointLights": 1,
+    "trafficWithin400": 0,
+    "villagers": 33,
+    "signs": {
+      "total": 135,
+      "near": [
+        {
+          "x": -886.4,
+          "z": 2395,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Poselska",
+            "ul. Jutrzenki"
+          ],
+          "d": 29
+        },
+        {
+          "x": -915.4,
+          "z": 2403.8,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Wspólna"
+          ],
+          "d": 45
+        },
+        {
+          "x": -817.1,
+          "z": 2393.4,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Jagodowa"
+          ],
+          "d": 78
+        },
+        {
+          "x": -961.6,
+          "z": 2454.9,
+          "names": [
+            "ul. Żwirowa",
+            "ul. Jana Pawła II"
+          ],
+          "d": 114
+        },
+        {
+          "x": -753.8,
+          "z": 2376.2,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Spadowa",
+            "ul. Słowicza",
+            "ul. Chałpnicza"
+          ],
+          "d": 137
+        },
+        {
+          "x": -753.4,
+          "z": 2362.7,
+          "names": [
+            "ul. Jana Pawła II",
+            "ul. Stolarska"
+          ],
+          "d": 137
+        },
+        {
+          "x": -943.9,
+          "z": 2239.2,
+          "names": [
+            "ul. Turystyczna",
+            "ul. Poselska"
+          ],
+          "d": 138
+        }
+      ]
+    },
+    "render": {
+      "fps": 60.1,
+      "jsMs": 2.8,
+      "jsMsMax": 3.1,
+      "frame": 6481,
+      "calls": 537,
+      "triangles": 2283388,
+      "geometries": 684,
+      "textures": 67
+    }
+  }
+}
