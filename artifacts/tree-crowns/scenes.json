@@ -1,0 +1,13 @@
+[
+  {"name": "apples-day", "pos": [505, -462, 270], "vehicle": "foot", "time": 13, "weather": "clear", "cam": [505, 26.2, -462], "look": [532, 27, -470], "fov": 60, "ui": false},
+  {"name": "apples-dusk", "time": 18.0, "weather": "clear", "ui": false},
+  {"name": "oaks-day", "pos": [362, -210, 250], "time": 13, "weather": "clear", "cam": [362, 10.3, -210], "look": [392, 14, -228], "fov": 60, "ui": false},
+  {"name": "oaks-dusk", "time": 18.0, "weather": "clear", "ui": false},
+  {"name": "limes-day", "pos": [222, -318, 220], "time": 13, "weather": "clear", "cam": [222, 20.4, -318], "look": [250, 23, -342], "fov": 60, "ui": false},
+  {"name": "limes-dusk", "time": 18.0, "weather": "clear", "ui": false},
+  {"name": "poplar-side", "pos": [195, -250, 0], "time": 13, "weather": "clear", "cam": [195, 22, -240], "look": [180, 25, -264], "fov": 55, "ui": false},
+  {"name": "aerial-core", "pos": [400, -300, 0], "time": 13, "weather": "clear", "cam": [300, 70, -120], "look": [420, 15, -330], "fov": 55, "ui": false},
+  {"name": "trails-forest", "pos": [-3252, -8228, 200], "vehicle": "foot", "cam": [-3253, 325.9, -8226], "time": 13, "weather": "clear", "ui": false, "look": [-3236, 323.5, -8246], "fov": 60},
+  {"name": "trails-forest-dusk", "time": 18.0, "weather": "clear", "ui": false},
+  {"name": "outer-basin", "pos": [1500, 1500], "snap": true, "vehicle": "car", "cam": null, "time": 13, "weather": "clear", "ui": false}
+]

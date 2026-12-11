@@ -36,6 +36,7 @@ import { type IslandBuild, buildIslandsSteps, roadIslands } from './roadIslands'
 import { type RaisedStripArgs, registerRaisedStrips } from './RoadBuilder';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
+import { tagTreePair } from './TreeBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 import { forEachRailSegment } from './railLine';
@@ -916,14 +917,15 @@ export class WorldStreamer {
     }
 
     if (trees.length > 0) {
-      const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 2.5, 5);
+      // The trunk runs up ~40 % into the cone (TreeBuilder's rule), not just to its skirt
+      const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 4.0, 5);
       const crownGeo = new THREE.ConeGeometry(2.3, 5.6, 6);
       const trunkInst = new THREE.InstancedMesh(trunkGeo, sharedTrunkMat, trees.length);
       const crownInst = new THREE.InstancedMesh(crownGeo, sharedPineMat, trees.length);
       const dummy = new THREE.Object3D();
 
       trees.forEach((t, idx) => {
-        dummy.position.set(t.x, t.y + 1.1 * t.s, t.z);
+        dummy.position.set(t.x, t.y + 1.85 * t.s, t.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(t.s, t.s, t.s);
         dummy.updateMatrix();
@@ -938,6 +940,7 @@ export class WorldStreamer {
       crownInst.instanceMatrix.needsUpdate = true;
       tagFeature(trunkInst, 'trees');
       tagFeature(crownInst, 'trees');
+      tagTreePair(crownInst, trunkInst, 'conifer');
       group.add(trunkInst, crownInst);
     }
     yield;

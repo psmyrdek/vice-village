@@ -23,6 +23,7 @@ import {
   trailGroundAt,
 } from './mtbTrails';
 import { nearestRoutePoint } from './przegibekCorridor';
+import { tagTreePair } from './TreeBuilder';
 import TRAIL_DATA from './mtbTrails.json';
 
 /**
@@ -58,6 +59,8 @@ export const TRAILHEAD_SPAWN = { x: PRZEGIBEK_SUMMIT[0] + 11, z: PRZEGIBEK_SUMMI
 const RIBBON_STEP = 1;
 const RIBBON_LIFT = 0.035;
 const TREE_CELL = 400;
+/** A trails spruce's height stretch (its cone's y scale over its size). */
+const spruceStretch = (tr: { rot: number }): number => 0.9 + (tr.rot % 0.3);
 const COLLIDER_CELL = 16;
 
 interface RibbonPiece {
@@ -723,16 +726,20 @@ export class MtbTrailsScenery {
       const trunk = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
       trees.forEach((tr, i) => {
         q.setFromAxisAngle(up, tr.rot);
-        trunk.setMatrixAt(i, m.compose(v.set(tr.x, tr.y - 0.3, tr.z), q, sc.set(tr.s, tr.s * (tr.beech ? 1.2 : 1), tr.s)));
+        // The trunk runs ~40 % of the way up into its crown (TreeBuilder's rule): to 5.0 × the
+        // spruce cone's height scale, to 5.8 m × s in the beech's ball
+        const sy = tr.beech ? tr.s * 2.0 : tr.s * spruceStretch(tr) * 1.72;
+        trunk.setMatrixAt(i, m.compose(v.set(tr.x, tr.y - 0.3, tr.z), q, sc.set(tr.s, sy, tr.s)));
       });
       meshes.push(trunk);
       if (spruces.length) {
         const crown = new THREE.InstancedMesh(spruceGeo, spruceMat, spruces.length);
         spruces.forEach((tr, i) => {
           q.setFromAxisAngle(up, tr.rot);
-          crown.setMatrixAt(i, m.compose(v.set(tr.x, tr.y - 0.3, tr.z), q, sc.set(tr.s, tr.s * (0.9 + (tr.rot % 0.3)), tr.s)));
+          crown.setMatrixAt(i, m.compose(v.set(tr.x, tr.y - 0.3, tr.z), q, sc.set(tr.s, tr.s * spruceStretch(tr), tr.s)));
         });
         crown.castShadow = true;
+        tagTreePair(crown, trunk, 'spruce', spruces.map((tr) => trees.indexOf(tr)));
         meshes.push(crown);
       }
       if (beeches.length) {
@@ -742,6 +749,7 @@ export class MtbTrailsScenery {
           crown.setMatrixAt(i, m.compose(v.set(tr.x, tr.y - 0.3 + tr.s * 0.6, tr.z), q, sc.set(tr.s, tr.s, tr.s)));
         });
         crown.castShadow = true;
+        tagTreePair(crown, trunk, 'beech', beeches.map((tr) => trees.indexOf(tr)));
         meshes.push(crown);
       }
       const centre = chunkKey((cx + 0.5) * TREE_CELL, (cz + 0.5) * TREE_CELL);

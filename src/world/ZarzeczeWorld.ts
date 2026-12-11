@@ -690,6 +690,7 @@ export class ZarzeczeWorld {
         conifer: conifer === 1,
         nearWater: lakeDist > -45 || this.isTooCloseToRiver(x, z, 20),
         nearBuilding: gardenCells.has(`${Math.floor(x / GARDEN_CELL)},${Math.floor(z / GARDEN_CELL)}`),
+        height,
       });
       trees.push({ x, y: getTerrainHeight(x, z), z, species, h: height, crown });
 

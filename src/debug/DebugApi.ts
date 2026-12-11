@@ -15,6 +15,7 @@ import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
 import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
 import { roadCheck } from '../world/roadCheck';
+import { treeCheck } from '../world/treeCheck';
 import type { PlayerLocation } from '../world/StreetLocator';
 import type { StreetSignInfo } from '../world/StreetSigns';
 import { countFrozen, findFrozenDrift } from '../world/sceneGraph';
@@ -920,6 +921,14 @@ export function installDebugApi(host: DebugHost) {
      * `roadCheck({ mode: 'legacy' })` checks the old per-way ribbons; `places` caps the list per class.
      */
     roadCheck: (opts: { mode?: 'area' | 'legacy'; places?: number } = {}) => roadCheck(opts),
+    /**
+     * Trees drawn within `radius` m (default 50) of (x, z), measured from their instance matrices
+     * (src/world/treeCheck.ts): per tree the gap from trunk top to crown base (> 0: floating crown),
+     * how far the trunk reaches into the crown, the crown's offset from the trunk's axis; totals per
+     * kind and the `worst` trees. `treeCheck(0, 0, 1700)` covers the whole core.
+     */
+    treeCheck: (x: number, z: number, radius = 50, worst = 10) =>
+      treeCheck(host.scene, num(x, 'x'), num(z, 'z'), num(radius, 'radius'), worst),
     /** Solid boxes the movers collide with within `radius` m (default 10) of (x, z): `{ minX, maxX, minZ, maxZ, label }`. */
     colliders: (x: number, z: number, radius = 10) => host.getColliders(num(x, 'x'), num(z, 'z'), num(radius, 'radius')),
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
