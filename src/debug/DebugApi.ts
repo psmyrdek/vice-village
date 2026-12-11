@@ -23,6 +23,9 @@ import type { AchievementsHud } from '../hud/AchievementsHud';
 import type { MtbTrailsScenery } from '../world/MtbTrailsBuilder';
 import { MTB_TRAILS, TRAIL_HALF, pointOnTrail } from '../world/mtbTrails';
 import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
+import { FEATURE_DEFS, FEATURES, applyFeatureSpec, featureString } from './features';
+import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from './gameFeatures';
+import { HitchRecorder, type HitchContext, hitchEvent } from './hitches';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
@@ -145,6 +148,8 @@ export interface DebugHost {
   trailJump?(): void;
   isJumping?(): boolean;
   getTrailScenery?(): MtbTrailsScenery;
+  /** The game objects the feature switches and hitch sections hook into (src/debug/gameFeatures.ts). */
+  featureTargets?(): GameFeatureTargets;
 }
 
 /**
@@ -182,6 +187,12 @@ export interface DebugScene {
    */
   pixelRatio?: number | null;
   settleFrames?: number;
+  /**
+   * Feature switches (src/debug/features.ts): `"traffic=0,shadows=0"`, `"all=0,traffic=1"`,
+   * `"-grass,-trees"`, or `{ traffic: false }`. Only the switches named change; `"all=1"`
+   * turns every one back on.
+   */
+  features?: string | Record<string, boolean | number | string>;
 }
 
 const round = (v: number, digits = 2): number => {
@@ -219,9 +230,70 @@ export function installDebugApi(host: DebugHost) {
   let jsMsFrames = 0;
   const jsMs = { avg: 0, max: 0 };
   let crashRequested = false;
+
+  // ---- feature switches and hitch telemetry (features.ts, gameFeatures.ts, hitches.ts)
+  const featureHooks = host.featureTargets ? bindGameFeatures(host.featureTargets()) : null;
+  /** The scene being applied (or the last one), for hitch records. */
+  let sceneLabel = '';
+  let applying = 0;
+  const hitchContext = (): HitchContext => {
+    const s = host.getState();
+    return {
+      mover: host.getVehicle(),
+      pos: [round(s.position.x, 1), round(s.position.y, 1), round(s.position.z, 1)],
+      speedKmh: round(s.speedKmh, 0),
+      streaming: host.isStreaming(),
+      tier: host.getQuality().tier,
+      dpr: host.getQuality().pixelRatio,
+      features: featureString(),
+      scene: sceneLabel,
+      phase: applying > 0 ? 'apply' : host.isIntro() ? 'intro' : 'play',
+      calls: lastRender.calls,
+      triangles: lastRender.triangles,
+    };
+  };
+  const hitchRec = new HitchRecorder(
+    () => ({ programs: host.renderer.info.programs?.length ?? 0, textures: host.renderer.info.memory.textures, geometries: host.renderer.info.memory.geometries }),
+    hitchContext
+  );
+  const isDev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+  const hitchSession = `${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}-${Math.random().toString(36).slice(2, 6)}`;
+  /** Sends every hitch so far to the dev server (vite.config.ts), which writes .vv-debug/hitches/. */
+  const saveHitches = async (label = ''): Promise<{ file: string; hitches: number } | { error: string }> => {
+    const body = JSON.stringify({
+      session: hitchSession,
+      label,
+      url: location.href,
+      userAgent: navigator.userAgent,
+      viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
+      quality: host.getQuality(),
+      features: featureString(),
+      summary: hitchRec.summary(25),
+      records: hitchRec.list,
+    });
+    try {
+      const res = await fetch('/__vv/hitches', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      if (!res.ok) return { error: `HTTP ${res.status} (the endpoint exists in the Vite dev server only)` };
+      return (await res.json()) as { file: string; hitches: number };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  };
+  if (isDev) {
+    // Kept on disk as they happen, so a run that dies half way still leaves its hitches
+    let savedCount = -1;
+    window.setInterval(() => {
+      if (hitchRec.list.length !== savedCount) {
+        savedCount = hitchRec.list.length;
+        void saveHitches('auto');
+      }
+    }, 10000);
+  }
+
   host.overrides.onFrameStart = () => {
     if (crashRequested) throw new Error('__vv.crash(): debug crash in the frame loop');
     frameStart = performance.now();
+    hitchRec.frameStart();
   };
 
   // ---- autopilot (see api.autopilot)
@@ -323,6 +395,8 @@ export function installDebugApi(host: DebugHost) {
   };
 
   host.overrides.onFrame = () => {
+    hitchRec.frameEnd();
+    featureHooks?.tick();
     const spent = performance.now() - frameStart;
     jsMsSum += spent;
     jsMsMax = Math.max(jsMsMax, spent);
@@ -400,6 +474,8 @@ export function installDebugApi(host: DebugHost) {
       discoveries: host.getDiscoveries(),
       runs: (({ gates: _gates, ...rest }) => rest)(host.getRuns()),
       streaming: host.isStreaming(),
+      features: featureString(),
+      hitches: hitchRec.list.length,
       ui: !document.body.classList.contains('vv-no-ui'),
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
       quality: host.getQuality(),
@@ -426,6 +502,7 @@ export function installDebugApi(host: DebugHost) {
       `time ${s.time}${s.timePinned ? ' (pinned)' : ''}  ${s.weather.state}  rain ${s.weather.rain}  fog ${s.weather.fog}  grip ${s.weather.grip}`,
       `cam ${s.camera.mode}  ${s.camera.pos.join(', ')}  fov ${s.camera.fov}`,
       `${s.quality.tier} @${s.quality.pixelRatio}x  ${s.render.fps} fps  js ${s.render.jsMs} ms (max ${s.render.jsMsMax})  ${s.render.calls} calls  ${(s.render.triangles / 1000).toFixed(0)}k tris  geo ${s.render.geometries}  tex ${s.render.textures}${s.streaming ? '  streaming…' : ''}`,
+      `hitches ${s.hitches}${s.features ? `  off: ${s.features}` : ''}`,
     ].join('\n');
   };
 
@@ -461,7 +538,17 @@ export function installDebugApi(host: DebugHost) {
   /** Puts the game into `scene` and resolves with `state()` once the world has settled. */
   const apply = async (scene: DebugScene = {}): Promise<ReturnType<typeof state>> => {
     if (!host.isStarted()) throw new Error('__vv: the game has not started yet; wait for __vv.ready');
+    applying++;
+    try {
+      return await applyScene(scene);
+    } finally {
+      applying--;
+    }
+  };
+  const applyScene = async (scene: DebugScene): Promise<ReturnType<typeof state>> => {
+    sceneLabel = JSON.stringify(scene).slice(0, 160);
     if (!scene.intro) host.skipIntro();
+    if (scene.features !== undefined) applyFeatureSpec(scene.features);
 
     if (scene.vehicle !== undefined) {
       if (!VEHICLES.includes(scene.vehicle)) throw new Error(`__vv: unknown vehicle "${scene.vehicle}" (${VEHICLES.join(', ')})`);
@@ -521,6 +608,7 @@ export function installDebugApi(host: DebugHost) {
     if (q.has('weather')) scene.weather = q.get('weather') as WeatherState;
     if (q.has('time')) scene.time = Number(q.get('time'));
     if (q.has('fov')) scene.fov = Number(q.get('fov'));
+    if (q.has('features')) scene.features = q.get('features')!;
     if (q.has('pixelRatio')) scene.pixelRatio = q.get('pixelRatio') === 'auto' ? null : Number(q.get('pixelRatio'));
     for (const key of ['snap', 'ui', 'intro', 'overlay'] as const) {
       const v = flag(key);
@@ -619,6 +707,48 @@ export function installDebugApi(host: DebugHost) {
     state,
     frames,
     settle,
+    /**
+     * Feature switches (src/debug/features.ts). `features()` lists them with their state;
+     * `features("traffic=0,shadows=0")` (or `{ traffic: false }`, `"all=0,traffic=1"`,
+     * `"-grass"`, `"all=1"`) switches and returns the same list. `off` is the spec of the
+     * switches that are off now (what a scene or a URL would need to reproduce it).
+     */
+    features: (spec?: string | Record<string, boolean | number | string>) => {
+      const changed = spec === undefined ? [] : applyFeatureSpec(spec);
+      return {
+        off: featureString(),
+        changed,
+        list: FEATURE_DEFS.map((d) => ({ name: d.name, on: FEATURES[d.name], what: d.what, ...(unavailableFeatures.has(d.name) ? { unavailable: unavailableFeatures.get(d.name) } : {}) })),
+      };
+    },
+    /**
+     * Hitch telemetry (src/debug/hitches.ts): `{ frames, frameMs: { p50, p90, p99, max }, over,
+     * hitches, byPhase, byCause, sections: [{ name, avgMs, maxMs }], worst: [one line each] }`.
+     * Options: `reset` (start counting again, after reading), `threshold` (ms, default 50),
+     * `top` (worst N, default 12), `phase` ('play' leaves out hitches while a scene was being
+     * applied), `all` (every record in full under `records`).
+     */
+    hitches: (opts: { reset?: boolean; threshold?: number; top?: number; phase?: string; all?: boolean } = {}) => {
+      const out = { ...hitchRec.summary(opts.top ?? 12, opts.phase), ...(opts.all ? { records: [...hitchRec.list] } : {}) };
+      if (opts.threshold !== undefined) hitchRec.thresholdMs = num(opts.threshold, 'threshold');
+      if (opts.reset) hitchRec.reset();
+      return out;
+    },
+    /**
+     * Writes every hitch so far, with the summary, to `.vv-debug/hitches/<session>.json` and
+     * `.vv-debug/hitches/latest.json` through the Vite dev server (`{ file, hitches }`). The dev
+     * server also saves them every 10 s by itself while there are new ones.
+     */
+    saveHitches: (label?: string) => saveHitches(label),
+    /**
+     * Cost of streaming terrain: builds tile (cx, cz) (800 m tiles, cx = floor(x / 800)) at a level
+     * of detail `n` times as the streamer does, throws them away, returns the ms of each.
+     */
+    tileCost: (cx: number, cz: number, lod: 'high' | 'mid' | 'far' = 'high', n = 3): number[] | null => {
+      const streamer = host.featureTargets?.().world.debugParts().streamer;
+      if (!streamer) return null;
+      return Array.from({ length: Math.max(1, Math.round(n)) }, () => round(streamer.debugTileCost(num(cx, 'cx'), num(cz, 'cz'), lod), 1));
+    },
     ground,
     overlay,
     /**
@@ -753,6 +883,7 @@ export function installDebugApi(host: DebugHost) {
         return { on: false };
       }
       let pts: number[][];
+      const setupAt = performance.now();
       if (opts.run) {
         const r = host.getRunRoute(opts.run, 2);
         if (!r) throw new Error(`no run ${opts.run}`);
@@ -775,6 +906,8 @@ export function installDebugApi(host: DebugHost) {
         backOff: 0, detourUntil: -1, detour: 0, unsticks: 0,
       };
       host.overrides.input = pilotInput;
+      // Sampling a run's route is not free: say so, so it is not taken for a game hitch
+      hitchEvent('debug', 'autopilot setup', performance.now() - setupAt);
       return pilotStatus();
     },
     runs: (arg?: 'reset' | { advance?: number; paint?: number }) => {

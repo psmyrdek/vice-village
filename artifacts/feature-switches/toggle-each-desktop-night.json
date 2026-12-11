@@ -1,0 +1,117 @@
+{
+ "base": {
+  "calls": 591,
+  "tris": 2850,
+  "js": 4,
+  "programs": 190
+ },
+ "features": {
+  "traffic": {
+   "off": "567 calls 2848k tris js 3.1",
+   "back": "591 calls 2850k tris"
+  },
+  "skyTraffic": {
+   "off": "591 calls 2850k tris js 3.1",
+   "back": "591 calls 2850k tris"
+  },
+  "lakeLife": {
+   "off": "581 calls 2849k tris js 3.4",
+   "back": "593 calls 2850k tris"
+  },
+  "train": {
+   "off": "595 calls 2850k tris js 3.1",
+   "back": "595 calls 2850k tris"
+  },
+  "grass": {
+   "off": "568 calls 1180k tris js 3.4",
+   "back": "590 calls 2850k tris"
+  },
+  "trees": {
+   "off": "382 calls 2505k tris js 3.2",
+   "back": "583 calls 2850k tris"
+  },
+  "buildings": {
+   "off": "513 calls 2721k tris js 2.8",
+   "back": "587 calls 2850k tris"
+  },
+  "chunks": {
+   "off": "550 calls 2827k tris js 3",
+   "back": "587 calls 2850k tris"
+  },
+  "farTerrain": {
+   "off": "588 calls 2850k tris js 3.1",
+   "back": "583 calls 2850k tris"
+  },
+  "skyline": {
+   "off": "584 calls 2849k tris js 3.5",
+   "back": "589 calls 2850k tris"
+  },
+  "shadows": {
+   "off": "327 calls 2375k tris js 4",
+   "back": "588 calls 2850k tris"
+  },
+  "shadowNear": {
+   "off": "483 calls 2645k tris js 3",
+   "back": "585 calls 2850k tris"
+  },
+  "shadowFar": {
+   "off": "429 calls 2579k tris js 2.8",
+   "back": "585 calls 2850k tris"
+  },
+  "lampLights": {
+   "off": "580 calls 2850k tris js 3.5",
+   "back": "580 calls 2850k tris"
+  },
+  "ibl": {
+   "off": "580 calls 2850k tris js 3.2",
+   "back": "580 calls 2850k tris"
+  },
+  "mood": {
+   "off": "565 calls 2850k tris js 2.9",
+   "back": "580 calls 2850k tris"
+  },
+  "mirrors": {
+   "off": "580 calls 2850k tris js 3.4",
+   "back": "578 calls 2849k tris"
+  },
+  "rain": {
+   "off": "577 calls 2845k tris js 3.4",
+   "back": "578 calls 2849k tris"
+  },
+  "clouds": {
+   "off": "578 calls 2848k tris js 3",
+   "back": "579 calls 2849k tris"
+  },
+  "tyreSmoke": {
+   "off": "588 calls 2850k tris js 3.1",
+   "back": "588 calls 2850k tris"
+  },
+  "mud": {
+   "off": "593 calls 2850k tris js 3.2",
+   "back": "593 calls 2850k tris"
+  },
+  "waterFx": {
+   "off": "591 calls 2842k tris js 3",
+   "back": "593 calls 2850k tris"
+  },
+  "speedLines": {
+   "off": "593 calls 2850k tris js 3.3",
+   "back": "593 calls 2850k tris"
+  },
+  "hud": {
+   "off": "591 calls 2850k tris js 3",
+   "back": "591 calls 2850k tris"
+  },
+  "audio": {
+   "off": "591 calls 2850k tris js 3.2",
+   "back": "591 calls 2850k tris"
+  }
+ },
+ "end": {
+  "calls": 591,
+  "tris": 2850,
+  "js": 3,
+  "programs": 347
+ },
+ "offAtEnd": ""
+}

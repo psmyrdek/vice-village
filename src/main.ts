@@ -1091,6 +1091,15 @@ class ViceVillageGame {
         for (const mark of this.discoveryMarks) mark.found = false;
         this.hud.setDiscoveries(this.discoveryMarks);
       },
+      // Feature switches and hitch sections (src/debug/gameFeatures.ts)
+      featureTargets: () => ({
+        renderer: this.renderer, scene: this.scene, camera: this.camera, world: this.world,
+        traffic: this.traffic, skyTraffic: this.skyTraffic, lakeLife: this.lakeLife, crossing: this.crossing,
+        vegetation: this.vegetation, weather: this.weather, envIbl: this.envIbl, mood: this.mood,
+        carModel: this.carModel, tireSmoke: this.tireSmoke, mudSpray: this.mudSpray, waterFx: this.waterFx,
+        speedLines: this.speedLines, hud: this.hud, audio: this.audio,
+        movers: { car: this.carPhysics, roadbike: this.roadBikePhysics, mtb: this.mtbBikePhysics, foot: this.walker, boat: this.boatPhysics },
+      }),
     };
   }
 

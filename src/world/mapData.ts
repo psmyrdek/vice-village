@@ -653,7 +653,15 @@ interface RiverMeta {
   minZ: number;
   maxZ: number;
   carveHalf: number;
+  /**
+   * Segment index by RIVER_CELL cell: every segment whose box, grown by carveHalf, touches the
+   * cell. A segment that can be nearer than carveHalf to a point is in that point's cell, so
+   * riverCarveDepth gets the same answer from the cell's few segments as from all of them.
+   */
+  cells: Map<number, number[]>;
 }
+const RIVER_CELL = 48;
+const riverCellKey = (ix: number, iz: number): number => (ix + 32768) * 65536 + (iz + 32768);
 const RIVER_METAS: RiverMeta[] = BASIN_RIVERS.map((river) => {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const [x, z] of river.points) {
@@ -662,6 +670,22 @@ const RIVER_METAS: RiverMeta[] = BASIN_RIVERS.map((river) => {
   }
   const flatHalf = river.width * 0.45;
   const carveHalf = flatHalf + 9;
+  const cells = new Map<number, number[]>();
+  const pts = river.points;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ix0 = Math.floor((Math.min(pts[i][0], pts[i + 1][0]) - carveHalf) / RIVER_CELL);
+    const ix1 = Math.floor((Math.max(pts[i][0], pts[i + 1][0]) + carveHalf) / RIVER_CELL);
+    const iz0 = Math.floor((Math.min(pts[i][1], pts[i + 1][1]) - carveHalf) / RIVER_CELL);
+    const iz1 = Math.floor((Math.max(pts[i][1], pts[i + 1][1]) + carveHalf) / RIVER_CELL);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const key = riverCellKey(ix, iz);
+        const list = cells.get(key);
+        if (list) list.push(i);
+        else cells.set(key, [i]);
+      }
+    }
+  }
   return {
     river,
     minX: minX - carveHalf,
@@ -669,6 +693,7 @@ const RIVER_METAS: RiverMeta[] = BASIN_RIVERS.map((river) => {
     minZ: minZ - carveHalf,
     maxZ: maxZ + carveHalf,
     carveHalf,
+    cells,
   };
 });
 
@@ -676,9 +701,11 @@ function riverCarveDepth(x: number, z: number): number {
   let maxDepth = 0;
   for (const rm of RIVER_METAS) {
     if (x < rm.minX || x > rm.maxX || z < rm.minZ || z > rm.maxZ) continue;
+    const near = rm.cells.get(riverCellKey(Math.floor(x / RIVER_CELL), Math.floor(z / RIVER_CELL)));
+    if (!near) continue;
     const pts = rm.river.points;
     let best = rm.carveHalf;
-    for (let i = 0; i < pts.length - 1; i++) {
+    for (const i of near) {
       const d = pointToSegmentDistance(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
       if (d < best) best = d;
     }

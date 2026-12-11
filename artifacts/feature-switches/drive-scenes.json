@@ -1,0 +1,4 @@
+[
+  { "name": "zywiec", "eval": "window.RUN_IDS = ['zywiec']" },
+  { "name": "przegibek", "eval": "window.RUN_IDS = ['przegibek']" }
+]

@@ -31,6 +31,8 @@ import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
+import { FEATURES, tagFeature } from '../debug/features';
+import { hitchEvent } from '../debug/hitches';
 
 interface ChunkRoadData {
   id: string;
@@ -323,6 +325,21 @@ export class WorldStreamer {
     return this.tileQueue.length > 0 || this.pendingChunks.size > 0;
   }
 
+  /** Debug: plan the tiles and chunks around the player again on the next update (a feature switch changed). */
+  public debugRefresh(): void {
+    this.lastPlayerCx = Number.NaN;
+    this.lastPlayerCz = Number.NaN;
+  }
+
+  /** Debug: builds one terrain tile as streaming would, throws it away, and returns how long it took (ms). */
+  public debugTileCost(cx: number, cz: number, lod: 'high' | 'mid' | 'far'): number {
+    const t0 = performance.now();
+    const mesh = this.buildTerrainTileMesh(cx, cz, lod);
+    const ms = performance.now() - t0;
+    mesh.geometry.dispose();
+    return ms;
+  }
+
   public update(playerX: number, playerZ: number, buildAllNow = false): void {
     const pcx = Math.floor(playerX / CHUNK_SIZE);
     const pcz = Math.floor(playerZ / CHUNK_SIZE);
@@ -350,6 +367,7 @@ export class WorldStreamer {
         if (cx < MIN_CX || cx > MAX_CX || cz < MIN_CZ || cz > MAX_CZ) continue;
         const cheb = Math.max(Math.abs(dx), Math.abs(dz));
         const lod: 'high' | 'mid' | 'far' = cheb <= 1 ? 'high' : cheb === 2 ? 'mid' : 'far';
+        if (lod === 'far' && !FEATURES.farTerrain) continue;
         wanted.set(`${cx}_${cz}`, { cx, cz, lod, cheb });
       }
     }
@@ -387,7 +405,9 @@ export class WorldStreamer {
       const key = `${spec.cx}_${spec.cz}`;
       const cur = this.terrainTiles.get(key);
       if (cur && cur.lod === spec.lod) continue; // already served while it waited
+      const t0 = performance.now();
       const mesh = this.buildTerrainTileMesh(spec.cx, spec.cz, spec.lod);
+      hitchEvent('tile', `${key} ${spec.lod}`, performance.now() - t0);
       if (cur) {
         // Replace the stale-LOD tile only once the new one is in hand — never a gap
         this.terrainGroup.remove(cur.mesh);
@@ -473,7 +493,7 @@ export class WorldStreamer {
 
     // Unload distant chunks to keep memory & draw calls low
     for (const [key, chunk] of this.loadedChunks.entries()) {
-      if (Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cz - pcz)) > UNLOAD_RADIUS) {
+      if (!FEATURES.chunks || Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cz - pcz)) > UNLOAD_RADIUS) {
         this.contentGroup.remove(chunk.group);
         unfreeze(chunk.group);
         disposeGroup(chunk.group);
@@ -484,6 +504,7 @@ export class WorldStreamer {
     }
 
     // Fetch nearby available chunks on demand
+    if (!FEATURES.chunks) return;
     for (let dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz++) {
       for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx++) {
         const cx = pcx + dx;
@@ -504,11 +525,13 @@ export class WorldStreamer {
         this.pendingChunks.delete(key);
         if (!data) return;
         // Player may have already driven far away while fetch was in flight
-        if (Math.max(Math.abs(cx - this.lastPlayerCx), Math.abs(cz - this.lastPlayerCz)) > 2) {
+        if (!FEATURES.chunks || Math.max(Math.abs(cx - this.lastPlayerCx), Math.abs(cz - this.lastPlayerCz)) > 2) {
           return;
         }
+        const t0 = performance.now();
         const built = this.buildChunkScene(key, data);
         freezeStatic(built.group); // roads, houses, bridges and trees of a chunk never move
+        hitchEvent('chunk', key, performance.now() - t0);
         this.contentGroup.add(built.group);
         this.loadedChunks.set(key, built);
       })
@@ -577,6 +600,7 @@ export class WorldStreamer {
     // 3. Houses from the village kit (textured facades, gable roofs, chimneys, lit windows)
     if (data.buildings.length > 0) {
       const houses = buildStreamedHouses(data.buildings, roadSegs);
+      tagFeature(houses.group, 'buildings');
       group.add(houses.group);
       colliders.push(...houses.colliders);
     }
@@ -687,6 +711,8 @@ export class WorldStreamer {
       });
       trunkInst.instanceMatrix.needsUpdate = true;
       crownInst.instanceMatrix.needsUpdate = true;
+      tagFeature(trunkInst, 'trees');
+      tagFeature(crownInst, 'trees');
       group.add(trunkInst, crownInst);
     }
 

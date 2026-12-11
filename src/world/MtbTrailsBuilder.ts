@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hitchEvent } from '../debug/hitches';
 import { freezeStatic } from './sceneGraph';
 import {
   CHUNK_SIZE,
@@ -343,6 +344,7 @@ export class MtbTrailsScenery {
   public ensureBuilt(): void {
     if (this.built) return;
     this.built = true;
+    const t0 = performance.now();
     for (const t of MTB_TRAILS) this.buildRibbon(t);
     this.buildForest();
     this.buildTrailhead();
@@ -357,6 +359,7 @@ export class MtbTrailsScenery {
     for (const [key, lod] of this.chunkLod.entries()) {
       this.applyTileLod(key, lod);
     }
+    hitchEvent('scenery', 'mtb trails', performance.now() - t0);
   }
 
   // ---------------------------------------------------------------------------------------- ribbon

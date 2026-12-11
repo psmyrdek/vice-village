@@ -1,0 +1,5 @@
+[
+  { "name": "road-day", "vehicle": "car", "pos": [-418, 700], "snap": true, "time": 15.3, "weather": "clear", "ui": false },
+  { "name": "aerial-day", "pos": [-418, 700], "cam": [-300, 78, 900], "look": [-418, 1, 750], "time": 15.3, "weather": "clear", "ui": false },
+  { "name": "road-night-rain", "cam": null, "pos": [-418, 700], "snap": true, "time": 21.5, "weather": "storm", "ui": true }
+]

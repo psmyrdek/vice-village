@@ -1,0 +1,358 @@
+{
+ "label": "--mobile --cpu 4, with the river segment index",
+ "scenes": [
+  {
+   "name": "zywiec",
+   "run": {
+    "id": "zywiec",
+    "best": 123.7,
+    "medal": "silver",
+    "phase": "idle"
+   },
+   "hitches": {
+    "seconds": 131.1,
+    "frames": 7799,
+    "thresholdMs": 50,
+    "frameMs": {
+     "p50": 16.7,
+     "p90": 17.3,
+     "p99": 17.9,
+     "max": 251.6
+    },
+    "over": {
+     "33ms": 23,
+     "50ms": 7,
+     "100ms": 3,
+     "250ms": 1
+    },
+    "hitches": 7,
+    "dropped": 0,
+    "byPhase": {
+     "apply": 4,
+     "play": 3
+    },
+    "byCause": {
+     "chunk-build": {
+      "count": 3,
+      "totalMs": 362.3,
+      "maxMs": 154.2
+     },
+     "debug-tool": {
+      "count": 1,
+      "totalMs": 251.6,
+      "maxMs": 251.6
+     },
+     "tile-build": {
+      "count": 3,
+      "totalMs": 209.5,
+      "maxMs": 81.8
+     }
+    },
+    "sections": [
+     {
+      "name": "render",
+      "avgMs": 6.81,
+      "maxMs": 25.1
+     },
+     {
+      "name": "colliders",
+      "avgMs": 0.39,
+      "maxMs": 1.8
+     },
+     {
+      "name": "hud",
+      "avgMs": 0.26,
+      "maxMs": 1.7
+     },
+     {
+      "name": "traffic",
+      "avgMs": 0.22,
+      "maxMs": 1.2
+     },
+     {
+      "name": "physics:car",
+      "avgMs": 0.17,
+      "maxMs": 1.4
+     },
+     {
+      "name": "world",
+      "avgMs": 0.14,
+      "maxMs": 37
+     },
+     {
+      "name": "streaming",
+      "avgMs": 0.11,
+      "maxMs": 37
+     },
+     {
+      "name": "lakeLife",
+      "avgMs": 0.05,
+      "maxMs": 0.9
+     },
+     {
+      "name": "skyTraffic",
+      "avgMs": 0.04,
+      "maxMs": 0.8
+     },
+     {
+      "name": "physics:boat",
+      "avgMs": 0.02,
+      "maxMs": 0.8
+     },
+     {
+      "name": "weather",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "carVisuals",
+      "avgMs": 0.01,
+      "maxMs": 0.9
+     },
+     {
+      "name": "train",
+      "avgMs": 0.01,
+      "maxMs": 0.9
+     },
+     {
+      "name": "waterFx",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "mood",
+      "avgMs": 0.01,
+      "maxMs": 0.9
+     },
+     {
+      "name": "tyreSmoke",
+      "avgMs": 0.01,
+      "maxMs": 0.9
+     },
+     {
+      "name": "skyline",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "mud",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "speedLines",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "grass",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "mirrors",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "ibl",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "audio",
+      "avgMs": 0,
+      "maxMs": 0.8
+     }
+    ],
+    "worst": [
+     "251.6 ms (js 9.2, median 16.6)  |  debug-tool  |  @10367 ms frame 295  |  car 1341.5,3064 0 km/h  |  render 6.9 colliders 0.5  |  debug autopilot setup 237.7ms  |  long tasks 238 ms",
+     "154.2 ms (js 36.5, median 19.5)  |  chunk-build  |  @5115 ms frame 5  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 28.3 world 28.3 render 5.9 hud 0.7 colliders 0.6  |  tile 1_2 high 27.8ms; chunk 0_2 28.2ms; chunk 2_2 57.3ms; chunk 0_3 30.4ms  |  long tasks 57 ms",
+     "124.4 ms (js 52.2, median 19.5)  |  chunk-build  |  @5270 ms frame 6  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 37 world 37 render 10.7 train 0.5  |  tile 2_2 high 36.3ms; chunk 1_3 44.2ms; chunk 2_3 25.7ms  |  +3 textures  |  long tasks 53 ms",
+     "83.7 ms (js 36.5, median 16.7)  |  chunk-build  |  @34718 ms frame 1739  |  car 795,3055 188 km/h  |  streaming 27.4 world 27.4 render 6.9 traffic 0.8 physics:car 0.5  |  tile -1_4 high 27.3ms; chunk -1_2 32.8ms; chunk -1_3 12.5ms",
+     "81.8 ms (js 36.6, median 16.6)  |  tile-build  |  @78226 ms frame 4340  |  car -1,2292.8 160 km/h  |  streaming 27.5 world 27.5 render 6.6 hud 0.7 traffic 0.6  |  tile -2_3 high 27.4ms; chunk -2_1 10ms; chunk -2_3 15.7ms; chunk -2_2 18.6ms",
+     "64.4 ms (js 61.3, median 19.7)  |  tile-build  |  @5394 ms frame 7  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 30.2 world 30.2 render 25.1 physics:car 1 colliders 0.8  |  tile 0_3 high 30.2ms  |  +2 programs  |  +2 textures  |  long tasks 63 ms",
+     "63.3 ms (js 57.8, median 19.3)  |  tile-build  |  @5008 ms frame 3  |  car 1341.5,3064 0 km/h  |  [apply]  |  streaming 37 world 37 render 5.9 physics:car 1 hud 0.6  |  tile 1_3 high 32.5ms  |  long tasks 61 ms"
+    ]
+   }
+  },
+  {
+   "name": "przegibek",
+   "run": {
+    "id": "przegibek",
+    "best": 375.3,
+    "medal": "gold",
+    "phase": "idle"
+   },
+   "hitches": {
+    "seconds": 383.3,
+    "frames": 22884,
+    "thresholdMs": 50,
+    "frameMs": {
+     "p50": 16.7,
+     "p90": 17.3,
+     "p99": 17.9,
+     "max": 1103.3
+    },
+    "over": {
+     "33ms": 25,
+     "50ms": 5,
+     "100ms": 2,
+     "250ms": 1
+    },
+    "hitches": 5,
+    "dropped": 0,
+    "byPhase": {
+     "apply": 3,
+     "play": 2
+    },
+    "byCause": {
+     "shader-compile": {
+      "count": 1,
+      "totalMs": 1103.3,
+      "maxMs": 1103.3
+     },
+     "tile-build": {
+      "count": 3,
+      "totalMs": 217.2,
+      "maxMs": 97.5
+     },
+     "debug-tool": {
+      "count": 1,
+      "totalMs": 211.4,
+      "maxMs": 211.4
+     }
+    },
+    "sections": [
+     {
+      "name": "render",
+      "avgMs": 5.6,
+      "maxMs": 179.7
+     },
+     {
+      "name": "colliders",
+      "avgMs": 0.29,
+      "maxMs": 2
+     },
+     {
+      "name": "physics:roadbike",
+      "avgMs": 0.19,
+      "maxMs": 2
+     },
+     {
+      "name": "traffic",
+      "avgMs": 0.19,
+      "maxMs": 1.1
+     },
+     {
+      "name": "world",
+      "avgMs": 0.1,
+      "maxMs": 907.7
+     },
+     {
+      "name": "streaming",
+      "avgMs": 0.08,
+      "maxMs": 907.7
+     },
+     {
+      "name": "lakeLife",
+      "avgMs": 0.04,
+      "maxMs": 1.3
+     },
+     {
+      "name": "skyTraffic",
+      "avgMs": 0.03,
+      "maxMs": 1
+     },
+     {
+      "name": "physics:boat",
+      "avgMs": 0.02,
+      "maxMs": 0.9
+     },
+     {
+      "name": "hud",
+      "avgMs": 0.01,
+      "maxMs": 0.9
+     },
+     {
+      "name": "weather",
+      "avgMs": 0.01,
+      "maxMs": 1.1
+     },
+     {
+      "name": "waterFx",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "carVisuals",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "train",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "mood",
+      "avgMs": 0.01,
+      "maxMs": 1
+     },
+     {
+      "name": "tyreSmoke",
+      "avgMs": 0.01,
+      "maxMs": 0.8
+     },
+     {
+      "name": "mud",
+      "avgMs": 0,
+      "maxMs": 0.9
+     },
+     {
+      "name": "skyline",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "grass",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "speedLines",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "ibl",
+      "avgMs": 0,
+      "maxMs": 0.9
+     },
+     {
+      "name": "mirrors",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "audio",
+      "avgMs": 0,
+      "maxMs": 0.8
+     },
+     {
+      "name": "physics:car",
+      "avgMs": 0,
+      "maxMs": 0.8
+     }
+    ],
+    "worst": [
+     "1103.3 ms (js 1098.8, median 16.7)  |  shader-compile  |  @136584 ms frame 3  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  streaming 907.7 world 907.7 render 179.7 colliders 2 physics:roadbike 2  |  tile -4_-11 high 48ms  |  +2 programs  |  long tasks 1102 ms",
+     "211.4 ms (js 7.6, median 16.7)  |  debug-tool  |  @142795 ms frame 294  |  roadbike -2421.7,-8419.5 0 km/h  |  render 6.2  |  debug autopilot setup 201ms  |  long tasks 201 ms",
+     "97.5 ms (js 42.7, median 16.7)  |  tile-build  |  @137730 ms frame 5  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  world 34.2 streaming 34.1 render 6 traffic 0.7  |  tile -4_-12 high 34.1ms; chunk -5_-11 10ms; chunk -4_-12 6.4ms; chunk -4_-11 21.6ms; chunk -3_-11 9.9ms; chunk -3_-10 5.2ms",
+     "62.9 ms (js 51.5, median 16.7)  |  tile-build  |  @212002 ms frame 4432  |  roadbike -2399.2,-8538.9 28 km/h  |  streaming 41.8 world 41.8 render 7.5 colliders 0.7 physics:roadbike 0.5  |  tile -2_-10 high 41.7ms; chunk -2_-10 9.9ms  |  long tasks 52 ms",
+     "56.8 ms (js 55.2, median 16.8)  |  tile-build  |  @137913 ms frame 8  |  roadbike -2421.7,-8419.5 0 km/h  |  [apply]  |  world 43.6 streaming 43.5 render 9.3 train 0.7 colliders 0.7  |  tile -3_-11 high 43.5ms  |  long tasks 56 ms"
+    ]
+   }
+  }
+ ]
+}

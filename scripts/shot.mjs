@@ -33,6 +33,11 @@ Scene (all optional; what is not given stays as the game has it):
   --settle <frames>     frames rendered after streaming finished (default 8)
   --pixel-ratio <n|auto> canvas pixel ratio held for the capture (default: the quality tier's
                         maximum); auto lets the mobile tier's frame-rate governor move it
+  --features <spec>     feature switches (src/debug/features.ts), e.g. traffic=0,shadows=0 or
+                        all=0,traffic=1 or -grass,-trees; all=1 turns everything back on.
+                        Names: traffic skyTraffic lakeLife train grass trees buildings chunks
+                        farTerrain skyline shadows shadowNear shadowFar lampLights ibl mood
+                        mirrors rain clouds tyreSmoke mud waterFx speedLines hud audio
 
 Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
@@ -62,6 +67,11 @@ Capture:
   --cpu <n>             slow the CPU down n times (a phone is roughly 3-4x slower than a desktop)
   --uncapped            no vsync and no frame-rate limit: fps in the state then shows what a
                         frame really costs on this machine (compare two runs, same viewport)
+  --hitches             count long frames from when the scene has settled to the capture
+                        (through --eval, --wait, --profile): prints the hitch summary (frame
+                        percentiles, hitches by cause, per-system section times, the worst
+                        ones) and saves every record to .vv-debug/hitches/ (src/debug/hitches.ts)
+  --hitch-threshold <ms> what counts as a hitch (default 50 ms, and 1.8x the recent median)
 `;
 
 function parseArgs(argv) {
@@ -101,6 +111,9 @@ function parseArgs(argv) {
     else if (a === '--cpu') opts.cpu = Number(next());
     else if (a === '--uncapped') opts.uncapped = true;
     else if (a === '--tier') opts.tier = next();
+    else if (a === '--features') opts.scene.features = next();
+    else if (a === '--hitches') opts.hitches = true;
+    else if (a === '--hitch-threshold') { opts.hitches = true; opts.hitchThreshold = Number(next()); }
     else if (a.startsWith('--')) throw new Error(`Unknown option ${a} (see --help)`);
     else if (opts.out === undefined) opts.out = a;
     else throw new Error(`Unexpected argument ${a}`);
@@ -267,6 +280,7 @@ async function main() {
       }
       const state = await page.evaluate((s) => window.__vv.apply(s), sceneArgs);
       const result = { name: name ?? null, state };
+      if (opts.hitches) await page.evaluate((th) => window.__vv.hitches({ reset: true, ...(th ? { threshold: th } : {}) }), opts.hitchThreshold ?? null);
       if (sceneEval) result.sceneEval = await page.evaluate(sceneEval);
       if (opts.eval) result.eval = await page.evaluate(opts.eval);
       if (opts.profile) {
@@ -288,12 +302,16 @@ async function main() {
         // fps and frame time of the steady state, not of the frames that streamed the scene in
         result.state = await page.evaluate(() => window.__vv.state());
       }
+      if (opts.hitches) {
+        result.hitches = await page.evaluate(() => window.__vv.hitches({ top: 15 }));
+        result.hitchFile = await page.evaluate((label) => window.__vv.saveHitches(label), name ?? 'shot');
+      }
       if (opts.out) {
         const file = resolve(outPath(scene));
         mkdirSync(dirname(file), { recursive: true });
         await page.screenshot({ path: file, type: 'png' });
         result.file = file;
-        if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval ?? result.sceneEval }, null, 2) + '\n');
+        if (opts.state) writeFileSync(file.replace(/\.png$/i, '') + '.json', JSON.stringify({ scene: sceneArgs, state, eval: result.eval ?? result.sceneEval, hitches: result.hitches }, null, 2) + '\n');
       }
       result.url = `${url.split('?')[0]}${sceneQuery(sceneArgs)}`;
       results.push(result);
@@ -305,6 +323,17 @@ async function main() {
     }
 
     console.log(JSON.stringify(opts.scenes ? results : results[0], null, 2));
+    if (opts.hitches) {
+      for (const r of results) {
+        const h = r.hitches;
+        if (!h) continue;
+        console.error(`\nHitches${r.name ? ` (${r.name})` : ''}: ${h.hitches} in ${h.frames} frames / ${h.seconds} s; frame ms p50 ${h.frameMs.p50} p90 ${h.frameMs.p90} p99 ${h.frameMs.p99} max ${h.frameMs.max}; over 50 ms ${h.over['50ms']}, over 100 ms ${h.over['100ms']}`);
+        for (const [cause, c] of Object.entries(h.byCause)) console.error(`  ${cause.padEnd(22)} ${String(c.count).padStart(4)}x  total ${c.totalMs} ms  max ${c.maxMs} ms`);
+        console.error(`  sections (avg / max ms per frame): ${h.sections.slice(0, 10).map((s) => `${s.name} ${s.avgMs}/${s.maxMs}`).join(', ')}`);
+        for (const w of h.worst.slice(0, 8)) console.error(`  - ${w}`);
+        if (r.hitchFile?.file) console.error(`  saved: ${r.hitchFile.file}`);
+      }
+    }
     console.error(`${results.length} scene(s) in ${((Date.now() - t0) / 1000).toFixed(1)} s from ${url}`);
     if (problems.length) {
       console.error(`\n${problems.length} problem(s) reported by the page:`);

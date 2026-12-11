@@ -1,0 +1,278 @@
+/**
+ * Hitch telemetry: long frames, recorded with what was going on when they happened.
+ *
+ * The debug API (DebugApi.ts) calls `frameStart()` / `frameEnd()` around every frame. A frame
+ * is a hitch when the time since the previous frame started is over `thresholdMs` (default
+ * 50 ms) and over 1.8 times the median of the last 60 frames (so a slow but steady phone frame
+ * is not a hitch, a sudden one is). Each hitch keeps its frame time, its own JavaScript time,
+ * the sections that ran long in it (per-system update times, see gameFeatures.ts), what the
+ * world did since the frame before (`events`: terrain tiles and chunks built, with their own
+ * cost), how many shader programs, textures and geometries reached the GPU in it, long tasks
+ * the browser saw between frames, and the context (mover, position, speed, streaming, tier,
+ * pixel ratio, switched-off features, the scene being applied).
+ *
+ * Code anywhere may report an event with `hitchEvent()`; it costs nothing while no debug
+ * session records (production without ?debug).
+ */
+
+export interface HitchEvent {
+  kind: string;
+  detail: string;
+  ms: number;
+}
+
+export interface HitchContext {
+  mover: string;
+  pos: [number, number, number];
+  speedKmh: number;
+  streaming: boolean;
+  tier: string;
+  dpr: number;
+  features: string;
+  scene: string;
+  phase: string;
+  calls: number;
+  triangles: number;
+}
+
+export interface HitchRecord {
+  /** ms since the page started (performance.now()) */
+  t: number;
+  frame: number;
+  /** time since the previous frame started */
+  ms: number;
+  /** JavaScript time of the frame itself (game update and draw submission) */
+  jsMs: number;
+  /** median frame time of the 60 frames before */
+  medianMs: number;
+  cause: string;
+  sections: Array<[string, number]>;
+  events: HitchEvent[];
+  programs: number;
+  textures: number;
+  geometries: number;
+  longTasks: number[];
+  ctx: HitchContext;
+}
+
+let recorder: HitchRecorder | null = null;
+
+/** Reports something the world did (a tile built, a chunk mounted...) for the next frame's record. */
+export function hitchEvent(kind: string, detail: string, ms = 0): void {
+  recorder?.event(kind, detail, ms);
+}
+
+/** Adds `ms` to a named section of the current frame (used by the timing wrappers in gameFeatures.ts). */
+export function hitchSection(name: string, ms: number): void {
+  recorder?.section(name, ms);
+}
+
+const round = (v: number, d = 1): number => Math.round(v * 10 ** d) / 10 ** d;
+
+export class HitchRecorder {
+  thresholdMs = 50;
+  readonly maxRecords = 1500;
+  private records: HitchRecord[] = [];
+  private frames = 0;
+  private since = performance.now();
+  private start = 0;
+  private prevJsMs = 0;
+  private readonly prevGpu = { programs: 0, textures: 0, geometries: 0 };
+  private recent = new Float32Array(60);
+  private recentN = 0;
+  private recentAt = 0;
+  private pendingEvents: HitchEvent[] = [];
+  private pendingTasks: number[] = [];
+  private sectionNow = new Map<string, number>();
+  private sectionPrev = new Map<string, number>();
+  /** Sum of every section over all frames since reset, for the per-frame average in the summary. */
+  private readonly sectionTotal = new Map<string, number>();
+  private readonly sectionMax = new Map<string, number>();
+  private intervals: number[] = [];
+  private last = { programs: 0, textures: 0, geometries: 0 };
+  private dropped = 0;
+
+  constructor(
+    private readonly gpu: () => { programs: number; textures: number; geometries: number },
+    private readonly context: () => HitchContext
+  ) {
+    recorder = this;
+    this.last = gpu();
+    try {
+      // Entries reach the callback late (after the frame that is judged), so judge() also
+      // takes the ones still queued (takeRecords)
+      this.taskObserver = new PerformanceObserver((list) => this.noteTasks(list.getEntries()));
+      this.taskObserver.observe({ type: 'longtask', buffered: false });
+    } catch {
+      // no Long Tasks API (Safari, Firefox): hitches still record, without this field
+    }
+  }
+
+  private taskObserver: PerformanceObserver | null = null;
+
+  private noteTasks(entries: PerformanceEntryList): void {
+    for (const e of entries) this.pendingTasks.push(round(e.duration));
+  }
+
+  event(kind: string, detail: string, ms: number): void {
+    if (this.pendingEvents.length < 64) this.pendingEvents.push({ kind, detail, ms: round(ms) });
+  }
+
+  section(name: string, ms: number): void {
+    this.sectionNow.set(name, (this.sectionNow.get(name) ?? 0) + ms);
+  }
+
+  /**
+   * A frame begins. The time since the previous one began is that frame's work plus whatever
+   * ran between the two (fetch callbacks, garbage collection, a stalled GPU): it is judged
+   * here, against the previous frame's JavaScript, sections and uploads and every event since
+   * it began.
+   */
+  frameStart(): void {
+    const now = performance.now();
+    if (this.start) this.judge(now - this.start);
+    this.start = now;
+    this.pendingEvents = [];
+    this.pendingTasks = [];
+  }
+
+  /** The frame's work is done (after its draw calls): keep its numbers for frameStart() to judge. */
+  frameEnd(): void {
+    this.prevJsMs = performance.now() - this.start;
+    this.frames++;
+    for (const [k, v] of this.sectionNow) {
+      this.sectionTotal.set(k, (this.sectionTotal.get(k) ?? 0) + v);
+      if (v > (this.sectionMax.get(k) ?? 0)) this.sectionMax.set(k, v);
+    }
+    const swap = this.sectionPrev;
+    this.sectionPrev = this.sectionNow;
+    this.sectionNow = swap;
+    this.sectionNow.clear();
+    const gpu = this.gpu();
+    this.prevGpu.programs = gpu.programs - this.last.programs;
+    this.prevGpu.textures = gpu.textures - this.last.textures;
+    this.prevGpu.geometries = gpu.geometries - this.last.geometries;
+    this.last = gpu;
+  }
+
+  private judge(interval: number): void {
+    if (this.taskObserver) this.noteTasks(this.taskObserver.takeRecords());
+    if (this.intervals.length < 200000) this.intervals.push(interval);
+    const sorted = Array.from(this.recent.subarray(0, this.recentN)).sort((a, b) => a - b);
+    const median = sorted.length ? sorted[sorted.length >> 1] : interval;
+    if (interval > this.thresholdMs && interval > median * 1.8 && this.recentN >= 10) {
+      const sections = [...this.sectionPrev.entries()].filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, round(v)] as [string, number]);
+      const rec: HitchRecord = {
+        t: round(this.start, 0),
+        frame: this.frames,
+        ms: round(interval),
+        jsMs: round(this.prevJsMs),
+        medianMs: round(median),
+        cause: '',
+        sections,
+        events: this.pendingEvents,
+        programs: this.prevGpu.programs,
+        textures: this.prevGpu.textures,
+        geometries: this.prevGpu.geometries,
+        longTasks: this.pendingTasks,
+        ctx: this.context(),
+      };
+      rec.cause = classify(rec);
+      if (this.records.length >= this.maxRecords) {
+        this.records.shift();
+        this.dropped++;
+      }
+      this.records.push(rec);
+    }
+    this.recent[this.recentAt++ % this.recent.length] = interval;
+    this.recentN = Math.min(this.recent.length, this.recentN + 1);
+  }
+
+  reset(): void {
+    this.records = [];
+    this.intervals = [];
+    this.frames = 0;
+    this.dropped = 0;
+    this.since = performance.now();
+    this.sectionTotal.clear();
+    this.sectionMax.clear();
+  }
+
+  get list(): readonly HitchRecord[] {
+    return this.records;
+  }
+
+  /**
+   * Counts, frame-time percentiles, hitches by cause and by phase ('play', or 'apply' while
+   * `__vv.apply()` moved the player and the world streamed in), average and worst time of every
+   * section, and the worst hitches. `phase` keeps only that phase's hitches in byCause / worst.
+   */
+  summary(top = 12, phase?: string) {
+    const iv = [...this.intervals].sort((a, b) => a - b);
+    const pct = (p: number): number => (iv.length ? round(iv[Math.min(iv.length - 1, Math.floor(iv.length * p))]) : 0);
+    const records = phase ? this.records.filter((r) => r.ctx.phase === phase) : this.records;
+    const byCause: Record<string, { count: number; totalMs: number; maxMs: number }> = {};
+    const byPhase: Record<string, number> = {};
+    for (const r of this.records) byPhase[r.ctx.phase] = (byPhase[r.ctx.phase] ?? 0) + 1;
+    for (const r of records) {
+      const c = (byCause[r.cause] ??= { count: 0, totalMs: 0, maxMs: 0 });
+      c.count++;
+      c.totalMs = round(c.totalMs + r.ms);
+      c.maxMs = Math.max(c.maxMs, r.ms);
+    }
+    const sections = [...this.sectionTotal.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => ({ name: k, avgMs: round(v / Math.max(1, this.frames), 2), maxMs: round(this.sectionMax.get(k) ?? 0) }));
+    return {
+      seconds: round((performance.now() - this.since) / 1000),
+      frames: this.frames,
+      thresholdMs: this.thresholdMs,
+      frameMs: { p50: pct(0.5), p90: pct(0.9), p99: pct(0.99), max: pct(1) },
+      over: { '33ms': iv.filter((v) => v > 33.4).length, '50ms': iv.filter((v) => v > 50).length, '100ms': iv.filter((v) => v > 100).length, '250ms': iv.filter((v) => v > 250).length },
+      hitches: this.records.length,
+      dropped: this.dropped,
+      byPhase,
+      byCause: Object.fromEntries(Object.entries(byCause).sort((a, b) => b[1].totalMs - a[1].totalMs)),
+      sections,
+      worst: [...records].sort((a, b) => b.ms - a.ms).slice(0, top).map(brief),
+    };
+  }
+}
+
+/** One line per hitch, for the summary and for shot.mjs. */
+export function brief(r: HitchRecord): string {
+  const parts = [`${r.ms} ms (js ${r.jsMs}, median ${r.medianMs})`, r.cause, `@${Math.round(r.t)} ms frame ${r.frame}`, `${r.ctx.mover} ${r.ctx.pos[0]},${r.ctx.pos[2]} ${r.ctx.speedKmh} km/h`];
+  if (r.ctx.phase !== 'play') parts.push(`[${r.ctx.phase}]`);
+  if (r.sections.length) parts.push(r.sections.map(([k, v]) => `${k} ${v}`).join(' '));
+  if (r.events.length) parts.push(r.events.map((e) => `${e.kind} ${e.detail}${e.ms ? ` ${e.ms}ms` : ''}`).join('; '));
+  if (r.programs > 0) parts.push(`+${r.programs} programs`);
+  if (r.textures > 0) parts.push(`+${r.textures} textures`);
+  if (r.longTasks.length) parts.push(`long tasks ${r.longTasks.join('/')} ms`);
+  return parts.join('  |  ');
+}
+
+/**
+ * Best guess at why the frame was long, most specific first: something the world built in it,
+ * a shader compiled, a texture uploaded, then the section of the frame's JavaScript that took
+ * longest, and if the frame's own JavaScript was short, work between frames (a long task: a
+ * fetch callback, garbage collection) or the GPU.
+ */
+function classify(r: HitchRecord): string {
+  // The debug API's own work (an autopilot sampling its route): not the game's hitch
+  if (r.events.some((e) => e.kind === 'debug' && e.ms >= r.ms * 0.3)) return 'debug-tool';
+  const built = r.events.filter((e) => e.kind === 'chunk' || e.kind === 'tile' || e.kind === 'scenery');
+  if (built.length) {
+    const worst = built.reduce((a, b) => (b.ms > a.ms ? b : a));
+    if (worst.ms >= r.ms * 0.3) return `${worst.kind}-build`;
+  }
+  if (r.programs > 0) return 'shader-compile';
+  if (r.textures > 0) return 'texture-upload';
+  if (r.jsMs >= r.ms * 0.5) {
+    const top = r.sections[0];
+    return top && top[1] >= r.jsMs * 0.35 ? `js:${top[0]}` : 'js:other';
+  }
+  if (r.longTasks.some((d) => d >= r.ms * 0.4)) return 'long-task';
+  if (built.length) return `${built[0].kind}-build`;
+  if (r.geometries > 0) return 'geometry-upload';
+  return 'gpu-or-idle';
+}

@@ -1064,6 +1064,17 @@ export class ZarzeczeWorld {
     }
   }
 
+  /** Parts the debug feature switches reach into (src/debug/gameFeatures.ts). */
+  public debugParts() {
+    return {
+      streamer: this.streamer,
+      skyline: this.skyline,
+      sunLight: this.sunLight,
+      farShadowLight: this.farShadowLight,
+      streetPointLights: this.streetPointLights,
+    };
+  }
+
   public applyWeatherFog(fogCover: number, fogColor: THREE.Color): void {
     this.skyline.setWeatherFog(fogCover, fogColor);
     if (fogCover > 0.55) {
