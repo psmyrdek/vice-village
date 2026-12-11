@@ -70,6 +70,12 @@ One system covers "put the game in a known state, look at it, read its state": t
 ## Pull Requests
 - **Attach screenshots to every PR that has them**: if the task produced screenshots along the way (headless-Chrome or live captures verifying a visual change, before/after, layout or artifact checks), attach them to the PR when opening it — embed them in the description or add a comment; `gh pr create` / `gh pr comment` upload local image paths referenced in the markdown body. Commit verification captures to `artifacts/<task>/` (like `artifacts/mobile-ux/`) with a short README naming each file, and take before/after with identical framing (same viewport, DPR, game state) so they compare directly. A PR with no screenshots for the task needs none.
 
+## LiDAR & orthophoto bake (buildings, trees, ground)
+- `node scripts/fetch-lidar.mjs [--basin]` downloads GUGiK open data per 500 m PL-1992 (EPSG:2180) tile into `data-raw/lidar/` (gitignored): NMT and NMPT at 1 m (WCS, slow: ~30 s per tile, runs 4 at a time, skips tiles on disk) and the ORTO orthophoto at 0.5 m (WMS). Endpoints and axis orders are in `scripts/lidar-common.mjs`.
+- `node scripts/bake-lidar.mjs` writes: `l: [eaveH, roofH, form, ridgeAxis, roofRGB]` on each footprint in `osmZarzecze.json` and `public/chunks/c_*.json` (form 0 flat / 1 gable / 2 hip; missing where LiDAR does not confirm the outline, which keeps the procedural fallback in `BuildingBuilder.ts`), `zarzeczeTrees.json` (`[x, z, conifer, height, crownRadius]`, crowns ≥ 5 m thinned so overlapping crowns keep the tallest), and `zarzecze-landcover.png` / `zarzecze-tint.png` over the core. Re-run it after `fetch-osm.mjs` or `fetch-basin-osm.mjs`, which rewrite the footprints without `l`.
+- Footprint frame: local x runs along `(cos rot, sin rot)` in (x, z) for both extracts, which three's `rotation.y` reaches with `-rot` (`rotSign: -1`); the minimap and the vegetation masks draw them the same way.
+- Elevation is not taken from the NMT: the bake only prints NMT minus the shipped EU-DEM lattice (median |Δ| ≈ 2 m, max ≈ 20 m in gullies). Swapping the DEM would move roads, the shoreline, bridges and the Odcinki medal times, so it is a separate task.
+
 ## Odcinki routes
 - The five timed segments (`src/world/Runs.ts`) run on fixed routes in `src/world/runRoutes.json`, written by `node scripts/build-run-routes.mjs` from the road data, the Przegibek route, the pier and the lake. Re-run it after changing roads, the shoreline or the pier: a route whose polyline changes gets a new revision, and saved best times for that segment only are dropped. Medal times come from autopilot drives recorded in `MEASURED` in that script; drive a changed route again (`artifacts/round-4/scripts/drive-runs.js`) and update its entry.
 
@@ -119,13 +125,9 @@ Follow these steps in order whenever you extend the map further north (`-Z`), so
   ```
 - Verify `lakeElevM` stays ~`336.6 m` and there are no `NaN` values in `heights`.
 
-### 4. Expand Landcover, Tint Textures & Tree Positions
-- `public/textures/zarzecze-landcover.png` (`1024×1024`, R = field, G = woodland) and `public/textures/zarzecze-tint.png` (`256×256`) map `0..1` across `[-TERRAIN_SIZE/2, +TERRAIN_SIZE/2]`.
-- Update `OLD_SIZE` and `NEW_SIZE` in `scripts/expand-terrain-assets.py` (and the outer bounds in `expand_trees()`), then run:
-  ```bash
-  python3 scripts/expand-terrain-assets.py
-  ```
-- **Important**: Only run `expand-terrain-assets.py` once per `OLD_SIZE → NEW_SIZE` expansion (running it twice would shrink the inner orthophoto-derived area again).
+### 4. Rebake Landcover, Tint Textures & Tree Positions
+- `public/textures/zarzecze-landcover.png` (`1024×1024`, R = field, G = woodland, B = built-up), `public/textures/zarzecze-tint.png` (`256×256`) and `src/world/zarzeczeTrees.json` cover `[-TERRAIN_SIZE/2, +TERRAIN_SIZE/2]` and come from GUGiK LiDAR + orthophoto (see "LiDAR & orthophoto bake" above).
+- Update `TERRAIN_HALF` in `scripts/bake-lidar.mjs` and `CORE_RECT` in `scripts/fetch-lidar.mjs`, then run `node scripts/fetch-lidar.mjs --basin && node scripts/bake-lidar.mjs`. (`scripts/expand-terrain-assets.py` is the old orthophoto-only expansion and would overwrite the baked maps with stretched, partly synthetic ones: do not run it.)
 
 ### 5. Update Runtime Bounds & World Meshes
 Update these constants to match the new bounds and `TERRAIN_SIZE`:

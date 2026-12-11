@@ -21,6 +21,10 @@ export interface TreeInstance {
   y: number;
   z: number;
   species: TreeSpecies;
+  /** Measured top height (m above ground) from LiDAR; absent: random size within the species range */
+  h?: number;
+  /** Measured crown radius (m) from LiDAR */
+  crown?: number;
 }
 
 export interface TreeSite {
@@ -381,6 +385,11 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
   for (const { species, variant, items } of buckets.values()) {
     const def = SPECIES[species];
     const geometry = geometryFor(species, variant);
+    // Natural size of this variant at scale 1, to fit measured trees to their real height and crown
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const bb = geometry.boundingBox!;
+    const baseH = Math.max(1, bb.max.y);
+    const baseR = Math.max(0.5, (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4);
 
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     mesh.name = `trees-${species}-${variant}`;
@@ -390,12 +399,22 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
       const r1 = hash(t.x, t.z, 31);
       const r2 = hash(t.x, t.z, 32);
       const r3 = hash(t.x, t.z, 33);
-      const size = THREE.MathUtils.lerp(def.size[0], def.size[1], r1);
-      const stretch = THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], r2);
+      let sxz: number;
+      let sy: number;
+      if (t.h !== undefined) {
+        // Measured tree: real height, crown from the LiDAR blob (kept to a plausible shape)
+        sy = THREE.MathUtils.clamp(t.h / baseH, 0.3, 3.2);
+        sxz = THREE.MathUtils.clamp((t.crown ?? baseR) / baseR, 0.35, 2.6);
+        sxz = THREE.MathUtils.clamp(sxz, sy * 0.45, sy * 1.8);
+      } else {
+        const size = THREE.MathUtils.lerp(def.size[0], def.size[1], r1);
+        sxz = size;
+        sy = size * THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], r2);
+      }
       dummy.position.set(t.x, t.y, t.z);
       // A slight random lean; the yaw makes each copy of a variant read differently
       dummy.rotation.set((r2 - 0.5) * 0.09, r3 * Math.PI * 2, (r1 - 0.5) * 0.09);
-      dummy.scale.set(size, size * stretch, size);
+      dummy.scale.set(sxz, sy, sxz);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 

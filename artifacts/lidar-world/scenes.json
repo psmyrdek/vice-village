@@ -1,0 +1,111 @@
+[
+  {
+    "name": "aerial",
+    "pos": [
+      -418,
+      700
+    ],
+    "cam": [
+      -300,
+      78,
+      900
+    ],
+    "look": [
+      -418,
+      1,
+      750
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear",
+    "vehicle": "car"
+  },
+  {
+    "name": "aerial-high",
+    "pos": [
+      -200,
+      300
+    ],
+    "cam": [
+      -700,
+      260,
+      900
+    ],
+    "look": [
+      -100,
+      20,
+      200
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear"
+  },
+  {
+    "name": "street",
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  {
+    "name": "street-car",
+    "pos": [
+      100,
+      -100
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "cam": null
+  },
+  {
+    "name": "top-origin",
+    "pos": [
+      0,
+      0
+    ],
+    "cam": [
+      0,
+      220,
+      0.3
+    ],
+    "look": [
+      0,
+      0,
+      0
+    ],
+    "fov": 85,
+    "ui": false,
+    "time": 12,
+    "weather": "clear"
+  },
+  {
+    "name": "basin-aerial",
+    "pos": [
+      1450,
+      2600
+    ],
+    "cam": [
+      1250,
+      90,
+      2750
+    ],
+    "look": [
+      1450,
+      0,
+      2550
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear",
+    "vehicle": "car"
+  }
+]

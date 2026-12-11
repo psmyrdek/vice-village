@@ -1,0 +1,135 @@
+{
+  "scene": {
+    "pos": [
+      -200,
+      300
+    ],
+    "cam": [
+      -700,
+      260,
+      900
+    ],
+    "look": [
+      -100,
+      20,
+      200
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -200,
+      11.94,
+      300
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 11.94,
+    "location": "Zarzecze",
+    "place": {
+      "kind": "offroad",
+      "title": "Zarzecze",
+      "detail": "ul. Pokoju • 50 m"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -700,
+        260,
+        900
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "boisko"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 34,
+      "desired": 34
+    },
+    "render": {
+      "fps": 59.8,
+      "jsMs": 4.3,
+      "jsMsMax": 8.6,
+      "frame": 47,
+      "calls": 1211,
+      "triangles": 3143496,
+      "geometries": 719,
+      "textures": 64
+    }
+  }
+}

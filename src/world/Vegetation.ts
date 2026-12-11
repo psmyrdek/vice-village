@@ -155,8 +155,8 @@ function rasteriseExclusions(): Uint8ClampedArray {
     for (const b of OSM_BUILDINGS) {
       ctx.save();
       ctx.translate(b.x, b.z);
-      // Object3D.rotation.y = rot maps local x to (cos, −sin) in (x, z): canvas angle is −rot
-      ctx.rotate(-b.rot);
+      // Footprint local x runs along (cos rot, sin rot) in (x, z) (houses use rotation.y = −rot)
+      ctx.rotate(b.rot);
       ctx.fillRect(-b.w / 2 - pad, -b.d / 2 - pad, b.w + pad * 2, b.d + pad * 2);
       ctx.restore();
     }

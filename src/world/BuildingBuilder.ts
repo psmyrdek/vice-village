@@ -46,6 +46,12 @@ interface PlacedBuilding {
   archetype: HouseArchetype;
   variant: number;
   roofColor: RoofColorKey;
+  /** Pitched roof shape (ignored for flat-roofed kostka) */
+  roofForm: 'gable' | 'hip';
+  /** Ridge runs along the footprint's short side (d) instead of the long one (w) */
+  ridgeAcross: boolean;
+  /** Per-instance multiplier on the roof palette, from the orthophoto (null: palette as is) */
+  roofTint: THREE.Color | null;
   hasChimney: boolean;
   chimneyOffsetX: number;
   chimneyOffsetZ: number;
@@ -483,6 +489,70 @@ function createGableRoofGeometry(): THREE.BufferGeometry {
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
+}
+
+/**
+ * Hip roof (dach kopertowy / czterospadowy): four slopes, ridge along X between ±HIP_RIDGE.
+ * Same unit frame and eave overhang as createGableRoofGeometry(), so it shares its transforms.
+ */
+const HIP_RIDGE = 0.22;
+function createHipRoofGeometry(): THREE.BufferGeometry {
+  const a = HIP_RIDGE;
+  const oz = 0.57;
+  const eaveY = -0.14;
+  // Eave corner where the end slope (ridge end → wall at x = 0.5) meets the same drop as the sides
+  const ox = a + (0.5 - a) * (1 - eaveY);
+  const positions = new Float32Array([
+    // Front (+Z) trapezoid
+    -a, 1, 0, -ox, eaveY, oz, ox, eaveY, oz,
+    -a, 1, 0, ox, eaveY, oz, a, 1, 0,
+    // Back (-Z) trapezoid
+    a, 1, 0, ox, eaveY, -oz, -ox, eaveY, -oz,
+    a, 1, 0, -ox, eaveY, -oz, -a, 1, 0,
+    // Hip ends (±X)
+    a, 1, 0, ox, eaveY, oz, ox, eaveY, -oz,
+    -a, 1, 0, -ox, eaveY, -oz, -ox, eaveY, oz,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Orthophoto roof colour → nearest roof palette, plus a tint that moves the palette to the photo. */
+const ROOF_REF: Record<RoofColorKey, THREE.Color> = {
+  terracotta: new THREE.Color('#b04c30'),
+  brown: new THREE.Color('#6c4530'),
+  graphite: new THREE.Color('#40454e'),
+};
+/** The flat-roof membrane's own colour (flatRoofMat). */
+const FLAT_ROOF_REF = new THREE.Color(0x3b3d42);
+/** Aerial imagery is brighter and hazier than the palettes are authored for. */
+const ORTHO_EXPOSURE = 0.8;
+const WHITE = new THREE.Color(1, 1, 1);
+
+function classifyRoofColour(rgb: number): RoofColorKey {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  if (r > g * 1.3 && r - b > 45) return 'terracotta';
+  if (r > b + 14 && r >= g) return 'brown';
+  return 'graphite';
+}
+
+function roofTintFor(rgb: number, ref: THREE.Color): THREE.Color {
+  const photo = new THREE.Color().setHex(rgb, THREE.SRGBColorSpace); // → linear working space
+  const t = new THREE.Color(
+    (photo.r * ORTHO_EXPOSURE) / Math.max(0.01, ref.r),
+    (photo.g * ORTHO_EXPOSURE) / Math.max(0.01, ref.g),
+    (photo.b * ORTHO_EXPOSURE) / Math.max(0.01, ref.b)
+  );
+  // Keep the palette's own tile variation readable: cap how far the photo may pull it
+  t.r = clamp(t.r, 0.45, 2.2);
+  t.g = clamp(t.g, 0.45, 2.2);
+  t.b = clamp(t.b, 0.45, 2.2);
+  return t;
 }
 
 /**
@@ -1140,6 +1210,7 @@ interface HouseKit {
   windowMaterials: THREE.MeshStandardMaterial[];
   boxGeo: THREE.BufferGeometry;
   gableRoofGeo: THREE.BufferGeometry;
+  hipRoofGeo: THREE.BufferGeometry;
   gableEndsGeo: THREE.BufferGeometry;
 }
 
@@ -1195,10 +1266,11 @@ function getHouseKit(): HouseKit {
     windowMaterials,
     boxGeo: new THREE.BoxGeometry(1, 1, 1),
     gableRoofGeo: createGableRoofGeometry(),
+    hipRoofGeo: createHipRoofGeometry(),
     gableEndsGeo: createGableEndsGeometry(),
   };
   // Shared by every chunk: WorldStreamer must not dispose these when a chunk unloads
-  for (const geo of [houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.gableEndsGeo]) {
+  for (const geo of [houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.hipRoofGeo, houseKit.gableEndsGeo]) {
     geo.userData.shared = true;
   }
   return houseKit;
@@ -1207,7 +1279,10 @@ function getHouseKit(): HouseKit {
 interface PlaceHousesOptions {
   /** Houses within 18 m of these points are dropped (hand-built landmarks stand there) */
   heroExclusionPoints: Array<{ x: number; z: number }>;
-  /** Sign applied to the footprint rotation (the two OSM extracts are consumed with opposite signs) */
+  /**
+   * Sign applied to the footprint rotation. Both OSM extracts fit `rot` as the direction of the
+   * longest edge, local x → (cos rot, sin rot), which three's rotation.y reaches with −rot.
+   */
   rotSign: 1 | -1;
   isLakeside: (b: OsmBuilding) => boolean;
 }
@@ -1233,6 +1308,7 @@ function placeHouses(
     foundationMat,
     boxGeo,
     gableRoofGeo,
+    hipRoofGeo,
     gableEndsGeo,
   } = getHouseKit();
 
@@ -1268,11 +1344,14 @@ function placeHouses(
     let w = clamp(b.w, 5.5, 22);
     let d = clamp(b.d, 5.0, 18);
     let rot = b.rot * opts.rotSign;
+    // LiDAR ridge axis is given against the footprint's own w / d; follow the swap below
+    let ridgeAcross = b.l ? b.l[3] === 1 : false;
     if (d > w) {
       const tmp = w;
       w = d;
       d = tmp;
       rot += Math.PI / 2;
+      ridgeAcross = !ridgeAcross;
     }
 
     const r1 = hashCoords(b.x, b.z, 11);
@@ -1312,6 +1391,38 @@ function placeHouses(
       roofColor = r4 < 0.6 ? 'graphite' : 'brown';
     }
 
+    // Measured building (scripts/bake-lidar.mjs): real eave and ridge height, roof form and
+    // colour replace the procedural guesses; facade style still comes from the archetype mix.
+    let roofForm: 'gable' | 'hip' = 'gable';
+    let roofTint: THREE.Color | null = null;
+    if (b.l) {
+      const [eaveH, measuredRoofH, form, , rgb] = b.l;
+      if (form === 0) {
+        archetype = 'kostka';
+        variant = Math.floor(r3 * kostkaMats.length);
+        wallH = eaveH;
+        roofH = 0.45;
+        roofColor = 'graphite';
+        if (rgb >= 0) roofTint = roofTintFor(rgb, FLAT_ROOF_REF);
+      } else {
+        if (archetype === 'kostka') {
+          archetype = 'beskidzki';
+          variant = Math.floor(r3 * beskidzkiMats.length);
+        }
+        roofForm = form === 2 ? 'hip' : 'gable';
+        wallH = eaveH;
+        roofH = measuredRoofH;
+        if (rgb >= 0) {
+          roofColor = classifyRoofColour(rgb);
+          roofTint = roofTintFor(rgb, ROOF_REF[roofColor]);
+        }
+      }
+    } else {
+      ridgeAcross = false;
+    }
+    // A hip ridge always runs along the long side
+    if (roofForm === 'hip') ridgeAcross = false;
+
     const terrain = sampleFootprintTerrain(b.x, b.z, w, d, rot);
     const y = Math.max(terrain.centerY, terrain.maxY - 0.25);
     const foundationBottomY = terrain.minY - 0.8;
@@ -1328,9 +1439,13 @@ function placeHouses(
       archetype,
       variant,
       roofColor,
+      roofForm,
+      ridgeAcross,
+      roofTint,
       hasChimney: r2 > 0.2,
-      chimneyOffsetX: (r3 - 0.5) * w * 0.45,
-      chimneyOffsetZ: (r4 - 0.5) * d * 0.25,
+      // Near the ridge, wherever it runs
+      chimneyOffsetX: ridgeAcross ? (r4 - 0.5) * w * 0.25 : (r3 - 0.5) * w * 0.45,
+      chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
     addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + wallH + roofH);
@@ -1340,26 +1455,32 @@ function placeHouses(
 
   const dummy = new THREE.Object3D();
 
-  // Helper to create an InstancedMesh from a list of buildings and a transform callback
+  // Helper to create an InstancedMesh from a list of buildings and a transform callback;
+  // `tintOf` gives a per-instance colour multiplier (measured roof colours)
   const buildInstanced = (
     items: PlacedBuilding[],
     geo: THREE.BufferGeometry,
     mat: THREE.Material,
     setTransform: (b: PlacedBuilding, obj: THREE.Object3D) => void,
-    castShadow = true
+    castShadow = true,
+    tintOf?: (b: PlacedBuilding) => THREE.Color | null
   ): void => {
     if (items.length === 0) return;
     const mesh = new THREE.InstancedMesh(geo, mat, items.length);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
+    const tinted = tintOf ? items.some((b) => tintOf(b) !== null) : false;
     for (let i = 0; i < items.length; i++) {
       setTransform(items[i], dummy);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      if (tinted) mesh.setColorAt(i, tintOf!(items[i]) ?? WHITE);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     group.add(mesh);
   };
+  const roofTintOf = (b: PlacedBuilding) => b.roofTint;
 
   // 4a. Walls by archetype & variant
   const kostkaByVar: PlacedBuilding[][] = [[], [], []];
@@ -1367,9 +1488,14 @@ function placeHouses(
   const cottageByVar: PlacedBuilding[][] = [[], []];
 
   const allKostka: PlacedBuilding[] = [];
-  const allBeskidzki: PlacedBuilding[] = [];
-  const allCottages: PlacedBuilding[] = [];
+  const beskidzkiGables: PlacedBuilding[] = [];
+  const cottageGables: PlacedBuilding[] = [];
   const gableRoofsByColor: Record<RoofColorKey, PlacedBuilding[]> = {
+    terracotta: [],
+    brown: [],
+    graphite: [],
+  };
+  const hipRoofsByColor: Record<RoofColorKey, PlacedBuilding[]> = {
     terracotta: [],
     brown: [],
     graphite: [],
@@ -1380,14 +1506,15 @@ function placeHouses(
     if (b.archetype === 'kostka') {
       kostkaByVar[b.variant].push(b);
       allKostka.push(b);
-    } else if (b.archetype === 'beskidzki') {
-      beskidzkiByVar[b.variant].push(b);
-      allBeskidzki.push(b);
-      gableRoofsByColor[b.roofColor].push(b);
     } else {
-      cottageByVar[b.variant].push(b);
-      allCottages.push(b);
-      gableRoofsByColor[b.roofColor].push(b);
+      if (b.archetype === 'beskidzki') beskidzkiByVar[b.variant].push(b);
+      else cottageByVar[b.variant].push(b);
+      if (b.roofForm === 'hip') {
+        hipRoofsByColor[b.roofColor].push(b);
+      } else {
+        gableRoofsByColor[b.roofColor].push(b);
+        (b.archetype === 'beskidzki' ? beskidzkiGables : cottageGables).push(b);
+      }
     }
     if (b.hasChimney) {
       allChimneys.push(b);
@@ -1419,23 +1546,31 @@ function placeHouses(
       obj.rotation.set(0, b.rot, 0);
       obj.scale.set(Math.max(1, b.w - 0.35), 0.08, Math.max(1, b.d - 0.35));
     },
-    false
+    false,
+    roofTintOf
   );
 
-  // 4c. Proper pitched gable roofs (dwuspadowy) by ceramic roof tile color
+  // 4c. Pitched roofs: gable (dwuspadowy) and hip (kopertowy), by roof tile colour. The unit roof
+  // geometries run their ridge along local X; a ridge across the short side turns the roof 90°.
   const placeGable = (b: PlacedBuilding, obj: THREE.Object3D) => {
     obj.position.set(b.x, b.y + b.wallH, b.z);
-    obj.rotation.set(0, b.rot, 0);
-    obj.scale.set(b.w, b.roofH, b.d);
+    if (b.ridgeAcross) {
+      obj.rotation.set(0, b.rot + Math.PI / 2, 0);
+      obj.scale.set(b.d, b.roofH, b.w);
+    } else {
+      obj.rotation.set(0, b.rot, 0);
+      obj.scale.set(b.w, b.roofH, b.d);
+    }
   };
 
   (Object.keys(gableRoofsByColor) as RoofColorKey[]).forEach((colorKey) => {
-    buildInstanced(gableRoofsByColor[colorKey], gableRoofGeo, roofMats[colorKey], placeGable);
+    buildInstanced(gableRoofsByColor[colorKey], gableRoofGeo, roofMats[colorKey], placeGable, true, roofTintOf);
+    buildInstanced(hipRoofsByColor[colorKey], hipRoofGeo, roofMats[colorKey], placeGable, true, roofTintOf);
   });
 
-  // 4d. Closed wood-trimmed gable end triangles (szczyty)
-  buildInstanced(allBeskidzki, gableEndsGeo, beskidGableMat, placeGable, false);
-  buildInstanced(allCottages, gableEndsGeo, cottageGableMat, placeGable, false);
+  // 4d. Closed wood-trimmed gable end triangles (szczyty), gable roofs only
+  buildInstanced(beskidzkiGables, gableEndsGeo, beskidGableMat, placeGable, false);
+  buildInstanced(cottageGables, gableEndsGeo, cottageGableMat, placeGable, false);
 
   // 4e. Chimneys across all house archetypes
   buildInstanced(allChimneys, boxGeo, chimneyMat, (b, obj) => {
@@ -1577,7 +1712,7 @@ export function buildZarzeczeBuildings(
   // 3-4. The ~587 real OSM houses, instanced per archetype
   placeHouses(osmBuildings, roads, group, colliders, {
     heroExclusionPoints,
-    rotSign: 1,
+    rotSign: -1, // same frame as the basin footprints: local x along (cos rot, sin rot), checked against LiDAR
     isLakeside: (b) => b.x > 280,
   });
 

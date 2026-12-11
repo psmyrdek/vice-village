@@ -1,0 +1,132 @@
+{
+  "scene": {
+    "pos": [
+      1450,
+      2600
+    ],
+    "cam": [
+      1250,
+      90,
+      2750
+    ],
+    "look": [
+      1450,
+      0,
+      2550
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear",
+    "vehicle": "car"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      1450,
+      4.11,
+      2600
+    ],
+    "headingDeg": 256.6,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 4.11,
+    "location": "Żywiec",
+    "place": {
+      "kind": "offroad",
+      "title": "Żywiec",
+      "detail": "ul. Bracka • 150 m"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        1250,
+        90,
+        2750
+      ],
+      "fov": 85
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "boisko"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "render": {
+      "fps": 31.7,
+      "jsMs": 9.7,
+      "jsMsMax": 24.8,
+      "frame": 122,
+      "calls": 297,
+      "triangles": 864426,
+      "geometries": 797,
+      "textures": 72
+    }
+  }
+}

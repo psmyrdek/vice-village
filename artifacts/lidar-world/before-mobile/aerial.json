@@ -1,0 +1,136 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "cam": [
+      -300,
+      78,
+      900
+    ],
+    "look": [
+      -418,
+      1,
+      750
+    ],
+    "ui": false,
+    "time": 15,
+    "weather": "clear",
+    "vehicle": "car"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -418,
+      8.88,
+      700
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 8.88,
+    "location": "Zarzecze",
+    "place": {
+      "kind": "offroad",
+      "title": "Zarzecze",
+      "detail": "ul. Sportowa • 10 m"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -300,
+        78,
+        900
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "boisko"
+      ]
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 16,
+      "desired": 16
+    },
+    "render": {
+      "fps": 19.9,
+      "jsMs": 8.4,
+      "jsMsMax": 14.9,
+      "frame": 16,
+      "calls": 423,
+      "triangles": 1387280,
+      "geometries": 572,
+      "textures": 62
+    }
+  }
+}

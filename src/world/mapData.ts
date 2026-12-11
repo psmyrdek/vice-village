@@ -56,6 +56,12 @@ export interface OsmBuilding {
   w: number;
   d: number;
   rot: number;
+  /**
+   * Measured by scripts/bake-lidar.mjs from GUGiK LiDAR (NMPT − NMT) and the orthophoto:
+   * [eave height m, roof height m, form (0 flat, 1 gable, 2 hip), ridge axis (0 along w, 1 along d),
+   * roof colour 0xRRGGBB or -1]. Absent where LiDAR does not confirm the footprint.
+   */
+  l?: [number, number, number, number, number];
 }
 
 export interface OsmRailway {

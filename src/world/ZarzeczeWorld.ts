@@ -37,8 +37,8 @@ import { createWaterMaterial } from './ProceduralSurfaces';
 import { registerLakeWaterPlane } from './lakeWater';
 import realTrees from './zarzeczeTrees.json';
 
-/** [x, z, conifer (1) or deciduous (0)] */
-const REAL_TREES = realTrees as Array<[number, number, number]>;
+/** LiDAR crowns (scripts/bake-lidar.mjs): [x, z, conifer (1) or deciduous (0), height m, crown radius m] */
+const REAL_TREES = realTrees as Array<[number, number, number, number, number]>;
 import { buildZarzeczeBuildings } from './BuildingBuilder';
 import { StreetSignInfo, buildStreetSigns, findJunctionSigns } from './StreetSigns';
 import { buildFootballPitch } from './FootballPitchBuilder';
@@ -672,9 +672,10 @@ export class ZarzeczeWorld {
     };
     for (const c of this.colliders) indexCollider(c);
 
-    // Real tree positions: canopy detected in the GUGiK orthophoto (see zarzeczeTrees.json),
+    // Real trees: crowns found in the GUGiK LiDAR surface model and orthophoto
+    // (scripts/bake-lidar.mjs → zarzeczeTrees.json), with their measured height and crown size,
     // so woods, stream gullies and garden trees stand where they do in Zarzecze.
-    for (const [x, z, conifer] of REAL_TREES) {
+    for (const [x, z, conifer, height, crown] of REAL_TREES) {
       const lakeDist = signedLakeDistance(x, z);
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
@@ -706,11 +707,11 @@ export class ZarzeczeWorld {
       }
 
       const species = pickTreeSpecies(x, z, {
-        conifer: conifer === 1 || rand() > 0.9,
+        conifer: conifer === 1,
         nearWater: lakeDist > -45 || this.isTooCloseToRiver(x, z, 20),
         nearBuilding: gardenCells.has(`${Math.floor(x / GARDEN_CELL)},${Math.floor(z / GARDEN_CELL)}`),
       });
-      trees.push({ x, y: getTerrainHeight(x, z), z, species });
+      trees.push({ x, y: getTerrainHeight(x, z), z, species, h: height, crown });
 
       // Only trees the car can reach need a collider
       if (

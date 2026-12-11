@@ -1069,10 +1069,11 @@ export class HudManager {
       const hw = bw / 2;
       const hd = bd / 2;
       ctx.beginPath();
-      ctx.moveTo(x + hw * c + hd * s, z - hw * s + hd * c);
-      ctx.lineTo(x - hw * c + hd * s, z + hw * s + hd * c);
-      ctx.lineTo(x - hw * c - hd * s, z + hw * s - hd * c);
-      ctx.lineTo(x + hw * c - hd * s, z - hw * s - hd * c);
+      // OSM footprint frame: local x along (cos rot, sin rot), as the houses are built
+      ctx.moveTo(x + hw * c - hd * s, z + hw * s + hd * c);
+      ctx.lineTo(x - hw * c - hd * s, z - hw * s + hd * c);
+      ctx.lineTo(x - hw * c + hd * s, z - hw * s - hd * c);
+      ctx.lineTo(x + hw * c + hd * s, z + hw * s - hd * c);
       ctx.closePath();
       ctx.fill();
     };
