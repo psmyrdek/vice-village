@@ -43,6 +43,20 @@ How the work runs: each feature is built by an agent in its own git worktree (`.
 - The terrain agent also took over grass, bushes and reeds outside the core, solid real-species chunk trees, and the `TERRAIN_BODY` core blend.
 - **Merge order:** terrain, then WP-B (data), then WP-A, then WP-D, then WP-C (consumes the A and B APIs). Each package adds exactly one step to `WorldStreamer.buildChunkScene`, between houses (3) and signs (5).
 
+
+## Handoffs (2026-12-11, context rotation)
+
+Long-running agents were checkpointed (WIP commit plus `artifacts/<task>/HANDOFF.md`) and handed to fresh agents in the same worktrees:
+- **Real relief and forest:** `worktree-agent-ae34312f01c72e6cd`, notes in `artifacts/real-relief/HANDOFF.md`.
+  - Built: 25 m NMT terrain map-wide, height fog, a real-relief horizon, map-wide land cover, `ForestStreamer` (LiDAR crowns, species, colliders), map-wide grass, bushes and reeds, and the lower lake level corrected to -21.8 m.
+  - Fresh agent: also put the **core** on real terrain (rule 6), merge main, move the rail tree clearance into `ForestStreamer`, re-drive the medals.
+- **WP-A streets:** `worktree-agent-a4adcd841e9320b49`, notes in `artifacts/streets-furniture/HANDOFF.md`.
+  - Built: 64.7 km of pavements outside the core, about 2,500 lamps, 144 crossings, 84 bus stops, 96 town signs, guardrails.
+  - Fresh agent: merge main, re-run the furniture data, take the after captures.
+- **WP-C life:** `worktree-agent-adf0859c445f15345`, notes in `artifacts/life-map-wide/HANDOFF.md`.
+  - Built: traffic over the whole network, villagers without the core limits, lake and sky life at the real places.
+  - Fresh agent: merge main, wire in WP-B's POIs, take captures, drive the Odcinki.
+
 ## Next
 
 - [ ] LiDAR trees for the whole basin and corridor; today only the core has measured trees. This may be covered by the relief agent; check its report.
