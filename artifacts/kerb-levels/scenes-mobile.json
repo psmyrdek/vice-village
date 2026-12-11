@@ -1,0 +1,112 @@
+[
+ {
+  "name": "mobile-core-centre-aerial",
+  "cam": [
+   1.75,
+   36.42,
+   8.49
+  ],
+  "look": [
+   18.72,
+   22.42,
+   -1.7
+  ],
+  "fov": 50,
+  "pos": [
+   6.11,
+   -0.72
+  ],
+  "vehicle": "foot",
+  "time": 13,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "mobile-core-gap-street",
+  "pos": [
+   -139.22,
+   112.07
+  ],
+  "vehicle": "foot",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   -135.34,
+   19.46,
+   107.16
+  ],
+  "look": [
+   -128.41,
+   18.41,
+   99.61
+  ],
+  "fov": 55
+ },
+ {
+  "name": "mobile-zywiec-a-street",
+  "pos": [
+   4218.05,
+   1333.59
+  ],
+  "vehicle": "foot",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   4215.22,
+   58.64,
+   1328
+  ],
+  "look": [
+   4211.28,
+   57.59,
+   1318.55
+  ],
+  "fov": 55
+ },
+ {
+  "name": "mobile-pietrzykowice-gap-street",
+  "pos": [
+   2020,
+   2520.36
+  ],
+  "vehicle": "foot",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   2017.94,
+   24.22,
+   2526.27
+  ],
+  "look": [
+   2013.87,
+   23.17,
+   2535.66
+  ],
+  "fov": 55
+ },
+ {
+  "name": "mobile-gap-115-street",
+  "pos": [
+   1130.91,
+   -1008.06
+  ],
+  "vehicle": "foot",
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   1125.14,
+   40.25,
+   -1005.62
+  ],
+  "look": [
+   1115.44,
+   39.2,
+   -1002.34
+  ],
+  "fov": 55
+ }
+]

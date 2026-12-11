@@ -70,6 +70,9 @@ interface BikeTuning {
   gears: number;
 }
 
+/** Steeper than this, brakes held at a standstill keep a bike where it is (see update). */
+const BRAKE_HOLD_GRADE = 0.03;
+
 const BIKE_TUNING: Record<BikeType, BikeTuning> = {
   // Aero road bike: ~33 km/h flat cruise, ~42 km/h sprint, slows naturally on climbs, flies downhill
   road: {
@@ -385,6 +388,7 @@ export class BikePhysics {
     const power = isSprinting ? t.sprintPower : t.cruisePower;
 
     let braking = false;
+    let brakeHeld = false;
     if (!this.airborne) {
       if (input.throttle > 0) {
         if (vFwd < -0.3) {
@@ -401,6 +405,16 @@ export class BikePhysics {
         if (vFwd > 0.45) {
           vFwd -= t.brakeDecel * input.brake * dt;
           braking = true;
+        } else if (Math.abs(grade) > BRAKE_HOLD_GRADE && input.throttle === 0) {
+          // On a slope the brakes stop a bike rolling back and then hold it (a rider waiting at a
+          // junction or in a start gate on a climb); walking it backwards is for level ground
+          if (vFwd < -0.45) {
+            vFwd = Math.min(0, vFwd + t.brakeDecel * input.brake * dt);
+            braking = true;
+          } else {
+            vFwd = 0;
+            brakeHeld = true;
+          }
         } else {
           vFwd -= input.brake * 5.2 * dt;
         }
@@ -468,7 +482,7 @@ export class BikePhysics {
     }
 
     // Real gravity along the slope: fights climbs and accelerates descents naturally
-    vFwd -= 9.81 * grade * dt;
+    if (!brakeHeld) vFwd -= 9.81 * grade * dt;
 
     // Road bike on dug dirt singletrack still gets slowed by rough ground
     if (trail === 'dirt' && Number.isFinite(t.trailMaxSpeed)) {

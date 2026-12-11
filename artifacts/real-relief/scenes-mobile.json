@@ -1,0 +1,62 @@
+[
+ {
+  "name": "mobile-bielska",
+  "pos": [
+   1100,
+   -7556,
+   90
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear"
+ },
+ {
+  "name": "mobile-przegibek-climb",
+  "pos": [
+   -1700,
+   -7860,
+   130
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear"
+ },
+ {
+  "name": "mobile-zarzecze-looking-sw",
+  "pos": [
+   -418,
+   700,
+   120
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 14,
+  "weather": "clear"
+ },
+ {
+  "name": "mobile-dam-crest-looking-north",
+  "pos": [
+   2300,
+   -3060,
+   20
+  ],
+  "snap": true,
+  "vehicle": "car",
+  "time": 14,
+  "weather": "clear"
+ },
+ {
+  "name": "mobile-bielska-user-viewpoint",
+  "pos": [
+   1265,
+   -7561,
+   90
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear"
+ }
+]

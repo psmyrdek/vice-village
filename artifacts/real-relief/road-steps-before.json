@@ -1,0 +1,267 @@
+{
+ "roads": 790,
+ "km": 176.3,
+ "samples": 35259,
+ "over": {
+  "c010": 3764,
+  "c020": 1223,
+  "c040": 273
+ },
+ "p99": 0.365,
+ "maxCurv": 2.47,
+ "maxStep": 3.1,
+ "rms": 0.09,
+ "worst": [
+  {
+   "name": "ul. Piastowska",
+   "length": 420,
+   "step": 1.48,
+   "curv": 2.47,
+   "at": [
+    -827.9,
+    357
+   ]
+  },
+  {
+   "name": "ul. Krucza",
+   "length": 200,
+   "step": 2.86,
+   "curv": 1.5,
+   "at": [
+    2185.9,
+    -2268.2
+   ]
+  },
+  {
+   "name": "ul. Jędrusi",
+   "length": 360,
+   "step": 1.26,
+   "curv": 1.24,
+   "at": [
+    -1609.6,
+    -7663.9
+   ]
+  },
+  {
+   "name": "ul. Barabaszów",
+   "length": 115,
+   "step": 2.05,
+   "curv": 1.24,
+   "at": [
+    1555.7,
+    -1264.9
+   ]
+  },
+  {
+   "name": "ul. Zawiszy Czarnego",
+   "length": 180,
+   "step": 2.47,
+   "curv": 1.23,
+   "at": [
+    4145.1,
+    1844.9
+   ]
+  },
+  {
+   "name": "ul. Pagórek",
+   "length": 205,
+   "step": 3.1,
+   "curv": 1.2,
+   "at": [
+    -2297.8,
+    -8598.2
+   ]
+  },
+  {
+   "name": "ul. Barabaszów",
+   "length": 315,
+   "step": 1.38,
+   "curv": 1.11,
+   "at": [
+    1575.9,
+    -1456.7
+   ]
+  },
+  {
+   "name": "ul. Mikołaja Kopernika",
+   "length": 80,
+   "step": 2.27,
+   "curv": 1.1,
+   "at": [
+    -929.4,
+    -819.5
+   ]
+  },
+  {
+   "name": "ul. Zdrojowa",
+   "length": 1085,
+   "step": 2.16,
+   "curv": 1.05,
+   "at": [
+    -1154,
+    1235.6
+   ]
+  },
+  {
+   "name": "ul. Łubinowa",
+   "length": 110,
+   "step": 1.13,
+   "curv": 1.05,
+   "at": [
+    -1898.5,
+    -7890.7
+   ]
+  },
+  {
+   "name": "ul. Letniskowa",
+   "length": 305,
+   "step": 1.82,
+   "curv": 1.05,
+   "at": [
+    1618.4,
+    -1424.1
+   ]
+  },
+  {
+   "name": "ul. Stroma",
+   "length": 290,
+   "step": 2.25,
+   "curv": 1.04,
+   "at": [
+    2150,
+    -5025.2
+   ]
+  },
+  {
+   "name": "ul. Gajni",
+   "length": 220,
+   "step": 2.09,
+   "curv": 1.04,
+   "at": [
+    1862.5,
+    -6001.3
+   ]
+  },
+  {
+   "name": "ul. Letniskowa",
+   "length": 95,
+   "step": 1.8,
+   "curv": 1.02,
+   "at": [
+    1022.2,
+    -3454.7
+   ]
+  },
+  {
+   "name": "ul. Cicha",
+   "length": 280,
+   "step": 1.12,
+   "curv": 1.01,
+   "at": [
+    -134.5,
+    -558.8
+   ]
+  },
+  {
+   "name": "ul. Orionistów",
+   "length": 190,
+   "step": 2.15,
+   "curv": 0.98,
+   "at": [
+    1777.2,
+    -6554.4
+   ]
+  },
+  {
+   "name": "ul. Toczków",
+   "length": 270,
+   "step": 2.15,
+   "curv": 0.96,
+   "at": [
+    2023.7,
+    -5315.9
+   ]
+  },
+  {
+   "name": "ul. Łęgowa",
+   "length": 540,
+   "step": 0.56,
+   "curv": 0.91,
+   "at": [
+    -726.4,
+    226.3
+   ]
+  },
+  {
+   "name": "ul. Górska",
+   "length": 115,
+   "step": 2.44,
+   "curv": 0.91,
+   "at": [
+    2153.2,
+    -2359.1
+   ]
+  },
+  {
+   "name": "ul. Mieszka I",
+   "length": 525,
+   "step": 1.98,
+   "curv": 0.91,
+   "at": [
+    4013.1,
+    1169.9
+   ]
+  },
+  {
+   "name": "ul. Piękna",
+   "length": 230,
+   "step": 1.9,
+   "curv": 0.87,
+   "at": [
+    -2127,
+    -8363.8
+   ]
+  },
+  {
+   "name": "ul. Słoneczna",
+   "length": 140,
+   "step": 2.02,
+   "curv": 0.83,
+   "at": [
+    2249.7,
+    -2083.7
+   ]
+  },
+  {
+   "name": "ul. Krótka",
+   "length": 15,
+   "step": 0.95,
+   "curv": 0.82,
+   "at": [
+    -155.3,
+    -689.5
+   ]
+  },
+  {
+   "name": "ul. Jastrzębia",
+   "length": 190,
+   "step": 1.78,
+   "curv": 0.8,
+   "at": [
+    -1710.7,
+    -7766.6
+   ]
+  },
+  {
+   "name": "ul. Kołodzieja",
+   "length": 195,
+   "step": 1.72,
+   "curv": 0.79,
+   "at": [
+    -1003.7,
+    -7539.3
+   ]
+  }
+ ],
+ "initMs": 231
+}

@@ -25,13 +25,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const world = join(root, 'src/world');
 
 const bundled = await build({
-  stdin: { contents: "export * from './src/world/mapData.ts'", resolveDir: root, loader: 'ts' },
+  stdin: { contents: "import './scripts/terrain-data-node.mjs'; export * from './src/world/mapData.ts'", resolveDir: root, loader: 'ts' },
   bundle: true,
   format: 'esm',
   platform: 'node',
   write: false,
   logLevel: 'error',
 });
+globalThis.__VV_ROOT = root;
 const M = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 
 // ---------------------------------------------------------------- road graph
@@ -753,10 +754,14 @@ const RUNS = [
  *   npm run shot -- --state --eval @artifacts/round-4/scripts/drive-runs.js
  */
 const MEASURED = {
-  zywiec: { rev: '2032ad3442', seconds: 106.9 },
-  przegibek: { rev: 'b63aab0b7d', seconds: 375.3 },
-  pomost: { rev: 'd3e4b7e27b', seconds: 122.3 },
-  zapora: { rev: '2cab93a83c', seconds: 217.5 },
+  zywiec: { rev: '894acb4b6c', seconds: 123.7 },
+  przegibek: { rev: 'b63aab0b7d', seconds: 401.4 },
+  pomost: { rev: '713e8efe6e', seconds: 122.9 },
+  zapora: { rev: '5e3b11cf43', seconds: 171.3 },
+  listonosz: { rev: '204ba2ecb2', seconds: 160 },
+  szus: { rev: 'd469fc1877', seconds: 117.5 },
+  agrafki: { rev: 'f90fd2b293', seconds: 177.1 },
+  maslo: { rev: '1986b76c47', seconds: 185.3 },
 };
 const roundPts = (pts) => pts.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
 const routeRev = (pts) => createHash('sha1').update(JSON.stringify(roundPts(pts))).digest('hex').slice(0, 10);

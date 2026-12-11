@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Map-wide road validator (src/world/roadCheck.ts, also `__vv.roadCheck()` in the game): ribbon
 // overlap, crossing markings, terrain through the asphalt, junctions without kerb fillets and
-// height steps, over the core and every streamed chunk.
+// height steps, and kerb / pavement levels along every pavement (kerbGap, pavementBelowRoad,
+// kerbFloating, kerbBuried, terrainAbovePavement, pavementMoverMismatch), over the core and every
+// streamed chunk.
 //
 //   node scripts/road-check.mjs                 the current builder (area surface)
 //   node scripts/road-check.mjs --legacy        the old per-way ribbons, no lane model (baseline)
@@ -24,7 +26,7 @@ const dir = mkdtempSync(join(tmpdir(), 'road-check-'));
 const out = join(dir, 'check.mjs');
 await build({
   stdin: {
-    contents: `import { roadCheck } from ${JSON.stringify(join(root, 'src/world/roadCheck.ts'))}; export default roadCheck;`,
+    contents: `import ${JSON.stringify(join(root, 'scripts/terrain-data-node.mjs'))}; import { roadCheck } from ${JSON.stringify(join(root, 'src/world/roadCheck.ts'))}; export default roadCheck;`,
     resolveDir: root,
     loader: 'ts',
   },
@@ -35,6 +37,9 @@ await build({
   logLevel: 'error',
   loader: { '.png': 'empty' },
 });
+globalThis.__VV_ROOT = root;
+// --no-grading: the ground without the road beds (roadGrading.ts), for a before / after
+if (args.includes('--no-grading')) globalThis.__VV_NO_GRADING = true;
 const { default: roadCheck } = await import(pathToFileURL(out).href);
 const report = roadCheck({ mode, places: 200 });
 rmSync(dir, { recursive: true, force: true });

@@ -47,4 +47,7 @@ function hitchLog(): Plugin {
 
 export default defineConfig({
   plugins: [hitchLog()],
+  // The browsers the game runs on at all (three r174 needs WebGL2; structuredClone): top-level
+  // await lets the bundle download alongside the preloaded ground data (src/world/terrainData.ts)
+  build: { target: ['es2022', 'chrome98', 'edge98', 'firefox94', 'safari15.4'] },
 });

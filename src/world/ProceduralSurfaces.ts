@@ -406,7 +406,7 @@ export function createAsphaltMaterial(name = 'asphalt'): THREE.MeshStandardMater
 // Sidewalk pavers (kostka brukowa) & concrete
 // ---------------------------------------------------------------------------
 
-/** uv is metres / 1.8 (see GeoAccumulator.addRibbonPrism): 20 x 10 cm blocks in running bond. */
+/** uv is metres / 1.8 (see GeoAccumulator.addPrismAbs): 20 x 10 cm blocks in running bond. */
 const PAVER_BODY = /* glsl */ `
 vec2 m = vProcUv * 1.8;
 float fp = pFoot(m);
@@ -1139,17 +1139,23 @@ export function createFoundationMaterial(): THREE.MeshStandardMaterial {
 export const TERRAIN_BODY = /* glsl */ `
 vec2 w = vProcW.xz;
 float fp = pFoot(w);
+// Land cover is real data everywhere: OpenStreetMap at 12.5 m over the whole streamed terrain
+// (basin-landcover.png), refined in the Zarzecze core by the finer LiDAR/orthophoto map (2.3 m).
+// Same channels, same ground shading: only the data's resolution differs.
 vec2 tuv = vec2(w.x / uTerrainSize + 0.5, 0.5 - w.y / uTerrainSize);
-float inCore =
+float coreDetail =
   smoothstep(0.0, 0.04, tuv.x) * smoothstep(1.0, 0.96, tuv.x) *
   smoothstep(0.0, 0.04, tuv.y) * smoothstep(1.0, 0.96, tuv.y);
 vec2 ctuv = clamp(tuv, 0.002, 0.998);
 vec3 coreLc = texture2D(uLandcover, ctuv).rgb;
 vec3 coreTint = texture2D(uTint, ctuv).rgb * 2.0;
-float outerField = clamp(pFbm(w / 180.0 + 4.2) * 1.4 - 0.55, 0.0, 1.0);
-float outerWood = clamp(smoothstep(22.0, 68.0, vProcW.y) * 0.9 + (pFbm(w / 140.0 + 17.0) - 0.5) * 0.6, 0.0, 1.0);
-vec3 lc = mix(vec3(outerField, outerWood, 0.0), coreLc, inCore);
-vec3 tint = mix(vec3(0.96, 1.0, 0.95), coreTint, inCore);
+vec3 basinLc = texture2D(uBasinLandcover, clamp((w - uBasinRect.xy) / uBasinRect.zw, 0.0005, 0.9995)).rgb;
+vec3 lc = mix(basinLc, coreLc, coreDetail);
+// Meadow colour: measured from the orthophoto in the core; elsewhere the same range of greens
+// varied by soil moisture (low noise) and exposure (height above the lake)
+vec3 basinTint = vec3(0.94, 1.0, 0.93) + vec3(0.06, 0.03, 0.05) * (pFbm(w / 260.0 + 9.0) - 0.5) * 2.0;
+basinTint *= 1.0 - 0.06 * smoothstep(120.0, 400.0, vProcW.y);
+vec3 tint = mix(basinTint, coreTint, coreDetail);
 
 float n1 = pFbm(w / 55.0);
 float n2 = pFbm(w / 8.0 + 13.0);
@@ -1212,6 +1218,14 @@ forest = mix(forest, ${C('#6b5a34')}, step(0.82, litter.z) * fLit * 0.7);
 forest *= 1.0 - 0.3 * smoothstep(0.1, 0.0, litter.y) * fLit;
 forest = mix(forest, ${C('#3c5a2b')}, smoothstep(0.5, 0.72, n2) * 0.7);                     // moss
 forest *= 0.75 + 0.5 * n3;
+// Beyond the streamed forest's reach the floor is seen from above through the trees: a canopy of
+// crowns (clumps a few metres across), the colour the distant relief continues with
+float camDist = distance(vProcW, cameraPosition);
+float canopyMix = smoothstep(uCanopyNear, uCanopyNear * 1.35, camDist);
+vec3 canopy = mix(${C('#1d3a22')}, ${C('#3b6634')}, smoothstep(0.25, 0.8, pFbm(w / 5.5 + 31.0)));
+canopy *= 0.78 + 0.34 * pFbm(w / 2.2 + 5.0);
+canopy = mix(canopy, ${C('#294a2c')}, smoothstep(220.0, 520.0, vProcW.y) * 0.5);
+forest = mix(forest, canopy, canopyMix);
 
 // ---- shore sand ----
 vec3 sand = ${C('#d4c197')} * (0.86 + 0.26 * pFbm(w / 2.4));

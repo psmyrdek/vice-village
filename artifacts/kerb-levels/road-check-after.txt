@@ -1,0 +1,39 @@
+road check (area, 2833 ms)
+  ribbonOverlap                0
+  ribbonOverlapM2              0
+  markingsCrossing             0
+  terrainAboveAsphalt          0
+  terrainAboveAsphaltSamples   0
+  junctionsWithoutFillet       56
+  kerbKinks                    33
+  heightSteps                  348
+  oneway                       34
+  splits                       10
+  islands                      12
+  islandsWithoutStrips         0
+  regionFailures               0
+  pavementSections             32796
+  kerbGap                      0
+  kerbGapSamples               0
+  kerbOverAsphalt              0
+  kerbOverAsphaltSamples       0
+  pavementBelowRoad            1
+  pavementBelowRoadSamples     1
+  kerbFloating                 1
+  kerbFloatingSamples          1
+  kerbBuried                   0
+  kerbBuriedSamples            0
+  terrainAbovePavement         0
+  terrainAbovePavementSamples  0
+  pavementMoverMismatch        18
+  pavementMoverMismatchSamples 44
+  pavementCrossSlope           66
+  pavementCrossSlopeSamples    442
+  junctionsWithoutFillet: (-857,2859) capped (467,3129) capped (-612,2333) capped (502,3144) capped (1895,2089) capped (2489,-2981) capped (-1247,1619) capped (1351,2967) …
+  kerbKinks: (-857,2859) chord 20° (-1000,-7533) edge 19° (-1896,-7894) edge 34° (2505,2177) edge 15° (4226,-729) edge 20° (-612,2333) chord 36° (467,3129) chord 27° (321,3020) chord 26° …
+  heightSteps: (-1903,-7910) -0.16 m/m (1923,-3403) 0.48 m/m (-1624,-7631) -0.22 m/m (2932,-2452) 0.17 m/m (1980,-5158) -0.16 m/m (-949,-822) -0.23 m/m (1334,-3017) -0.16 m/m (-262,-7536) 0.21 m/m …
+  islands: (477,3107) grass 91 m² (1277,2961) grass 70 m² (517,3128) grass 62 m² (1902,2149) grass 58 m² (1329,3017) grass 56 m² (1322,2937) grass 55 m² (1354,2953) grass 33 m² (1915,2077) kostka 27 m² …
+  pavementBelowRoad: (2445,-3047) 23 cm
+  kerbFloating: (2445,-3047) 23 cm
+  pavementMoverMismatch: (4054,1189) 4 cm (2436,-3339) 4 cm (2417,-3076) 5 cm (432,170) 3 cm (2216,2071) 3 cm (-971,-7464) 8 cm (-2130,-8368) 4 cm (2859,-2432) 5 cm …
+  pavementCrossSlope: (425,-63) 33 % (1430,-3114) 14 % (1945,-5163) 16 % (1606,-1468) 19 % (-945,-823) 32 % (2959,-2501) 8 % (4056,1199) 8 % (437,-10) 33 % …

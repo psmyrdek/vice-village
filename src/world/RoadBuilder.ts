@@ -4,6 +4,7 @@ import {
   DINO_OSP_PLAZA,
   OSM_POLYLINES,
   OsmRoadPolyline,
+  RaisedTop,
   ROAD_SURFACE_LIFT,
   ROADS,
   getBridgeDeckHeight,
@@ -22,6 +23,7 @@ import { RoadCorner, RoadLayout, RoadNode, coreRoadNetwork, junctionPolygons } f
 import { buildIslands, roadIslands } from './roadIslands';
 import { buildRoadAreaGeometry, roadAreas } from './roadSurface';
 import { BALLAST_HALF_W, RAIL_CROSSINGS } from './railLine';
+import { createTerrainMaterial } from './TerrainMaterial';
 
 /**
  * ul. Beskidzka arrives from OSM as several ways in no fixed order, and the way through the
@@ -372,71 +374,69 @@ export class GeoAccumulator {
   }
 
   /**
-   * Draped prism following a ribbon of cross-sections (a = inner edge, b = outer edge, s = metres
-   * along the road): top at terrain + topH (or the section's own `top`, for ramps), bottom sunk
-   * `sink` below terrain, with both side walls and end caps. Consecutive sections share
-   * vertices, so the ribbon is seamless on bends.
+   * Prism over a ribbon of cross-sections at absolute heights: top from a (y = ya) to b (y = yb),
+   * the side walls down to fa / fb, end caps from the top down to them. Consecutive sections share
+   * vertices, so the ribbon is seamless on bends. uv: metres / uvScale (along the top's length,
+   * across its width, down the walls).
    */
-  addRibbonPrism(
-    secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number; top?: number }>,
+  addPrismAbs(
+    secs: Array<{ ax: number; az: number; bx: number; bz: number; s: number; ya: number; yb: number; fa: number; fb: number }>,
     width: number,
-    topH: number,
-    sink: number,
     uvScale: number,
-    walls: { inner: boolean; outer: boolean } = { inner: true, outer: true }
+    walls: { inner: boolean; outer: boolean }
   ): void {
     if (secs.length < 2) return;
-    const wallV = (topH + sink) / uvScale;
     const uB = width / uvScale;
-
-    // Top
-    let prevTop: [number, number] | null = null;
+    let prev: [number, number] | null = null;
     for (const c of secs) {
       const v = c.s / uvScale;
-      const top = c.top ?? topH;
-      const cur: [number, number] = [
-        this.vertex(c.ax, getTerrainHeight(c.ax, c.az) + top, c.az, 0, v),
-        this.vertex(c.bx, getTerrainHeight(c.bx, c.bz) + top, c.bz, uB, v),
-      ];
-      if (prevTop) this.quad(prevTop[0], prevTop[1], cur[1], cur[0], 0, 1, 0);
-      prevTop = cur;
+      const cur: [number, number] = [this.vertex(c.ax, c.ya, c.az, 0, v), this.vertex(c.bx, c.yb, c.bz, uB, v)];
+      if (prev) this.quad(prev[0], prev[1], cur[1], cur[0], 0, 1, 0);
+      prev = cur;
     }
-
-    const edge = (x: number, z: number, u: number, top = topH): [number, number] => {
-      const g = getTerrainHeight(x, z);
-      return [this.vertex(x, g + top, z, u, wallV), this.vertex(x, g - sink, z, u, 0)];
-    };
-
-    // Side walls, facing away from the opposite edge
+    const edge = (x: number, y: number, f: number, z: number, u: number): [number, number] => [
+      this.vertex(x, y, z, u, (y - f) / uvScale),
+      this.vertex(x, f, z, u, 0),
+    ];
     for (const inner of [true, false]) {
-      // A wall against a neighbouring prism (the kerb's back, the pavement's front) is never seen
       if (inner ? !walls.inner : !walls.outer) continue;
-      let prev: [number, number] | null = null;
+      let p: [number, number] | null = null;
       for (const c of secs) {
-        const cur = inner ? edge(c.ax, c.az, c.s / uvScale, c.top) : edge(c.bx, c.bz, c.s / uvScale, c.top);
+        const cur = inner ? edge(c.ax, c.ya, c.fa, c.az, c.s / uvScale) : edge(c.bx, c.yb, c.fb, c.bz, c.s / uvScale);
         const hx = inner ? c.ax - c.bx : c.bx - c.ax;
         const hz = inner ? c.az - c.bz : c.bz - c.az;
-        if (prev) this.quad(prev[0], cur[0], cur[1], prev[1], hx, 0, hz);
-        prev = cur;
+        if (p) this.quad(p[0], cur[0], cur[1], p[1], hx, 0, hz);
+        p = cur;
       }
     }
-
-    // End caps
     const n = secs.length;
     for (const [c, o] of [
       [secs[0], secs[1]],
       [secs[n - 1], secs[n - 2]],
     ]) {
-      const [aTop, aBot] = edge(c.ax, c.az, 0, c.top);
-      const [bTop, bBot] = edge(c.bx, c.bz, uB, c.top);
+      const [aTop, aBot] = edge(c.ax, c.ya, c.fa, c.az, 0);
+      const [bTop, bBot] = edge(c.bx, c.yb, c.fb, c.bz, uB);
       this.quad(aTop, bTop, bBot, aBot, c.ax + c.bx - o.ax - o.bx, 0, c.az + c.bz - o.az - o.bz);
     }
   }
 
-  toGeometry(): THREE.BufferGeometry {
+  /** A sloped strip over cross-sections from a (y = ya) to b (y = yb), facing up. */
+  addSlope(secs: Array<{ ax: number; az: number; bx: number; bz: number; ya: number; yb: number }>): void {
+    if (secs.length < 2) return;
+    let prev: [number, number] | null = null;
+    for (const c of secs) {
+      const cur: [number, number] = [this.vertex(c.ax, c.ya, c.az, 0, 0), this.vertex(c.bx, c.yb, c.bz, 1, 0)];
+      if (prev) this.quad(prev[0], prev[1], cur[1], cur[0], 0, 1, 0);
+      prev = cur;
+    }
+  }
+
+  /** `maskColors`: a zero vertex colour too (the terrain material reads it as a mask: plain ground). */
+  toGeometry(maskColors = false): THREE.BufferGeometry {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (maskColors) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(this.pos.length), 3));
     geo.setIndex(this.idx);
     geo.computeVertexNormals();
     return geo;
@@ -556,10 +556,12 @@ export interface RaisedStripArgs {
   height: number;
   squareStart: boolean;
   squareEnd: boolean;
+  /** Absolute top (a pavement set on the asphalt), see mapData RaisedTop. */
+  top?: RaisedTop;
 }
 
 export function registerRaisedStrips(strips: RaisedStripArgs[], owner: string): void {
-  for (const r of strips) registerRaisedStrip(r.x1, r.z1, r.x2, r.z2, r.half, r.height, r.squareStart, r.squareEnd, owner);
+  for (const r of strips) registerRaisedStrip(r.x1, r.z1, r.x2, r.z2, r.half, r.height, r.squareStart, r.squareEnd, owner, r.top);
 }
 
 /** What the generic pavement builder lays pavements along, and where. */
@@ -581,8 +583,14 @@ export interface PavementOptions {
   wanted: (pi: number, side: 1 | -1, s: number, len: number) => boolean;
   /** Zebra crossings over these roads: the kerb is lowered where they meet the pavement. */
   crossings: readonly PedestrianCrossing[];
-  /** Height of the asphalt above the terrain (core 0.1; streamed roads float a little higher). */
-  roadLift: number;
+  /** Height of the drawn asphalt at (x, z), as the road surface draws it (on the terrain mesh,
+   *  roadSurface.meshDraped): the kerb's foot and the pavement's top are set from it, so anything
+   *  that moves the road surface (grading, a different lift) moves the pavement with it. */
+  surface: (x: number, z: number) => number;
+  /** Height of the drawn terrain mesh at (x, z): the pavement never lies under it. */
+  terrain: (x: number, z: number) => number;
+  /** Is (x, z) on the drawn asphalt (roadSurface.asphaltTest)? The kerb stands on its edge. */
+  onAsphalt: (x: number, z: number) => boolean;
   /** Something stands there (a house wall): the pavement stops. */
   blocked?: (x: number, z: number) => boolean;
 }
@@ -590,15 +598,48 @@ export interface PavementOptions {
 export interface PavementResult {
   curbs: THREE.BufferGeometry | null;
   walks: THREE.BufferGeometry | null;
+  /** Grass verges easing the pavements' outer edges down to the terrain (terrain material). */
+  verges?: THREE.BufferGeometry | null;
   strips: RaisedStripArgs[];
   /** Metres of pavement drawn (each side counted). */
   metres: number;
+  /** Validator only (roadCheck.ts): every drawn cross-section as built, when this list is given. */
+  diag?: PavementDiag[];
+}
+
+/** One drawn pavement cross-section as built: the kerb's inner edge on the asphalt edge, the unit
+ *  direction away from the road, and the absolute heights of the kerb and the pavement top. */
+export interface PavementDiag {
+  /** Road and side (-1 for a kerb return), and which run (cross-sections of one run follow each other). */
+  pi: number;
+  run: number;
+  side: number;
+  kx: number;
+  kz: number;
+  nx: number;
+  nz: number;
+  /** 0 full height, 1 lowered (crossing, ramped end). */
+  drop: number;
+  curbW: number;
+  walkW: number;
+  /** Kerb top and the kerb's lowest point (absolute). */
+  kerbTop: number;
+  kerbBottom: number;
+  /** Pavement top at its inner (kerb) and outer edge (absolute). */
+  paveIn: number;
+  paveOut: number;
 }
 
 let kerbMaterial: THREE.MeshStandardMaterial | null = null;
 let paverMaterial: THREE.MeshStandardMaterial | null = null;
-/** Kerb and kostka materials, one pair for the whole map (core and every chunk share them). */
-export function pavementMaterials(): { kerb: THREE.MeshStandardMaterial; paver: THREE.MeshStandardMaterial } {
+let vergeMaterial: THREE.MeshStandardMaterial | null = null;
+/** Kerb, kostka and verge materials, one set for the whole map (core and every chunk share them).
+ *  The verge is the terrain's own ground (world-space, so it continues the meadow beside it). */
+export function pavementMaterials(): { kerb: THREE.MeshStandardMaterial; paver: THREE.MeshStandardMaterial; verge: THREE.MeshStandardMaterial } {
+  if (!vergeMaterial) {
+    vergeMaterial = createTerrainMaterial();
+    vergeMaterial.name = 'verge';
+  }
   if (!kerbMaterial) {
     kerbMaterial = makeMasonry(new THREE.MeshStandardMaterial({ color: 0xb2b8c0, roughness: 0.86, metalness: 0.02 }), {
       grain: 0.2,
@@ -610,12 +651,12 @@ export function pavementMaterials(): { kerb: THREE.MeshStandardMaterial; paver: 
     paverMaterial = createPaverMaterial();
     paverMaterial.name = 'paver';
   }
-  return { kerb: kerbMaterial, paver: paverMaterial };
+  return { kerb: kerbMaterial, paver: paverMaterial, verge: vergeMaterial };
 }
 
 /** Kerb and pavement meshes from a pavement build (shadows as in the core). */
 export function pavementMeshes(res: PavementResult): THREE.Mesh[] {
-  const { kerb, paver } = pavementMaterials();
+  const { kerb, paver, verge } = pavementMaterials();
   const out: THREE.Mesh[] = [];
   if (res.curbs) {
     const m = new THREE.Mesh(res.curbs, kerb);
@@ -627,6 +668,12 @@ export function pavementMeshes(res: PavementResult): THREE.Mesh[] {
   if (res.walks) {
     const m = new THREE.Mesh(res.walks, paver);
     m.name = 'pavements';
+    m.receiveShadow = true;
+    out.push(m);
+  }
+  if (res.verges) {
+    const m = new THREE.Mesh(res.verges, verge);
+    m.name = 'pavement-verges';
     m.receiveShadow = true;
     out.push(m);
   }
@@ -661,39 +708,101 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
   const centrelines = layout.centrelines;
   const sidewalkW = 2.0;
   const curbW = 0.22;
-  // Kerb 5 cm and pavement 3 cm above the asphalt, wherever the asphalt lies
-  const extra = opts.roadLift - ROAD_SURFACE_LIFT.secondary;
-  const curbH = 0.15 + extra;
-  const sidewalkH = 0.13 + extra;
+  // Polish street: the kerb stands on the asphalt's edge, its face RISE high, and the pavement
+  // top is level with the kerb's: RISE above the asphalt next to it, wherever the asphalt lies
+  const RISE = 0.12;
+  // The kerb's foot reaches this far below the asphalt, the pavement's outer face below the ground
+  const KERB_FOOT = 0.18;
   const sink = 0.15;
+  // The pavement never lies under the drawn terrain: at least this far above it
+  const CLEAR = 0.03;
   const kostkaRepeat = 1.8;
   const sampleStep = 1.0;
   const minRun = 4;
-  // A lowered kerb sits 1 cm proud of the asphalt; a pavement ending on grass slopes down
-  // nearly to the ground instead of standing there as a square block
-  const LOWERED = opts.roadLift + 0.01;
-  const GROUND_END = 0.03;
+  // A lowered kerb (crossing, ramped end) sits 2 cm proud of the asphalt
+  const LOWERED = 0.02;
   const RAMP = 1.2;
   const CROSSING_HALF = 1.6; // half the zebra's length along the road, plus a little
   const CROSSING_RAMP = 1.2;
+  // The kerb finds the asphalt's edge within this far of the line the road's width gives
+  const SNAP_IN = 1.2;
+  const SNAP_OUT = 0.6;
+  // A verge eases an outer edge standing more than VERGE_MIN above the ground down to it
+  const VERGE_MIN = 0.05;
 
   const curbs = new GeoAccumulator();
   const walks = new GeoAccumulator();
+  const verges = new GeoAccumulator();
   out.strips = [];
   out.metres = 0;
 
+  /**
+   * Where the asphalt's edge is along the line from (x, z) in direction (nx, nz) (away from the
+   * road): the offset t (-SNAP_IN..SNAP_OUT) where the drawn asphalt ends, or null when there is
+   * no edge there (no asphalt nearby, or asphalt all the way out: a junction mouth).
+   */
+  const asphaltEdge = (x: number, z: number, nx: number, nz: number): number | null => {
+    const on = (t: number) => opts.onAsphalt(x + nx * t, z + nz * t);
+    let lo: number;
+    let hi: number;
+    if (on(0)) {
+      // Asphalt runs on under the kerb line: the edge lies further out
+      lo = 0;
+      hi = -1;
+      for (let t = 0.15; t <= SNAP_OUT + 1e-6; t += 0.15) {
+        if (!on(t)) {
+          hi = t;
+          break;
+        }
+        lo = t;
+      }
+      if (hi < 0) return null;
+    } else {
+      // Ground between the kerb line and the asphalt: the edge lies further in
+      hi = 0;
+      lo = 1;
+      for (let t = -0.1; t >= -SNAP_IN - 1e-6; t -= 0.1) {
+        if (on(t)) {
+          lo = t;
+          break;
+        }
+        hi = t;
+      }
+      if (lo > 0) return null;
+    }
+    for (let i = 0; i < 6; i++) {
+      const m = (lo + hi) / 2;
+      if (on(m)) lo = m;
+      else hi = m;
+    }
+    return lo;
+  };
+
   /** Kerb and pavement prisms over a run of stations, and the raised strips the movers read. */
+  let diagPi = -1;
+  let diagSide = 0;
+  let diagRun = 0;
   const emit = (full: PavementStation[], walkWidth = sidewalkW) => {
-    // Stations every metre find the obstacles; the mesh needs one where the pavement bends or
-    // ramps, else every 2.5 m (the road ribbon's own row step, on 5 m terrain cells)
+    // Stations every metre find the obstacles; the mesh needs one where the pavement bends,
+    // ramps or its kerb line turns along the asphalt's edge, else every 2.5 m (the road
+    // ribbon's own row step, on 5 m terrain cells)
     const run: PavementStation[] = [];
     for (let i = 0; i < full.length; i++) {
       const st = full[i];
       const prev = run[run.length - 1];
       const next = full[i + 1];
+      let bent = false;
+      if (prev && next) {
+        // Off the straight line between the last kept station and the next one
+        const dx = next.kx - prev.kx;
+        const dz = next.kz - prev.kz;
+        const l = Math.hypot(dx, dz) || 1;
+        bent = Math.abs(((st.kx - prev.kx) * dz - (st.kz - prev.kz) * dx) / l) > 0.02;
+      }
       if (
         !prev ||
         !next ||
+        bent ||
         st.s - prev.s >= 2.5 ||
         st.drop !== prev.drop ||
         st.drop !== next.drop ||
@@ -704,24 +813,110 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
       }
     }
     const at = (st: PavementStation, off: number): [number, number] => [st.kx + st.nx * off, st.kz + st.nz * off];
-    const top = (st: PavementStation, full: number) => full - (full - Math.min(full, st.low)) * st.drop;
-    const ribbon = (offA: number, offB: number, full: number) =>
-      run.map((st) => {
-        const [ax, az] = at(st, offA);
-        const [bx, bz] = at(st, offB);
-        return { ax, az, bx, bz, s: st.s - run[0].s, top: top(st, full) };
-      });
-    curbs.addRibbonPrism(ribbon(0, curbW, curbH), curbW, curbH, sink, kostkaRepeat, { inner: true, outer: false });
-    walks.addRibbonPrism(ribbon(curbW, curbW + walkWidth, sidewalkH), walkWidth, sidewalkH, sink, kostkaRepeat, { inner: false, outer: true });
+    // Heights of each cross-section, from the asphalt beside the kerb
+    const sec = run.map((st) => {
+      const road = opts.surface(st.kx - st.nx * 0.03, st.kz - st.nz * 0.03);
+      const rise = RISE - (RISE - Math.min(RISE, st.low)) * st.drop;
+      let yIn = road + rise;
+      // The terrain mesh under the kerb and across the pavement: never above the top
+      const tKerb = opts.terrain(...at(st, curbW * 0.5));
+      yIn = Math.max(yIn, tKerb + CLEAR);
+      const tOut = opts.terrain(...at(st, curbW + walkWidth));
+      // Level across, unless the ground beside rises: then it climbs with it (a pavement cut
+      // into a slope), so the ground never shows through the kostka anywhere across it (the
+      // mesh may bend between its 5 m vertices: a quarter, half and three quarters across)
+      let yOut = Math.max(yIn, tOut + CLEAR);
+      for (const f of [0.25, 0.5, 0.75]) yOut = Math.max(yOut, yIn + (opts.terrain(...at(st, curbW + walkWidth * f)) + CLEAR - yIn) / f);
+      return { road, yIn, yOut, tOut };
+    });
+    // A pavement standing above the ground beside it: a grass verge eases its outer edge down
+    const vergeW = (i: number) => Math.min(1.2, Math.max(0.3, (sec[i].yOut - sec[i].tOut) * 3));
+    const hasVerge = sec.some((c) => c.yOut - c.tOut > VERGE_MIN);
+    const s0 = run[0].s;
+    curbs.addPrismAbs(
+      run.map((st, i) => {
+        const [bx, bz] = at(st, curbW);
+        return { ax: st.kx, az: st.kz, bx, bz, s: st.s - s0, ya: sec[i].yIn, yb: sec[i].yIn, fa: sec[i].road - KERB_FOOT, fb: sec[i].road - KERB_FOOT };
+      }),
+      curbW,
+      kostkaRepeat,
+      { inner: true, outer: false }
+    );
+    walks.addPrismAbs(
+      run.map((st, i) => {
+        const [ax, az] = at(st, curbW);
+        const [bx, bz] = at(st, curbW + walkWidth);
+        return { ax, az, bx, bz, s: st.s - s0, ya: sec[i].yIn, yb: sec[i].yOut, fa: sec[i].road - KERB_FOOT, fb: sec[i].tOut - sink };
+      }),
+      walkWidth,
+      kostkaRepeat,
+      { inner: false, outer: true }
+    );
+    if (hasVerge) {
+      verges.addSlope(
+        run.map((st, i) => {
+          const [ax, az] = at(st, curbW + walkWidth);
+          const [bx, bz] = at(st, curbW + walkWidth + vergeW(i));
+          return { ax, az, bx, bz, ya: sec[i].yOut, yb: Math.min(sec[i].yOut, opts.terrain(bx, bz) - 0.02) };
+        })
+      );
+    }
     out.metres += run[run.length - 1].s - run[0].s;
-    // Tell the movers where the raised kerb + pavement is, so feet stand on top of it; the
-    // run's own ends are cut square like the mesh, not rounded past it
-    const mid = (curbW + walkWidth) / 2;
+    if (out.diag) {
+      diagRun++;
+      run.forEach((st, i) => {
+        out.diag!.push({
+          pi: diagPi, side: diagSide, run: diagRun,
+          kx: st.kx, kz: st.kz, nx: st.nx, nz: st.nz, drop: st.drop, curbW, walkW: walkWidth,
+          kerbTop: sec[i].yIn, kerbBottom: sec[i].road - KERB_FOOT,
+          paveIn: sec[i].yIn, paveOut: sec[i].yOut,
+        });
+      });
+    }
+    // Tell the movers where the raised kerb + pavement is, so feet stand on top of it (the same
+    // plane as the drawn top); the run's own ends are cut square like the mesh, not rounded past it
+    const half = (curbW + walkWidth) / 2;
+    const plane = (i: number) => {
+      const cross = (sec[i].yOut - sec[i].yIn) / walkWidth;
+      // At the strip's centre line (half way across kerb + pavement)
+      return { y: sec[i].yIn + cross * (half - curbW), cross };
+    };
     for (let k = 0; k < run.length - 1; k++) {
-      const [x1, z1] = at(run[k], mid);
-      const [x2, z2] = at(run[k + 1], mid);
-      const h = (top(run[k], sidewalkH) + top(run[k + 1], sidewalkH)) / 2;
-      out.strips.push({ x1, z1, x2, z2, half: mid, height: h, squareStart: k === 0, squareEnd: k === run.length - 2 });
+      const [x1, z1] = at(run[k], half);
+      const [x2, z2] = at(run[k + 1], half);
+      const p1 = plane(k);
+      const p2 = plane(k + 1);
+      const nx = run[k].nx + run[k + 1].nx;
+      const nz = run[k].nz + run[k + 1].nz;
+      const nl = Math.hypot(nx, nz) || 1;
+      out.strips.push({
+        x1, z1, x2, z2, half,
+        height: (p1.y + p2.y) / 2 - getTerrainHeight((x1 + x2) / 2, (z1 + z2) / 2),
+        squareStart: k === 0,
+        squareEnd: k === run.length - 2,
+        top: { y1: p1.y, y2: p2.y, cross: (p1.cross + p2.cross) / 2, nx: nx / nl, nz: nz / nl },
+      });
+      // The verge beyond it: ground to stand on, not paving
+      if (hasVerge) {
+        const w1 = vergeW(k);
+        const w2 = vergeW(k + 1);
+        const wv = (w1 + w2) / 2;
+        const [vx1, vz1] = at(run[k], curbW + walkWidth + wv / 2);
+        const [vx2, vz2] = at(run[k + 1], curbW + walkWidth + wv / 2);
+        const fall = (i: number, w: number) => {
+          const [ex, ez] = at(run[i], curbW + walkWidth + w);
+          return (Math.min(sec[i].yOut, opts.terrain(ex, ez) - 0.02) - sec[i].yOut) / w;
+        };
+        const c1 = fall(k, w1);
+        const c2 = fall(k + 1, w2);
+        out.strips.push({
+          x1: vx1, z1: vz1, x2: vx2, z2: vz2, half: wv / 2,
+          height: 0.05,
+          squareStart: k === 0,
+          squareEnd: k === run.length - 2,
+          top: { y1: sec[k].yOut + (c1 * wv) / 2, y2: sec[k + 1].yOut + (c2 * wv) / 2, cross: (c1 + c2) / 2, nx: nx / nl, nz: nz / nl, soft: true },
+        });
+      }
     }
   };
 
@@ -878,6 +1073,30 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
     };
     const contStart = continuations(0, 1);
     const contEnd = continuations(last, -1);
+    /** Does a way continuing this one past its start / end carry the pavement on (on the same
+     *  side of the street, at its own end there)? Else this run's end ramps down. */
+    const paveContinues = (isEnd: boolean, side: 1 | -1): boolean => {
+      const vi = isEnd ? last : 0;
+      const dir = isEnd ? -1 : 1;
+      for (const node of junctions) {
+        const own = node.arms.find((a) => a.pi === pi && a.vi === vi && a.dir === dir);
+        if (!own) continue;
+        for (const a of node.arms) {
+          if (a.pi === pi || a.ux * own.ux + a.uz * own.uz >= -0.8) continue;
+          const q = centrelines[a.pi];
+          if (!q || q.length < 2) continue;
+          let qLen = 0;
+          for (let i = 1; i < q.length; i++) qLen += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+          // Travel directions at the node: this way's +u and the other way's +u
+          const ou = own.dir === 1 ? 1 : -1;
+          const au = a.dir === 1 ? 1 : -1;
+          const same = ou * au * (own.ux * a.ux + own.uz * a.uz) > 0;
+          const sQ = a.dir === 1 ? Math.min(1, qLen) : Math.max(0, qLen - 1);
+          if (opts.wanted(a.pi, same ? side : (-side as 1 | -1), sQ, qLen)) return true;
+        }
+      }
+      return false;
+    };
     const endZone = halfW + 8;
     const startIsNode = junctions.some((n) => n.arms.some((a) => a.pi === pi && a.vi === 0));
     const endIsNode = junctions.some((n) => n.arms.some((a) => a.pi === pi && a.vi === last));
@@ -937,7 +1156,8 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
         zones.push({ a: sNode - reach - 3, b: sNode + reach + 3, skip });
       }
 
-      type Station = { s: number; cx: number; cz: number; mx: number; mz: number };
+      /** kIn: the kerb's offset once free() has found the asphalt's edge. */
+      type Station = { s: number; cx: number; cz: number; mx: number; mz: number; kIn?: number };
       const at = (st: Station, off: number): [number, number] => [
         st.cx + st.mx * off * side,
         st.cz + st.mz * off * side,
@@ -966,6 +1186,14 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
           if (onOtherRoad(px, pz, skip) || isPointInPlaza(px, pz, 1.2)) return false;
           if (opts.blocked?.(px, pz)) return false;
         }
+        // The kerb stands on the drawn asphalt's edge (a chord of a junction polygon, a taper, a
+        // fillet's facets), never a strip of ground away from it nor over it; no edge in reach
+        // (no asphalt beside, or a junction mouth): no kerb
+        const ml = Math.hypot(st.mx, st.mz) || 1;
+        const [kx, kz] = at(st, kIn);
+        const t = asphaltEdge(kx, kz, (st.mx / ml) * side, (st.mz / ml) * side);
+        if (t === null) return false;
+        st.kIn = kIn + t / ml;
         return true;
       };
 
@@ -1014,24 +1242,25 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
           }
           if (drawn) {
             const pav: PavementStation[] = run.map((st) => {
-              const [kx, kz] = at(st, kerbOff(st));
+              const [kx, kz] = at(st, st.kIn ?? kerbOff(st));
               const ml = Math.hypot(st.mx, st.mz) || 1;
               return { s: st.s, kx, kz, nx: (st.mx / ml) * side, nz: (st.mz / ml) * side, drop: crossingDrop(st.s), low: LOWERED };
             });
             // Ends that turn a corner join their kerb return; a way split continues on the next
-            // way; every other end ramps down (to the asphalt, or to the grass at a dead end)
+            // way; every other end ramps down to a lowered kerb (its verge meets the grass)
             const endLow = (s: number, stop: unknown, isEnd: boolean): number | null => {
               if (stop) return null;
               const atLineEnd = isEnd ? s > cum[last] - 0.01 : s < 0.01;
               if (atLineEnd) {
                 const node = isEnd ? endIsNode : startIsNode;
                 const cont = isEnd ? contEnd : contStart;
-                if (node && cont.size > 0) return null;
-                if (!node) return GROUND_END;
+                if (node && cont.size > 0 && paveContinues(isEnd, side)) return null;
               }
               return LOWERED;
             };
             rampEnds(pav, endLow(first.s, startStop, false), endLow(lastSt.s, endStop, true));
+            diagPi = pi;
+            diagSide = side;
             emit(pav);
           }
         }
@@ -1067,10 +1296,12 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
       const ang = f.angA + (f.sweep * j) / steps;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
+      // On the drawn edge (the arc's facets), as along the roads
+      const t = asphaltEdge(f.cx + ca * f.r, f.cz + sa * f.r, -ca, -sa) ?? 0;
       run.push({
         s: (Math.abs(f.sweep) * j * (f.r - curbW - walkWidth / 2)) / steps,
-        kx: f.cx + ca * f.r,
-        kz: f.cz + sa * f.r,
+        kx: f.cx + ca * (f.r - t),
+        kz: f.cz + sa * (f.r - t),
         nx: -ca,
         nz: -sa,
         drop: 0,
@@ -1078,11 +1309,14 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
       });
     }
     rampEnds(run, r.a ? null : LOWERED, r.b ? null : LOWERED);
+    diagPi = -1;
+    diagSide = 0;
     emit(run, walkWidth);
   }
 
   out.curbs = curbs.isEmpty ? null : curbs.toGeometry();
   out.walks = walks.isEmpty ? null : walks.toGeometry();
+  out.verges = verges.isEmpty ? null : verges.toGeometry(true);
 }
 
 /** Runs a sliced build to the end at once (the core builds during loading). */

@@ -1,4 +1,5 @@
-import nmtData from './tresnaDamNmt.json';
+import { type DamNmtFile, terrainData } from './terrainData';
+import { unpackLattice } from './reliefLattice';
 
 /**
  * GUGiK LiDAR terrain (NMT 1 m, baked to 5 m cells by scripts/bake-tresna-dam.mjs) around Zapora
@@ -9,17 +10,8 @@ import nmtData from './tresnaDamNmt.json';
  *
  * No imports from mapData or przegibekCorridor: both read this module.
  */
-interface DamNmtFile {
-  minX: number;
-  minZ: number;
-  cell: number;
-  cols: number;
-  rows: number;
-  heights: Array<number | null>;
-}
-
-const D = nmtData as unknown as DamNmtFile;
-const H = Float32Array.from(D.heights, (v) => (v === null ? NaN : v));
+const D: DamNmtFile = terrainData().dam;
+const H = unpackLattice(D).map((v) => (v < D.missing + 1 ? NaN : v));
 const MAX_X = D.minX + (D.cols - 1) * D.cell;
 const MAX_Z = D.minZ + (D.rows - 1) * D.cell;
 /** Width (m) of the band inside the grid's edge over which the NMT eases into the basin DEM. */

@@ -122,3 +122,29 @@ export function tilesForRect(minX, maxX, minZ, maxZ) {
 }
 
 export const tileKey = (t) => `${t.E}_${t.N}`;
+
+/**
+ * Packs a height lattice like src/world/reliefLattice.ts unpacks it: quantised to `quant` m,
+ * predicted from the west, north and north-west neighbours (planar), zig-zag varints, base64.
+ */
+export function packLattice(values, cols, rows, quant) {
+  const q = Int32Array.from(values, (v) => Math.round(v / quant));
+  const bytes = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const w = c > 0 ? q[i - 1] : r > 0 ? q[i - cols] : 0;
+      const n = r > 0 ? q[i - cols] : w;
+      const nw = c > 0 && r > 0 ? q[i - cols - 1] : n;
+      const p = c > 0 && r > 0 ? w + n - nw : c > 0 ? w : n;
+      let d = q[i] - p;
+      d = d >= 0 ? d * 2 : -d * 2 - 1;
+      while (d >= 0x80) {
+        bytes.push((d & 0x7f) | 0x80);
+        d >>>= 7;
+      }
+      bytes.push(d);
+    }
+  }
+  return Buffer.from(bytes).toString('base64');
+}

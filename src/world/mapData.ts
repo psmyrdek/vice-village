@@ -1,7 +1,7 @@
 import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
-import { sampleDemHeight } from './elevation';
+import { coreNmtWeight, sampleDemHeight } from './elevation';
 import { EMBANKMENT, EMBANKMENT_SAMPLES, embankmentY, initEmbankment } from './zarzeczeEmbankment';
 import {
   CORRIDOR_HALF_WIDTH,
@@ -30,6 +30,8 @@ export {
 import { TRAIL_PLAY_HALF, initTrailSurfaces, nearestTrail, trailLiftAt, trailSurfaceAt } from './mtbTrails';
 import { damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
 import basinRoadIndex from './basinRoadIndex.json';
+import { applyRoadGrading, initRoadGrading } from './roadGrading';
+import { terrainData } from './terrainData';
 import {
   CHUTE_EAST_WALL,
   DAM_CREST_LINE,
@@ -254,13 +256,27 @@ export const BASIN_RIVERS: OsmRiver[] = (
   width: r.width,
   points: r.points.map((pt): [number, number] => [pt[0], pt[1]]),
 }));
+/**
+ * Furthest a bridge's polyline strays from the straight line between its ends. Every deck (its
+ * mesh, height test, barriers, the road bed's "on a deck") runs straight from end to end, so a
+ * deck whose way bends on it (Krakowska in Żywiec, 4 m) is widened by that much each side: the
+ * road drawn along the way stays on the deck and inside its barriers.
+ */
+function bridgeBend(points: number[][]): number {
+  const p0 = points[0];
+  const p1 = points[points.length - 1];
+  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+  let dev = 0;
+  for (const p of points) dev = Math.max(dev, Math.abs((p[0] - p0[0]) * (p1[1] - p0[1]) - (p[1] - p0[1]) * (p1[0] - p0[0])) / len);
+  return dev > 0.5 ? Math.ceil(dev * 10) / 10 : 0;
+}
 export const BASIN_BRIDGES: OsmBridge[] = (
   lakeBasinMeta.bridges as Array<{ id: string; name: string; kind: string; width: number; points: number[][] }>
 ).map((b) => ({
   id: b.id,
   name: b.name,
   kind: b.kind === 'rail' ? 'rail' : 'road',
-  width: widenedBridgeWidth(b.kind, b.width),
+  width: widenedBridgeWidth(b.kind, b.width) + 2 * bridgeBend(b.points),
   points: b.points.map((pt): [number, number] => [pt[0], pt[1]]),
 }));
 export const ZARZECZE_BRIDGES: OsmBridge[] = (
@@ -698,7 +714,10 @@ export const RAIL_STATIONS: RailStation[] = basinRail.stations ?? [];
 export const SHORE_Y = 0.12;
 /** Width (m) of the bank where the real DEM height blends down to the water's edge. */
 const BANK_WIDTH = 30;
-/** Bank ease on the LiDAR ground around Zapora w Tresnej (tresnaNmt.ts), where the bank is real. */
+/**
+ * Bank ease on the 5 m LiDAR ground (the Zarzecze core, elevation.ts, and Zapora w Tresnej,
+ * tresnaNmt.ts), where the real bank is in the data (0-0.6 m at the OSM shoreline).
+ */
 const NMT_BANK_WIDTH = 4;
 /** Dry land never drops below this, so the lake water plane cannot flood low meadows. */
 const MIN_LAND_Y = 0.3;
@@ -976,9 +995,6 @@ interface RiverBridgeChain {
    */
   yA: number;
   yB: number;
-  /** Loop road bed Y at the two chain ends (NaN when no loop road runs over the chain). */
-  bedA: number;
-  bedB: number;
 }
 /** Road bridge id -> its river chain and the chain arc length at its points[0] / points[last]. */
 const riverBridgeOf = new Map<string, { chain: RiverBridgeChain; s0: number; s1: number }>();
@@ -1018,7 +1034,7 @@ const RIVER_BRIDGE_CHAINS: RiverBridgeChain[] = (() => {
       s.push(s[s.length - 1] + Math.hypot(p[0] - q[0], p[1] - q[1]));
       pts.push(p);
     }
-    const chain: RiverBridgeChain = { pts, s, len: s[s.length - 1], crossings: [], humps: [], yA: 0, yB: 0, bedA: NaN, bedB: NaN };
+    const chain: RiverBridgeChain = { pts, s, len: s[s.length - 1], crossings: [], humps: [], yA: 0, yB: 0 };
     for (let k = 0; k < pts.length - 1; k++) {
       const [ax, az] = pts[k];
       const [bx, bz] = pts[k + 1];
@@ -1061,27 +1077,6 @@ const RIVER_BRIDGE_CHAINS: RiverBridgeChain[] = (() => {
   return chains;
 })();
 
-/** Where (x, z) lies on a river bridge chain's centreline (within `tol` m): chain and arc length. */
-function riverBridgeChainAt(x: number, z: number, tol: number): { chain: RiverBridgeChain; s: number } | null {
-  for (const chain of RIVER_BRIDGE_CHAINS) {
-    for (let k = 0; k < chain.pts.length - 1; k++) {
-      const [ax, az] = chain.pts[k];
-      const [bx, bz] = chain.pts[k + 1];
-      const dx = bx - ax;
-      const dz = bz - az;
-      const l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) <= tol) {
-        return { chain, s: chain.s[k] + t * (chain.s[k + 1] - chain.s[k]) };
-      }
-    }
-  }
-  return null;
-}
-
-/** Ground under a river bridge stays at least this far below the deck's base line. */
-const UNDER_BRIDGE_GROUND_DROP = 1.5;
-
 /**
  * Surface height of a river's water ribbon at centreline point (x, z), with (nx, nz) the unit
  * normal across the river and `halfWidth` the ribbon half width. Shared by the river mesh and
@@ -1119,6 +1114,54 @@ interface RaisedStrip {
   squareEnd: boolean;
   /** Who built it: 'core', or a streamed chunk's key (dropped with unregisterRaisedStrips()). */
   owner: string;
+  /** A surface at absolute heights (a pavement set on the asphalt): its top `y1` / `y2` at the
+   *  two ends of the centre line, rising `cross` m per metre along the unit normal (nx, nz).
+   *  `height` is then only the strip's typical lift (what other strips compare against). */
+  top?: RaisedTop;
+}
+
+export interface RaisedTop {
+  y1: number;
+  y2: number;
+  cross: number;
+  nx: number;
+  nz: number;
+  /** Ground, not paving (the grass verge easing a pavement's outer edge down to the terrain):
+   *  stood on like the rest, but not a hard surface (isOnPavement() is false there). */
+  soft?: boolean;
+}
+
+/** Set by raisedStripLift(): the point lies across the strip's own length, not in a rounded end. */
+let stripInSpan = false;
+
+/**
+ * Height above the terrain of raised strip `r` at (x, z), or -1 off it (`terrainY`: the terrain
+ * there, read only for a strip with absolute heights). Shared by the movers' query and the road
+ * validator (roadCheck.ts), which checks pavement strips before they are registered.
+ */
+export function raisedStripLift(
+  r: { x1: number; z1: number; x2: number; z2: number; halfWidth: number; height: number; squareStart: boolean; squareEnd: boolean; top?: RaisedTop },
+  x: number,
+  z: number,
+  terrainY: () => number
+): number {
+  if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) > r.halfWidth) return -1;
+  const dx = r.x2 - r.x1;
+  const dz = r.z2 - r.z1;
+  const t = ((x - r.x1) * dx + (z - r.z1) * dz) / (dx * dx + dz * dz || 1);
+  if ((r.squareStart && t < -1e-4) || (r.squareEnd && t > 1 + 1e-4)) return -1;
+  stripInSpan = t >= -1e-4 && t <= 1 + 1e-4;
+  if (!r.top) return r.height;
+  // Along: the plane carries on past the ends (a neighbour's rounded end then reads the same
+  // grade as the neighbour itself, not this strip's end height)
+  const tc = t;
+  // Across: signed distance from the centre line, positive towards (nx, nz)
+  const len = Math.sqrt(dx * dx + dz * dz) || 1;
+  let lat = ((x - r.x1) * -dz + (z - r.z1) * dx) / len;
+  if (-dz * r.top.nx + dx * r.top.nz < 0) lat = -lat;
+  const y = r.top.y1 + (r.top.y2 - r.top.y1) * tc + r.top.cross * lat;
+  // Never under the ground the movers stand on (a strip that is there is a hard surface)
+  return Math.max(0.005, y - terrainY());
 }
 const RAISED_CELL = 8;
 const raisedStrips = new Map<string, RaisedStrip[]>();
@@ -1133,9 +1176,10 @@ export function registerRaisedStrip(
   height: number,
   squareStart = false,
   squareEnd = false,
-  owner = 'core'
+  owner = 'core',
+  top?: RaisedTop
 ): void {
-  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd, owner };
+  const strip: RaisedStrip = { x1, z1, x2, z2, halfWidth, height, squareStart, squareEnd, owner, top };
   let cells = raisedCellsByOwner.get(owner);
   if (!cells) raisedCellsByOwner.set(owner, (cells = new Set()));
   const c0x = Math.floor((Math.min(x1, x2) - halfWidth) / RAISED_CELL);
@@ -1173,12 +1217,12 @@ export function unregisterRaisedStrips(owner: string): void {
  * berms, jumps, timber bridges and fill slopes, soft: see getTrailSurface()).
  */
 export function getRaisedSurfaceLift(x: number, z: number): number {
-  return Math.max(pavementLift(x, z), trailLiftAt(x, z, getTerrainHeight));
+  return Math.max(pavementLift(x, z, true), trailLiftAt(x, z, getTerrainHeight));
 }
 
 /** True on a kerb or a kostka pavement: a hard surface raised above the terrain. */
 export function isOnPavement(x: number, z: number): boolean {
-  return pavementLift(x, z) > 0;
+  return pavementLift(x, z, false) > 0;
 }
 
 /** The MTB trail surface at (x, z): 'dirt' or 'wood' (a trail bridge), null off the trails. */
@@ -1200,22 +1244,35 @@ export function getTrailNormal(x: number, z: number): { nx: number; ny: number; 
   return { nx: -sx * inv, ny: inv, nz: -sz * inv };
 }
 
-function pavementLift(x: number, z: number): number {
-  let lift = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
+function pavementLift(x: number, z: number, soft: boolean): number {
+  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
-  if (!list) return lift;
+  if (!list) return base;
+  let g = NaN;
+  return Math.max(base, liftFromStrips(list, x, z, () => (Number.isNaN(g) ? (g = getTerrainHeight(x, z)) : g), soft));
+}
+
+type StripLike = Parameters<typeof raisedStripLift>[0] & { top?: RaisedTop };
+
+/**
+ * Height above the terrain of the highest strip of `list` at (x, z), 0 off them all. A
+ * pavement's top (absolute heights): the strip the point lies along wins over a neighbour's
+ * rounded end (which only fills the wedge on the outside of a bend), so a steep or tilted
+ * pavement reads its own plane. `soft`: count verges too.
+ */
+export function liftFromStrips(list: Iterable<StripLike>, x: number, z: number, terrainY: () => number, soft = true): number {
+  let lift = 0;
+  let along = -1;
+  let ends = -1;
   for (const r of list) {
-    if (r.height > lift && pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.halfWidth) {
-      if (r.squareStart || r.squareEnd) {
-        const dx = r.x2 - r.x1;
-        const dz = r.z2 - r.z1;
-        const t = ((x - r.x1) * dx + (z - r.z1) * dz) / (dx * dx + dz * dz || 1);
-        if ((r.squareStart && t < 0) || (r.squareEnd && t > 1)) continue;
-      }
-      lift = r.height;
-    }
+    if ((!r.top && r.height <= lift) || (!soft && r.top?.soft)) continue;
+    const h = raisedStripLift(r, x, z, terrainY);
+    if (h < 0) continue;
+    if (!r.top) lift = Math.max(lift, h);
+    else if (stripInSpan) along = Math.max(along, h);
+    else ends = Math.max(ends, h);
   }
-  return lift;
+  return Math.max(lift, along >= 0 ? along : ends);
 }
 
 /**
@@ -1280,15 +1337,10 @@ export function computeTerrainHeight(x: number, z: number): number {
   let h = naturalTerrainHeight(x, z);
   const fw = footballPitchPadWeight(x, z);
   if (fw > 0) h += (FOOTBALL_PITCH.padY - h) * fw;
-  const lw = loopRoadBedWeight(x, z);
-  if (lw > 0) {
-    // Under a river bridge the bed only keeps the ground below the deck: the channel stays carved
-    const u = lastLoopUnderBridge;
-    const bed = u > 0 ? lastLoopBedY + (Math.min(h, lastLoopBedY - UNDER_BRIDGE_GROUND_DROP) - lastLoopBedY) * u : lastLoopBedY;
-    h += (bed - h) * lw;
-  }
-  const pw = roadBedWeight(x, z);
+  // The Przegibek bed first: every other road meets it at its height (roadGrading.ts)
+  const pw = roadBedWeight(x, z, h);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
+  h = applyRoadGrading(x, z, h);
   // The paved upstream face of Zapora w Tresnej (a plane the 5 m NMT cells only approximate)
   return applyDamUpstreamFace(x, z, h);
 }
@@ -1306,11 +1358,14 @@ function belowDamTerrainHeight(x: number, z: number): number {
   const rawLand = Math.max(level + MIN_LAND_Y, sampleDemHeight(x, z));
   const t = Math.min(1, -dist / BANK_WIDTH);
   const bankH = level + SHORE_Y + (rawLand - level - SHORE_Y) * t * t * (3 - 2 * t);
-  return bankH - riverCarveDepth(x, z);
+  // A river carve that runs into Jezioro Międzybrodzkie bottoms out just under its water (as
+  // above the dam), not in a dry pit below the lake beside the shore
+  const carve = riverCarveDepth(x, z);
+  return carve > 0 ? Math.max(level - 1.1, bankH - carve) : bankH;
 }
 
 /** Terrain without the Przegibek road bed (see przegibekCorridor.ts). */
-function naturalTerrainHeight(x: number, z: number): number {
+export function naturalTerrainHeight(x: number, z: number): number {
   if (isBelowDam(x, z)) return belowDamTerrainHeight(x, z);
   const dist = signedLakeDistance(x, z);
   if (dist > 0) {
@@ -1318,8 +1373,8 @@ function naturalTerrainHeight(x: number, z: number): number {
     return SHORE_Y - d * d * (3 - 2 * d) * LAKEBED_DEPTH;
   }
   const rawLand = Math.max(MIN_LAND_Y, sampleDemHeight(x, z));
-  // On the dam's LiDAR ground the real bank is in the data: only a short ease to the water
-  const bankWidth = BANK_WIDTH + (NMT_BANK_WIDTH - BANK_WIDTH) * damNmtWeight(x, z);
+  // On the 5 m LiDAR ground (core, dam) the real bank is in the data: only a short ease to the water
+  const bankWidth = BANK_WIDTH + (NMT_BANK_WIDTH - BANK_WIDTH) * Math.max(damNmtWeight(x, z), coreNmtWeight(x, z));
   const t = Math.min(1, -dist / bankWidth);
   const bankH = SHORE_Y + (rawLand - SHORE_Y) * t * t * (3 - 2 * t);
   const carve = riverCarveDepth(x, z);
@@ -1330,380 +1385,59 @@ function naturalTerrainHeight(x: number, z: number): number {
 initRoadBedProfile(naturalTerrainHeight);
 
 // ---------------------------------------------------------------------------------------------
-// Graded road bed for outer-basin loop roads (ul. Nad Jeziorem around Tresna, Zadziele, Oczków...)
-// Keeps carriageways level across steep lakeside hillsides and limits longitudinal grade to <= 9%.
+// Graded road beds for every road on the map (roadGrading.ts): the core's streets, every chunk
+// road of the basin and the corridor, and the streets on the dam's LiDAR ground. They meet the
+// Przegibek bed (and the dam crest) at its height and level crossings at the natural ground.
 // ---------------------------------------------------------------------------------------------
-const LOOP_FLAT_HALF = 6.5;
-const LOOP_BLEND = 22;
-const LOOP_REACH = LOOP_FLAT_HALF + LOOP_BLEND;
-/** Steepest grade the loop bed allows (shoreline loop roads). */
-const LOOP_MAX_GRADE = 0.09;
-/**
- * Steepest grade for the streets levelled on the dam's LiDAR ground: their surface is measured
- * (village streets up the hillsides of Tresna are steeper than the shore roads), the bed only
- * levels them across and rounds the 5 m cells.
- */
-const DAM_STREET_MAX_GRADE = 0.2;
-
-/**
- * Streets on the LiDAR ground around Zapora w Tresnej that the loop bed does not hold (ul.
- * Spacerowa on its bench beside the spillway chute, the village streets of Tresna): levelled
- * across like the loop roads, but only where the NMT is (the part of each way inside the grid).
- */
-const DAM_GRID_STREETS: Array<Array<[number, number]>> = (() => {
-  const loopNames = new Set(RADAR_LOOP_ROADS.map((r) => r.name));
-  const out: Array<Array<[number, number]>> = [];
-  for (const [name, , pts] of basinRoadIndex as unknown as Array<[string, number, number[][], number?]>) {
-    if (loopNames.has(name)) continue;
-    let run: Array<[number, number]> = [];
-    for (const p of pts) {
-      if (damNmtWeight(p[0], p[1]) > 0) run.push([p[0], p[1]]);
-      else {
-        if (run.length >= 2) out.push(run);
-        run = [];
-      }
-    }
-    if (run.length >= 2) out.push(run);
+/** Road bridges as straight decks (as findBridgeSpanAt sees them), for the bed's "on a deck" test. */
+const GRADING_BRIDGES = BASIN_BRIDGES.filter((b) => b.kind === 'road' && b.points.length >= 2).map((b) => {
+  const p0 = b.points[0];
+  const p1 = b.points[b.points.length - 1];
+  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+  return { x0: p0[0], z0: p0[1], ux: (p1[0] - p0[0]) / len, uz: (p1[1] - p0[1]) / len, len, halfW: b.width / 2 + 0.8 };
+});
+function onRoadBridge(x: number, z: number, dx: number, dz: number): boolean {
+  for (const b of GRADING_BRIDGES) {
+    // The joints of a chain of decks count (a viaduct's pieces meet over the valley)
+    const s = (x - b.x0) * b.ux + (z - b.z0) * b.uz;
+    if (s < -0.5 || s > b.len + 0.5) continue;
+    if (Math.abs((x - b.x0) * b.uz - (z - b.z0) * b.ux) > b.halfW) continue;
+    // Along the deck, not a road passing under it
+    if (Math.abs(b.ux * dx + b.uz * dz) >= 0.7) return true;
   }
-  return out;
-})();
-/** Loop bed blend on the LiDAR ground around Zapora w Tresnej (tresnaNmt.ts). */
-const NMT_LOOP_BLEND = 8;
-const LOOP_HASH_CELL = 50;
-
-interface LoopSeg {
-  ax: number;
-  az: number;
-  bx: number;
-  bz: number;
-  ay: number;
-  by: number;
-  /** On a river bridge chain: the chain and its arc length at a / b (see RIVER_BRIDGE_CHAINS). */
-  chain: RiverBridgeChain | null;
-  /** A street levelled only on the dam's LiDAR ground (see DAM_GRID_STREETS): fades out with it. */
-  damOnly: boolean;
-  sa: number;
-  sb: number;
+  return false;
 }
-
-const loopSegs: LoopSeg[] = [];
-const loopHash = new Map<number, number[]>();
-const loopHashKey = (cx: number, cz: number) => cx * 100003 + cz;
-let loopMinX = Infinity;
-let loopMaxX = -Infinity;
-let loopMinZ = Infinity;
-let loopMaxZ = -Infinity;
-let lastLoopBedY = 0;
-/** 0..1: how far the last loopRoadBedWeight hit lies inside a river bridge (0 at its ends). */
-let lastLoopUnderBridge = 0;
-
-function initLoopRoadBed(): void {
-  // 1. Deduplicate vertices on a 0.5 m grid so connected polylines share exact heights
-  const vertIndex = new Map<string, number>();
-  const vx: number[] = [];
-  const vz: number[] = [];
-  const vy: number[] = [];
-  const locked: boolean[] = [];
-  /** Vertex of a DAM_GRID_STREETS way (not of a loop road). */
-  const damVert: boolean[] = [];
-  const edges: Array<[number, number, number]> = [];
-  const adj: number[][] = [];
-
-  const getVert = (x: number, z: number): number => {
-    const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
-    const existing = vertIndex.get(key);
-    if (existing !== undefined) return existing;
-    const id = vx.length;
-    vertIndex.set(key, id);
-    vx.push(x);
-    vz.push(z);
-    // Lock vertices that meet the Przegibek / Zapora w Tresnej road bed so junctions are flush
-    if (roadBedWeight(x, z) > 0.5) {
-      vy.push(readRoadBedY());
-      locked.push(true);
-    } else {
-      const nat = naturalTerrainHeight(x, z);
-      vy.push(isBelowDam(x, z) ? nat : Math.max(1.2, nat));
-      locked.push(false);
-    }
-    adj.push([]);
-    damVert.push(false);
-    return id;
-  };
-
-  const rawEdges: Array<[number, number]> = [];
-  const vName: string[] = [];
-  for (const r of RADAR_LOOP_ROADS) {
-    for (let i = 0; i < r.points.length - 1; i++) {
-      const [x0, z0] = r.points[i];
-      const [x1, z1] = r.points[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 0.2) continue;
-      const u = getVert(x0, z0);
-      const v = getVert(x1, z1);
-      if (u === v) continue;
-      rawEdges.push([u, v]);
-      edges.push([u, v, len]);
-      adj[u].push(v);
-      adj[v].push(u);
-      vName[u] ??= r.name;
-      vName[v] ??= r.name;
-    }
-  }
-
-  // 1a. The streets on the dam's LiDAR ground (see DAM_GRID_STREETS)
-  for (const pts of DAM_GRID_STREETS) {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x0, z0] = pts[i];
-      const [x1, z1] = pts[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 0.2) continue;
-      const fresh0 = vertIndex.get(`${Math.round(x0 * 2)},${Math.round(z0 * 2)}`) === undefined;
-      const u = getVert(x0, z0);
-      if (fresh0) damVert[u] = true;
-      const fresh1 = vertIndex.get(`${Math.round(x1 * 2)},${Math.round(z1 * 2)}`) === undefined;
-      const v = getVert(x1, z1);
-      if (fresh1) damVert[v] = true;
-      if (u === v) continue;
-      rawEdges.push([u, v]);
-      edges.push([u, v, len]);
-      adj[u].push(v);
-      adj[v].push(u);
-    }
-  }
-
-  // 1b. Join ways that meet without sharing a vertex. The loop data is thinned and rounded to
-  //     whole metres, so an arm that ends on a roundabout ring (or a side road on a main road)
-  //     often ends beside the other way's segment rather than on one of its vertices; each then
-  //     gets its own bed height and the ground steps where the nearest way switches (up to 4 m
-  //     on the rondo im. Michała Jeziorskiego, terrain poking through the ring). Split the
-  //     segment at the dead end so both share one height.
-  const link = (a: number, b: number) => {
-    const len = Math.hypot(vx[a] - vx[b], vz[a] - vz[b]);
-    rawEdges.push([a, b]);
-    edges.push([a, b, Math.max(0.2, len)]);
-    adj[a].push(b);
-    adj[b].push(a);
-  };
-  for (let v = 0; v < vx.length; v++) {
-    if (adj[v].length !== 1) continue;
-    let best = -1;
-    let bestD = 6; // the thinned ring polygons sit up to ~4 m off the arms' end points
-    let bestT = 0;
-    for (let i = 0; i < rawEdges.length; i++) {
-      const [a, b] = rawEdges[i];
-      if (a === v || b === v || a === adj[v][0] || b === adj[v][0]) continue;
-      const dx = vx[b] - vx[a];
-      const dz = vz[b] - vz[a];
-      const l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((vx[v] - vx[a]) * dx + (vz[v] - vz[a]) * dz) / l2));
-      const d = Math.hypot(vx[v] - vx[a] - dx * t, vz[v] - vz[a] - dz * t);
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-        bestT = t;
-      }
-    }
-    if (best < 0) continue;
-    const [a, b] = rawEdges[best];
-    const segLen = edges[best][2];
-    if (bestT * segLen < 1) link(v, a);
-    else if ((1 - bestT) * segLen < 1) link(v, b);
-    else {
-      // a — v — b replaces a — b
-      rawEdges[best] = [a, v];
-      edges[best] = [a, v, Math.max(0.2, Math.hypot(vx[a] - vx[v], vz[a] - vz[v]))];
-      adj[a].splice(adj[a].indexOf(b), 1, v);
-      adj[b].splice(adj[b].indexOf(a), 1, v);
-      adj[v].push(a);
-      rawEdges.push([v, b]);
-      edges.push([v, b, Math.max(0.2, Math.hypot(vx[b] - vx[v], vz[b] - vz[v]))]);
-      adj[v].push(b);
-    }
-  }
-  // A roundabout ring cut open by the edge of the fetched basin data (ul. Rondo im. Michała
-  // Caputy at z = 3150): close it across the gap so both cut ends share one bed
-  for (let v = 0; v < vx.length; v++) {
-    if (adj[v].length !== 1 || !/^(ul\.\s*)?rondo\b/i.test(vName[v] ?? '')) continue;
-    for (let w = v + 1; w < vx.length; w++) {
-      if (adj[w].length === 1 && vName[w] === vName[v] && Math.hypot(vx[w] - vx[v], vz[w] - vz[v]) < 40) {
-        link(v, w);
-        break;
-      }
-    }
-  }
-
-  // 2. Relax longitudinal grade (<= 9%) across the connected road graph, pulling high hillside
-  //    points down toward lakeside / dam anchors so shoreline roads never climb sheer cliffs
-  const relaxGrades = (onlyDamGrid: boolean): void => {
-    for (let iter = 0; iter < 40; iter++) {
-      let changed = false;
-      for (let i = 0; i < edges.length; i++) {
-        const [u, v, len] = edges[i];
-        if (onlyDamGrid && damNmtWeight(vx[u], vz[u]) <= 0 && damNmtWeight(vx[v], vz[v]) <= 0) continue;
-        const maxDiff = (damVert[u] || damVert[v] ? DAM_STREET_MAX_GRADE : LOOP_MAX_GRADE) * len;
-        if (vy[u] - vy[v] > maxDiff) {
-          if (!locked[u]) {
-            vy[u] = vy[v] + maxDiff;
-            changed = true;
-          } else if (!locked[v]) {
-            vy[v] = vy[u] - maxDiff;
-            changed = true;
-          }
-        } else if (vy[v] - vy[u] > maxDiff) {
-          if (!locked[v]) {
-            vy[v] = vy[u] + maxDiff;
-            changed = true;
-          } else if (!locked[u]) {
-            vy[u] = vy[v] - maxDiff;
-            changed = true;
-          }
-        }
-      }
-      if (!changed) break;
-    }
-  };
-  relaxGrades(false);
-
-  // 3. Light smoothing pass on unlocked vertices for clean vertical curves
-  const tmp = new Float64Array(vy.length);
-  for (let pass = 0; pass < 3; pass++) {
-    for (let i = 0; i < vy.length; i++) {
-      if (locked[i] || adj[i].length === 0) {
-        tmp[i] = vy[i];
-        continue;
-      }
-      let sum = 0;
-      for (const nb of adj[i]) sum += vy[nb];
-      const next = vy[i] * 0.6 + (sum / adj[i].length) * 0.4;
-      tmp[i] = isBelowDam(vx[i], vz[i]) ? next : Math.max(1.2, next);
-    }
-    for (let i = 0; i < vy.length; i++) vy[i] = tmp[i];
-  }
-  // The smoothing averages neighbours whatever the edge length, so a short edge can end up
-  // steeper than the limit (a kerb-like kink where two ways meet): limit the grade once more on
-  // the dam's LiDAR ground (elsewhere the loop beds, and the Odcinki medal times measured on
-  // them, are left as they were)
-  relaxGrades(true);
-
-  // Bed under a river bridge chain runs straight between the chain's ends (see RIVER_BRIDGE_CHAINS)
-  for (const chain of RIVER_BRIDGE_CHAINS) {
-    // Loop road vertices are rounded to whole metres in the data: take the nearest within 1.5 m
-    const at = (p: [number, number]): number | undefined => {
-      let best: number | undefined;
-      let bestD = 1.5;
-      for (let i = 0; i < vx.length; i++) {
-        const d = Math.hypot(vx[i] - p[0], vz[i] - p[1]);
-        if (d < bestD) {
-          bestD = d;
-          best = i;
-        }
-      }
-      return best;
-    };
-    const a = at(chain.pts[0]);
-    const b = at(chain.pts[chain.pts.length - 1]);
-    if (a !== undefined && b !== undefined) {
-      chain.bedA = vy[a];
-      chain.bedB = vy[b];
-    }
-  }
-
-  // 4. Populate spatial hash for O(1) terrain height lookups
-  for (const [u, v] of rawEdges) {
-    const idx = loopSegs.length;
-    const ax = vx[u];
-    const az = vz[u];
-    const bx = vx[v];
-    const bz = vz[v];
-    const ca = riverBridgeChainAt(ax, az, 1);
-    const cb = ca ? riverBridgeChainAt(bx, bz, 1) : null;
-    const onBridge = ca !== null && cb !== null && ca.chain === cb.chain && !Number.isNaN(ca.chain.bedA);
-    const bedAt = (s: number) => ca!.chain.bedA + ((ca!.chain.bedB - ca!.chain.bedA) * s) / ca!.chain.len;
-    loopSegs.push({
-      ax,
-      az,
-      bx,
-      bz,
-      ay: onBridge ? bedAt(ca.s) : vy[u],
-      by: onBridge ? bedAt(cb.s) : vy[v],
-      chain: onBridge ? ca.chain : null,
-      damOnly: damVert[u] || damVert[v],
-      sa: onBridge ? ca.s : 0,
-      sb: onBridge ? cb.s : 0,
-    });
-
-    const x0 = Math.min(ax, bx) - LOOP_REACH;
-    const x1 = Math.max(ax, bx) + LOOP_REACH;
-    const z0 = Math.min(az, bz) - LOOP_REACH;
-    const z1 = Math.max(az, bz) + LOOP_REACH;
-    if (x0 < loopMinX) loopMinX = x0;
-    if (x1 > loopMaxX) loopMaxX = x1;
-    if (z0 < loopMinZ) loopMinZ = z0;
-    if (z1 > loopMaxZ) loopMaxZ = z1;
-    for (let cx = Math.floor(x0 / LOOP_HASH_CELL); cx <= Math.floor(x1 / LOOP_HASH_CELL); cx++) {
-      for (let cz = Math.floor(z0 / LOOP_HASH_CELL); cz <= Math.floor(z1 / LOOP_HASH_CELL); cz++) {
-        const k = loopHashKey(cx, cz);
-        let list = loopHash.get(k);
-        if (!list) loopHash.set(k, (list = []));
-        list.push(idx);
-      }
-    }
-  }
+/** The ground the road beds start from: natural, the pitch pad and the Przegibek bed. */
+function paddedNaturalHeight(x: number, z: number): number {
+  let h = naturalTerrainHeight(x, z);
+  const fw = footballPitchPadWeight(x, z);
+  if (fw > 0) h += (FOOTBALL_PITCH.padY - h) * fw;
+  const pw = roadBedWeight(x, z, h);
+  if (pw > 0) h += (readRoadBedY() - h) * pw;
+  return h;
 }
-initLoopRoadBed();
-
-function loopRoadBedWeight(x: number, z: number): number {
-  if (x < loopMinX || x > loopMaxX || z < loopMinZ || z > loopMaxZ) return 0;
-  const list = loopHash.get(loopHashKey(Math.floor(x / LOOP_HASH_CELL), Math.floor(z / LOOP_HASH_CELL)));
-  if (!list) return 0;
-  // Every way within reach pulls the ground toward its own bed, the nearest by far the most.
-  // Taking only the nearest way made the ground step by metres wherever two ways at different
-  // heights are equally near (inside and around roundabouts, beside junctions).
-  // On the dam's LiDAR ground the NMT already has the real cuttings and embankments: the bed
-  // only levels the carriageway (see NMT_LOOP_BLEND), and leaves the spillway open
-  const q = damNmtWeight(x, z);
-  const blend = LOOP_BLEND + (NMT_LOOP_BLEND - LOOP_BLEND) * q;
-  const reach = LOOP_FLAT_HALF + blend;
-  const reach2 = reach * reach;
-  let maxW = 0;
-  let sumW = 0;
-  let sumY = 0;
-  let sumUnder = 0;
-  for (let i = 0; i < list.length; i++) {
-    const seg = loopSegs[list[i]];
-    const dx = seg.bx - seg.ax;
-    const dz = seg.bz - seg.az;
-    const l2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - seg.ax) * dx + (z - seg.az) * dz) / l2));
-    const px = x - (seg.ax + t * dx);
-    const pz = z - (seg.az + t * dz);
-    const d2 = px * px + pz * pz;
-    if (d2 >= reach2) continue;
-    const d = Math.sqrt(d2);
-    let f = 1;
-    if (d > LOOP_FLAT_HALF) {
-      const u = (d - LOOP_FLAT_HALF) / blend;
-      f = 1 - u * u * (3 - 2 * u);
+initRoadGrading({
+  ways: [
+    ...OSM_POLYLINES.map((p) => ({ points: p.points, width: p.width })),
+    // At the width they are drawn at (basinRoadNetwork widens them as OSM_POLYLINES are)
+    ...(basinRoadIndex as unknown as Array<[string, number, number[][]]>).map((r) => ({ points: r[2], width: widenForDrift(r[1]) })),
+  ],
+  natural: paddedNaturalHeight,
+  fixedAt: (x, z) => {
+    // On the Przegibek carriageway (and the dam crest) a way takes the bed's height
+    if (roadBedWeight(x, z) > 0.98) return readRoadBedY();
+    // Level crossings: the rails lie on the natural ground
+    for (const c of LEVEL_CROSSINGS) {
+      if (Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6) return paddedNaturalHeight(x, z);
     }
-    if (seg.damOnly) f *= q;
-    if (f <= 0) continue;
-    if (f > maxW) maxW = f;
-    const w = f / ((d2 + 1) * (d2 + 1));
-    sumW += w;
-    sumY += w * (seg.ay + (seg.by - seg.ay) * t);
-    if (seg.chain) {
-      // Eases in over the first 14 m from either end of the whole chain (abutments stay flush)
-      const s = seg.sa + (seg.sb - seg.sa) * t;
-      const k = Math.min(1, Math.min(s, seg.chain.len - s) / 14);
-      sumUnder += w * k * k * (3 - 2 * k);
-    }
-  }
-  if (maxW <= 0 || sumW <= 0) return 0;
-  lastLoopBedY = sumY / sumW;
-  lastLoopUnderBridge = sumUnder / sumW;
-  return q > 0 ? maxW * (1 - spillwayOpenWeight(x, z)) : maxW;
-}
+    return null;
+  },
+  onBridge: onRoadBridge,
+  wet: (x, z) => !isDryDamCrest(x, z) && (isBelowDam(x, z) ? signedLowerLakeDistance(x, z) > 3 : signedLakeDistance(x, z) > 3),
+  floor: (x, z) => (isBelowDam(x, z) ? LOWER_LAKE_LEVEL + 1 : 1),
+  open: (x, z) => (damNmtWeight(x, z) > 0 ? spillwayOpenWeight(x, z) : 0),
+  baked: terrainData().grading,
+});
 
 // The wał of Zarzecze stands on the finished ground (see zarzeczeEmbankment.ts); its crest
 // path counts as road (grip, location name)
@@ -1781,11 +1515,49 @@ export function getTerrainMeshHeight(x: number, z: number): number {
   return e > h ? e : h;
 }
 
+/**
+ * Outside the core lattice the ground is what the streamed high tiles draw: their 5 m vertices
+ * carry computeTerrainHeight() and the triangles between them are planar (the same diagonal as
+ * PlaneGeometry and the core lattice). Every mover, road ribbon and draped object reads these
+ * triangles too, so nothing floats over or sinks into the drawn ground where the relief or a road
+ * bed curves within a cell (it did by up to 0.8 m on the 25 m relief). Vertex heights are static,
+ * so they are cached in a fixed direct-mapped table (3 MB; a collision just recomputes).
+ */
+const OUTER_CACHE_BITS = 18;
+const OUTER_CACHE_MASK = (1 << OUTER_CACHE_BITS) - 1;
+const outerCacheKey = new Float64Array(1 << OUTER_CACHE_BITS).fill(NaN);
+const outerCacheH = new Float32Array(1 << OUTER_CACHE_BITS);
+function outerVertexHeight(ix: number, iz: number): number {
+  const key = ix * 1_048_576 + iz;
+  const slot = (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) & OUTER_CACHE_MASK;
+  if (outerCacheKey[slot] === key) return outerCacheH[slot];
+  const h = computeTerrainHeight(ix * T_CELL, iz * T_CELL);
+  outerCacheKey[slot] = key;
+  outerCacheH[slot] = h;
+  return h;
+}
+function outerMeshHeight(x: number, z: number): number {
+  const gx = x / T_CELL;
+  const gz = z / T_CELL;
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const hB = outerVertexHeight(ix, iz + 1);
+  const hD = outerVertexHeight(ix + 1, iz);
+  if (fx + fz <= 1) {
+    const hA = outerVertexHeight(ix, iz);
+    return hA + (hD - hA) * fx + (hB - hA) * fz;
+  }
+  const hC = outerVertexHeight(ix + 1, iz + 1);
+  return hC + (hB - hC) * (1 - fx) + (hD - hC) * (1 - fz);
+}
+
 function latticeTerrainHeight(x: number, z: number): number {
   const gx = (x + T_HALF) / T_CELL;
   const gz = (z + T_HALF) / T_CELL;
   if (gx < 0 || gz < 0 || gx > TERRAIN_SEGMENTS || gz > TERRAIN_SEGMENTS) {
-    return computeTerrainHeight(x, z);
+    return outerMeshHeight(x, z);
   }
   const ix = Math.min(TERRAIN_SEGMENTS - 1, gx | 0);
   const iz = Math.min(TERRAIN_SEGMENTS - 1, gz | 0);
@@ -2154,8 +1926,6 @@ const RAIL_BRIDGE_SPANS: RailBridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind =
       humps: [],
       yA: getTerrainHeight(A[0], A[1]),
       yB: getTerrainHeight(B[0], B[1]),
-      bedA: NaN,
-      bedB: NaN,
     };
     for (const river of BASIN_RIVERS) {
       const rp = river.points;
@@ -2251,6 +2021,16 @@ export function getBridgeDeckHeight(x: number, z: number): number | null {
   return spanDeckY(hit.span, hit.t);
 }
 
+/**
+ * Deck height at (x, z) for a road heading (dx, dz) (unit) along the deck, null off a deck or for
+ * a road passing under it (roadSteps.ts).
+ */
+export function getBridgeDeckAlong(x: number, z: number, dx: number, dz: number): number | null {
+  const hit = findBridgeSpanAt(x, z);
+  if (!hit || Math.abs(hit.span.ux * dx + hit.span.uz * dz) < 0.7) return null;
+  return spanDeckY(hit.span, hit.t);
+}
+
 /** Analytic unit surface normal of the bridge deck at (x, z), or null if not on a bridge. */
 export function getBridgeDeckNormal(x: number, z: number): { nx: number; ny: number; nz: number } | null {
   const hit = findBridgeSpanAt(x, z);
@@ -2331,7 +2111,6 @@ export function isPointInPlaza(x: number, z: number, pad = 0): boolean {
   return inFront || inOsp;
 }
 
-/** Unified drivable road surface Y (honors bridges identically to regular roads). */
 /**
  * The height a wheel stands on at (x, z) on land: a bridge deck, else the terrain plus whatever
  * is built on it (kerbs, kostka pavements and splitter islands as raised strips) or, on a road,
@@ -2344,6 +2123,7 @@ export function getWheelSurfaceY(x: number, z: number, onRoad = true): number {
   return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
 }
 
+/** Unified drivable road surface Y (honors bridges identically to regular roads). */
 export function getRoadSurfaceHeight(x: number, z: number): number {
   const bridgeY = getBridgeDeckHeight(x, z);
   if (bridgeY !== null) return bridgeY;

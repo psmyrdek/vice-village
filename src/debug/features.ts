@@ -29,7 +29,7 @@ export const FEATURE_DEFS = [
   { name: 'furniture', what: 'street furniture meshes, core and chunks: pavements, lamps, signs, stops, guardrails (drawing only: all stays solid)' },
   { name: 'chunks', what: 'streamed outer-basin content: roads, houses, trees, bridges, signs and their colliders' },
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },
-  { name: 'skyline', what: 'Beskidy horizon rings' },
+  { name: 'skyline', what: 'distant relief beyond the far plane (DistantRelief)' },
   // Lighting and post
   { name: 'shadows', what: 'every shadow map (renderer.shadowMap.enabled)' },
   { name: 'shadowNear', what: 'near sun shadow cascade (92 m around the mover)' },

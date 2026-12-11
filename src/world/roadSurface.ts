@@ -154,6 +154,66 @@ export function roadAreas(layout: RoadLayout, roads: NetworkRoad[], ribbonOnly: 
   return areas;
 }
 
+function pointInRing(x: number, z: number, r: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i];
+    const [xj, zj] = r[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const asphaltTests = new WeakMap<RoadAreas, (x: number, z: number) => boolean>();
+/**
+ * Is (x, z) on the drawn asphalt of this network? The union of the owners' outlines (the same
+ * ground as the union of their regions) plus the ways drawn as ribbons (bridges, roundabout
+ * rings). Kerbs stand on its edge (RoadBuilder.buildPavementSteps) and the validator checks it.
+ */
+export function asphaltTest(areas: RoadAreas): (x: number, z: number) => boolean {
+  const hit = asphaltTests.get(areas);
+  if (hit) return hit;
+  const extra = new Map<string, Array<{ ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number }>>();
+  if (areas.ribbonRoads.size > 0) {
+    const pieces = ribbonPieces(areas.layout, areas.roads);
+    for (const pi of areas.ribbonRoads) {
+      for (const piece of pieces[pi] ?? []) {
+        const ring: Ring = [...piece.joints.map((j) => [j.lx, j.lz] as [number, number]), ...[...piece.joints].reverse().map((j) => [j.rx, j.rz] as [number, number])];
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        for (const [x, z] of ring) {
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minZ = Math.min(minZ, z);
+          maxZ = Math.max(maxZ, z);
+        }
+        const e = { ring, minX, maxX, minZ, maxZ };
+        for (let gx = Math.floor(minX / GRID); gx <= Math.floor(maxX / GRID); gx++) {
+          for (let gz = Math.floor(minZ / GRID); gz <= Math.floor(maxZ / GRID); gz++) {
+            const key = `${gx},${gz}`;
+            const l = extra.get(key);
+            if (l) l.push(e);
+            else extra.set(key, [e]);
+          }
+        }
+      }
+    }
+  }
+  const test = (x: number, z: number): boolean => {
+    const key = `${Math.floor(x / GRID)},${Math.floor(z / GRID)}`;
+    for (const k of areas.grid.get(key) ?? []) {
+      const o = areas.owners[k];
+      if (x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && pointInRing(x, z, o.outline)) return true;
+    }
+    for (const e of extra.get(key) ?? []) if (x >= e.minX && x <= e.maxX && z >= e.minZ && z <= e.maxZ && pointInRing(x, z, e.ring)) return true;
+    return false;
+  };
+  asphaltTests.set(areas, test);
+  return test;
+}
+
 /** Owner indices whose bounding box meets the rectangle. */
 export function ownersIn(areas: RoadAreas, minX: number, minZ: number, maxX: number, maxZ: number): number[] {
   const out = new Set<number>();
@@ -294,7 +354,12 @@ export function buildRoadAreaGeometry(areas: RoadAreas, rects: Rect[], opts: Are
  * wherever the terrain is curved (sampling the smooth function let concave ground rise through).
  * Bridge decks keep their own height.
  */
-function meshDraped(ground: (x: number, z: number) => number): (x: number, z: number) => number {
+/**
+ * `ground` as the 5 m terrain mesh carries it: sampled at the lattice's vertices and interpolated
+ * over its triangles (decks excepted). The asphalt is drawn on it, so anything that must meet the
+ * asphalt (a kerb's foot, a pavement's top) reads the same function.
+ */
+export function meshDraped(ground: (x: number, z: number) => number): (x: number, z: number) => number {
   const L = LATTICE;
   const lattice = new Map<number, number>();
   const at = (i: number, k: number) => {

@@ -36,6 +36,7 @@ import { type IslandBuild, buildIslandsSteps, roadIslands } from './roadIslands'
 import { type RaisedStripArgs, registerRaisedStrips } from './RoadBuilder';
 import { buildBridgeMesh } from './RiverAndBridgeBuilder';
 import { buildRoundabouts } from './RoundaboutBuilder';
+import { tagTreePair } from './TreeBuilder';
 import { StreetSignInfo, buildStreetSigns, findBasinJunctionSigns } from './StreetSigns';
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 import { forEachRailSegment } from './railLine';
@@ -822,125 +823,13 @@ export class WorldStreamer {
     //     delineators and guardrails, by the same rules as the core (StreetFurniture.ts)
     built.chunk.furniture = yield* buildChunkFurniture(key, data.roads, group, colliders, STREAMED_ROAD_LIFT);
 
-    // 4. Lightweight procedural lakeside & hillside trees for outer chunks (outside Zarzecze core)
+    // 4. Trees: none of the chunk's own. Every tree outside the core, in a chunk or not, comes from
+    // ForestStreamer (measured LiDAR crowns where the tiles exist, woods from the land cover map
+    // elsewhere): the core's species and variety, solid inside the playable area.
     const x0 = data.cx * CHUNK_SIZE;
     const z0 = data.cz * CHUNK_SIZE;
-    const trees: Array<{ x: number; y: number; z: number; s: number }> = [];
-    let seed = ((data.cx + 50) * 73856093) ^ ((data.cz + 50) * 19349663);
-    const rand = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-
-    // Pre-collect nearby basin roads, Przegibek route & rivers overlapping this chunk (including
-    // segments whose midpoints belong to neighboring chunks!) so trees never spawn on asphalt or water.
-    const pad = 24;
     const x1 = x0 + CHUNK_SIZE;
     const z1 = z0 + CHUNK_SIZE;
-    const clearSegs: Array<{ x1: number; z1: number; x2: number; z2: number; minD: number }> = [];
-    const addClearSeg = (ax: number, az: number, bx: number, bz: number, minD: number) => {
-      if (
-        Math.max(ax, bx) < x0 - pad ||
-        Math.min(ax, bx) > x1 + pad ||
-        Math.max(az, bz) < z0 - pad ||
-        Math.min(az, bz) > z1 + pad
-      ) {
-        return;
-      }
-      clearSegs.push({ x1: ax, z1: az, x2: bx, z2: bz, minD });
-    };
-    for (const r of roadSegs) addClearSeg(r.x1, r.z1, r.x2, r.z2, r.width * 0.5 + 8.5);
-    for (const r of RADAR_LOOP_ROADS) {
-      for (let i = 0; i < r.points.length - 1; i++) {
-        addClearSeg(r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1], r.width * 0.5 + 8.5);
-      }
-    }
-    for (const r of RADAR_LOCAL_ROADS) {
-      for (let i = 0; i < r.points.length - 1; i++) {
-        addClearSeg(r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1], r.width * 0.5 + 8.0);
-      }
-    }
-    // The MTB trails' strip has its own forest, every trunk solid (MtbTrailsBuilder)
-    forEachTrailSegment((ax, az, bx, bz) => addClearSeg(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
-    // Line 139's track bed, its embankment and the overhead line's masts (railLine.ts)
-    forEachRailSegment((ax, az, bx, bz) => addClearSeg(ax, az, bx, bz, 8));
-    for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
-      addClearSeg(
-        PRZEGIBEK_ROUTE[i][0],
-        PRZEGIBEK_ROUTE[i][1],
-        PRZEGIBEK_ROUTE[i + 1][0],
-        PRZEGIBEK_ROUTE[i + 1][1],
-        14
-      );
-    }
-    for (const rv of BASIN_RIVERS) {
-      for (let i = 0; i < rv.points.length - 1; i++) {
-        addClearSeg(rv.points[i][0], rv.points[i][1], rv.points[i + 1][0], rv.points[i + 1][1], rv.width * 0.6 + 5);
-      }
-    }
-    yield;
-
-    for (let i = 0; i < 140; i++) {
-      if (i % 20 === 19) yield;
-      const tx = x0 + rand() * CHUNK_SIZE;
-      const tz = z0 + rand() * CHUNK_SIZE;
-      // Don't duplicate trees inside Zarzecze's orthophoto tree dataset
-      if (tx >= -1150 && tx <= 550 && tz >= -1150 && tz <= 1150) continue;
-      if (isPointInLake(tx, tz) || signedLakeDistance(tx, tz) > -10) continue;
-      // Nothing grows on Zapora w Tresnej's paved and rip-rap faces or in its spillway chute
-      if (isOnDamStructure(tx, tz)) continue;
-      // Keep clear of all roads (including across chunk borders), rivers, and buildings
-      let blocked = false;
-      for (const s of clearSegs) {
-        const dx = s.x2 - s.x1;
-        const dz = s.z2 - s.z1;
-        const l2 = dx * dx + dz * dz || 1;
-        const t = Math.max(0, Math.min(1, ((tx - s.x1) * dx + (tz - s.z1) * dz) / l2));
-        if (Math.hypot(tx - (s.x1 + t * dx), tz - (s.z1 + t * dz)) < s.minD) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-      // ...and off the junctions' corner fillets, which reach past both roads' edges
-      if (isOnAnyJunction(tx, tz, 2.5)) continue;
-      for (const b of data.buildings) {
-        const br = Math.hypot(b.w, b.d) * 0.5 + 3.5;
-        if (Math.hypot(tx - b.x, tz - b.z) < br) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-      trees.push({ x: tx, y: getTerrainHeight(tx, tz), z: tz, s: 0.9 + rand() * 0.9 });
-    }
-
-    if (trees.length > 0) {
-      const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 2.5, 5);
-      const crownGeo = new THREE.ConeGeometry(2.3, 5.6, 6);
-      const trunkInst = new THREE.InstancedMesh(trunkGeo, sharedTrunkMat, trees.length);
-      const crownInst = new THREE.InstancedMesh(crownGeo, sharedPineMat, trees.length);
-      const dummy = new THREE.Object3D();
-
-      trees.forEach((t, idx) => {
-        dummy.position.set(t.x, t.y + 1.1 * t.s, t.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(t.s, t.s, t.s);
-        dummy.updateMatrix();
-        trunkInst.setMatrixAt(idx, dummy.matrix);
-
-        dummy.position.set(t.x, t.y + 4.4 * t.s, t.z);
-        dummy.rotation.set(0, idx * 0.9, 0);
-        dummy.updateMatrix();
-        crownInst.setMatrixAt(idx, dummy.matrix);
-      });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      crownInst.instanceMatrix.needsUpdate = true;
-      tagFeature(trunkInst, 'trees');
-      tagFeature(crownInst, 'trees');
-      group.add(trunkInst, crownInst);
-    }
-    yield;
 
     // 5. Street name plates at the junctions this chunk owns (the core builds its own: none
     // here). Junctions come from every basin road, whichever chunk file holds it, and posts

@@ -31,7 +31,12 @@ export interface TreeSite {
   conifer: boolean;
   nearWater: boolean;
   nearBuilding: boolean;
+  /** Measured top height (m), when known: a 15 m crown by a house is not a fruit tree */
+  height?: number;
 }
+
+/** Tallest a garden fruit tree (the apple model) is allowed to be; taller garden trees are limes or birches. */
+const FRUIT_TREE_MAX_H = 9;
 
 // ---------------------------------------------------------------------------
 // Deterministic noise
@@ -70,7 +75,9 @@ export function pickTreeSpecies(x: number, z: number, site: TreeSite): TreeSpeci
     return r < 0.6 ? 'willow' : r < 0.85 ? 'lime' : 'birch';
   }
   if (site.nearBuilding) {
-    return r < 0.55 ? 'apple' : r < 0.75 ? 'lime' : r < 0.9 ? 'birch' : 'spruce';
+    const fruit = site.height === undefined || site.height <= FRUIT_TREE_MAX_H;
+    if (r < 0.55) return fruit ? 'apple' : r < 0.35 ? 'lime' : 'birch';
+    return r < 0.75 ? 'lime' : r < 0.9 ? 'birch' : 'spruce';
   }
   const stand = standNoise(x, z, 85, 7) + (r - 0.5) * 0.35;
   if (stand < 0.3) return 'birch';
@@ -113,6 +120,20 @@ function ramp(low: string, high: string, y0: number, y1: number): ColorFn {
   };
 }
 
+/**
+ * Sideways offset of a leaning trunk at height y (the bend `trunk()` gives it), so crown masses
+ * are put on the trunk's axis where it actually is, not where the trunk would be if straight.
+ */
+function leanX(y: number, height: number, lean: number): number {
+  const t = Math.max(0, y) / height;
+  return lean * t * t * height;
+}
+
+/**
+ * A tapered trunk from just below the ground to `height - 0.3`. Every species' trunk runs well
+ * up into its crown (at least ~40 % of the crown's height, checked by `treeAnatomy()`), so the
+ * crown sits on the stem from every side and at every scale a measured tree gives it.
+ */
 function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, lean = 0): THREE.BufferGeometry {
   const geo = new THREE.CylinderGeometry(rTop, rBottom, height, 6, 5);
   geo.translate(0, height / 2 - 0.3, 0); // sunk a little for the downhill side
@@ -187,7 +208,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     size: [0.85, 1.45],
     stretch: [0.9, 1.25],
     build(seed) {
-      const parts = [trunk(0.3, 0.1, 4.2, bark('#4a3424'))];
+      const parts = [trunk(0.3, 0.08, 5.6, bark('#4a3424'))];
       const tiers = 5;
       for (let i = 0; i < tiers; i++) {
         const t = i / (tiers - 1);
@@ -208,13 +229,14 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     build(seed) {
       // Scots pine bark turns from grey-brown to orange up the trunk
       const lean = (hash(seed, 9) - 0.5) * 0.07;
-      const parts = [trunk(0.32, 0.17, 8.2, ramp('#5b3d2a', '#b9642f', 1.5, 6.5), lean)];
-      const top = lean * 8.2;
+      const H = 9.2;
+      const parts = [trunk(0.32, 0.17, H, ramp('#5b3d2a', '#b9642f', 1.5, 6.5), lean)];
       const leaves = ramp('#24523a', '#4a8656', 6.6, 9.8);
-      parts.push(blob(2.1, 0, [1.15, 0.5, 1.15], [top, 8.4, 0], seed, leaves, 0.25));
-      parts.push(blob(1.5, 0, [1.1, 0.5, 1.1], [top + 1.1, 7.5, 0.7], seed + 1, leaves, 0.25));
-      parts.push(blob(1.4, 0, [1.1, 0.55, 1.1], [top - 0.9, 9.1, -0.6], seed + 2, leaves, 0.25));
-      parts.push(blob(0.9, 0, [1.2, 0.45, 1.2], [top * 0.6 - 1.3, 5.9, 0.5], seed + 3, leaves, 0.2));
+      parts.push(blob(2.1, 0, [1.15, 0.5, 1.15], [leanX(8.4, H, lean), 8.4, 0], seed, leaves, 0.25));
+      parts.push(blob(1.5, 0, [1.1, 0.5, 1.1], [leanX(7.5, H, lean) + 1.1, 7.5, 0.7], seed + 1, leaves, 0.25));
+      parts.push(blob(1.4, 0, [1.1, 0.55, 1.1], [leanX(9.1, H, lean) - 0.9, 9.1, -0.6], seed + 2, leaves, 0.25));
+      // A lower bough, touching the stem
+      parts.push(blob(0.9, 0, [1.2, 0.45, 1.2], [leanX(5.9, H, lean) - 0.9, 5.9, 0.45], seed + 3, leaves, 0.2));
       return parts;
     },
   },
@@ -251,7 +273,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     size: [0.9, 1.35],
     stretch: [0.9, 1.1],
     build(seed) {
-      const parts = [trunk(0.55, 0.34, 3.6, bark('#4b3827'))];
+      const parts = [trunk(0.55, 0.3, 6.0, bark('#4b3827'))];
       const leaves = ramp('#2f6a2b', '#6aa443', 3.2, 8);
       parts.push(blob(2.7, 1, [1.3, 0.85, 1.3], [0, 5.6, 0], seed, leaves, 0.2));
       for (let i = 0; i < 3; i++) {
@@ -269,7 +291,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     size: [0.85, 1.3],
     stretch: [0.9, 1.2],
     build(seed) {
-      const parts = [trunk(0.34, 0.2, 3.0, bark('#5a4230'))];
+      const parts = [trunk(0.34, 0.17, 5.6, bark('#5a4230'))];
       const leaves = ramp('#3c7f33', '#84b950', 2.8, 7.8);
       parts.push(blob(2.35, 1, [1, 1.15, 1], [0, 5.1, 0], seed, leaves, 0.2));
       parts.push(blob(1.3, 0, [1, 1, 1], [1.5, 4.1, 0.6], seed + 1, leaves, 0.25));
@@ -282,8 +304,9 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     size: [0.9, 1.25],
     stretch: [1, 1.3],
     build(seed) {
-      const parts = [trunk(0.3, 0.14, 3.0, bark('#5d5343'))];
-      parts.push(blob(1.3, 1, [1, 4.4, 1], [0, 8.2, 0], seed, ramp('#3b7a34', '#7fb04c', 2.5, 13.5), 0.16));
+      // Lombardy poplar: the column of leaves starts low on a stem that runs up through it
+      const parts = [trunk(0.3, 0.12, 8.0, bark('#5d5343'))];
+      parts.push(blob(1.3, 1, [1, 4.4, 1], [0, 7.0, 0], seed, ramp('#3b7a34', '#7fb04c', 2.0, 12.5), 0.16));
       return parts;
     },
   },
@@ -293,8 +316,9 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     stretch: [0.9, 1.1],
     build(seed) {
       const lean = (hash(seed, 2) - 0.5) * 0.12;
-      const parts = [trunk(0.5, 0.32, 3.0, bark('#584836'), lean)];
-      const top = lean * 3;
+      const H = 5.0;
+      const parts = [trunk(0.5, 0.28, H, bark('#584836'), lean)];
+      const top = leanX(4.6, H, lean);
       const leaves = ramp('#5f9038', '#a3c45a', 1.2, 6.4);
       parts.push(blob(2.8, 1, [1.3, 0.72, 1.3], [top, 4.6, 0], seed, leaves, 0.2));
       // Curtain of drooping branches: long narrow masses hanging from the rim of the crown
@@ -316,11 +340,12 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     stretch: [0.9, 1.1],
     build(seed) {
       const lean = (hash(seed, 6) - 0.5) * 0.25;
-      const parts = [trunk(0.19, 0.11, 2.4, bark('#4e3b2b'), lean)];
+      const H = 3.7;
+      const parts = [trunk(0.19, 0.09, H, bark('#4e3b2b'), lean)];
       const leaves = ramp('#3f7f33', '#7fb44a', 1.6, 4.6);
-      const top = lean * 2.4;
+      const top = leanX(3.3, H, lean);
       parts.push(blob(1.45, 1, [1.05, 0.95, 1.05], [top, 3.3, 0], seed, leaves, 0.22));
-      parts.push(blob(0.85, 0, [1, 0.9, 1], [top + 1.0, 2.8, 0.5], seed + 1, leaves, 0.25));
+      parts.push(blob(0.85, 0, [1, 0.9, 1], [leanX(2.8, H, lean) + 1.0, 2.8, 0.5], seed + 1, leaves, 0.25));
       // Fruit: small red or golden apples sitting on the outside of the crown
       const fruit = bark(seed % 2 ? '#c63d2f' : '#e3b23c');
       for (let i = 0; i < 9; i++) {
@@ -334,6 +359,191 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Anatomy: where the trunk ends and the crown begins, for the checks
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a tree model's trunk meets its crown, in the model's own frame (y up from the root).
+ * Computed once per geometry; `treeCheck()` (src/world/treeCheck.ts, `__vv.treeCheck`) moves it
+ * through each instance's matrix to measure every tree as drawn.
+ */
+export interface TreeAnatomy {
+  species: string;
+  /** Centre of the trunk's top end */
+  trunkTop: [number, number, number];
+  /** Trunk radius at the ground */
+  trunkRadius: number;
+  /** Height where the line up the trunk's top enters the crown (null: it never does) */
+  crownBase: number | null;
+  crownTop: number;
+  /** Centroid of the leaf masses (x, z) and the middle of the crown (y) */
+  crownCentre: [number, number, number];
+  /** Mean horizontal half-extent of the crown */
+  crownRadius: number;
+}
+
+type Tri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => void;
+function forEachTriangle(geo: THREE.BufferGeometry, fn: Tri): void {
+  const p = geo.attributes.position;
+  const idx = geo.index;
+  const n = idx ? idx.count : p.count;
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = idx ? idx.getX(i) : i;
+    const b = idx ? idx.getX(i + 1) : i + 1;
+    const c = idx ? idx.getX(i + 2) : i + 2;
+    fn(p.getX(a), p.getY(a), p.getZ(a), p.getX(b), p.getY(b), p.getZ(b), p.getX(c), p.getY(c), p.getZ(c));
+  }
+}
+
+/** Lowest height where the vertical line through (x, z) meets any of the triangles, or null. */
+function lowestHitAt(geos: THREE.BufferGeometry[], x: number, z: number): number | null {
+  let best: number | null = null;
+  for (const g of geos) {
+    forEachTriangle(g, (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+      // Barycentric coordinates of (x, z) in the triangle's ground projection
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(d) < 1e-9) return;
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+      const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+      const w = 1 - u - v;
+      if (u < -1e-6 || v < -1e-6 || w < -1e-6) return;
+      const y = u * ay + v * by + w * cy;
+      if (best === null || y < best) best = y;
+    });
+  }
+  return best;
+}
+
+/**
+ * The anatomy of a tree drawn from a trunk part and its crown parts (in one frame). The trunk's
+ * top is the centre of its highest vertices; `axis` forces the line the crown base is looked for
+ * on (a separate crown mesh is centred on its own axis, x = z = 0).
+ */
+export function treeAnatomy(
+  species: string,
+  trunkGeo: THREE.BufferGeometry,
+  crownGeos: THREE.BufferGeometry[],
+  axis?: [number, number]
+): TreeAnatomy {
+  const tp = trunkGeo.attributes.position;
+  let maxY = -Infinity;
+  let minY = Infinity;
+  for (let i = 0; i < tp.count; i++) {
+    maxY = Math.max(maxY, tp.getY(i));
+    minY = Math.min(minY, tp.getY(i));
+  }
+  let tx = 0;
+  let tz = 0;
+  let tn = 0;
+  let bx = 0;
+  let bz = 0;
+  let bn = 0;
+  for (let i = 0; i < tp.count; i++) {
+    if (tp.getY(i) > maxY - 1e-3) {
+      tx += tp.getX(i);
+      tz += tp.getZ(i);
+      tn++;
+    }
+    if (tp.getY(i) < minY + 1e-3) {
+      bx += tp.getX(i);
+      bz += tp.getZ(i);
+      bn++;
+    }
+  }
+  tx /= tn;
+  tz /= tn;
+  bx /= bn;
+  bz /= bn;
+  let trunkRadius = 0;
+  for (let i = 0; i < tp.count; i++) {
+    if (tp.getY(i) < minY + 1e-3) trunkRadius = Math.max(trunkRadius, Math.hypot(tp.getX(i) - bx, tp.getZ(i) - bz));
+  }
+
+  let cx = 0;
+  let cz = 0;
+  let cn = 0;
+  let top = -Infinity;
+  const box = new THREE.Box3();
+  for (const g of crownGeos) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      cx += p.getX(i);
+      cz += p.getZ(i);
+      cn++;
+      top = Math.max(top, p.getY(i));
+    }
+    if (!g.boundingBox) g.computeBoundingBox();
+    box.union(g.boundingBox!);
+  }
+  cx /= cn;
+  cz /= cn;
+  const ax = axis ? axis[0] : tx;
+  const az = axis ? axis[1] : tz;
+  // An open cone (no base disk) meets the axis only at its tip: its skirt is the crown's base
+  // when the skirt's lowest ring goes all round the axis
+  let ringBase: number | null = null;
+  {
+    let minY = Infinity;
+    for (const g of crownGeos) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) minY = Math.min(minY, p.getY(i));
+    }
+    const tol = 0.02 * Math.max(0.1, top - minY);
+    const angles: number[] = [];
+    for (const g of crownGeos) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) < minY + tol && Math.hypot(p.getX(i) - ax, p.getZ(i) - az) > 1e-3) {
+          angles.push(Math.atan2(p.getZ(i) - az, p.getX(i) - ax));
+        }
+      }
+    }
+    if (angles.length >= 3) {
+      angles.sort((a, b) => a - b);
+      let gap = angles[0] + Math.PI * 2 - angles[angles.length - 1];
+      for (let i = 1; i < angles.length; i++) gap = Math.max(gap, angles[i] - angles[i - 1]);
+      if (gap < Math.PI) ringBase = minY;
+    }
+  }
+  const hit = lowestHitAt(crownGeos, ax, az);
+  const crownBase = hit === null ? ringBase : ringBase === null ? hit : Math.min(hit, ringBase);
+  return {
+    species,
+    trunkTop: [tx, maxY, tz],
+    trunkRadius,
+    crownBase,
+    crownTop: top,
+    crownCentre: [cx, ((crownBase ?? box.min.y) + top) / 2, cz],
+    crownRadius: (box.max.x - box.min.x + box.max.z - box.min.z) / 4,
+  };
+}
+
+/**
+ * Marks a crown InstancedMesh drawn apart from its trunk mesh (the streamed chunks' cone trees,
+ * the trails' forest) so `treeCheck()` measures them like the species trees: crown instance i
+ * stands on trunk instance `index[i]` (i itself without an index).
+ */
+export function tagTreePair(
+  crown: THREE.InstancedMesh,
+  trunkMesh: THREE.InstancedMesh,
+  species: string,
+  index: number[] | null = null
+): void {
+  const g = crown.geometry;
+  const key = `treePair:${species}`;
+  let anatomy = g.userData[key] as TreeAnatomy | undefined;
+  if (!anatomy) {
+    anatomy = treeAnatomy(species, trunkMesh.geometry, [g], [0, 0]);
+    g.userData[key] = anatomy;
+  }
+  crown.userData.treePair = { trunk: trunkMesh, index, anatomy };
+}
+
+// ---------------------------------------------------------------------------
+// Shared geometry, material and placement (the core's trees and every forest streamer)
+// ---------------------------------------------------------------------------
+
 /**
  * Builds the instanced meshes for every tree: one InstancedMesh per species variant
  * per TREE_CELL_SIZE metre cell (not one world-spanning mesh per variant). Instanced
@@ -343,11 +553,102 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
  */
 const TREE_CELL_SIZE = 300;
 
+/**
+ * One merged geometry per species variant, shared by every mesh that draws it (core and
+ * forests). Its `userData.treeAnatomy` says where the trunk meets the crown.
+ */
+const geoByKey = new Map<string, THREE.BufferGeometry>();
+export function treeVariantGeometry(species: TreeSpecies, variant: number): THREE.BufferGeometry {
+  const key = `${species}-${variant}`;
+  let geometry = geoByKey.get(key);
+  if (!geometry) {
+    const parts = SPECIES[species].build(variant * 17 + 3);
+    const anatomy = treeAnatomy(species, parts[0], parts.slice(1));
+    if (anatomy.crownBase === null || anatomy.crownBase > anatomy.trunkTop[1]) {
+      console.warn(`[trees] ${key}: the trunk ends below its crown`, anatomy);
+    }
+    geometry = mergeGeometries(parts)!;
+    parts.forEach((p) => p.dispose());
+    geometry.computeBoundingBox();
+    geometry.userData.treeAnatomy = anatomy;
+    geoByKey.set(key, geometry);
+  }
+  return geometry;
+}
+
+/** Which variant of its species a tree at (x, z) is. */
+export function treeVariantOf(species: TreeSpecies, x: number, z: number): number {
+  const def = SPECIES[species];
+  return Math.floor(hash(x, z, 21) * def.variants) % def.variants;
+}
+
+/** Every species with its variant count (for stand-ins that prewarm their programs). */
+export function treeVariants(): Array<[TreeSpecies, number]> {
+  return (Object.keys(SPECIES) as TreeSpecies[]).map((s) => [s, SPECIES[s].variants]);
+}
+
+let sharedTreeMat: THREE.MeshStandardMaterial | null = null;
+/** The material every species tree is drawn with. */
+export function treeMaterial(): THREE.MeshStandardMaterial {
+  if (!sharedTreeMat) {
+    sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+  }
+  return sharedTreeMat;
+}
+
+/**
+ * Horizontal and vertical scale of the species model `geometry` for tree `t`. A measured tree
+ * gets its real height and, as far as the model's shape allows, its real crown: the crown may
+ * be 0.55..1.5 times as wide (relative to its height) as the model's, so a LiDAR blob that merged
+ * two crowns, or caught one thin stem, never turns the model into a disc on a post or a needle.
+ * The model scales as one piece, so the trunk stays inside the crown at any size.
+ * A far level of detail for the same tree should use these too, so the switch does not jump.
+ */
+export function treeScale(t: TreeInstance, geometry: THREE.BufferGeometry): { sxz: number; sy: number } {
+  if (t.h === undefined) {
+    const def = SPECIES[t.species];
+    const size = THREE.MathUtils.lerp(def.size[0], def.size[1], hash(t.x, t.z, 31));
+    return { sxz: size, sy: size * THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], hash(t.x, t.z, 32)) };
+  }
+  const bb = geometry.boundingBox ?? (geometry.computeBoundingBox(), geometry.boundingBox!);
+  // Natural size of this variant at scale 1, to fit measured trees to their real height and crown
+  const baseH = Math.max(1, bb.max.y);
+  const baseR = Math.max(0.5, (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4);
+  const sy = THREE.MathUtils.clamp(t.h / baseH, 0.3, 3.2);
+  let sxz = THREE.MathUtils.clamp((t.crown ?? baseR) / baseR, 0.35, 2.6);
+  sxz = THREE.MathUtils.clamp(sxz, sy * 0.55, sy * 1.5);
+  return { sxz, sy };
+}
+
+const dummy = new THREE.Object3D();
+const tint = new THREE.Color();
+/**
+ * Writes tree `t` as instance `i` of `mesh` (whose geometry is its species variant): real height
+ * and crown when measured, else a size from the species range; a slight lean, a random yaw and a
+ * small shift in hue and brightness. Trunk and crown are one model under one matrix, so they
+ * cannot come apart.
+ */
+export function writeTreeInstance(mesh: THREE.InstancedMesh, i: number, t: TreeInstance): void {
+  const r1 = hash(t.x, t.z, 31);
+  const r2 = hash(t.x, t.z, 32);
+  const r3 = hash(t.x, t.z, 33);
+  const { sxz, sy } = treeScale(t, mesh.geometry);
+  dummy.position.set(t.x, t.y, t.z);
+  // A slight random lean; the yaw makes each copy of a variant read differently
+  dummy.rotation.set((r2 - 0.5) * 0.09, r3 * Math.PI * 2, (r1 - 0.5) * 0.09);
+  dummy.scale.set(sxz, sy, sxz);
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+  // Small shifts in hue and brightness so a stand is not one flat green
+  tint.setHSL(0.27 + (r3 - 0.5) * 0.1, 0.22, 0.78 + r1 * 0.2);
+  tint.lerp(WHITE, 0.45);
+  mesh.setColorAt(i, tint);
+}
+
 export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
   const buckets = new Map<string, { species: TreeSpecies; variant: number; items: TreeInstance[] }>();
   for (const tree of trees) {
-    const def = SPECIES[tree.species];
-    const variant = Math.floor(hash(tree.x, tree.z, 21) * def.variants) % def.variants;
+    const variant = treeVariantOf(tree.species, tree.x, tree.z);
     const key = `${tree.species}-${variant}`
       + `|${Math.floor(tree.x / TREE_CELL_SIZE)}|${Math.floor(tree.z / TREE_CELL_SIZE)}`;
     let bucket = buckets.get(key);
@@ -358,71 +659,13 @@ export function buildTreeMeshes(trees: TreeInstance[]): THREE.InstancedMesh[] {
     bucket.items.push(tree);
   }
 
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-    roughness: 0.9,
-  });
-
-  // One merged geometry per species variant, shared by all its cell meshes
-  const geoByKey = new Map<string, THREE.BufferGeometry>();
-  const geometryFor = (species: TreeSpecies, variant: number): THREE.BufferGeometry => {
-    const key = `${species}-${variant}`;
-    let geometry = geoByKey.get(key);
-    if (!geometry) {
-      const parts = SPECIES[species].build(variant * 17 + 3);
-      geometry = mergeGeometries(parts)!;
-      parts.forEach((p) => p.dispose());
-      geoByKey.set(key, geometry);
-    }
-    return geometry;
-  };
-
+  const material = treeMaterial();
   const meshes: THREE.InstancedMesh[] = [];
-  const dummy = new THREE.Object3D();
-  const tint = new THREE.Color();
-
   for (const { species, variant, items } of buckets.values()) {
-    const def = SPECIES[species];
-    const geometry = geometryFor(species, variant);
-    // Natural size of this variant at scale 1, to fit measured trees to their real height and crown
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const bb = geometry.boundingBox!;
-    const baseH = Math.max(1, bb.max.y);
-    const baseR = Math.max(0.5, (bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4);
-
-    const mesh = new THREE.InstancedMesh(geometry, material, items.length);
+    const mesh = new THREE.InstancedMesh(treeVariantGeometry(species, variant), material, items.length);
     mesh.name = `trees-${species}-${variant}`;
     mesh.castShadow = true;
-
-    items.forEach((t, i) => {
-      const r1 = hash(t.x, t.z, 31);
-      const r2 = hash(t.x, t.z, 32);
-      const r3 = hash(t.x, t.z, 33);
-      let sxz: number;
-      let sy: number;
-      if (t.h !== undefined) {
-        // Measured tree: real height, crown from the LiDAR blob (kept to a plausible shape)
-        sy = THREE.MathUtils.clamp(t.h / baseH, 0.3, 3.2);
-        sxz = THREE.MathUtils.clamp((t.crown ?? baseR) / baseR, 0.35, 2.6);
-        sxz = THREE.MathUtils.clamp(sxz, sy * 0.45, sy * 1.8);
-      } else {
-        const size = THREE.MathUtils.lerp(def.size[0], def.size[1], r1);
-        sxz = size;
-        sy = size * THREE.MathUtils.lerp(def.stretch[0], def.stretch[1], r2);
-      }
-      dummy.position.set(t.x, t.y, t.z);
-      // A slight random lean; the yaw makes each copy of a variant read differently
-      dummy.rotation.set((r2 - 0.5) * 0.09, r3 * Math.PI * 2, (r1 - 0.5) * 0.09);
-      dummy.scale.set(sxz, sy, sxz);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-
-      // Small shifts in hue and brightness so a stand is not one flat green
-      tint.setHSL(0.27 + (r3 - 0.5) * 0.1, 0.22, 0.78 + r1 * 0.2);
-      tint.lerp(WHITE, 0.45);
-      mesh.setColorAt(i, tint);
-    });
+    items.forEach((t, i) => writeTreeInstance(mesh, i, t));
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();

@@ -5,14 +5,14 @@
 // the real ground, roads included (their cuttings and embankments are in it).
 //
 //   node scripts/fetch-lidar.mjs --basin   # the NMT tiles (data-raw/lidar, gitignored)
-//   node scripts/bake-tresna-dam.mjs       # writes src/world/tresnaDamNmt.json
+//   node scripts/bake-tresna-dam.mjs       # writes public/terrain/tresnaDamNmt.json
 //
 // Heights are stored relative to Jezioro Żywieckie's water surface in the same NMT (the game's
 // Y = 0), measured here as the median over open water upstream of the dam, so the NMT's datum
 // and the reservoir level on the day of the scan both drop out.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RAW_DIR, ROOT, TILE, fitAffine } from './lidar-common.mjs';
+import { RAW_DIR, ROOT, TILE, fitAffine, packLattice } from './lidar-common.mjs';
 
 /** Grid rectangle (game metres, multiples of CELL so it lines up with the 5 m terrain lattice). */
 const MIN_X = 1900;
@@ -99,6 +99,8 @@ for (let r = 0; r < rows; r++) {
 }
 if (missing > 0) console.warn(`${missing} cells without NMT data (left to the basin DEM)`);
 
+/** Cells without NMT data (left to the basin DEM at run time). */
+const MISSING = -9999;
 const at = (x, z) => heights[Math.round((z - MIN_Z) / CELL) * cols + Math.round((x - MIN_X) / CELL)];
 const out = {
   source: 'GUGiK NMT 1 m (EVRF2007), 5 m cell means; heights in m above Jezioro Żywieckie in the same scan',
@@ -108,9 +110,11 @@ const out = {
   cell: CELL,
   cols,
   rows,
-  heights,
+  quant: 0.1,
+  missing: MISSING,
+  data: packLattice(heights.map((v) => (v === null ? MISSING : v)), cols, rows, 0.1),
 };
-writeFileSync(join(ROOT, 'src/world/tresnaDamNmt.json'), JSON.stringify(out));
+writeFileSync(join(ROOT, 'public/terrain/tresnaDamNmt.json'), JSON.stringify(out));
 console.log(
   `tresnaDamNmt.json: ${cols}x${rows} cells, reservoir ${waterM.toFixed(2)} m ASL; ` +
     `crest (2300, -3108) ${at(2300, -3110)} m, east junction (2470, -2985) ${at(2470, -2985)} m, ` +

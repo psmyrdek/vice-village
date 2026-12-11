@@ -33,7 +33,7 @@ export const EMBANKMENT = {
   /** Horizontal metres per metre of fall: slab revetment toward the water, grass toward the village. */
   waterSlope: 2.6,
   landSlope: 2.0,
-  /** Crest height above the ground just behind it on the village side (m). */
+  /** Least crest height above the ground just behind it on the village side (m), where the LiDAR has no mound. */
   rise: 2.0,
   /** Lowest crest, in metres above the lake level. */
   minCrest: 4.0,
@@ -232,9 +232,14 @@ export function initEmbankment(ground: (x: number, z: number) => number): void {
   const raw = new Float32Array(N);
   const base = new Float32Array(N);
   for (let i = 0; i < N; i++) {
+    // The ground is the LiDAR terrain model (5 m cell means), which holds the real wał smeared
+    // over its cells: the crest is the highest ground across the line, kept at least E.rise
+    // above the field behind it where the model has no mound.
+    let measured = -Infinity;
+    for (let a = -6; a <= 6; a += 1) measured = Math.max(measured, ground(S.x[i] + S.nx[i] * a, S.z[i] + S.nz[i] * a));
     const behind = ground(S.x[i] - S.nx[i] * 14, S.z[i] - S.nz[i] * 14);
     base[i] = ground(S.x[i], S.z[i]);
-    raw[i] = Math.max(E.minCrest, behind + E.rise, base[i] + 1);
+    raw[i] = Math.max(E.minCrest, measured, behind + E.rise);
   }
   // Level out the crest along its length: a wał does not follow every bump of the field behind it
   const smooth = (src: Float32Array, radius: number): Float32Array => {

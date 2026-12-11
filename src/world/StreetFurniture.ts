@@ -33,6 +33,7 @@ import {
   getTerrainNormal,
   getTrailSurface,
   isPointInLake,
+  liftFromStrips,
   signedLakeDistance,
   unregisterRaisedStrips,
 } from './mapData';
@@ -41,6 +42,7 @@ import {
   BenchSeat,
   GeoAccumulator,
   PEDESTRIAN_CROSSINGS,
+  PavementOptions,
   PavementResult,
   PedestrianCrossing,
   RaisedStripArgs,
@@ -56,6 +58,7 @@ import {
 } from './RoadBuilder';
 import { type NetworkRoad, RoadLayout, basinRoadNetwork, coreRoadNetwork, roadEdgeOffset, roadShapeKey } from './roadNetwork';
 import { clearanceAt } from './roadClearance';
+import { type RoadAreas, asphaltTest, meshDraped, roadAreas } from './roadSurface';
 import { tagFeature } from '../debug/features';
 import streetPlan from './streetPlan.json';
 import coreFurniture from './coreFurniture.json';
@@ -439,7 +442,7 @@ export function furnitureGlowMaterials(): THREE.MeshStandardMaterial[] {
  */
 export function furnitureStandIns(): THREE.Group {
   const k = getKit();
-  const { kerb, paver } = pavementMaterials();
+  const { kerb, paver, verge } = pavementMaterials();
   const g = new THREE.Group();
   g.name = 'street-furniture-prewarm';
   const tiny = new THREE.BoxGeometry(0.01, 0.01, 0.01);
@@ -455,6 +458,7 @@ export function furnitureStandIns(): THREE.Group {
   };
   for (const m of [kerb, paver, k.paint, k.faces, k.townSignStandIn]) stand(new THREE.Mesh(tiny, m));
   stand(new THREE.Mesh(tinyColored, k.body));
+  stand(new THREE.Mesh(tinyColored, verge));
   for (const m of [k.bulb, k.glass, k.bump]) stand(new THREE.InstancedMesh(tiny, m, 1));
   g.visible = false;
   return g;
@@ -474,6 +478,8 @@ interface RoadSet {
   /** Side (-1 / +1, +1 = right of +u) facing the partner of a one-way carriageway pair, else 0:
    *  that side is the splitter island, no pavement. */
   innerSide: (pi: number) => number;
+  /** The drawn asphalt of the network (the kerbs stand on its edge). */
+  areas: () => RoadAreas;
 }
 
 interface RoadGeo {
@@ -536,6 +542,8 @@ function coreRoads(): RoadSet {
     index,
     plan: (pi) => PLAN[roadShapeKey(OSM_POLYLINES[pi].points)],
     innerSide: (pi) => innerSideOf(coreRoadNetwork().roads[pi]),
+    // As RoadBuilder.buildOsmAsphaltRoads lays it out
+    areas: () => roadAreas(layout, coreRoadNetwork().roads),
   };
   return coreSet;
 }
@@ -552,8 +560,60 @@ function basinRoads(): RoadSet {
     index: net.byKey,
     plan: (pi) => PLAN[roadShapeKey(net.roads[pi].points)],
     innerSide: (pi) => innerSideOf(net.roads[pi]),
+    // As WorldStreamer lays it out (bridges and roundabout rings are ribbons)
+    areas: () => roadAreas(net.layout, net.roads, (pi) => net.bridge[pi] || !!net.roads[pi].ring),
   };
   return basinSet;
+}
+
+/** What the pavement builder lays along `own` roads of `set` (the build and the validator share it). */
+function pavementOptions(set: RoadSet, own: Set<number>, crossings: readonly PedestrianCrossing[], roadLift: number): PavementOptions {
+  // Neighbours at junctions: their runs decide whether this owner's kerb returns join a pavement
+  const roads = new Set<number>(own);
+  for (const node of set.layout.nodes) {
+    if (node.kind !== 'junction' || !node.arms.some((a) => own.has(a.pi))) continue;
+    for (const a of node.arms) roads.add(a.pi);
+  }
+  const lens = new Map<number, number>();
+  return {
+    layout: set.layout,
+    width: set.width,
+    edge: (pi, side, s, x, z) => roadEdgeOffset(set.road(pi), side, s, x, z),
+    roads,
+    emit: (pi) => own.has(pi),
+    emitCorner: (corner) => own.has(corner.a.pi),
+    wanted: (pi, side, s, len) => {
+      const p = set.plan(pi);
+      if (!p || side === set.innerSide(pi)) return false;
+      let raw = lens.get(pi);
+      if (raw === undefined) lens.set(pi, (raw = roadGeo(set, pi).len));
+      return inIntervals(p.p[side < 0 ? 0 : 1], (s / (len || 1)) * raw);
+    },
+    crossings,
+    // The asphalt as drawn (terrain mesh + lift; graded terrain moves both), the mesh under it
+    surface: meshDraped((x, z) => {
+      const deck = getBridgeDeckHeight(x, z);
+      return deck !== null ? deck + roadLift - ROAD_SURFACE_LIFT.main : getTerrainHeight(x, z) + roadLift;
+    }),
+    terrain: meshDraped(getTerrainHeight),
+    onAsphalt: asphaltTest(set.areas()),
+  };
+}
+
+/**
+ * Validator (roadCheck.ts): every pavement of the core or of the whole streamed basin, built as
+ * the game builds it (without OSM zebra crossings, whose lowered kerbs the checks skip anyway),
+ * with its cross-sections as built.
+ */
+export function pavementsForCheck(kind: 'core' | 'basin', roadLift: number): PavementResult {
+  const set = kind === 'core' ? coreRoads() : basinRoads();
+  const own = new Set<number>();
+  for (let i = 0; i < set.layout.centrelines.length; i++) own.add(i);
+  const out: PavementResult = { curbs: null, walks: null, strips: [], metres: 0, diag: [] };
+  runAll(buildPavementSteps(pavementOptions(set, own, kind === 'core' ? PEDESTRIAN_CROSSINGS : [], roadLift), out));
+  out.curbs?.dispose();
+  out.walks?.dispose();
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------
@@ -681,8 +741,14 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
 
   const pavementAt = (pi: number, side: 1 | -1, s: number): boolean =>
     side !== set.innerSide(pi) && inIntervals(set.plan(pi)?.p[side < 0 ? 0 : 1], s);
-  /** Ground under a post: the pavement's top where it stands on one. */
-  const groundAt = (x: number, z: number, onPavement: boolean) => getTerrainHeight(x, z) + (onPavement ? PAVE_H : 0);
+  /** Ground under a post: the top of this build's pavement (or verge) where it stands on one, as
+   *  the movers will read it once the build is live (its raised strips). */
+  const STRIP_CELL = 8;
+  const stripGrid = new Map<string, Array<RaisedStripArgs & { halfWidth: number }>>();
+  const groundAt = (x: number, z: number): number => {
+    const g = getTerrainHeight(x, z);
+    return g + liftFromStrips(stripGrid.get(`${Math.floor(x / STRIP_CELL)},${Math.floor(z / STRIP_CELL)}`) ?? [], x, z, () => g);
+  };
 
   const resolve = (key: string): number | undefined => {
     const pi = set.index.get(key);
@@ -749,7 +815,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       // side +1 is on the right of travel along +u: that driver comes along +u, the face looks back at him
       const fx = -ux * side;
       const fz = -uz * side;
-      d6Spots.push({ x: sx, z: sz, y: groundAt(sx, sz, pave), rot: Math.atan2(fx, fz) });
+      d6Spots.push({ x: sx, z: sz, y: 0, rot: Math.atan2(fx, fz) });
       postCollider(sx, sz, 0.1, 'Znak D-6');
     }
   }
@@ -764,36 +830,23 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
 
   // ---- 2. Kerbs and kostka pavements ------------------------------------------------------
   const ownList = [...ctx.own];
-  // Neighbours at junctions: their runs decide whether this owner's kerb returns join a pavement
-  const roads = new Set<number>(ownList);
-  for (const node of set.layout.nodes) {
-    if (node.kind !== 'junction' || !node.arms.some((a) => ctx.own.has(a.pi))) continue;
-    for (const a of node.arms) roads.add(a.pi);
-  }
-  const lens = new Map<number, number>();
   const pave: PavementResult = { curbs: null, walks: null, strips: [], metres: 0 };
-  yield* buildPavementSteps(
-    {
-      layout: set.layout,
-      width: set.width,
-      edge: (pi, side, s, x, z) => roadEdgeOffset(set.road(pi), side, s, x, z),
-      roads,
-      emit: (pi) => ctx.own.has(pi),
-      emitCorner: (corner) => ctx.own.has(corner.a.pi),
-      wanted: (pi, side, s, len) => {
-        const p = set.plan(pi);
-        if (!p || side === set.innerSide(pi)) return false;
-        let raw = lens.get(pi);
-        if (raw === undefined) lens.set(pi, (raw = roadGeo(set, pi).len));
-        return inIntervals(p.p[side < 0 ? 0 : 1], (s / (len || 1)) * raw);
-      },
-      crossings: [...ctx.existingCrossings, ...out.crossings],
-      roadLift: ctx.roadLift,
-    },
-    pave
-  );
+  yield* buildPavementSteps(pavementOptions(set, ctx.own, [...ctx.existingCrossings, ...out.crossings], ctx.roadLift), pave);
   for (const m of pavementMeshes(pave)) group.add(m);
   out.strips.push(...pave.strips);
+  for (const r of pave.strips) {
+    for (let gx = Math.floor((Math.min(r.x1, r.x2) - r.half) / STRIP_CELL); gx <= Math.floor((Math.max(r.x1, r.x2) + r.half) / STRIP_CELL); gx++) {
+      for (let gz = Math.floor((Math.min(r.z1, r.z2) - r.half) / STRIP_CELL); gz <= Math.floor((Math.max(r.z1, r.z2) + r.half) / STRIP_CELL); gz++) {
+        const key = `${gx},${gz}`;
+        const l = stripGrid.get(key);
+        const e = { ...r, halfWidth: r.half };
+        if (l) l.push(e);
+        else stripGrid.set(key, [e]);
+      }
+    }
+  }
+  // The D-6 posts placed before the pavements: on them
+  for (const d of d6Spots) d.y = groundAt(d.x, d.z);
   out.stats.pavementM = pave.metres;
   yield;
 
@@ -827,7 +880,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       const x = p.x + nx * off;
       const z = p.z + nz * off;
       if (!postOk(x, z, 0.5)) continue;
-      const y = groundAt(x, z, pave);
+      const y = groundAt(x, z);
       // The arm reaches back over the road: towards -n
       lampPosts.push({ x, z, y, rot: Math.atan2(-nx, -nz) });
       out.lamps.push(new THREE.Vector3(x - nx * (LAMP_ARM + 0.05), y + LAMP_H - 0.45, z - nz * (LAMP_ARM + 0.05)));
@@ -902,7 +955,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       const sx = p.x + nx * signOff + tx * (SHELTER_W / 2 + 1.0);
       const sz = p.z + nz * signOff + tz * (SHELTER_W / 2 + 1.0);
       if (!postOk(sx, sz, 0.3)) continue;
-      d15Spots.push({ x: sx, z: sz, y: groundAt(sx, sz, pave), rot: Math.atan2(-tx, -tz) });
+      d15Spots.push({ x: sx, z: sz, y: groundAt(sx, sz), rot: Math.atan2(-tx, -tz) });
       postCollider(sx, sz, 0.1, 'Znak D-15');
       const heading = Math.atan2(nx, nz); // facing -n: towards the road
       const stop: BusStop = { x: cx, z: cz, ux: tx, uz: tz, heading, name: st.name, shelter, seats: [], owner: ctx.owner };
@@ -913,7 +966,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
           const h = getTerrainHeight(cx + tx * a * (SHELTER_W / 2 + 0.35) + nx * b * (SHELTER_D / 2 + 0.35), cz + tz * a * (SHELTER_W / 2 + 0.35) + nz * b * (SHELTER_D / 2 + 0.35));
           maxH = Math.max(maxH, h);
         }
-        const top = maxH + PAVE_H;
+        // ... and at least level with the pavement in front of it
+        const top = Math.max(maxH + PAVE_H, pave ? groundAt(p.x + nx * (edge - 0.4), p.z + nz * (edge - 0.4)) : -Infinity);
         shelters.push({ x: cx, z: cz, y: top, rot: Math.atan2(-nx, -nz) });
         // Rotated footprint as an axis-aligned box
         const hx = (Math.abs(tx) * SHELTER_W + Math.abs(nx) * SHELTER_D) / 2 + 0.15;

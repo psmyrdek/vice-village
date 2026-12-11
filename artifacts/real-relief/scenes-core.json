@@ -1,0 +1,5 @@
+[
+ {"name":"core-wal-aerial","pos":[430,500,0],"snap":true,"vehicle":"foot","cam":[620,60,520],"look":[440,2,420],"time":14,"weather":"clear","ui":false},
+ {"name":"core-pitch-aerial","pos":[-418,700,0],"snap":true,"vehicle":"car","cam":[-300,70,860],"look":[-418,1,750],"time":14,"weather":"clear","ui":false},
+ {"name":"core-pier","pos":[420,-124,90],"vehicle":"foot","cam":[540,25,-40],"look":[460,0,-124],"time":14,"weather":"clear","ui":false}
+]
