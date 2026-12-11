@@ -45,6 +45,7 @@ export const FEATURE_DEFS = [
   { name: 'mud', what: 'mud clods thrown by tyres' },
   { name: 'waterFx', what: 'spray, foam and wakes on the water' },
   { name: 'speedLines', what: 'speed lines at high speed' },
+  { name: 'loops', what: 'Free-route races and compass' },
   // Outside the 3D scene
   { name: 'hud', what: 'per-frame HUD update (speedometer, clock, minimap)' },
   { name: 'audio', what: 'Web Audio: context suspended, no per-frame sound updates' },

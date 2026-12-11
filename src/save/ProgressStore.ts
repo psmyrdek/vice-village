@@ -54,6 +54,7 @@ export interface SaveDoc {
   /** Odkrycia: place id -> who found it and when (ms). */
   discoveries: Record<string, { mover: string; at: number }>;
   /** Odcinki: best time per run (s), the route revision it was set on, most medal points ever held. */
+  loops: Record<string, number>;
   runs: { best: Record<string, number>; rev: Record<string, string>; earned: number };
   /** The car's paint (CAR_PAINTS id) and when it was chosen (the later choice wins a merge). */
   paint: { id: string; at: number };
@@ -89,7 +90,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 export function freshDoc(): SaveDoc {
-  return { v: SAVE_VERSION, discoveries: {}, runs: { best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
+  return { v: SAVE_VERSION, discoveries: {}, loops: {}, runs: { best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
 }
 
 /** Keeps the fields this version understands with the right types; unknown fields stay as they are. */
@@ -101,6 +102,7 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
       if (isObj(d) && finite(d.at)) doc.discoveries[id] = { mover: typeof d.mover === 'string' ? d.mover : 'car', at: d.at };
     }
   }
+  if (isObj(raw.loops)) for (const [id,t] of Object.entries(raw.loops)) if (finite(t) && t > 0) doc.loops[id] = t;
   if (isObj(raw.runs)) {
     const r = raw.runs;
     if (isObj(r.best)) for (const [id, t] of Object.entries(r.best)) if (finite(t) && t > 0) doc.runs.best[id] = t;
@@ -159,6 +161,7 @@ export function mergeDocs(into: SaveDoc, other: SaveDoc): SaveDoc {
     const mine = into.discoveries[id];
     if (!mine || d.at < mine.at) into.discoveries[id] = { mover: d.mover, at: d.at };
   }
+  for (const [id,t] of Object.entries(other.loops)) into.loops[id] = Math.min(t, into.loops[id] ?? Infinity);
   for (const [id, t] of Object.entries(other.runs.best)) {
     const mine = into.runs.best[id];
     const rev = other.runs.rev[id];

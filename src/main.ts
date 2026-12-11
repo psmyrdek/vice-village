@@ -1,3 +1,6 @@
+import { LoopRace } from './world/Loops';
+import { Play } from './hud/Play';
+import { FEATURES } from './debug/features';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
@@ -269,6 +272,8 @@ class ViceVillageGame {
   }));
   /** The arrow's target, rewritten in place every frame. */
   /** Odcinki: timed runs on fixed routes, their gates, guidance and clock, car paints. */
+  private readonly loopRace = new LoopRace();
+  private play!: Play;
   private readonly runs = new RunTracker();
   private runsHud!: RunsHud;
   /** Osiągnięcia: counted from the active mover's real state, kept in the save with everything else. */
@@ -608,8 +613,8 @@ class ViceVillageGame {
     syncMarks();
     this.discoveries.onDiscover = (e) => {
       syncMarks();
-      this.hud.showDiscovery(e.place.name, e.found, e.total, e.complete);
-      this.audio.playDiscoveryChime(e.complete);
+      if (!this.loopRace.active) this.hud.showDiscovery(e.place.name, e.found, e.total, e.complete);
+      if (!this.loopRace.active) this.audio.playDiscoveryChime(e.complete);
       this.achievements.check(false);
       // In the world: the column over the place flares up and goes (a run's gate rises if it has one)
       this.beacons.burst(e.place.x, markerBaseY(e.place.x, e.place.z), e.place.z, BEACON_GOLD);
@@ -631,6 +636,12 @@ class ViceVillageGame {
     this.runGuide = new RunGuide();
     this.scene.add(this.runGuide.lane, this.runGuide.markers);
     this.runsHud = new RunsHud();
+    this.play = new Play(this.loopRace, route => {
+      this.hud.setMapView(false);
+      this.runs.abort('jump');
+      this.runsHud.clearHold();
+      this.loopRace.start(route);
+    });
     this.hud.setRunRoutes(this.hudRoutes);
     const syncPaint = (): void => this.syncPaint();
     syncPaint();
@@ -698,7 +709,13 @@ class ViceVillageGame {
   private updateRuns(dt: number, elapsed: number, s: CarState, live: boolean): void {
     const mover = this.activeVehicle;
     const drowned = (mover === 'car' || this.isOnBike()) && s.inWater;
-    this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);
+    const race = this.loopRace;
+    if (race.route && !FEATURES.loops) race.start(null);
+    if (live && race.active && race.update(dt, s.position.x, s.position.z, drowned)) {
+      if (!race.active) this.play.finish();
+      this.audio.playRunTone(!race.active ? race.record ? 'record' : 'finish' : race.index === 1 ? 'start' : 'checkpoint');
+    }
+    if (!race.active) this.runs.update(dt, s.position.x, s.position.z, s.speedKmh, mover, live, drowned);
 
     const phase = this.runs.currentPhase;
     const site = this.runs.currentSite;
@@ -734,7 +751,7 @@ class ViceVillageGame {
     this.beacons.update(dt, elapsed, fogFar, night);
 
     // Route guidance: the running route, or a preview out of the gate the player is at
-    const near = phase === 'armed' && site ? site : live && phase === 'idle' ? this.runs.nearGate(s.position.x, s.position.z, mover) : null;
+    const near = race.active ? null : phase === 'armed' && site ? site : live && phase === 'idle' ? this.runs.nearGate(s.position.x, s.position.z, mover) : null;
     if (phase === 'running' && site) {
       const r = site.run.route;
       const cp = this.runs.nextCheckpoint;
@@ -1060,6 +1077,7 @@ class ViceVillageGame {
       setWeather: (state: WeatherState) => this.weather.forceState(state),
       setVehicle: (mode: string) => this.debugSetVehicle(mode as VehicleMode),
       teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
+        this.loopRace.start(null);
         this.finishRelocation(); // a debug scene puts the player down at once
         let h = heading ?? this.getActiveState().heading;
         if (snapToRoad) {
@@ -1096,6 +1114,8 @@ class ViceVillageGame {
       getRuns: () => {
         const site = this.runs.currentSite;
         return {
+          loop: this.loopRace.route && { id: this.loopRace.route.id, target: this.loopRace.target?.id ?? null,
+            index: this.loopRace.index, time: this.loopRace.time, record: this.loopRace.record },
           phase: this.runs.currentPhase,
           id: site?.run.id ?? null,
           time: Math.round(this.runs.time * 10) / 10,
@@ -1837,6 +1857,7 @@ class ViceVillageGame {
     arrive: (r: Relocation) => void;
     settle?: (r: Relocation) => void;
   }): void {
+    this.loopRace.start(null);
     this.keys.clear();
     this.mobile.setJumping(true);
     this.mobile.reset();
@@ -3103,7 +3124,9 @@ class ViceVillageGame {
         this.activeVehicle === 'foot' && this.walker.pose === 'swim'
       );
       let hudTarget: HudDiscoveryTarget | null = null;
-      if (target && this.runs.currentPhase !== 'running') {
+      this.play.update(s.position.x, s.position.z, this.camHeading, live && FEATURES.loops && this.runs.currentPhase === 'idle');
+      this.hud.setLoopTarget(this.loopRace.target);
+      if (target && !this.loopRace.active && this.runs.currentPhase !== 'running') {
         hudTarget = this.discoveryTarget;
         hudTarget.id = target.place.id;
         hudTarget.name = target.place.name;

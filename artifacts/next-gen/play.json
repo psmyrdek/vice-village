@@ -1,0 +1,4 @@
+[
+ {"name":"board","pos":[2685,-2645],"snap":true,"time":21,"weather":"lightRain","eval":"__vv.map(true);document.querySelector('.play-open').click();true"},
+ {"name":"loop","vehicle":"foot","pos":[66,2,-90],"time":15,"weather":"clear","eval":"(async()=>{const v=__vv;v.map(true);document.querySelector('.play-open').click();[...document.querySelectorAll('.play-entry')].find(e=>e.textContent.includes('Sąsiedzi')).click();await v.frames(6);const r=v.runs().loop;if(r?.target!=='kosciol'||r.index!==1)throw Error(JSON.stringify(r));return r})()"}
+]
