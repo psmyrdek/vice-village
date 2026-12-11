@@ -18,6 +18,7 @@ export class MobileControls {
   private enabled = false;
   private swimming = false;
   private blocked = false;
+  private jumping = false;
   private pedalFill = 0;
   private interactionLabel = '';
 
@@ -111,6 +112,24 @@ export class MobileControls {
   private setAuxiliary(icon: 'handbrake' | 'boost', name: string): void {
     this.auxiliary.dataset.icon = icon;
     this.auxiliary.setAttribute('aria-label', name);
+  }
+
+  /**
+   * A jump carries the player (main.ts relocate()): the mover is held and nobody can get in or
+   * out, so the pedals, the steering, the middle button and the button to get out or in are
+   * not offered; they come back when the jump ends. The map, the camera and the menu stay (a
+   * jump from the map takes over the one under way).
+   */
+  public setJumping(on: boolean): void {
+    if (on === this.jumping) return;
+    this.jumping = on;
+    this.root.classList.toggle('jumping', on);
+    if (on) this.reset();
+  }
+
+  /** What the touch layer offers now, for the debug API. */
+  public get offered(): { jumping: boolean; drive: boolean; interact: string | null } {
+    return { jumping: this.jumping, drive: this.enabled && !this.jumping, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };
   }
 
   /**

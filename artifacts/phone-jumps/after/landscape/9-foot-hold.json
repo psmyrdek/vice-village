@@ -1,0 +1,193 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2603.97,
+      71.5,
+      2488.19
+    ],
+    "headingDeg": 279.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 71.4,
+    "location": "ul. Jodłowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Jodłowa",
+      "detail": "Żywiec"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2599.72,
+        73.75,
+        2488.89
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "wsiądź na rower szosowy"
+    },
+    "viewport": [
+      844,
+      390,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 14,
+      "desired": 14.1,
+      "ringRadius": 700,
+      "perKm": 1.81,
+      "byArea": {
+        "core": 0,
+        "basin": 14,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 15.2,
+      "jsMs": 3.5,
+      "jsMsMax": 5.5,
+      "frame": 455,
+      "calls": 791,
+      "triangles": 998568,
+      "geometries": 857,
+      "textures": 76
+    }
+  },
+  "eval": {
+    "before": {
+      "interact": "wsiądź na rower szosowy",
+      "pedals": true,
+      "steer": true,
+      "aux": true,
+      "map": true,
+      "camera": true,
+      "menu": true
+    },
+    "hold": {
+      "reached": true,
+      "jump": {
+        "kind": "jump",
+        "phase": "reveal",
+        "veil": 0.87,
+        "held": 0.05,
+        "flight": false,
+        "t": 0.1,
+        "frozen": false,
+        "frost": {
+          "color": [
+            0.49,
+            0.77,
+            0.96
+          ],
+          "lift": 0
+        },
+        "ring": null
+      },
+      "controls": {
+        "interact": null,
+        "pedals": false,
+        "steer": false,
+        "aux": false,
+        "map": true,
+        "camera": true,
+        "menu": true
+      },
+      "vehicle": "foot"
+    },
+    "after": {
+      "jumping": false,
+      "controls": {
+        "interact": "wsiądź na rower szosowy",
+        "pedals": true,
+        "steer": true,
+        "aux": true,
+        "map": true,
+        "camera": true,
+        "menu": true
+      },
+      "vehicle": "foot"
+    }
+  }
+}

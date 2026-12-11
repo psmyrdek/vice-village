@@ -12,6 +12,9 @@
 .touch-ui .cinema-bar.top { height: max(36px, calc(env(safe-area-inset-top) + 18px)); }
 .touch-ui .cinema-bar.bottom { display: none; }
 .intro-active .mobile-toolbar, .intro-active .mobile-interact, .intro-active #mobile-aux, .intro-active .mobile-lean { display: none !important; }
+/* During a jump the controls that would do nothing go at once, and fade back when it ends */
+.mobile-drive, .mobile-interact { transition: opacity .25s ease-out; }
+#mobile-controls.jumping .mobile-drive, #mobile-controls.jumping .mobile-interact { visibility: hidden; opacity: 0; transition: none; }
 .touch-ui #radio-banner, .touch-ui #help-btn, .touch-ui #hud-gauge, .touch-ui #hud-plate { display: none; }
 .touch-ui .hud-top-left { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: var(--touch-edge); width: calc(100% - var(--touch-edge) - var(--touch-right) - 146px); padding: 0; gap: 0; }
 .touch-ui .street-plate { padding: 3px 9px 4px 7px; gap: 3px; }

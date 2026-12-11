@@ -1,0 +1,196 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2603.97,
+      71.5,
+      2488.19
+    ],
+    "headingDeg": 279.2,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 71.4,
+    "location": "ul. Jodłowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Jodłowa",
+      "detail": "Żywiec"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2599.72,
+        73.75,
+        2488.89
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 38,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 14,
+      "desired": 14.1,
+      "ringRadius": 700,
+      "perKm": 1.81,
+      "byArea": {
+        "core": 0,
+        "basin": 14,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 16.5,
+      "jsMs": 3.8,
+      "jsMsMax": 4.1,
+      "frame": 569,
+      "calls": 1058,
+      "triangles": 2083826,
+      "geometries": 783,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "before": {
+      "interact": null,
+      "pedals": false,
+      "steer": false,
+      "aux": false,
+      "map": false,
+      "camera": false,
+      "menu": false
+    },
+    "hold": {
+      "reached": true,
+      "jump": {
+        "kind": "jump",
+        "phase": "reveal",
+        "veil": 0.92,
+        "held": 0.05,
+        "flight": true,
+        "t": 0.1,
+        "frozen": false,
+        "frost": {
+          "color": [
+            0.49,
+            0.77,
+            0.96
+          ],
+          "lift": 0
+        },
+        "ring": {
+          "opacity": 0.29,
+          "radius": 2.41
+        }
+      },
+      "controls": {
+        "interact": null,
+        "pedals": false,
+        "steer": false,
+        "aux": false,
+        "map": false,
+        "camera": false,
+        "menu": false
+      },
+      "vehicle": "foot"
+    },
+    "after": {
+      "jumping": false,
+      "controls": {
+        "interact": null,
+        "pedals": false,
+        "steer": false,
+        "aux": false,
+        "map": false,
+        "camera": false,
+        "menu": false
+      },
+      "vehicle": "foot"
+    }
+  }
+}

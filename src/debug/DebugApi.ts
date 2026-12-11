@@ -160,8 +160,21 @@ export interface DebugHost {
   /** MTB trails: the full map's jump to the trailhead (arrives on the MTB), whether a map jump is still flying, the trails' scenery. */
   trailJump?(): void;
   isJumping?(): boolean;
-  /** The jump under way (main.ts relocate()): kind, phase ('cover' | 'hold' | 'reveal'), veil 0..1, seconds held, flight. */
-  getJump?(): { kind: string; phase: string; veil: number; held: number; flight: boolean } | null;
+  /**
+   * The jump under way (main.ts relocate()): kind, phase ('cover' | 'hold' | 'reveal'), veil 0..1,
+   * seconds held, flight, seconds in the phase, frozen, the frost's colour (sRGB) and lift, the
+   * touchdown ring when it shows (opacity, outer radius in metres).
+   */
+  getJump?(): {
+    kind: string; phase: string; veil: number; held: number; flight: boolean; t: number; frozen: boolean;
+    frost: { color: number[]; lift: number }; ring: { opacity: number; radius: number } | null;
+  } | null;
+  /** Stops the jump under way where it is (still drawn), or lets it run on. */
+  freezeJump?(on: boolean): void;
+  /** Ends the jump under way at once (the mover at its destination, the view clear). */
+  endJump?(): void;
+  /** What the touch controls offer: during a jump, whether the driving controls show, the label of the button to get in or out. */
+  getTouch?(): { jumping: boolean; drive: boolean; interact: string | null };
   /** A jump holds the view frosted and undrawn while the destination is built. */
   isMasked?(): boolean;
   getTrailScenery?(): MtbTrailsScenery;
@@ -500,6 +513,7 @@ export function installDebugApi(host: DebugHost) {
       features: featureString(),
       hitches: hitchRec.list.length,
       ui: !document.body.classList.contains('vv-no-ui'),
+      touch: host.getTouch?.() ?? null,
       viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
       quality: host.getQuality(),
       villagers: (({ count, desired }) => ({ count, desired }))(host.getVillagers(0, 0, 0)),
@@ -571,6 +585,8 @@ export function installDebugApi(host: DebugHost) {
   };
   const applyScene = async (scene: DebugScene): Promise<ReturnType<typeof state>> => {
     sceneLabel = JSON.stringify(scene).slice(0, 160);
+    // A debug scene puts the player down at once: a jump under way ends here, whatever the scene sets
+    host.endJump?.();
     if (!scene.intro) host.skipIntro();
     if (scene.features !== undefined) applyFeatureSpec(scene.features);
 
@@ -908,8 +924,16 @@ export function installDebugApi(host: DebugHost) {
     mapJump: (x: number, z: number) => host.mapJump(num(x, 'x'), num(z, 'z')),
     /** Whether a jump (map jump, trails jump, Backspace, resumed save) is still under way. */
     isJumping: (): boolean => host.isJumping?.() ?? false,
-    /** The jump under way: `{ kind, phase: 'cover' | 'hold' | 'reveal', veil, held, flight }`, or null. */
-    jump: () => host.getJump?.() ?? null,
+    /**
+     * The jump under way: `{ kind, phase: 'cover' | 'hold' | 'reveal', veil, held, flight, t, frozen,
+     * frost: { color, lift }, ring }`, or null. `jump({ freeze: true })` stops it where it is (to
+     * capture a frame of it; nothing advances, the frame is still drawn), `freeze: false` lets it
+     * run on; any debug scene (`apply`) ends a jump, frozen or not.
+     */
+    jump: (opts: { freeze?: boolean } = {}) => {
+      if (opts.freeze !== undefined) host.freezeJump?.(!!opts.freeze);
+      return host.getJump?.() ?? null;
+    },
     /**
      * Streaming scheduler (src/world/StreamScheduler.ts): jobs queued by kind, the next ones in
      * order, budget per frame and how much of it was used (avg / max), overruns, jobs forced

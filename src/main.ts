@@ -18,6 +18,7 @@ import {
   getRaisedSurfaceLift,
   isOnPavement,
   getRoadSurfaceHeight,
+  getWheelSurfaceY,
   getTerrainHeight,
   getTerrainNormal,
   getBridgeDeckHeight,
@@ -91,8 +92,6 @@ interface Relocation {
   arrived: boolean;
   /** Seconds spent waiting for the world. */
   held: number;
-  /** The expanding ring at touchdown (map jumps). */
-  ring: boolean;
   destX: number;
   destY: number;
   destZ: number;
@@ -328,10 +327,14 @@ class ViceVillageGame {
   private camViewOffset = 0;
   private readonly camCollision = new ChaseCameraCollision();
   private relocation: Relocation | null = null;
+  /** Debug (`__vv.jump({ freeze: true })`): the jump under way stops where it is, still drawn. */
+  private jumpFrozen = false;
   /** The canvas was resized while a jump holds the view: draw the frosted frame once more. */
   private redrawHeld = false;
   private teleportRing!: THREE.Mesh;
   private teleportRingMat!: THREE.MeshBasicMaterial;
+  /** The ring's flat vertices (x, 0, z) at scale 1, around its centre. */
+  private teleportRingBase!: Float32Array;
   private readonly interiorCamPos = new THREE.Vector3();
   private readonly interiorCamLook = new THREE.Vector3();
 
@@ -531,9 +534,12 @@ class ViceVillageGame {
     this.bindAchievements();
     progress.onBeforeFlush = () => this.saveSession(false);
 
-    // Expanding ground ring shown when the car lands after a map teleport
+    // Expanding ground ring where the mover touches down after a flown map jump (desktop: the
+    // camera comes down from above, so it reads as a ring on the ground; it is draped on the
+    // ground every frame, see updateTouchdownRing())
     const ringGeo = new THREE.RingGeometry(1.8, 2.35, 48);
     ringGeo.rotateX(-Math.PI / 2);
+    this.teleportRingBase = Float32Array.from(ringGeo.attributes.position.array as ArrayLike<number>);
     this.teleportRingMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
@@ -543,6 +549,7 @@ class ViceVillageGame {
     });
     this.teleportRing = new THREE.Mesh(ringGeo, this.teleportRingMat);
     this.teleportRing.visible = false;
+    this.teleportRing.frustumCulled = false; // its vertices move every frame
     this.scene.add(this.teleportRing);
 
     // Procedural weather (after the world so it can find lights & asphalt)
@@ -1105,7 +1112,20 @@ class ViceVillageGame {
       mapJump: (x: number, z: number) => this.startCarTeleport(x, z),
       trailJump: () => this.startTrailheadJump(),
       isJumping: () => this.relocation !== null,
-      getJump: () => (this.relocation ? { kind: this.relocation.kind, phase: this.relocation.phase, veil: Math.round(this.relocation.veil * 100) / 100, held: Math.round(this.relocation.held * 100) / 100, flight: this.relocation.flight } : null),
+      getJump: () => {
+        const r = this.relocation;
+        if (!r) return null;
+        const r2 = (v: number): number => Math.round(v * 100) / 100;
+        const tint = this.mood.veilTint;
+        return {
+          kind: r.kind, phase: r.phase, veil: r2(r.veil), held: r2(r.held), flight: r.flight, t: r2(r.t), frozen: this.jumpFrozen,
+          frost: { color: tint.color.map(r2), lift: r2(tint.lift) },
+          ring: this.teleportRing.visible ? { opacity: r2(this.teleportRingMat.opacity), radius: r2(2.35 * (0.7 + THREE.MathUtils.clamp(r.t / RELOC_REVEAL_FLIGHT, 0, 1) * 2.6)) } : null,
+        };
+      },
+      freezeJump: (on: boolean) => { this.jumpFrozen = on && this.relocation !== null; },
+      endJump: () => this.finishRelocation(),
+      getTouch: () => this.mobile.offered,
       isMasked: () => this.relocation !== null && (this.relocation.phase === 'hold' || this.relocation.coverDone),
       getTrailScenery: () => this.world.trails,
       getRail: () => ({
@@ -1806,12 +1826,13 @@ class ViceVillageGame {
     settle?: (r: Relocation) => void;
   }): void {
     this.keys.clear();
+    this.mobile.setJumping(true);
     this.mobile.reset();
     this.speedLines.reset();
     const flight = (spec.kind === 'jump' || spec.kind === 'trails') && QUALITY.name === 'desktop';
     const cur = this.relocation;
     if (cur) {
-      Object.assign(cur, spec, { arrived: false, ring: spec.kind === 'jump' || spec.kind === 'trails' });
+      Object.assign(cur, spec, { arrived: false });
       if (cur.phase === 'hold') {
         cur.t = 0;
         this.arriveRelocation(cur);
@@ -1836,7 +1857,6 @@ class ViceVillageGame {
       veilFrom: 0,
       coverDone: false,
       arrived: false,
-      ring: spec.kind === 'jump' || spec.kind === 'trails',
       held: 0,
       startX: start.x,
       startY: start.y,
@@ -1899,7 +1919,7 @@ class ViceVillageGame {
       } else {
         this.updateCamera(dt, elapsed, colliders);
       }
-      if (r.t >= dur) {
+      if (r.t >= dur && !this.jumpFrozen) {
         // One frame fully frosted is drawn before anything is held (it stays on screen)
         r.veil = 1;
         if (r.coverDone) {
@@ -1913,7 +1933,7 @@ class ViceVillageGame {
       r.veil = 1;
       r.held += dt;
       const ready = this.world.isReadyAround(r.destX, r.destZ, RELOC_READY_RADIUS);
-      if (ready || r.t >= RELOC_HOLD_CAP) {
+      if ((ready || r.t >= RELOC_HOLD_CAP) && !this.jumpFrozen) {
         r.settle?.(r);
         r.phase = 'reveal';
         r.t = 0;
@@ -1943,13 +1963,11 @@ class ViceVillageGame {
         // Settles down behind the mover from a little above
         this.camera.position.y += (1 - u) * (1 - u) * 1.6;
       }
-      if (r.ring) {
-        this.teleportRing.visible = true;
-        this.teleportRing.position.set(r.destX, r.destY + 0.14, r.destZ);
-        const ringScale = 0.7 + u * 2.6;
-        this.teleportRing.scale.set(ringScale, 1, ringScale);
-        this.teleportRingMat.opacity = Math.sin(u * Math.PI) * 0.75;
-      }
+      // The touchdown ring belongs to the descent: seen from the falling camera it is a ring
+      // on the ground. Without a flight (phones, Backspace, a jump taken over mid-reveal) the
+      // camera is already low behind the mover, where the ring would only be a wide band
+      // across the road behind it, so there is none.
+      if (r.flight) this.updateTouchdownRing(r, u);
       if (u >= 1) this.finishRelocation();
     }
 
@@ -1957,6 +1975,28 @@ class ViceVillageGame {
       this.camera.fov = this.camFov;
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  /** The touchdown ring at reveal progress `u`: expanding, fading in and out, draped on the ground. */
+  private updateTouchdownRing(r: Relocation, u: number): void {
+    const ring = this.teleportRing;
+    const scale = 0.7 + u * 2.6;
+    const pos = ring.geometry.attributes.position as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    const base = this.teleportRingBase;
+    // On what every wheel stands on (asphalt, kerbs and pavements, bridge decks), a little above
+    // it, so the ring is never cut by the road's crossfall or a raised pavement
+    for (let i = 0; i < base.length; i += 3) {
+      const x = base[i] * scale;
+      const z = base[i + 2] * scale;
+      arr[i] = x;
+      arr[i + 1] = getWheelSurfaceY(r.destX + x, r.destZ + z) - r.destY + 0.06;
+      arr[i + 2] = z;
+    }
+    pos.needsUpdate = true;
+    ring.position.set(r.destX, r.destY, r.destZ);
+    ring.visible = true;
+    this.teleportRingMat.opacity = Math.sin(u * Math.PI) * 0.75;
   }
 
   private endTouchdown(r: Relocation): void {
@@ -1971,6 +2011,8 @@ class ViceVillageGame {
     if (!r.arrived) this.arriveRelocation(r);
     this.endTouchdown(r);
     this.relocation = null;
+    this.mobile.setJumping(false);
+    this.jumpFrozen = false;
     if (r.flight) {
       this.camFov = 60;
       this.camera.fov = 60;
@@ -2941,13 +2983,17 @@ class ViceVillageGame {
       this.waterWarnCooldown = 4.0;
     }
 
-    // Interaction hint
-    const interactionPrompt = this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
+    // Interaction hint. During a jump F does nothing (interact()), so nothing is offered: the
+    // held mover reads as stopped, but nobody gets in or out of it until the jump ends
+    const jumping = this.relocation !== null;
+    this.mobile.setJumping(jumping);
+    const interactionPrompt = jumping ? null
+      : this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
     // Touch: the button to get out appears once the vehicle has come to rest and goes again
     // when it moves off (two limits, so it does not flicker while creeping)
     const moverSpeed = Math.abs(this.getActiveState().speedKmh);
-    this.exitOffered = this.activeVehicle !== 'foot' && moverSpeed < (this.exitOffered ? 6 : 2.5);
+    this.exitOffered = !jumping && this.activeVehicle !== 'foot' && moverSpeed < (this.exitOffered ? 6 : 2.5);
     this.mobile.updateContext(this.activeVehicle === 'foot' && this.walker.pose === 'swim', interactionPrompt, this.exitOffered);
     this.hud.setPrompt(interactionPrompt);
 
@@ -3053,7 +3099,7 @@ class ViceVillageGame {
     }
 
     if (this.relocation) {
-      this.updateRelocation(dt, elapsed, allColliders);
+      this.updateRelocation(this.jumpFrozen ? 0 : dt, elapsed, allColliders);
       this.mood.setVeil(this.relocation?.veil ?? 0, this.veilColor());
     } else {
       this.updateCamera(dt, elapsed, allColliders);

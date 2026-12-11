@@ -1,0 +1,176 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      5.74,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -424.57,
+        9.24,
+        684.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 31,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 37,
+      "desired": 37
+    },
+    "traffic": {
+      "count": 21,
+      "desired": 21,
+      "ringRadius": 700,
+      "perKm": 1.98,
+      "byArea": {
+        "core": 21,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.5,
+      "jsMs": 5.1,
+      "jsMsMax": 8.3,
+      "frame": 346,
+      "calls": 698,
+      "triangles": 2467059,
+      "geometries": 586,
+      "textures": 68
+    }
+  },
+  "eval": {
+    "reached": true,
+    "jump": {
+      "kind": "jump",
+      "phase": "reveal",
+      "veil": 0.71,
+      "held": 0.36,
+      "flight": true,
+      "t": 0.2,
+      "frozen": true,
+      "frost": {
+        "color": [
+          0.49,
+          0.77,
+          0.96
+        ],
+        "lift": 0
+      },
+      "ring": {
+        "opacity": 0.53,
+        "radius": 3.17
+      }
+    },
+    "controls": {
+      "interact": null,
+      "pedals": false,
+      "steer": false,
+      "aux": false,
+      "map": false,
+      "camera": false,
+      "menu": false
+    },
+    "vehicle": "car"
+  }
+}

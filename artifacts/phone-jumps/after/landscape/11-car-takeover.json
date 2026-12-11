@@ -1,0 +1,230 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -416.41,
+      5.74,
+      685.5
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -424.57,
+        9.24,
+        684.6
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 2,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      844,
+      390,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 17,
+      "desired": 17
+    },
+    "traffic": {
+      "count": 19,
+      "desired": 19,
+      "ringRadius": 675,
+      "perKm": 1.93,
+      "byArea": {
+        "core": 17,
+        "basin": 2,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 10.8,
+      "jsMs": 4.9,
+      "jsMsMax": 7.4,
+      "frame": 622,
+      "calls": 622,
+      "triangles": 1375852,
+      "geometries": 863,
+      "textures": 72
+    }
+  },
+  "eval": {
+    "before": {
+      "interact": "Wysiądź",
+      "pedals": true,
+      "steer": true,
+      "aux": true,
+      "map": true,
+      "camera": true,
+      "menu": true
+    },
+    "takeHold": {
+      "jump": {
+        "kind": "jump",
+        "phase": "hold",
+        "veil": 1,
+        "held": 0.09,
+        "flight": false,
+        "t": 0.09,
+        "frozen": false,
+        "frost": {
+          "color": [
+            0.49,
+            0.77,
+            0.96
+          ],
+          "lift": 0
+        },
+        "ring": null
+      },
+      "controls": {
+        "interact": null,
+        "pedals": false,
+        "steer": false,
+        "aux": false,
+        "map": true,
+        "camera": true,
+        "menu": true
+      }
+    },
+    "takeReveal": {
+      "jump": {
+        "kind": "jump",
+        "phase": "cover",
+        "veil": 1,
+        "held": 0.28,
+        "flight": false,
+        "t": 0.09,
+        "frozen": false,
+        "frost": {
+          "color": [
+            0.49,
+            0.77,
+            0.96
+          ],
+          "lift": 0
+        },
+        "ring": null
+      },
+      "controls": {
+        "interact": null,
+        "pedals": false,
+        "steer": false,
+        "aux": false,
+        "map": true,
+        "camera": true,
+        "menu": true
+      }
+    },
+    "after": {
+      "jumping": false,
+      "controls": {
+        "interact": "Wysiądź",
+        "pedals": true,
+        "steer": true,
+        "aux": true,
+        "map": true,
+        "camera": true,
+        "menu": true
+      },
+      "vehicle": "car"
+    },
+    "pos": [
+      2468,
+      6.78,
+      -2984
+    ]
+  }
+}

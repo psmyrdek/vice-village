@@ -1,0 +1,7 @@
+[
+  { "name": "r0-day-start", "vehicle": "car", "pos": [-418, 700], "snap": true, "time": 13, "weather": "clear", "ui": true },
+  { "name": "r1-day-reveal-late-oczkow", "pos": [-418, 700], "snap": true, "time": 13, "weather": "clear",
+    "eval": "__pj.jumpTo(4200, -800, (j) => j && j.phase === 'reveal' && j.veil <= (j.flight ? 0.12 : 0.52))" },
+  { "name": "r2-night-reveal-late-zywiec", "pos": [-418, 700], "snap": true, "time": 22, "weather": "storm",
+    "eval": "__pj.jumpTo(2600, 2400, (j) => j && j.phase === 'reveal' && j.veil <= (j.flight ? 0.12 : 0.52))" }
+]

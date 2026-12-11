@@ -113,6 +113,8 @@ const GRADE_SHADER = {
     // The frosted-glass veil over a map jump (0 = none): blur, colour drained, fog colour
     uVeil: { value: 0 },
     uVeilColor: { value: new THREE.Vector3(0.6, 0.7, 0.8) },
+    // How much the frost lifts a dark frame (0 by day, 1 at night: see MoodFilter.setVeil)
+    uVeilLift: { value: 0 },
     uAspect: { value: 16 / 9 },
     tDiffuse: { value: null as THREE.Texture | null },
     uExposure: { value: 1 },
@@ -145,6 +147,7 @@ const GRADE_SHADER = {
     uniform float uTime;
     uniform float uVeil;
     uniform vec3 uVeilColor;
+    uniform float uVeilLift;
     uniform float uAspect;
     varying vec2 vUv;
 
@@ -203,6 +206,10 @@ const GRADE_SHADER = {
       c += g * uGrain * (1.0 - abs(luma - 0.45) * 1.2);
 
       if (uVeil > 0.002) {
+        // Frosted glass scatters what light there is into the darks: in a dark frame the
+        // tones are opened up (a gamma lift; nothing for a day frame), then drained of
+        // colour and misted towards the frost's colour
+        c = pow(max(c, vec3(0.0)), vec3(1.0 / (1.0 + 1.1 * uVeilLift * uVeil)));
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(c, vec3(l), 0.45 * uVeil);
         c = mix(c, uVeilColor, 0.32 * uVeil);
@@ -215,6 +222,13 @@ const GRADE_SHADER = {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** The darkest the jump's frost gets (sRGB luma), and the cool mist a darker fog is blended to. */
+const VEIL_FLOOR_LUMA = 0.36;
+const VEIL_MIST = new THREE.Color(0.31, 0.36, 0.42); // sRGB, luma ≈ 0.36
+/** Fog luma (sRGB) where the frost starts lifting a dark frame, and where it lifts it fully. */
+const VEIL_LIFT_FROM = 0.4;
+const VEIL_LIFT_FULL = 0.12;
 
 /**
  * Cinematic film look as a post-process: scene -> highlight bloom -> tone mapping/sRGB -> grade.
@@ -256,14 +270,29 @@ export class MoodFilter {
   }
 
   /**
-   * The veil over a map jump: 0 = clear, 1 = fully frosted and tinted towards `color` (the
-   * fog's colour, so it follows the hour and the weather).
+   * The veil over a map jump: 0 = clear, 1 = fully frosted. The frost takes the hue of `color`
+   * (the fog's, so it follows the hour and the weather), but never goes darker than a pale,
+   * cool mist: at night the fog is near black, and tinting towards it would turn the frosted
+   * frame black. A dark frame is lifted instead (uVeilLift), as frosted glass lit from behind
+   * glows; a day frame keeps the fog's own colour and is not lifted, so it never flashes white.
    */
   public setVeil(amount: number, color: THREE.Color): void {
     const u = this.gradePass.uniforms;
     u.uVeil.value = amount;
     const c = this.veilColor.copy(color).convertLinearToSRGB();
+    const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    // Below the floor, the colour is blended towards a cool mist of the floor's brightness
+    const toFloor = clamp01((VEIL_FLOOR_LUMA - luma) / VEIL_FLOOR_LUMA);
+    c.lerp(VEIL_MIST, toFloor);
     (u.uVeilColor.value as THREE.Vector3).set(c.r, c.g, c.b);
+    u.uVeilLift.value = clamp01((VEIL_LIFT_FROM - luma) / (VEIL_LIFT_FROM - VEIL_LIFT_FULL));
+  }
+
+  /** The frost's colour and lift as last set (sRGB), for the debug API. */
+  public get veilTint(): { color: [number, number, number]; lift: number } {
+    const u = this.gradePass.uniforms;
+    const v = u.uVeilColor.value as THREE.Vector3;
+    return { color: [v.x, v.y, v.z], lift: u.uVeilLift.value as number };
   }
 
   public get veil(): number {
