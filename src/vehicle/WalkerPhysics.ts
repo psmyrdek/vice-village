@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
+  isBelowBarrier,
   ColliderBox,
   ROADS,
   ROAD_SURFACE_LIFT,
   clampToPlayableArea,
   getBridgeDeckHeight,
   getPierDeckHeight,
+  moverResetLevel,
   getRaisedSurfaceLift,
   getStreamedRoadSegments,
   getTerrainHeight,
@@ -96,9 +98,13 @@ export class WalkerPhysics {
   private speed = 0;
   private yawVel = 0;
   private walkTime = 0;
+  /** The walker's own height, so a deck counts only for one on it, not under it (getBridgeDeckHeight). */
+  private level = 0;
 
-  public reset(x: number, z: number, heading: number, t = 0): void {
+  /** `levelY`: the height of what the walker steps out of (a deck it stands on, or the ground under one). */
+  public reset(x: number, z: number, heading: number, t = 0, levelY?: number): void {
     const s = this.state;
+    this.level = moverResetLevel(s.position, x, z, heading, levelY);
     s.position.set(x, 0, z);
     s.heading = heading;
     s.vx = s.vz = 0;
@@ -121,7 +127,7 @@ export class WalkerPhysics {
   public sampleSurface(x: number, z: number, t: number): number {
     this.sampledPose = 'walk';
     if (isOnHalnyPier(x, z)) return getPierDeckHeight(x);
-    const bridgeY = getBridgeDeckHeight(x, z);
+    const bridgeY = getBridgeDeckHeight(x, z, this.level);
     if (bridgeY !== null) return bridgeY;
     const ground = getTerrainHeight(x, z);
     // Below Zapora w Tresnej the only water is Jezioro Międzybrodzkie, at its own lower level
@@ -237,6 +243,7 @@ export class WalkerPhysics {
 
     // Do not walk up walls: a step of more than ~0.9 m up (e.g. the side of the pier from the
     // beach) is refused unless swimming up to it
+    this.level = s.position.y;
     let surfY = this.sampleSurface(s.position.x, s.position.z, t);
     if (!swimming && surfY - s.position.y > 0.9) {
       s.position.x = prevX;
@@ -350,6 +357,7 @@ export class WalkerPhysics {
         const bdz = bar.bz - bar.az;
         const lenSq = bdx * bdx + bdz * bdz || 1;
         const tt = THREE.MathUtils.clamp(((p.x - bar.ax) * bdx + (p.z - bar.az) * bdz) / lenSq, 0, 1);
+        if (isBelowBarrier(bar, tt, p.y)) continue; // walking under the bridge
         const dx = p.x - (bar.ax + tt * bdx);
         const dz = p.z - (bar.az + tt * bdz);
         const min = r + bar.halfThick;

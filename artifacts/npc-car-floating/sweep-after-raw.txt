@@ -1,0 +1,229 @@
+{
+  "name": null,
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      10.24,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.14,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13.03,
+    "timePinned": false,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        13.76,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.7,
+      "ringRadius": 700,
+      "perKm": 1.97,
+      "byArea": {
+        "core": 15,
+        "basin": 3,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 25.6,
+      "jsMs": 10.8,
+      "jsMsMax": 20.9,
+      "frame": 18,
+      "calls": 1288,
+      "triangles": 2747344,
+      "geometries": 531,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "out": {
+      "core-beskidzka": {
+        "samples": 699,
+        "maxGap": 0.029,
+        "at": "sedan -527,-313 ul. Jaśminowa drawn=true",
+        "groundGap": 0.145,
+        "groundAt": "sedan -527,-313 ul. Jaśminowa drawn=true"
+      },
+      "core-staszica": {
+        "samples": 650,
+        "maxGap": 0.026,
+        "at": "sedan -759,625 ul. Beskidzka drawn=true",
+        "groundGap": 0.12,
+        "groundAt": "van 206,485 ul. Kwiatowa drawn=true"
+      },
+      "zywiec-split": {
+        "samples": 650,
+        "maxGap": 0.034,
+        "at": "sedan 1946,2535 ul. Henryka Sienkiewicza drawn=true",
+        "groundGap": 0.149,
+        "groundAt": "van 1946,1931 ul. Krakowska drawn=true"
+      },
+      "zywiec-janicha": {
+        "samples": 550,
+        "maxGap": 0.005,
+        "at": "sedan 2002,3028 ul. Aleja Marszałka Józefa Piłsudskiego drawn=false",
+        "groundGap": 0.106,
+        "groundAt": "kombi 1503,3115 ul. Stefana Żeromskiego drawn=true"
+      },
+      "tresna-dam": {
+        "samples": 475,
+        "maxGap": 0.362,
+        "at": "hatchback 2725,-2597 ul. Żywiecka drawn=true",
+        "groundGap": 0.551,
+        "groundAt": "hatchback 2723,-2599 ul. Żywiecka drawn=true"
+      },
+      "tresna-waska": {
+        "samples": 375,
+        "maxGap": 0.155,
+        "at": "sedan 2241,-2132 ul. Plażowa drawn=false",
+        "groundGap": 0.241,
+        "groundAt": "sedan 2242,-2132 ul. Plażowa drawn=false"
+      },
+      "oczkow": {
+        "samples": 275,
+        "maxGap": 0.026,
+        "at": "hatchback 4066,-735 ul. Krakowska drawn=false",
+        "groundGap": 0.163,
+        "groundAt": "hatchback 4065,-735 ul. Krakowska drawn=false"
+      },
+      "miedzybrodzie": {
+        "samples": 250,
+        "maxGap": 0.044,
+        "at": "sedan 1630,-6913 ul. Żywiecka drawn=true",
+        "groundGap": 0.162,
+        "groundAt": "sedan 1630,-6913 ul. Żywiecka drawn=true"
+      },
+      "corridor-hairpins": {
+        "samples": 300,
+        "maxGap": 0.029,
+        "at": "van -2312,-8543 ul. Bielska drawn=true",
+        "groundGap": 0.127,
+        "groundAt": "suv -2305,-8582 ul. Bielska drawn=true"
+      },
+      "pietrzykowice": {
+        "samples": 500,
+        "maxGap": 0.037,
+        "at": "hatchback -109,2464 ul. Głęboka drawn=false",
+        "groundGap": 0.127,
+        "groundAt": "hatchback -108,2466 ul. Głęboka drawn=false"
+      },
+      "laczki-viaduct": {
+        "samples": 450,
+        "maxGap": 0.082,
+        "at": "city 1301,2998 ul. Aleja Wolności drawn=false",
+        "groundGap": 0.181,
+        "groundAt": "city 1301,2998 ul. Aleja Wolności drawn=false"
+      },
+      "zywiec-south-edge": {
+        "samples": 525,
+        "maxGap": 0.083,
+        "at": "city 1303,2999 ul. Rondo im. Tadeusza Jänicha drawn=true",
+        "groundGap": 0.185,
+        "groundAt": "hatchback 1321,2946 ul. Aleja Jana Pawła II drawn=true"
+      }
+    },
+    "worldMax": 0.362,
+    "worst": "tresna-dam hatchback 2725,-2597 ul. Żywiecka drawn=true",
+    "groundMax": 0.551,
+    "groundWorst": "tresna-dam hatchback 2723,-2599 ul. Żywiecka drawn=true",
+    "stats": {
+      "maxAbs": 0.007,
+      "drawnMaxAbs": 0.007,
+      "worst": "hatchback 0.007 m at 1321,2946 ul. Aleja Jana Pawła II"
+    },
+    "drift": 0
+  },
+  "url": "http://localhost:5390/"
+}
+1 scene(s) in 372.8 s from http://localhost:5390/

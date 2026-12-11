@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
+  isBelowBarrier,
   ColliderBox,
   HALNY_PIER,
   ROADS,
   ROAD_SURFACE_LIFT,
   clampToPlayableArea,
   getBridgeDeckHeight,
+  moverResetLevel,
   getBridgeDeckNormal,
   getPierDeckHeight,
   getRaisedSurfaceLift,
@@ -194,6 +196,8 @@ export class BikePhysics {
   private steerInput = 0;
   private collisionCooldown = 0;
   private surfaceOffset = 0;
+  /** The bike's own height, so a deck counts only for a bike on it, not under it (getBridgeDeckHeight). */
+  private level = 0;
   private readonly targetNormal = new THREE.Vector3(0, 1, 0);
   private bounceOffset = 0;
   private bounceVelocity = 0;
@@ -264,7 +268,7 @@ export class BikePhysics {
 
   private surfaceTargetY(x: number, z: number, onPier: boolean, onRoad: boolean): number {
     if (onPier) return getPierDeckHeight(x);
-    const bridgeY = getBridgeDeckHeight(x, z);
+    const bridgeY = getBridgeDeckHeight(x, z, this.level);
     if (bridgeY !== null) return bridgeY;
     const lift = Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
     return Math.max(getWaterFloorY(x, z, 0.45), getTerrainHeight(x, z) + lift);
@@ -283,7 +287,7 @@ export class BikePhysics {
       const slopeX = (getPierDeckHeight(x + 1) - getPierDeckHeight(x - 1)) / 2;
       out.set(-slopeX, 1, 0).normalize();
     } else {
-      const bn = getBridgeDeckNormal(x, z);
+      const bn = getBridgeDeckNormal(x, z, this.level);
       if (bn !== null) {
         out.set(bn.nx, bn.ny, bn.nz);
       } else {
@@ -294,7 +298,8 @@ export class BikePhysics {
     }
   }
 
-  public reset(x = -15, z = -10, heading = 0): void {
+  public reset(x = -15, z = -10, heading = 0, levelY?: number): void {
+    this.level = moverResetLevel(this.state.position, x, z, heading, levelY);
     const onPier = this.isOnPier(x, z);
     const onRoad = this.checkOnRoad(x, z);
     this.surfaceOffset = this.surfaceTargetY(x, z, onPier, onRoad) - getTerrainHeight(x, z);
@@ -615,6 +620,7 @@ export class BikePhysics {
       const t = lenSq > 1e-6
         ? THREE.MathUtils.clamp(((s.position.x - bar.ax) * bdx + (s.position.z - bar.az) * bdz) / lenSq, 0, 1)
         : 0;
+      if (isBelowBarrier(bar, t, s.position.y)) continue; // riding under the bridge
       const cx = bar.ax + t * bdx;
       const cz = bar.az + t * bdz;
       const dx = s.position.x - cx;
@@ -683,7 +689,9 @@ export class BikePhysics {
     s.suspensionBounce = this.bounceOffset + offRoadRumble;
 
     // Ground / bridge following (follow bridge deck directly instead of riverbed below)
-    const bridgeY = getBridgeDeckHeight(s.position.x, s.position.z);
+    // The level of the frame before: on a deck the bike stays on it, under one it stays below
+    this.level = s.position.y;
+    const bridgeY = getBridgeDeckHeight(s.position.x, s.position.z, this.level);
     if (bridgeY !== null) {
       s.isOnRoad = true;
     }

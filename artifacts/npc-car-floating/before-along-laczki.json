@@ -1,0 +1,555 @@
+{
+  "scene": {
+    "pos": [
+      641,
+      3080
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      634.26,
+      3.4,
+      3081.92
+    ],
+    "headingDeg": 15.9,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.4,
+    "location": "ul. Łączki",
+    "place": {
+      "kind": "street",
+      "title": "ul. Łączki",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        635.45,
+        5.65,
+        3086.06
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 2,
+      "desired": 19
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.6,
+      "ringRadius": 700,
+      "perKm": 3.9,
+      "byArea": {
+        "core": 0,
+        "basin": 18,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 14.6,
+      "jsMs": 3.4,
+      "jsMsMax": 4.3,
+      "frame": 82,
+      "calls": 634,
+      "triangles": 2029254,
+      "geometries": 696,
+      "textures": 73
+    }
+  },
+  "eval": [
+    {
+      "x": 650.6,
+      "z": 3150,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 650.1,
+      "z": 3148.4,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 649.7,
+      "z": 3146.8,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 649.2,
+      "z": 3145.3,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 648.8,
+      "z": 3143.7,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 648.3,
+      "z": 3142.1,
+      "wheel": 4.19,
+      "terrain": 4.09,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.09
+    },
+    {
+      "x": 647.8,
+      "z": 3140.3,
+      "wheel": 4.19,
+      "terrain": 4.09,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.09
+    },
+    {
+      "x": 647.2,
+      "z": 3138.5,
+      "wheel": 4.19,
+      "terrain": 4.09,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.09
+    },
+    {
+      "x": 646.7,
+      "z": 3136.7,
+      "wheel": 4.19,
+      "terrain": 4.09,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.09
+    },
+    {
+      "x": 646.2,
+      "z": 3134.9,
+      "wheel": 4.19,
+      "terrain": 4.09,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.09
+    },
+    {
+      "x": 645.6,
+      "z": 3133,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 645.1,
+      "z": 3131.2,
+      "wheel": 4.18,
+      "terrain": 4.08,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.08
+    },
+    {
+      "x": 644.6,
+      "z": 3129.4,
+      "wheel": 4.17,
+      "terrain": 4.07,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.07
+    },
+    {
+      "x": 644,
+      "z": 3127.6,
+      "wheel": 4.16,
+      "terrain": 4.06,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.06
+    },
+    {
+      "x": 643.5,
+      "z": 3125.8,
+      "wheel": 4.14,
+      "terrain": 4.04,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.04
+    },
+    {
+      "x": 643.3,
+      "z": 3124.1,
+      "wheel": 4.13,
+      "terrain": 4.03,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.03
+    },
+    {
+      "x": 643.1,
+      "z": 3122.4,
+      "wheel": 4.11,
+      "terrain": 4.01,
+      "lift": 0,
+      "deck": null,
+      "ground": 4.01
+    },
+    {
+      "x": 642.9,
+      "z": 3120.7,
+      "wheel": 4.09,
+      "terrain": 3.99,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.99
+    },
+    {
+      "x": 642.7,
+      "z": 3118.8,
+      "wheel": 4.06,
+      "terrain": 3.96,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.96
+    },
+    {
+      "x": 642.5,
+      "z": 3116.8,
+      "wheel": 4.03,
+      "terrain": 3.93,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.93
+    },
+    {
+      "x": 642.3,
+      "z": 3114.9,
+      "wheel": 4,
+      "terrain": 3.9,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.9
+    },
+    {
+      "x": 642.1,
+      "z": 3112.9,
+      "wheel": 3.97,
+      "terrain": 3.87,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.87
+    },
+    {
+      "x": 641.9,
+      "z": 3111,
+      "wheel": 3.93,
+      "terrain": 3.83,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.83
+    },
+    {
+      "x": 641.4,
+      "z": 3109.2,
+      "wheel": 3.9,
+      "terrain": 3.8,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.8
+    },
+    {
+      "x": 640.8,
+      "z": 3107.3,
+      "wheel": 3.86,
+      "terrain": 3.76,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.76
+    },
+    {
+      "x": 640.3,
+      "z": 3105.4,
+      "wheel": 3.82,
+      "terrain": 3.72,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.72
+    },
+    {
+      "x": 639.7,
+      "z": 3103.6,
+      "wheel": 3.78,
+      "terrain": 3.68,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.68
+    },
+    {
+      "x": 639.2,
+      "z": 3101.7,
+      "wheel": 13.1,
+      "terrain": 3.62,
+      "lift": 0,
+      "deck": 13.10403376119725,
+      "ground": 3.62
+    },
+    {
+      "x": 638.7,
+      "z": 3099.8,
+      "wheel": 13.1,
+      "terrain": 3.61,
+      "lift": 0,
+      "deck": 13.104430416424396,
+      "ground": 3.61
+    },
+    {
+      "x": 638.1,
+      "z": 3097.9,
+      "wheel": 13.1,
+      "terrain": 3.59,
+      "lift": 0,
+      "deck": 13.104827071651545,
+      "ground": 3.59
+    },
+    {
+      "x": 637.6,
+      "z": 3095.9,
+      "wheel": 13.11,
+      "terrain": 3.54,
+      "lift": 0,
+      "deck": 13.10522372687869,
+      "ground": 3.54
+    },
+    {
+      "x": 637.1,
+      "z": 3094,
+      "wheel": 13.11,
+      "terrain": 3.47,
+      "lift": 0,
+      "deck": 13.105620382105835,
+      "ground": 3.47
+    },
+    {
+      "x": 636.5,
+      "z": 3092.1,
+      "wheel": 13.11,
+      "terrain": 3.42,
+      "lift": 0,
+      "deck": 13.106017037332983,
+      "ground": 3.42
+    },
+    {
+      "x": 636,
+      "z": 3090.2,
+      "wheel": 13.11,
+      "terrain": 3.41,
+      "lift": 0,
+      "deck": 13.106413692560128,
+      "ground": 3.41
+    },
+    {
+      "x": 635.5,
+      "z": 3088.3,
+      "wheel": 3.55,
+      "terrain": 3.45,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.45
+    },
+    {
+      "x": 635,
+      "z": 3086.5,
+      "wheel": 3.53,
+      "terrain": 3.43,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.43
+    },
+    {
+      "x": 634.5,
+      "z": 3084.7,
+      "wheel": 3.52,
+      "terrain": 3.42,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.42
+    },
+    {
+      "x": 634,
+      "z": 3082.9,
+      "wheel": 3.5,
+      "terrain": 3.4,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.4
+    },
+    {
+      "x": 633.5,
+      "z": 3081.1,
+      "wheel": 3.49,
+      "terrain": 3.39,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.39
+    },
+    {
+      "x": 633,
+      "z": 3079.3,
+      "wheel": 3.48,
+      "terrain": 3.38,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.38
+    },
+    {
+      "x": 632.5,
+      "z": 3077.6,
+      "wheel": 3.47,
+      "terrain": 3.37,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.37
+    },
+    {
+      "x": 632,
+      "z": 3075.8,
+      "wheel": 3.47,
+      "terrain": 3.37,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.37
+    },
+    {
+      "x": 631.5,
+      "z": 3074,
+      "wheel": 3.46,
+      "terrain": 3.36,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.36
+    },
+    {
+      "x": 631,
+      "z": 3072.2,
+      "wheel": 3.46,
+      "terrain": 3.36,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.36
+    },
+    {
+      "x": 630.5,
+      "z": 3070.4,
+      "wheel": 3.45,
+      "terrain": 3.35,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.35
+    },
+    {
+      "x": 630,
+      "z": 3068.6,
+      "wheel": 3.45,
+      "terrain": 3.35,
+      "lift": 0,
+      "deck": null,
+      "ground": 3.35
+    }
+  ]
+}

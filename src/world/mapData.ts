@@ -1671,6 +1671,17 @@ export interface BridgeBarrierSegment {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /**
+   * A bridge's rail: the height of the deck it stands on at t (0 at a, 1 at b). A mover more than
+   * DECK_UNDER_CLEARANCE below it passes under the bridge (isBelowBarrier). Rails on the ground
+   * (street guardrails, the dam) have none and stop everyone.
+   */
+  footY?: (t: number) => number;
+}
+
+/** True when a mover at height `y` is under the bridge whose rail `bar` is, at t along the rail. */
+export function isBelowBarrier(bar: BridgeBarrierSegment, t: number, y: number): boolean {
+  return bar.footY !== undefined && y < bar.footY(t) - DECK_UNDER_CLEARANCE;
 }
 
 /**
@@ -1733,6 +1744,11 @@ export const BRIDGE_BARRIERS: BridgeBarrierSegment[] = (() => {
     const hw = b.width / 2;
     const railOffset = b.kind === 'road' ? hw + 0.36 : hw + 0.25;
     const halfThick = b.kind === 'road' ? 0.22 : 0.2;
+    // The deck (road) or track bed (rail) the rails stand on, t from p0 to p1 like the rail itself
+    const id = b.id;
+    const footY = b.kind === 'road'
+      ? (t: number): number => { const sp = ROAD_BRIDGE_SPAN_BY_ID.get(id); return sp ? spanDeckY(sp, t) : -Infinity; }
+      : (t: number): number => getRailBridgeProfileY(id, t) ?? -Infinity;
 
     for (const side of [-1, 1]) {
       const ox = side * railOffset * rx;
@@ -1752,6 +1768,7 @@ export const BRIDGE_BARRIERS: BridgeBarrierSegment[] = (() => {
         maxX: Math.max(ax, bx) + pad,
         minZ: Math.min(az, bz) - pad,
         maxZ: Math.max(az, bz) + pad,
+        footY,
       });
     }
   }
@@ -2014,11 +2031,51 @@ function findBridgeSpanAt(x: number, z: number): { span: BridgeSpan; t: number }
 /**
  * If (x, z) lies on a road bridge (over Żylica, Soła, etc.), returns the exact bridge asphalt Y
  * (flush with the connecting road at t = 0 and t = 1 via a C1-smooth sin² arch); otherwise null.
+ * With `levelY` (the height of the mover asking), null too when the mover is more than
+ * DECK_UNDER_CLEARANCE below the deck: it is passing under it.
  */
-export function getBridgeDeckHeight(x: number, z: number): number | null {
+export function getBridgeDeckHeight(x: number, z: number, levelY?: number): number | null {
   const hit = findBridgeSpanAt(x, z);
   if (!hit) return null;
-  return spanDeckY(hit.span, hit.t);
+  const y = spanDeckY(hit.span, hit.t);
+  // A mover well below the deck is under it (a road, the railway or a field beneath a viaduct)
+  return levelY !== undefined && levelY < y - DECK_UNDER_CLEARANCE ? null : y;
+}
+
+/**
+ * A mover whose own height is more than this below a deck is under the deck, not on it. A deck's
+ * footprint is a plan shape with no levels: the DW 945/946 viaduct at Pietrzykowice stands 9.7 m
+ * over ul. Łączki and the railway, and every mover there must stand on the ground under it. Near
+ * a deck's ends, where it meets its approach road, the deck is within this of the ground and
+ * counts for everyone.
+ */
+export const DECK_UNDER_CLEARANCE = 2.5;
+
+/**
+ * The level (a height to pass as `levelY`) of a mover put down at (x, z) heading (dx, dz) with no
+ * height of its own yet (a spawn, a teleport, NPC cars every frame): the deck if it runs along one
+ * (it is on the bridge's road), else the ground (a road crossing under a deck). The same rule the
+ * road beds (onRoadBridge) and the drawn roads (a bridge way lies on its deck) follow.
+ */
+export function deckLevelAt(x: number, z: number, dx: number, dz: number): number {
+  return getBridgeDeckAlong(x, z, dx, dz) ?? getTerrainHeight(x, z);
+}
+
+/**
+ * The level a mover's reset puts it on at (x, z), heading `heading` (0 = north, -Z): `levelY` if
+ * the caller knows it (stepping out of a vehicle: the vehicle's height), else its own height when
+ * the reset leaves it where it stands (parking, halting, a rack slot), else deckLevelAt.
+ */
+export function moverResetLevel(
+  prev: { x: number; y: number; z: number },
+  x: number,
+  z: number,
+  heading: number,
+  levelY?: number
+): number {
+  if (levelY !== undefined) return levelY;
+  if (Math.hypot(prev.x - x, prev.z - z) < 8) return prev.y;
+  return deckLevelAt(x, z, -Math.sin(heading), -Math.cos(heading));
 }
 
 /**
@@ -2031,11 +2088,12 @@ export function getBridgeDeckAlong(x: number, z: number, dx: number, dz: number)
   return spanDeckY(hit.span, hit.t);
 }
 
-/** Analytic unit surface normal of the bridge deck at (x, z), or null if not on a bridge. */
-export function getBridgeDeckNormal(x: number, z: number): { nx: number; ny: number; nz: number } | null {
+/** Analytic unit surface normal of the bridge deck at (x, z), or null if not on a bridge (or under it: `levelY`, see getBridgeDeckHeight). */
+export function getBridgeDeckNormal(x: number, z: number, levelY?: number): { nx: number; ny: number; nz: number } | null {
   const hit = findBridgeSpanAt(x, z);
   if (!hit) return null;
   const { span, t } = hit;
+  if (levelY !== undefined && levelY < spanDeckY(span, t) - DECK_UNDER_CLEARANCE) return null;
   // dY/ds along bridge axis (ux, uz): linear grade + derivative of archH * sin²(pi * t)
   let dYdt = (span.y1 - span.y0) + span.archH * Math.PI * Math.sin(2 * Math.PI * t);
   if (riverBridgeOf.has(span.id)) {
@@ -2116,16 +2174,18 @@ export function isPointInPlaza(x: number, z: number, pad = 0): boolean {
  * is built on it (kerbs, kostka pavements and splitter islands as raised strips) or, on a road,
  * the asphalt's own lift. The player's car (CarPhysics) and every NPC car (TrafficSystem) stand
  * their wheels on this, so they agree everywhere: core, chunks, corridor, bridges, islands.
+ * `levelY`: the mover's own height, so one passing under a deck stands on the ground
+ * (getBridgeDeckHeight); without it a deck's footprint is always the deck.
  */
-export function getWheelSurfaceY(x: number, z: number, onRoad = true): number {
-  const bridgeY = getBridgeDeckHeight(x, z);
+export function getWheelSurfaceY(x: number, z: number, onRoad = true, levelY?: number): number {
+  const bridgeY = getBridgeDeckHeight(x, z, levelY);
   if (bridgeY !== null) return bridgeY;
   return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
 }
 
 /** Unified drivable road surface Y (honors bridges identically to regular roads). */
-export function getRoadSurfaceHeight(x: number, z: number): number {
-  const bridgeY = getBridgeDeckHeight(x, z);
+export function getRoadSurfaceHeight(x: number, z: number, levelY?: number): number {
+  const bridgeY = getBridgeDeckHeight(x, z, levelY);
   if (bridgeY !== null) return bridgeY;
   return getTerrainHeight(x, z) + ROAD_SURFACE_LIFT.secondary;
 }

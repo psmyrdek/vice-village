@@ -1,0 +1,307 @@
+{
+  "scene": {
+    "pos": [
+      630,
+      3060
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      627.9,
+      3.31,
+      3060.7
+    ],
+    "headingDeg": 18.4,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.31,
+    "location": "ul. Łączki",
+    "place": {
+      "kind": "street",
+      "title": "ul. Łączki",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        629.26,
+        5.56,
+        3064.78
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 34
+    },
+    "render": {
+      "fps": 10.2,
+      "jsMs": 4.5,
+      "jsMsMax": 6.3,
+      "frame": 86,
+      "calls": 636,
+      "triangles": 2014048,
+      "geometries": 688,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "movers": [
+      {
+        "where": "under",
+        "vehicle": "car",
+        "pos": [
+          637.54,
+          13.1,
+          3093.89
+        ],
+        "ground": 3.45,
+        "aboveGround": 9.65
+      },
+      {
+        "where": "under",
+        "vehicle": "roadbike",
+        "pos": [
+          637.54,
+          13.1,
+          3094.07
+        ],
+        "ground": 3.46,
+        "aboveGround": 9.64
+      },
+      {
+        "where": "under",
+        "vehicle": "mtb",
+        "pos": [
+          637.54,
+          13.1,
+          3094.07
+        ],
+        "ground": 3.46,
+        "aboveGround": 9.64
+      },
+      {
+        "where": "under",
+        "vehicle": "foot",
+        "pos": [
+          638.77,
+          13.08,
+          3093.56
+        ],
+        "ground": 3.4,
+        "aboveGround": 9.68
+      },
+      {
+        "where": "deck",
+        "vehicle": "car",
+        "pos": [
+          699.9,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "roadbike",
+        "pos": [
+          700.08,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "mtb",
+        "pos": [
+          700.08,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "foot",
+        "pos": [
+          699.58,
+          12.18,
+          3078.99
+        ],
+        "ground": 2.09,
+        "aboveGround": 10.09
+      }
+    ],
+    "npc": [],
+    "drives": [
+      {
+        "route": "laczki",
+        "vehicle": "car",
+        "frames": 1500,
+        "end": [
+          636.42,
+          3.53,
+          3086.81
+        ],
+        "maxAboveGround": 2.72,
+        "minAboveGround": -0.03,
+        "at": [
+          647.73,
+          5.42,
+          3085.76
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "roadbike",
+        "frames": 1500,
+        "end": [
+          635.02,
+          3.57,
+          3089.84
+        ],
+        "maxAboveGround": 0.1,
+        "minAboveGround": 0.09,
+        "at": [
+          635.11,
+          3.57,
+          3089.9
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "mtb",
+        "frames": 1500,
+        "end": [
+          635.19,
+          3.56,
+          3089.88
+        ],
+        "maxAboveGround": 0.11,
+        "minAboveGround": 0.09,
+        "at": [
+          634.01,
+          3.61,
+          3088.88
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "foot",
+        "frames": 1500,
+        "end": [
+          633.58,
+          3.67,
+          3090.64
+        ],
+        "maxAboveGround": 0.11,
+        "minAboveGround": 0.1,
+        "at": [
+          633.66,
+          3.67,
+          3090.62
+        ]
+      },
+      {
+        "route": "viaduct",
+        "vehicle": "car",
+        "frames": 582,
+        "end": [
+          579.26,
+          13.97,
+          3111.11
+        ],
+        "maxAboveGround": 11.11,
+        "minAboveGround": 1.28,
+        "at": [
+          845.92,
+          10.01,
+          3041.88
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,610 @@
+{
+  "scene": {
+    "pos": [
+      630,
+      3060
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      627.9,
+      3.31,
+      3060.7
+    ],
+    "headingDeg": 18.4,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.31,
+    "location": "ul. Łączki",
+    "place": {
+      "kind": "street",
+      "title": "ul. Łączki",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        629.26,
+        5.56,
+        3064.78
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 12,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 8,
+      "desired": 19
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.6,
+      "ringRadius": 700,
+      "perKm": 3.88,
+      "byArea": {
+        "core": 0,
+        "basin": 17,
+        "corridor": 1,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.4,
+      "jsMs": 7.7,
+      "jsMsMax": 10.9,
+      "frame": 98,
+      "calls": 677,
+      "triangles": 2050770,
+      "geometries": 697,
+      "textures": 73
+    }
+  },
+  "eval": {
+    "movers": [
+      {
+        "where": "under",
+        "vehicle": "car",
+        "pos": [
+          637.54,
+          3.56,
+          3093.89
+        ],
+        "ground": 3.45,
+        "aboveGround": 0.11
+      },
+      {
+        "where": "under",
+        "vehicle": "roadbike",
+        "pos": [
+          637.53,
+          3.56,
+          3094.07
+        ],
+        "ground": 3.46,
+        "aboveGround": 0.1
+      },
+      {
+        "where": "under",
+        "vehicle": "mtb",
+        "pos": [
+          637.53,
+          3.56,
+          3094.07
+        ],
+        "ground": 3.46,
+        "aboveGround": 0.1
+      },
+      {
+        "where": "under",
+        "vehicle": "foot",
+        "pos": [
+          638.77,
+          3.5,
+          3093.56
+        ],
+        "ground": 3.4,
+        "aboveGround": 0.1
+      },
+      {
+        "where": "deck",
+        "vehicle": "car",
+        "pos": [
+          699.9,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "roadbike",
+        "pos": [
+          700.08,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "mtb",
+        "pos": [
+          700.08,
+          12.18,
+          3080.23
+        ],
+        "ground": 2.11,
+        "aboveGround": 10.07
+      },
+      {
+        "where": "deck",
+        "vehicle": "foot",
+        "pos": [
+          699.58,
+          12.18,
+          3078.99
+        ],
+        "ground": 2.09,
+        "aboveGround": 10.09
+      }
+    ],
+    "npc": [
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 658.6,
+        "y": 12.79,
+        "z": 3088.3,
+        "ground": 2.62,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 653.3,
+        "y": 12.87,
+        "z": 3089.7,
+        "ground": 2.72,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 660.9,
+        "y": 12.75,
+        "z": 3087.7,
+        "ground": 2.6,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 648.4,
+        "y": 12.94,
+        "z": 3091,
+        "ground": 2.89,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 656.5,
+        "y": 12.82,
+        "z": 3088.9,
+        "ground": 2.65,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 644,
+        "y": 13,
+        "z": 3092.1,
+        "ground": 3.11,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 652,
+        "y": 12.88,
+        "z": 3090.1,
+        "ground": 2.76,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 639.5,
+        "y": 13.07,
+        "z": 3093.3,
+        "ground": 3.37,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 647.5,
+        "y": 12.95,
+        "z": 3091.2,
+        "ground": 2.93,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 635.1,
+        "y": 13.13,
+        "z": 3094.4,
+        "ground": 3.55,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 642.2,
+        "y": 13.03,
+        "z": 3092.6,
+        "ground": 3.23,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 629.8,
+        "y": 13.21,
+        "z": 3095.8,
+        "ground": 4.02,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 637.5,
+        "y": 13.1,
+        "z": 3093.8,
+        "ground": 3.45,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 625,
+        "y": 13.28,
+        "z": 3097.1,
+        "ground": 4.53,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 633.3,
+        "y": 13.16,
+        "z": 3094.9,
+        "ground": 3.7,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 620.8,
+        "y": 13.35,
+        "z": 3098.1,
+        "ground": 5.15,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 629,
+        "y": 13.23,
+        "z": 3096,
+        "ground": 4.1,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 616.5,
+        "y": 13.41,
+        "z": 3099.3,
+        "ground": 5.94,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 625.9,
+        "y": 13.27,
+        "z": 3096.8,
+        "ground": 4.43,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "sedan",
+        "road": "DW 945;946",
+        "x": 613.4,
+        "y": 13.46,
+        "z": 3100.1,
+        "ground": 6.56,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 623,
+        "y": 13.31,
+        "z": 3097.6,
+        "ground": 4.83,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 618.2,
+        "y": 13.38,
+        "z": 3098.8,
+        "ground": 5.61,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "city",
+        "road": "DW 945;946",
+        "x": 613.6,
+        "y": 13.45,
+        "z": 3100,
+        "ground": 6.53,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 660.4,
+        "y": 12.76,
+        "z": 3087.9,
+        "ground": 2.6,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 651.9,
+        "y": 12.88,
+        "z": 3090.1,
+        "ground": 2.76,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 642.9,
+        "y": 13.02,
+        "z": 3092.4,
+        "ground": 3.18,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 633.8,
+        "y": 13.15,
+        "z": 3094.8,
+        "ground": 3.66,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 625,
+        "y": 13.28,
+        "z": 3097,
+        "ground": 4.52,
+        "wheelGap": 0,
+        "drawn": true
+      },
+      {
+        "model": "van",
+        "road": "DW 945;946",
+        "x": 616.5,
+        "y": 13.41,
+        "z": 3099.3,
+        "ground": 5.95,
+        "wheelGap": 0,
+        "drawn": true
+      }
+    ],
+    "drives": [
+      {
+        "route": "laczki",
+        "vehicle": "car",
+        "frames": 129,
+        "end": [
+          643.6,
+          4.15,
+          3126.74
+        ],
+        "maxAboveGround": 0.13,
+        "minAboveGround": 0.1,
+        "at": [
+          636.88,
+          3.57,
+          3093.35
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "roadbike",
+        "frames": 261,
+        "end": [
+          643.34,
+          4.12,
+          3123.72
+        ],
+        "maxAboveGround": 0.11,
+        "minAboveGround": 0.1,
+        "at": [
+          637.91,
+          3.68,
+          3097.05
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "mtb",
+        "frames": 288,
+        "end": [
+          643.35,
+          4.12,
+          3123.72
+        ],
+        "maxAboveGround": 0.1,
+        "minAboveGround": 0.1,
+        "at": [
+          641.94,
+          3.97,
+          3112.84
+        ]
+      },
+      {
+        "route": "laczki",
+        "vehicle": "foot",
+        "frames": 288,
+        "end": [
+          643.36,
+          4.13,
+          3124.08
+        ],
+        "maxAboveGround": 0.1,
+        "minAboveGround": 0.1,
+        "at": [
+          635.81,
+          3.55,
+          3089.44
+        ]
+      },
+      {
+        "route": "viaduct",
+        "vehicle": "car",
+        "frames": 750,
+        "end": [
+          580.13,
+          13.96,
+          3110.87
+        ],
+        "maxAboveGround": 11.12,
+        "minAboveGround": 1.47,
+        "at": [
+          845.42,
+          10.02,
+          3042.01
+        ]
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ import {
   ROAD_SURFACE_LIFT,
   RoadSegment,
   WORLD_BOUNDS,
+  getBridgeDeckAlong,
   getBridgeDeckHeight,
   getPierDeckHeight,
   getRaisedSurfaceLift,
@@ -1322,7 +1323,8 @@ export class VillagerSystem {
       id: this.nextId++,
       look,
       x,
-      y: this.ground(x, z, false),
+      // Put down on the ground (spawns keep off bridge decks): under a viaduct, not on it
+      y: this.ground(x, z, false, getTerrainHeight(x, z)),
       z,
       heading: 0,
       speed: 0,
@@ -1374,9 +1376,10 @@ export class VillagerSystem {
     return false;
   }
 
-  private ground(x: number, z: number, onRoad: boolean): number {
+  /** `levelY`: the villager's own height, so one walking under a viaduct stays on the ground. */
+  private ground(x: number, z: number, onRoad: boolean, levelY?: number): number {
     if (isOnHalnyPier(x, z)) return getPierDeckHeight(x);
-    const deck = getBridgeDeckHeight(x, z);
+    const deck = getBridgeDeckHeight(x, z, levelY);
     if (deck !== null) return deck;
     const roadLift = onRoad || this.isOnAnyRoad(x, z) ? ROAD_SURFACE_LIFT.secondary + 0.015 : 0;
     return getTerrainHeight(x, z) + Math.max(getRaisedSurfaceLift(x, z), roadLift);
@@ -1427,7 +1430,7 @@ export class VillagerSystem {
           return;
         }
         v.heading = this.turnToward(v.heading, v.spot ? v.spot.heading : v.heading, dt * 3);
-        v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 12);
+        v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 12);
         v.timer -= dt;
         if (v.timer <= 0) {
           v.timer = rand(2, 6);
@@ -1455,7 +1458,8 @@ export class VillagerSystem {
     const cs = THREE.MathUtils.clamp(s, 0, seg.len);
     const ox = seg.x1 + seg.ux * cs;
     const oz = seg.z1 + seg.uz * cs;
-    const onDeck = getBridgeDeckHeight(ox, oz) !== null;
+    // On the deck only on the bridge's own road (a street under a viaduct keeps its pavement line)
+    const onDeck = getBridgeDeckAlong(ox, oz, seg.ux, seg.uz) !== null;
     if (onDeck) return v.side * Math.max(0.5, seg.halfW - 0.35);
     if (!pavOn(seg, v.side)) return v.side * offOn(seg, v.side);
     // The kostka follows the drawn road edge, which strays a little from the data centreline:
@@ -1591,7 +1595,7 @@ export class VillagerSystem {
       v.z += (dz / d) * step;
       if (speed > 0.05) v.heading = this.turnToward(v.heading, Math.atan2(-dx, -dz), dt * 7);
     }
-    v.y += (this.ground(v.x, v.z, onRoad) - v.y) * Math.min(1, dt * 14);
+    v.y += (this.ground(v.x, v.z, onRoad, v.y) - v.y) * Math.min(1, dt * 14);
   }
 
   /**
@@ -1807,7 +1811,7 @@ export class VillagerSystem {
       v.x += (dx / d) * step;
       v.z += (dz / d) * step;
     }
-    v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 14);
+    v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 14);
     if (v.timer > 0 && d > 0.05) return;
     v.speed = 0;
     if (v.resume === 'walk' && v.seg) {
@@ -1845,7 +1849,7 @@ export class VillagerSystem {
     if (d < 0.3) {
       v.speed = 0;
       v.timer -= dt;
-      v.y += (this.ground(v.x, v.z, false) - v.y) * Math.min(1, dt * 12);
+      v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 12);
       if (v.timer <= 0 && area && v.spot?.world) {
         // A stroll along the beach, never into the water
         const a = Math.random() * Math.PI * 2;

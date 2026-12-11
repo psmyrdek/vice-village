@@ -1,0 +1,151 @@
+{
+  "scene": {
+    "pos": [
+      700,
+      3080.6
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "time": 15,
+    "weather": "clear",
+    "cam": [
+      690,
+      16,
+      3060
+    ],
+    "look": [
+      700,
+      12,
+      3080
+    ],
+    "fov": 60,
+    "ui": false,
+    "features": "trees=0"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      699.9,
+      12.18,
+      3080.23
+    ],
+    "headingDeg": 104.6,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.11,
+    "location": "DW 945 / 946",
+    "place": {
+      "kind": "route",
+      "title": "DW 945 / 946",
+      "detail": "Żywiec"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        690,
+        16,
+        3060
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "trees=0",
+    "hitches": 9,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 18,
+      "desired": 18
+    },
+    "traffic": {
+      "count": 17,
+      "desired": 16.6,
+      "ringRadius": 700,
+      "perKm": 3.7,
+      "byArea": {
+        "core": 0,
+        "basin": 17,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.2,
+      "jsMs": 4.2,
+      "jsMsMax": 6.3,
+      "frame": 137,
+      "calls": 315,
+      "triangles": 1728923,
+      "geometries": 604,
+      "textures": 71
+    }
+  }
+}

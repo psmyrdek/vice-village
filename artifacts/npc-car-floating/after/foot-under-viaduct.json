@@ -1,0 +1,150 @@
+{
+  "scene": {
+    "pos": [
+      638.5,
+      3098
+    ],
+    "vehicle": "foot",
+    "time": 15,
+    "weather": "clear",
+    "cam": [
+      625,
+      6,
+      3082
+    ],
+    "look": [
+      638.5,
+      5,
+      3098
+    ],
+    "fov": 60,
+    "ui": false,
+    "features": "trees=0"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      638.5,
+      3.68,
+      3098
+    ],
+    "headingDeg": 14.6,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.58,
+    "location": "ul. Łączki",
+    "place": {
+      "kind": "street",
+      "title": "ul. Łączki",
+      "detail": "Żywiec"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        625,
+        6,
+        3082
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "trees=0",
+    "hitches": 5,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 19
+    },
+    "traffic": {
+      "count": 17,
+      "desired": 16.7,
+      "ringRadius": 700,
+      "perKm": 3.68,
+      "byArea": {
+        "core": 0,
+        "basin": 17,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 16,
+      "jsMs": 5.7,
+      "jsMsMax": 8.9,
+      "frame": 117,
+      "calls": 404,
+      "triangles": 1660305,
+      "geometries": 604,
+      "textures": 71
+    }
+  }
+}

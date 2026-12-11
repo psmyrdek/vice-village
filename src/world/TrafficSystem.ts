@@ -5,6 +5,7 @@ import { freezeStatic, skipMatricesWhileHidden } from './sceneGraph';
 import {
   ColliderBox,
   WORLD_BOUNDS,
+  deckLevelAt,
   getBridgeDeckHeight,
   getRoadSurfaceHeight,
   getWheelSurfaceY,
@@ -621,10 +622,11 @@ export class TrafficSystem {
    */
   private wheelGap(car: TrafficCar, y: number, q: THREE.Quaternion): number {
     let worst = 0;
+    const level = this.carLevel(car);
     for (const lz of [car.wheelFrontZ, car.wheelRearZ]) {
       for (const lx of [-car.wheelX, car.wheelX]) {
         const p = this.wheelTmp.set(lx, 0, lz).applyQuaternion(q);
-        const gap = y + p.y - getWheelSurfaceY(car.x + p.x, car.z + p.z);
+        const gap = y + p.y - getWheelSurfaceY(car.x + p.x, car.z + p.z, true, level);
         if (Math.abs(gap) > Math.abs(worst)) worst = gap;
       }
     }
@@ -698,11 +700,12 @@ export class TrafficSystem {
 
   // ------------------------------------------------------------------ view
 
-  private inView(x: number, z: number): boolean {
+  /** `level`: the car's level under / on a deck (carLevel), so one under a viaduct is tested there. */
+  private inView(x: number, z: number, level?: number): boolean {
     const d = Math.hypot(x - this.viewX, z - this.viewZ);
     if (d > this.cullDistance) return false;
     if (!this.frustumValid) return true;
-    this.sphere.center.set(x, getRoadSurfaceHeight(x, z) + 0.8, z);
+    this.sphere.center.set(x, getRoadSurfaceHeight(x, z, level) + 0.8, z);
     return this.frustum.intersectsSphere(this.sphere);
   }
 
@@ -948,8 +951,11 @@ export class TrafficSystem {
     const z = pos[1];
     const dm = Math.hypot(x - moverX, z - moverZ);
     if (dm < (free ? 28 : SPAWN_MIN) || dm > this.ringRadius) return false;
-    if (!free && this.inView(x, z)) return false;
-    if (isPointInLake(x, z) && getBridgeDeckHeight(x, z) === null) return false;
+    const ahead = this.laneSample(lane, sl + 1);
+    const dl = Math.hypot(ahead[0] - x, ahead[1] - z) || 1;
+    const level = deckLevelAt(x, z, (ahead[0] - x) / dl, (ahead[1] - z) / dl);
+    if (!free && this.inView(x, z, level)) return false;
+    if (isPointInLake(x, z) && getBridgeDeckHeight(x, z, level) === null) return false;
     for (const g of this.closedGates) if (Math.hypot(g.x - x, g.z - z) < g.half + 8) return false;
     for (const o of this.cars) if (Math.abs(o.x - x) < SPAWN_GAP && Math.abs(o.z - z) < SPAWN_GAP && Math.hypot(o.x - x, o.z - z) < SPAWN_GAP) return false;
 
@@ -1041,7 +1047,7 @@ export class TrafficSystem {
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i];
       const d = Math.hypot(c.x - moverX, c.z - moverZ);
-      const seen = this.inView(c.x, c.z);
+      const seen = this.inView(c.x, c.z, this.carLevel(c));
       if (seen && !free) continue;
       if (d > this.ringRadius + 80 || (c.path.stuckEnd && c.currentSpeed < 0.5) || c.stillTime > 40 || (surplus > 0 && d > 150)) {
         if (surplus > 0 && d <= this.ringRadius + 80) surplus--;
@@ -1428,7 +1434,9 @@ export class TrafficSystem {
     const af = -car.wheelFrontZ;
     const ar = -car.wheelRearZ;
     const w = car.wheelX;
-    const at = (a: number, b: number): number => getWheelSurfaceY(car.x + fwdX * a + rightX * b, car.z + fwdZ * a + rightZ * b);
+    // On a deck only if its road runs along it: a road crossing under a viaduct stays on the ground
+    const level = this.carLevel(car);
+    const at = (a: number, b: number): number => getWheelSurfaceY(car.x + fwdX * a + rightX * b, car.z + fwdZ * a + rightZ * b, true, level);
     const yFL = at(af, -w);
     const yFR = at(af, w);
     const yRL = at(ar, -w);
@@ -1455,6 +1463,15 @@ export class TrafficSystem {
     return y0 + lift + fix;
   }
 
+  /**
+   * The level the car drives on (getBridgeDeckHeight's `levelY`): the deck when it heads along one
+   * (its road is the bridge's road), else the ground. A car follows its road, so this needs no
+   * memory of the frame before, and a car spawned or drawn again gets it at once.
+   */
+  private carLevel(car: TrafficCar): number {
+    return deckLevelAt(car.x, car.z, -Math.sin(car.heading), -Math.cos(car.heading));
+  }
+
   /** The body on its four wheels (computePose), every frame it is drawn: no lag behind the ground. */
   private placeBody(car: TrafficCar, dt: number, snap: boolean): void {
     if (snap) this.updateFootprint(car);
@@ -1469,7 +1486,7 @@ export class TrafficSystem {
     const fwdZ = -Math.cos(car.heading);
     const n = car.normal;
     const planeY = car.root.position.y - ((n.x * fwdX + n.z * fwdZ) / n.y) * reach;
-    const groundY = getRoadSurfaceHeight(car.x + fwdX * reach, car.z + fwdZ * reach);
+    const groundY = getRoadSurfaceHeight(car.x + fwdX * reach, car.z + fwdZ * reach, car.root.position.y);
     const dy = THREE.MathUtils.clamp(groundY - planeY, -0.6, 0.6);
     glow.position.y = 0.06 + dy;
     glow.rotation.x = -Math.PI / 2 + Math.atan2(dy, GLOW_HALF_LENGTH);

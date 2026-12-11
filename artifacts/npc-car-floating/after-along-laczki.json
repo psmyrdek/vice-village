@@ -1,0 +1,365 @@
+{
+  "scene": {
+    "pos": [
+      641,
+      3080
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 17,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      634.26,
+      3.4,
+      3081.92
+    ],
+    "headingDeg": 15.9,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.4,
+    "location": "ul. Łączki",
+    "place": {
+      "kind": "street",
+      "title": "ul. Łączki",
+      "detail": "Żywiec"
+    },
+    "time": 17,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        635.45,
+        5.65,
+        3086.06
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 19
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.6,
+      "ringRadius": 700,
+      "perKm": 3.9,
+      "byArea": {
+        "core": 0,
+        "basin": 18,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 8.9,
+      "jsMs": 3.9,
+      "jsMsMax": 5.7,
+      "frame": 74,
+      "calls": 649,
+      "triangles": 2038020,
+      "geometries": 683,
+      "textures": 73
+    }
+  },
+  "eval": [
+    {
+      "line": "laczki",
+      "x": 641.9,
+      "z": 3111,
+      "ground": 3.83,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.93
+    },
+    {
+      "line": "laczki",
+      "x": 640.2,
+      "z": 3105.2,
+      "ground": 3.72,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.82
+    },
+    {
+      "line": "laczki",
+      "x": 639.7,
+      "z": 3103.6,
+      "ground": 3.68,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.78
+    },
+    {
+      "line": "laczki",
+      "x": 639.2,
+      "z": 3101.7,
+      "ground": 3.62,
+      "deckNoLevel": 13.1,
+      "wheelAtLevel": 3.72
+    },
+    {
+      "line": "laczki",
+      "x": 638.6,
+      "z": 3099.7,
+      "ground": 3.61,
+      "deckNoLevel": 13.1,
+      "wheelAtLevel": 3.71
+    },
+    {
+      "line": "laczki",
+      "x": 638.1,
+      "z": 3097.8,
+      "ground": 3.59,
+      "deckNoLevel": 13.1,
+      "wheelAtLevel": 3.69
+    },
+    {
+      "line": "laczki",
+      "x": 637.6,
+      "z": 3095.9,
+      "ground": 3.54,
+      "deckNoLevel": 13.11,
+      "wheelAtLevel": 3.64
+    },
+    {
+      "line": "laczki",
+      "x": 637.1,
+      "z": 3094,
+      "ground": 3.46,
+      "deckNoLevel": 13.11,
+      "wheelAtLevel": 3.56
+    },
+    {
+      "line": "laczki",
+      "x": 636.5,
+      "z": 3092,
+      "ground": 3.42,
+      "deckNoLevel": 13.11,
+      "wheelAtLevel": 3.52
+    },
+    {
+      "line": "laczki",
+      "x": 635.5,
+      "z": 3088.3,
+      "ground": 3.45,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.55
+    },
+    {
+      "line": "laczki",
+      "x": 633.9,
+      "z": 3082.5,
+      "ground": 3.4,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.5
+    },
+    {
+      "line": "laczki",
+      "x": 632.3,
+      "z": 3076.7,
+      "ground": 3.37,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.47
+    },
+    {
+      "line": "laczki",
+      "x": 630.7,
+      "z": 3071,
+      "ground": 3.36,
+      "deckNoLevel": null,
+      "wheelAtLevel": 3.46
+    },
+    {
+      "line": "viaduct",
+      "x": 860,
+      "z": 3038.2,
+      "ground": 1.09,
+      "deckNoLevel": 9.8,
+      "wheelAtLevel": 9.8
+    },
+    {
+      "line": "viaduct",
+      "x": 840.6,
+      "z": 3043.2,
+      "ground": 0.05,
+      "deckNoLevel": 10.09,
+      "wheelAtLevel": 10.09
+    },
+    {
+      "line": "viaduct",
+      "x": 821.3,
+      "z": 3048.3,
+      "ground": 0.48,
+      "deckNoLevel": 10.38,
+      "wheelAtLevel": 10.38
+    },
+    {
+      "line": "viaduct",
+      "x": 801.9,
+      "z": 3053.3,
+      "ground": 1.36,
+      "deckNoLevel": 10.67,
+      "wheelAtLevel": 10.67
+    },
+    {
+      "line": "viaduct",
+      "x": 782.6,
+      "z": 3058.3,
+      "ground": 2.51,
+      "deckNoLevel": 10.95,
+      "wheelAtLevel": 10.95
+    },
+    {
+      "line": "viaduct",
+      "x": 763.2,
+      "z": 3063.3,
+      "ground": 3.12,
+      "deckNoLevel": 11.24,
+      "wheelAtLevel": 11.24
+    },
+    {
+      "line": "viaduct",
+      "x": 743.9,
+      "z": 3068.4,
+      "ground": 2.59,
+      "deckNoLevel": 11.53,
+      "wheelAtLevel": 11.53
+    },
+    {
+      "line": "viaduct",
+      "x": 724.5,
+      "z": 3073.4,
+      "ground": 1.81,
+      "deckNoLevel": 11.82,
+      "wheelAtLevel": 11.82
+    },
+    {
+      "line": "viaduct",
+      "x": 705.1,
+      "z": 3078.4,
+      "ground": 2,
+      "deckNoLevel": 12.1,
+      "wheelAtLevel": 12.1
+    },
+    {
+      "line": "viaduct",
+      "x": 685.8,
+      "z": 3083.4,
+      "ground": 2.39,
+      "deckNoLevel": 12.39,
+      "wheelAtLevel": 12.39
+    },
+    {
+      "line": "viaduct",
+      "x": 666.4,
+      "z": 3088.5,
+      "ground": 2.67,
+      "deckNoLevel": 12.68,
+      "wheelAtLevel": 12.68
+    },
+    {
+      "line": "viaduct",
+      "x": 647.1,
+      "z": 3093.5,
+      "ground": 3.04,
+      "deckNoLevel": 12.96,
+      "wheelAtLevel": 12.96
+    },
+    {
+      "line": "viaduct",
+      "x": 627.7,
+      "z": 3098.5,
+      "ground": 4.29,
+      "deckNoLevel": 13.25,
+      "wheelAtLevel": 13.25
+    },
+    {
+      "line": "viaduct",
+      "x": 608.3,
+      "z": 3103.5,
+      "ground": 7.58,
+      "deckNoLevel": 13.54,
+      "wheelAtLevel": 13.54
+    },
+    {
+      "line": "viaduct",
+      "x": 589,
+      "z": 3108.6,
+      "ground": 10.94,
+      "deckNoLevel": 13.83,
+      "wheelAtLevel": 13.83
+    }
+  ]
+}

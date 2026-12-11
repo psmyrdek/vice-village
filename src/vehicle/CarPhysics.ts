@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   BRIDGE_BARRIERS,
+  isBelowBarrier,
   ColliderBox,
   HALNY_PIER,
   ROADS,
@@ -17,6 +18,7 @@ import {
   getTrailNormal,
   getWaterFloorY,
   getWheelSurfaceY,
+  moverResetLevel,
   isOnPavement,
   isOnJunctionArea,
   isPointInLake,
@@ -127,6 +129,8 @@ export class CarPhysics {
   private collisionCooldown = 0;
   // Height of the driving surface above the raw terrain (asphalt lift, pier deck, water float)
   private surfaceOffset = 0;
+  /** The car's own height, so a deck counts only for a car on it, not under it (getBridgeDeckHeight). */
+  private level = 0;
   /** 1 = rear tyres gripping, 0 = fully sliding (handbrake locked). */
   private rearGrip = 1;
   private yawVel = 0;
@@ -210,7 +214,8 @@ export class CarPhysics {
     return false;
   }
 
-  public reset(x = -15, z = -10, heading = 0): void {
+  public reset(x = -15, z = -10, heading = 0, levelY?: number): void {
+    this.level = moverResetLevel(this.state.position, x, z, heading, levelY);
     const onPier = this.isOnPier(x, z);
     const onRoad = this.checkOnRoad(x, z);
     const fwdX = -Math.sin(heading);
@@ -220,7 +225,7 @@ export class CarPhysics {
     const groundY = this.sampleFourWheelContact(
       x, z, fwdX, fwdZ, rightX, rightZ, onPier, onRoad, false, this.state.groundNormal
     );
-    const bridgeY = getBridgeDeckHeight(x, z);
+    const bridgeY = getBridgeDeckHeight(x, z, this.level);
     const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(x, z);
     this.surfaceOffset = groundY - baseY;
     this.bounceOffset = 0;
@@ -255,8 +260,8 @@ export class CarPhysics {
   private surfaceTargetY(wx: number, wz: number, onPier: boolean, onRoad: boolean): number {
     if (onPier) return getPierDeckHeight(wx);
     // A bridge deck, or the terrain with kerbs / kostka / the asphalt's lift (shared with NPC traffic)
-    const y = getWheelSurfaceY(wx, wz, onRoad);
-    if (getBridgeDeckHeight(wx, wz) !== null) return y;
+    const y = getWheelSurfaceY(wx, wz, onRoad, this.level);
+    if (getBridgeDeckHeight(wx, wz, this.level) !== null) return y;
     // Float just below the surface instead of following the lakebed down
     return Math.max(getWaterFloorY(wx, wz, 0.55), y);
   }
@@ -332,7 +337,7 @@ export class CarPhysics {
       const slopeX = (getPierDeckHeight(x + 1) - getPierDeckHeight(x - 1)) / 2;
       out.set(-slopeX, 1, 0).normalize();
     } else {
-      const bn = getBridgeDeckNormal(x, z);
+      const bn = getBridgeDeckNormal(x, z, this.level);
       if (bn !== null) {
         out.set(bn.nx, bn.ny, bn.nz);
       } else {
@@ -636,6 +641,7 @@ export class CarPhysics {
           const t = lenSq > 1e-6
             ? THREE.MathUtils.clamp(((sx - bar.ax) * bdx + (sz - bar.az) * bdz) / lenSq, 0, 1)
             : 0;
+          if (isBelowBarrier(bar, t, s.position.y)) continue; // driving under the bridge
           const cx = bar.ax + t * bdx;
           const cz = bar.az + t * bdz;
           const dx = sx - cx;
@@ -723,7 +729,9 @@ export class CarPhysics {
 
     // Terrain / bridge height (keep flat on pier & flush on bridges) + suspension bounce
     // When on a bridge, follow the bridge deck directly instead of the carved riverbed below!
-    const bridgeY = getBridgeDeckHeight(s.position.x, s.position.z);
+    // The level of the frame before: on a deck the car stays on it, under one it stays below
+    this.level = s.position.y;
+    const bridgeY = getBridgeDeckHeight(s.position.x, s.position.z, this.level);
     if (bridgeY !== null) {
       s.isOnRoad = true;
     }

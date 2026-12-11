@@ -19,6 +19,7 @@ import {
   isOnPavement,
   getRoadSurfaceHeight,
   getWheelSurfaceY,
+  deckLevelAt,
   getTerrainHeight,
   getTerrainNormal,
   getBridgeDeckHeight,
@@ -1223,7 +1224,7 @@ class ViceVillageGame {
     }
     if (mode === 'foot') return this.activeVehicle === 'foot';
     const target = mode === 'car' ? this.carPhysics.state : mode === 'boat' ? this.boatPhysics.state : this.bikeParts(mode).physics.state;
-    this.walker.reset(target.position.x, target.position.z, target.heading, t);
+    this.walker.reset(target.position.x, target.position.z, target.heading, t, target.position.y);
     // Standing on the target itself; a second vehicle parked on the same spot could win the pick
     if (this.findInteraction()?.target !== (mode === 'car' ? ViceVillageGame.CAR_TARGET : mode === 'boat' ? ViceVillageGame.BOAT_TARGET
       : mode === 'roadbike' ? ViceVillageGame.ROAD_BIKE_TARGET : ViceVillageGame.MTB_TARGET)) return false;
@@ -1593,7 +1594,7 @@ class ViceVillageGame {
         [0, 3.3],
         [0, -3.3],
       ]);
-      this.walker.reset(x, z, cs.heading, elapsed);
+      this.walker.reset(x, z, cs.heading, elapsed, cs.position.y);
       this.setMode('foot');
       if (this.walker.pose === 'swim') this.waterFx.splash(x, z, elapsed, 1);
     } else if (this.isOnBike()) {
@@ -1622,7 +1623,7 @@ class ViceVillageGame {
         [0, 1.6],
       ]);
       this.placeParkedBike(bike, racked);
-      this.walker.reset(x, z, bs.heading, elapsed);
+      this.walker.reset(x, z, bs.heading, elapsed, bs.position.y);
       this.setMode('foot');
     } else if (this.activeVehicle === 'boat') {
       const bs = this.boatPhysics.state;
@@ -1634,11 +1635,11 @@ class ViceVillageGame {
       this.scene.add(this.pedestrian.root);
       this.pedestrian.root.rotation.set(0, 0, 0);
       if (landing) {
-        this.walker.reset(landing[0], landing[1], bs.heading, elapsed);
+        this.walker.reset(landing[0], landing[1], bs.heading, elapsed, bs.position.y);
       } else {
         // No pier or beach in reach: over the side and into the lake
         const [x, z] = this.offsetPose(bs.position.x, bs.position.z, bs.heading, -2.0, 0);
-        this.walker.reset(x, z, bs.heading - Math.PI / 2, elapsed); // facing the boat
+        this.walker.reset(x, z, bs.heading - Math.PI / 2, elapsed, bs.position.y); // facing the boat
         this.waterFx.splash(x, z, elapsed, 1.1);
         this.audio.playSplash(1);
         this.hud.showToast('Skok do wody! Podpłyń do łodzi i wciśnij F, aby wrócić.', 3000);
@@ -1716,7 +1717,7 @@ class ViceVillageGame {
       kind: 'jump',
       destX: pose.x,
       destZ: pose.z,
-      destY: getRoadSurfaceHeight(pose.x, pose.z),
+      destY: getRoadSurfaceHeight(pose.x, pose.z, deckLevelAt(pose.x, pose.z, -Math.sin(pose.heading), -Math.cos(pose.heading))),
       destHeading: pose.heading,
       arrive: (r) => this.placeActiveMover(r.destX, r.destZ, r.destHeading),
     });
@@ -2004,7 +2005,7 @@ class ViceVillageGame {
       const x = base[i] * scale;
       const z = base[i + 2] * scale;
       arr[i] = x;
-      arr[i + 1] = getWheelSurfaceY(r.destX + x, r.destZ + z) - r.destY + 0.06;
+      arr[i + 1] = getWheelSurfaceY(r.destX + x, r.destZ + z, true, r.destY) - r.destY + 0.06;
       arr[i + 2] = z;
     }
     pos.needsUpdate = true;
@@ -2276,7 +2277,7 @@ class ViceVillageGame {
       const dz = pos.z + rightZ * side - fwdZ * 1.32;
       // On a kostka pavement the mark lies on the pavers, not on the terrain under them
       const surfaceY = Math.max(
-        getRoadSurfaceHeight(dx, dz),
+        getRoadSurfaceHeight(dx, dz, pos.y),
         getTerrainHeight(dx, dz) + getRaisedSurfaceLift(dx, dz)
       );
       decal.position.set(dx, surfaceY + 0.025, dz);

@@ -1,0 +1,5 @@
+[
+  { "name": "car-under-viaduct", "pos": [637.1, 3094.0], "snap": true, "vehicle": "car", "time": 15, "weather": "clear", "cam": [618, 9, 3060], "look": [637, 6, 3094], "fov": 60, "ui": false, "features": "trees=0" },
+  { "name": "foot-under-viaduct", "pos": [638.5, 3098.0], "vehicle": "foot", "time": 15, "weather": "clear", "cam": [625, 6, 3082], "look": [638.5, 5, 3098], "fov": 60, "ui": false, "features": "trees=0" },
+  { "name": "car-on-viaduct", "pos": [700.0, 3080.6], "snap": true, "vehicle": "car", "time": 15, "weather": "clear", "cam": [690, 16, 3060], "look": [700, 12, 3080], "fov": 60, "ui": false, "features": "trees=0" }
+]

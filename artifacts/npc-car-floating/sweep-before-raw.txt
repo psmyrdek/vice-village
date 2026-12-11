@@ -1,0 +1,203 @@
+{
+  "name": null,
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      10.24,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.14,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13.03,
+    "timePinned": false,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        13.81,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.7,
+      "ringRadius": 700,
+      "perKm": 1.97,
+      "byArea": {
+        "core": 16,
+        "basin": 2,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 11.2,
+      "jsMs": 14.7,
+      "jsMsMax": 21.4,
+      "frame": 16,
+      "calls": 1267,
+      "triangles": 2741666,
+      "geometries": 527,
+      "textures": 64
+    }
+  },
+  "eval": {
+    "out": {
+      "core-beskidzka": {
+        "samples": 700,
+        "maxGap": 0.023,
+        "at": "suv -699,229 ul. Spokojna drawn=false"
+      },
+      "core-staszica": {
+        "samples": 650,
+        "maxGap": 0.026,
+        "at": "van -450,-336 ul. Turystyczna drawn=true"
+      },
+      "zywiec-split": {
+        "samples": 650,
+        "maxGap": 0.039,
+        "at": "sedan 2082,1818 ul. Beskidzka drawn=true"
+      },
+      "zywiec-janicha": {
+        "samples": 550,
+        "maxGap": 0.008,
+        "at": "city 1680,3047 ul. Stefana Żeromskiego drawn=true"
+      },
+      "tresna-dam": {
+        "samples": 475,
+        "maxGap": 0.097,
+        "at": "van 2728,-2584 ul. Żywiecka drawn=true"
+      },
+      "tresna-waska": {
+        "samples": 375,
+        "maxGap": 0.067,
+        "at": "van 2176,-2373 ul. Nad Jeziorem drawn=true"
+      },
+      "oczkow": {
+        "samples": 275,
+        "maxGap": 0.043,
+        "at": "suv 3911,-810 ul. Krakowska drawn=true"
+      },
+      "miedzybrodzie": {
+        "samples": 250,
+        "maxGap": 0.033,
+        "at": "van 1646,-6536 ul. Kwiatowa drawn=true"
+      },
+      "corridor-hairpins": {
+        "samples": 300,
+        "maxGap": 0.135,
+        "at": "suv -2174,-8360 ul. Piękna drawn=true"
+      },
+      "pietrzykowice": {
+        "samples": 500,
+        "maxGap": 0.019,
+        "at": "suv 170,2546 ul. Jana Pawła II drawn=true"
+      },
+      "laczki-viaduct": {
+        "samples": 449,
+        "maxGap": 0.018,
+        "at": "kombi 375,2681 ul. Wesoła drawn=true"
+      },
+      "zywiec-south-edge": {
+        "samples": 525,
+        "maxGap": 0.084,
+        "at": "suv 1300,2996 ul. Aleja Wolności drawn=true"
+      }
+    },
+    "worldMax": 0.135,
+    "worst": "corridor-hairpins suv -2174,-8360 ul. Piękna drawn=true",
+    "stats": {
+      "maxAbs": 0.002,
+      "drawnMaxAbs": 0.001,
+      "worst": "suv 0.002 m at 2055,3026 ul. Aleja Marszałka Józefa Piłsudskiego"
+    },
+    "drift": 0
+  },
+  "url": "http://localhost:5395/"
+}
+1 scene(s) in 348.7 s from http://localhost:5395/
