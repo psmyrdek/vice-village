@@ -1,0 +1,5 @@
+[
+ {"name":"village","pos":[-418,700],"snap":true,"time":15,"weather":"clear"},
+ {"name":"map","pos":[2685,-2645],"snap":true,"time":21,"weather":"lightRain","eval":"__vv.map(true,1,2685,-2645)"},
+ {"name":"drive","pos":[1341.5,3064,19.66],"vehicle":"car","time":13,"weather":"clear","eval":"__vv.map(false)"}
+]
