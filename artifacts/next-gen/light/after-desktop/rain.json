@@ -1,0 +1,151 @@
+{
+  "scene": {
+    "vehicle": "foot",
+    "pos": [
+      66,
+      2,
+      -90
+    ],
+    "time": 16,
+    "weather": "lightRain",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      66,
+      12.95,
+      2
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 12.8,
+    "location": "ul. Kardynała Stefana Wyszyńskiego",
+    "place": {
+      "kind": "street",
+      "title": "ul. Kardynała Stefana Wyszyńskiego",
+      "detail": "Szałas • Zarzecze"
+    },
+    "time": 16,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.47,
+      "grip": 0.88
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        61.7,
+        15.2,
+        2
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 4,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "szalas",
+        "jezioro",
+        "tresna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": "pomost"
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 29,
+      "desired": 29
+    },
+    "traffic": {
+      "count": 26,
+      "desired": 25.8,
+      "ringRadius": 700,
+      "perKm": 2.18,
+      "byArea": {
+        "core": 26,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 10,
+      "jsMs": 7.7,
+      "jsMsMax": 8.9,
+      "frame": 510,
+      "calls": 779,
+      "triangles": 2242944,
+      "geometries": 892,
+      "textures": 101
+    }
+  }
+}

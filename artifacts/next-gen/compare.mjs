@@ -12,6 +12,13 @@ for (const tier of ['desktop','mobile']) {
     return [row,...rows.filter(r=>r.version===version && r.tier===tier)];
   });
   if (process.argv.includes('--final')) sources[1] = read('final').filter(r=>r.tier===tier);
+  if (process.argv.includes('--light')) sources[1] = read('light/measurements').filter(r=>r.tier===tier);
+  if (process.argv.includes('--previous')) sources[0] = read('final').filter(r=>r.tier===tier);
+  if (process.argv.includes('--pairs') || process.argv.includes('--control')) {
+    const trials = read(process.argv.includes('--control') ? 'light/control' : 'light/pairs').filter(r=>r.tier===tier);
+    sources[0] = trials.filter(r=>r.version==='before');
+    sources[1] = trials.filter(r=>r.version==='light');
+  }
   if (!sources[1].length) continue;
   function compare(name,get){
     const [a,b]=sources.map(rs=>median(rs.map(get)));

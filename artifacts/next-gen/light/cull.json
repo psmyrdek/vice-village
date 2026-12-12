@@ -1,0 +1,149 @@
+{
+  "scene": {
+    "pos": [
+      1335,
+      2990,
+      5
+    ],
+    "time": 13,
+    "weather": "clear"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      1335,
+      2.23,
+      2990
+    ],
+    "headingDeg": 5,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.17,
+    "location": "Żywiec",
+    "place": {
+      "kind": "offroad",
+      "title": "Żywiec",
+      "detail": "Rondo im. Tadeusza Jänicha • 10 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1335.71,
+        5.73,
+        2998.17
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 15,
+      "desired": 15
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.6,
+      "ringRadius": 700,
+      "perKm": 3.13,
+      "byArea": {
+        "core": 0,
+        "basin": 18,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 7.8,
+      "jsMs": 6.4,
+      "jsMsMax": 7.8,
+      "frame": 221,
+      "calls": 468,
+      "triangles": 1077119,
+      "geometries": 423,
+      "textures": 100
+    }
+  },
+  "eval": [
+    295,
+    303,
+    295
+  ]
+}

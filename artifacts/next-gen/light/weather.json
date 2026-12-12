@@ -1,0 +1,7 @@
+[
+  {"name":"starlight","vehicle":"boat","pos":[1100,-300,-114],"time":23,"weather":"clear","ui":false},
+  {"name":"lower","vehicle":"roadbike","pos":[2711,-4438,70],"snap":true,"time":17.4,"weather":"storm","ui":false},
+  {"name":"mist","cam":null,"vehicle":"foot","pos":[507,-124,-90],"time":7,"weather":"fog","ui":false},
+  {"name":"wet-road","vehicle":"car","pos":[1341,3064,19],"time":16,"weather":"storm","ui":false},
+  {"name":"dry-road","vehicle":"car","pos":[1341,3064,19],"time":16,"weather":"clear","ui":false}
+]

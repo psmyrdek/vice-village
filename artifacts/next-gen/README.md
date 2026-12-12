@@ -1,5 +1,7 @@
 # Vice Village · Zawody
 
+[Graphics update, captures and current performance exceptions](light/README.md) · The measurements below cover the gameplay iteration before the lighting changes.
+
 Open the map with M or the phone's map button. Choose the flag marked **Zawody**. The map stays visible beside the desktop list. Portrait phones get a scrollable bottom sheet and landscape phones a right-hand sheet. The chip row scrolls horizontally.
 
 ## Play
