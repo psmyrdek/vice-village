@@ -1,6 +1,6 @@
 # Vice Village: open work
 
-Last updated: 2026-12-11, checked against `main` at `384c978`.
+Last updated: 2026-12-11, checked against `main` at `2474cff`.
 
 How the work runs: each feature is built by an agent in its own git worktree (under `~/worktrees`). When it reports, its work is checked (`npm run build`, `npm run shot`, `node scripts/road-check.mjs`, `__vv.treeCheck()`, before/after captures in `artifacts/<task>/`), squash-merged into `main`, and the worktree and branch are removed. Long agents are rotated: WIP commit plus `artifacts/<task>/HANDOFF.md`, then a fresh agent continues. Binding rules: `AGENTS.md` (World Consistency rules 1–7, especially **rule 6: no quality difference between the Zarzecze core and the rest of the map**).
 
@@ -10,10 +10,7 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 
 ### 1. Bugs a player meets in normal play
 
-- [ ] **Villagers**:
-  - changing the time on the spot keeps the day crowd (15 at night against 6 wanted, still 14 after 600 frames): surplus villagers only leave when far away or behind the camera (`Villagers.ts` ~927–934);
-  - they can clip through fences when leaving a spot (`leaveSpot()` sideways path is never tested against colliders; `avoid()` only looks ahead);
-  - chatting groups of one (Żywiec Sienkiewicza: 3 of 3 groups; Pietrzykowice 3 of 7): `trySpawnAtSpot` stops at the crowd target or skips blocked members.
+- [ ] **Villagers leaving**: a leaver who finds no door and stays in view can take long to go (core centre at night still one over after ~30 s); people go in at a building's collider wall, there is no door to open.
 - [ ] **NPC cars float over twisted road beds** at junction mouths: Tresna ul. Żywiecka 0.35 m at (2708,-2610), ul. Nad Jeziorem 0.125 m at (2195,-2292); also ul. Piękna 0.135 m at (-2174,-8360) and ul. Plażowa 0.155 m at (2241,-2132); core stays at 0.03–0.04 m. The player's car stands on the same ground. Same root as the road-bed items in 2 (`roadGrading.ts`). Sweep: `artifacts/life-map-wide/scripts/wheel-gap-sweep.js`.
 - [ ] **Thin green lines across the asphalt** at core ul. Plażowa (450,35), the ul. Beskidzka junction (0,30) and ul. Bielska (1235,-7561). (The Tresna stripe is gone.)
 - [ ] **MTB szus at night in a storm** got stuck twice about 4 m before the finish (774 of 778 m, ~10 s, 2 autopilot unsticks); 73 s against 55.4 s in the clear. agrafki in the same conditions and szus on the road bike finish cleanly.
@@ -47,6 +44,7 @@ Setup on a new machine: `git clone https://github.com/psmyrdek/vice-village && c
 
 ## Done (merged into main)
 
+- `2474cff` **Villagers**: the surplus goes home when fewer are wanted, every step tested against solids and guardrails, no chat groups of one. `artifacts/villagers-fixes/`
 - `384c978` **Movers under a viaduct** stand on the ground (the 6.8 m NPC car at ul. Łączki): height queries take the mover's level, bridge rails pass movers beneath. `artifacts/npc-car-floating/`
 - `2944165` **Jump texture warm-up**: no texture uploaded by a draw in a visible frame over nine jumps (desktop 38 → 0, mobile 29 → 0), `warmScene()`, named uploads in hitch records. `artifacts/jump-texture-warm/`
 - `62f9277` **Phone map jumps**: pale frost at night, ring only on the desktop flight, no dead touch controls during a jump. `artifacts/phone-jumps/`
