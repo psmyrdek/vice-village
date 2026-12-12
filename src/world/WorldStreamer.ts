@@ -70,7 +70,13 @@ interface TerrainTile {
   mesh: THREE.Mesh;
 }
 
+interface StaticBatch {
+  node: THREE.Mesh;
+  box: THREE.Box3;
+}
+
 interface LoadedChunk {
+  batches: StaticBatch[];
   key: string;
   cx: number;
   cz: number;
@@ -206,6 +212,56 @@ export class WorldStreamer {
     // Plan the tiles & start chunk fetches around the actual spawn/resume spot; boot() runs the
     // scheduler in slices behind the loading screen.
     this.update(initX, initZ);
+  }
+
+  private readonly permanent: StaticBatch[] = [];
+
+  public registerStaticBatches(root: THREE.Object3D, batches = this.permanent): void {
+    root.updateWorldMatrix(true, true);
+    root.traverse(node => {
+      if (!(node instanceof THREE.Mesh) || !node.frustumCulled) return;
+      const box = new THREE.Box3().setFromObject(node);
+      if (box.isEmpty()) return;
+      box.min.y -= APPEAR_DEPTH;
+      batches.push({ node, box });
+    });
+  }
+
+  private readonly view = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  private readonly culled: THREE.Object3D[] = [];
+
+  // Use each actual view, including mirrors and fixed debug cameras. The
+  // default mesh spheres are very loose around flat 800 m road batches.
+  public cullBatches(camera: THREE.Camera, fog: THREE.Fog | THREE.FogExp2 | null): void {
+    if (!FEATURES.chunkCull) return;
+    this.view.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // Fog is linear in eye depth, not radial distance. Keep a margin past
+    // full coverage for silhouettes, and keep terrain and relief throughout.
+    if (fog instanceof THREE.Fog && camera instanceof THREE.PerspectiveCamera) {
+      this.view.planes[4].constant -= Math.max(0, camera.far - fog.far - 60);
+    }
+    const x = this.scheduler.moverX, z = this.scheduler.moverZ;
+    this.testBatches(this.permanent, x, z);
+    for (const chunk of this.loadedChunks.values()) this.testBatches(chunk.batches, x, z);
+  }
+
+  private testBatches(batches: StaticBatch[], x: number, z: number): void {
+    for (const {node, box} of batches) {
+      if (!node.visible || this.view.intersectsBox(box)) continue;
+      // The larger light box extends 300 m down its axis from its
+      // target, 185 m on each side. Its corners fit in a 400 m ball.
+      const dx = Math.max(box.min.x - x, 0, x - box.max.x);
+      const dz = Math.max(box.min.z - z, 0, z - box.max.z);
+      if (dx * dx + dz * dz < 420 * 420) continue;
+      node.visible = false;
+      this.culled.push(node);
+    }
+  }
+
+  public restoreBatches(): void {
+    for (const node of this.culled) node.visible = true;
+    this.culled.length = 0;
   }
 
   /** Returns colliders from currently loaded outer-basin chunks near (x, z). */
@@ -667,6 +723,12 @@ export class WorldStreamer {
   private *chunkJob(key: string, data: ChunkJson, built: { chunk: LoadedChunk | null }): JobStep {
     yield* this.buildChunkScene(key, data, built);
     const chunk = built.chunk!;
+    // A long road can cross several tile boundaries. Use the actual geometry,
+    // including instances, with room for its entire rise from below ground.
+    for (const node of chunk.group.children) {
+      this.registerStaticBatches(node, chunk.batches);
+      yield;
+    }
     // Its canvases (town signs, ...) reach the GPU in a step of their own, before it is seen
     warmTextures(chunk.group);
     yield;
@@ -726,7 +788,7 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
     // Held from the start, so a job dropped half way can dispose what it made
-    built.chunk = { key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], islandStrips: [], furniture: null };
+    built.chunk = { batches: [], key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], islandStrips: [], furniture: null };
 
     // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
     //    is a road bridge itself lies on the bridge deck, not on the ground under it.

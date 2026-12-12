@@ -210,6 +210,7 @@ function buildRiverBankRibbon(
 const sharedConcreteMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 });
 const sharedDarkConcreteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
 const sharedAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x2f343b, roughness: 0.85 });
+sharedAsphaltMat.name = 'asphalt-bridge'; // weather also reaches streamed copies of this shared material
 const sharedSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.38 });
 const sharedRailTrussMat = new THREE.MeshStandardMaterial({ color: 0x3b4d5e, metalness: 0.6, roughness: 0.42 });
 
