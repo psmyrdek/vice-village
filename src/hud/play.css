@@ -1,0 +1,35 @@
+.map-shortcut.play-open { background:#10263b; color:#d5ff78; }
+.play-panel {
+  position:absolute; inset:0 auto 0 0; width:min(440px,100%); box-sizing:border-box;
+  background:#0c1d2e; color:white; padding:0 18px 24px; z-index:12;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  box-shadow:8px 0 24px #00132b42;
+}
+.play-panel header { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; padding:10px 0; background:#0c1d2e; font-size:22px; font-weight:900; }
+.play-panel button { border:0; color:inherit; font:inherit; cursor:pointer; background:#193149; border-radius:12px; }
+.play-panel header button { width:44px; height:44px; }
+.play-panel h3 { margin:16px 0 9px; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:#d5ff78; }
+.play-panel .play-entry { display:grid; grid-template-columns:1fr auto; width:100%; text-align:left; gap:3px 12px; margin:6px 0; padding:12px; font-size:15px; }
+.play-entry b { grid-area:1/2/3/3; align-self:center; font-variant-numeric:tabular-nums; color:#d5ff78; }
+.play-entry small { color:#bcd3e6; line-height:1.4; }
+.play-entry:is(:hover,:focus-visible) { background:#27516c; }
+.loop-chip:not([hidden]) { position:absolute; top:65px; left:20px; display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; color:white; background:#0a1828ed; border-radius:12px; padding:9px 14px; font:700 15px system-ui; }
+.loop-chip i { grid-row:span 2; color:#d5ff78; font:26px system-ui; }
+.loop-chip span { color:#d5ff78; font-size:13px; font-variant-numeric:tabular-nums; }
+.touch-ui .map-shortcuts { flex-wrap:nowrap; overflow-x:auto; touch-action:pan-x; padding:3px 0; scrollbar-width:none; }
+.touch-ui .map-shortcut { flex:none; height:44px; }
+.touch-ui .play-panel { inset:auto 0 0; width:100%; max-height:86%; border-radius:20px 20px 0 0; padding:0 12px 16px; }
+.touch-ui .loop-chip:not([hidden]) { left:var(--touch-edge); top:calc(max(10px,env(safe-area-inset-top)) + 82px); font-size:12px; padding:5px 10px; max-width:70vw; }
+@media (orientation:landscape) {
+  .touch-ui .play-panel { inset:0 0 0 auto; width:55%; max-height:100%; border-radius:0; }
+}
+.play-panel nav { display:flex; background:#061523; border-radius:12px; padding:4px; gap:4px; margin-bottom:12px; }
+.play-panel nav button { flex:1; height:44px; font-size:14px; font-weight:800; background:none; }
+.play-panel nav [aria-pressed=true] { color:#10263b; background:#d5ff78; }
+.play-panel [data-run] { grid-template-columns:30px 1fr auto; }
+.play-panel [data-run] b { grid-column:3; }
+.play-panel [data-run] i { grid-row:span 2; align-self:center; }
+.play-panel [data-run] svg { width:28px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.play-entry b span { display:block; font-size:12px; color:#ffcb54; }
+.play-entry b { text-align:right; }
+.touch-ui .play-panel nav button { font-size:12px; padding:0 3px; }

@@ -1,0 +1,154 @@
+{
+  "scene": {
+    "pos": [
+      2685,
+      -2645
+    ],
+    "snap": true,
+    "time": 21,
+    "weather": "lightRain"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      2692.91,
+      32.76,
+      -2637.09
+    ],
+    "headingDeg": 315,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 32.76,
+    "location": "ul. Leśna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Leśna",
+      "detail": "Tresna • DW 948"
+    },
+    "time": 21,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.48,
+      "grip": 0.88
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2689.86,
+        35.01,
+        -2634.05
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "szalas",
+        "tresna"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 6,
+      "desired": 6.2,
+      "ringRadius": 700,
+      "perKm": 1.13,
+      "byArea": {
+        "core": 0,
+        "basin": 4,
+        "corridor": 0,
+        "belowDam": 2
+      }
+    },
+    "render": {
+      "fps": 9.1,
+      "jsMs": 4.7,
+      "jsMsMax": 5,
+      "frame": 305,
+      "calls": 748,
+      "triangles": 4518007,
+      "geometries": 724,
+      "textures": 103
+    }
+  },
+  "eval": {
+    "result": 3,
+    "f": {
+      "count": 3403,
+      "drift": []
+    }
+  }
+}

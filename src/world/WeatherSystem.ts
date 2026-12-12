@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asphaltWetness } from './ProceduralSurfaces';
 
 export type WeatherState = 'clear' | 'cloudy' | 'overcast' | 'lightRain' | 'storm' | 'fog';
 
@@ -43,7 +44,7 @@ const STATE_TOASTS: Record<WeatherState, string> = {
 
 const MAX_DROPS = 5000;
 const RAIN_BOX = new THREE.Vector3(40, 22, 40);
-const CLOUD_DOME_RADIUS = 340; // inside the sun disc orbit (>= ~380 m), so clouds can cover the sun
+const CLOUD_DOME_RADIUS = 340;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -116,6 +117,10 @@ uniform float uDarkness;
 uniform float uOpacity;
 uniform float uFlash;
 uniform vec2 uOffset;
+uniform vec3 uSun;
+uniform float uDay;
+uniform float uGold;
+uniform float uClear;
 varying vec3 vDir;
 
 // Hash on small integer lattice coords (wrapped) keeps precision on mobile GPUs
@@ -141,7 +146,7 @@ float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 4; i++) {
     v += a * vnoise(p);
     p = r * p;
     a *= 0.5;
@@ -152,23 +157,48 @@ float fbm(vec2 p) {
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  if (h < 0.02) discard;
+  // The horizon meets the fog exactly. Cooler high air stays blue above the amber belt.
+  float up = smoothstep(0.0, 0.54, h);
+  float nearSun = max(0.0, dot(d, uSun));
+  float glow = nearSun * nearSun;
+  glow *= glow;
+  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.033, 0.23, 0.64), uDay);
+  zenith = mix(zenith, vec3(0.046, 0.075, 0.235), uGold);
+  vec3 sky = mix(uHorizon, zenith, up * uClear);
+  float belt = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.12, 0.41, h));
+  sky += vec3(0.68, 0.13, 0.045) * uGold * uClear * belt * (0.32 + glow);
 
-  // Project onto a flat cloud ceiling: big overhead, small towards the horizon
+  // The sun follows the directional lights. Its halo and disc feed the existing bloom.
+  float r2 = max(0.0, 2.0 - 2.0 * nearSun);
+  float rim = max(fwidth(r2), 0.00001);
+  float disc = 1.0 - smoothstep(0.0007 - rim, 0.0007 + rim, r2);
+  float halo = 0.009 / (r2 + 0.004);
+  vec3 sun = mix(vec3(1.0, 0.93, 0.75), vec3(1.0, 0.56, 0.21), uGold);
+  sky += sun * (disc * 5.0 + halo) * smoothstep(-0.04, 0.06, uSun.y) * uClear;
+
+  // A fixed stereographic sky chart. Feather each point over its pixel footprint.
+  if (uDay < 0.3 && uClear > 0.0) {
+    vec2 p = d.xz * (96.0 / (1.0 + h));
+    vec2 cell = floor(p);
+    vec2 q = fract(p) - 0.25 - 0.5 * vec2(hash(cell), hash(cell + 71.0));
+    float size = max(0.035, length(fwidth(p)) * 0.65);
+    float star = smoothstep(0.965, 1.0, hash(cell + 13.0)) * (1.0 - smoothstep(0.0, size, length(q)));
+    sky += vec3(0.72, 0.85, 1.0) * star * (1.0 - smoothstep(0.0, 0.3, uDay))
+         * uClear * smoothstep(0.04, 0.32, h);
+  }
+
   vec2 uv = d.xz / (h + 0.12) * 1.3 + uOffset;
   float n = fbm(uv);
-
-  float thr = mix(0.74, 0.08, uCover);
-  float alpha = smoothstep(thr, thr + 0.16, n);
-  float thick = smoothstep(thr, thr + 0.42, n);
-
-  vec3 col = mix(uLit, uDark, clamp(thick * (0.3 + 0.7 * uDarkness), 0.0, 1.0));
-  col = mix(uHorizon, col, smoothstep(0.04, 0.45, h));
+  float thr = mix(0.615, 0.065, uCover);
+  float alpha = smoothstep(thr, thr + 0.13, n);
+  float thick = smoothstep(thr, thr + 0.35, n);
+  vec3 col = mix(uLit, uDark, thick * (0.55 + 0.45 * uDarkness));
+  // Translucent edges pick up low sunlight, while the thick bases stay in shade.
+  col += sun * (1.0 - thick) * (glow + halo) * uClear * uDay;
+  col = mix(uHorizon, col, smoothstep(0.02, 0.26, h));
   col += uFlash * vec3(0.75, 0.8, 0.95) * (0.35 + 0.65 * thick);
-
-  alpha *= smoothstep(0.05, 0.26, h) * uOpacity;
-  if (alpha < 0.004) discard;
-  gl_FragColor = vec4(col, alpha);
+  alpha *= smoothstep(0.025, 0.13, h) * uOpacity;
+  gl_FragColor = vec4(mix(sky, col, alpha), 1.0);
   #include <colorspace_fragment>
 }
 `;
@@ -222,7 +252,7 @@ export class WeatherSystem {
   private baseFogFar = 620;
   private wetMaterials: WetMaterial[] = [];
   private lastAppliedWetness = -1;
-  private water: WetMaterial | null = null;
+  private readonly lakes: WetMaterial[] = [];
 
   // Rain
   private rainMesh: THREE.Mesh;
@@ -336,10 +366,13 @@ export class WeatherSystem {
         uOpacity: { value: 0.95 },
         uFlash: { value: 0 },
         uOffset: { value: this.cloudOffset },
+        uSun: { value: new THREE.Vector3() },
+        uDay: { value: 1 },
+        uGold: { value: 0 },
+        uClear: { value: 1 },
       },
-      transparent: true,
       depthWrite: false,
-      depthTest: true,
+      depthTest: false,
       side: THREE.BackSide,
       toneMapped: false,
     });
@@ -348,7 +381,7 @@ export class WeatherSystem {
       this.cloudMat
     );
     this.cloudMesh.frustumCulled = false;
-    this.cloudMesh.renderOrder = -10; // first among transparents, before the lake
+    this.cloudMesh.renderOrder = -40; // behind the relief, including the sun and clouds
     scene.add(this.cloudMesh);
 
     this.wind.set(Math.cos(this.windAngle), Math.sin(this.windAngle)).multiplyScalar(this.windSpeed);
@@ -400,7 +433,7 @@ export class WeatherSystem {
 
     this.applySkyAndFog(dayFactor, fogEff);
     this.applyLights();
-    this.applyClouds(dt, dayFactor, sunsetFactor, fogEff);
+    this.applyClouds(dt, dayFactor, sunsetFactor, fogEff, timeOfDayHours);
     this.applyRain(dt, dayFactor);
     this.applyWetSurfaces();
   }
@@ -566,7 +599,7 @@ export class WeatherSystem {
     }
   }
 
-  private applyClouds(dt: number, dayFactor: number, sunsetFactor: number, fogEff: number): void {
+  private applyClouds(dt: number, dayFactor: number, sunsetFactor: number, fogEff: number, hour: number): void {
     // Drift with the wind (UV units per metre of wind travel)
     this.cloudOffset.x += this.wind.x * dt * 0.0035;
     this.cloudOffset.y += this.wind.y * dt * 0.0035;
@@ -586,6 +619,12 @@ export class WeatherSystem {
     (u.uHorizon.value as THREE.Color).copy(
       this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : this.cGrey
     );
+    const angle = (hour - 6) * Math.PI / 12;
+    (u.uSun.value as THREE.Vector3).set(Math.cos(angle), Math.sin(angle), 85 / 220).normalize();
+    u.uDay.value = dayFactor;
+    u.uGold.value = sunsetFactor;
+    u.uClear.value = (1 - THREE.MathUtils.smoothstep(this.cloudCover, 0.45, 0.93)) *
+      (1 - THREE.MathUtils.smoothstep(fogEff, 0.05, 0.65));
     u.uCover.value = this.cloudCover;
     u.uDarkness.value = clamp01(this.cloudCover * 0.5 + this.rainIntensity * 0.6);
     u.uOpacity.value = 0.95 * (1 - 0.7 * fogEff);
@@ -616,7 +655,7 @@ export class WeatherSystem {
     u.uWidth.value = 0.008 + 0.006 * rain;
   }
 
-  /** Finds asphalt (and the lake) once; does nothing if the road materials can't be identified. */
+  /** Finds asphalt (and both lakes) once; does nothing if the road materials can't be identified. */
   private collectSurfaceMaterials(root: THREE.Object3D): void {
     const seen = new Set<THREE.Material>();
     root.traverse((obj) => {
@@ -627,6 +666,7 @@ export class WeatherSystem {
         seen.add(m);
 
         // RoadBuilder asphalt: procedural map + bump + roughness maps, non-metallic, opaque
+        if (m.userData.proceduralAsphalt) continue; // shared wetness uniform, even for later chunks
         const named = /asphalt|asfalt|road/i.test(m.name);
         const looksAsphalt =
           m.map !== null && m.bumpMap !== null && m.roughnessMap !== null && m.metalness < 0.2;
@@ -635,12 +675,8 @@ export class WeatherSystem {
           continue;
         }
 
-        // Jezioro Żywieckie: the large transparent water plane
-        if (!this.water && m.transparent && obj.geometry instanceof THREE.PlaneGeometry) {
-          const p = obj.geometry.parameters;
-          if (p.width > 300 && p.height > 300) {
-            this.water = { mat: m, baseRoughness: m.roughness, baseColor: m.color.clone() };
-          }
+        if (m.userData.lakeSurface) {
+          this.lakes.push({ mat: m, baseRoughness: m.roughness, baseColor: m.color.clone() });
         }
       }
     });
@@ -648,6 +684,7 @@ export class WeatherSystem {
 
   private applyWetSurfaces(): void {
     const w = this.wetness;
+    asphaltWetness.value = w;
     if (Math.abs(w - this.lastAppliedWetness) > 0.002) {
       this.lastAppliedWetness = w;
       for (const wm of this.wetMaterials) {
@@ -656,12 +693,12 @@ export class WeatherSystem {
       }
     }
 
-    if (this.water) {
+    for (const lake of this.lakes) {
       // Rain-roughened, greyer lake under heavy cloud
-      const m = this.water.mat;
+      const m = lake.mat;
       const k = clamp01(this.cloudCover * 0.35 + this.rainIntensity * 0.55);
-      m.color.copy(this.water.baseColor).lerp(this.cWaterRain, k);
-      m.roughness = this.water.baseRoughness + (0.6 - this.water.baseRoughness) * this.rainIntensity;
+      m.color.copy(lake.baseColor).lerp(this.cWaterRain, k);
+      m.roughness = lake.baseRoughness + (0.6 - lake.baseRoughness) * this.rainIntensity;
     }
   }
 }

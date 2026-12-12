@@ -1,0 +1,8 @@
+[
+  {"name":"road","pos":[-418,700],"snap":true,"time":15,"weather":"clear","ui":false},
+  {"name":"dawn","vehicle":"boat","pos":[1100,-300,-114],"time":6.85,"weather":"clear","ui":false},
+  {"name":"evening","vehicle":"boat","pos":[1450,-300,114],"time":17.15,"weather":"cloudy","ui":false},
+  {"name":"pass","vehicle":"mtb","pos":[-3248,-8213,-104],"time":14,"weather":"clear","ui":false},
+  {"name":"night","vehicle":"car","pos":[2685,-2645],"snap":true,"time":22,"weather":"clear","ui":false},
+  {"name":"rain","vehicle":"foot","pos":[66,2,-90],"time":16,"weather":"lightRain","ui":false}
+]

@@ -74,12 +74,12 @@ const LAMP_LIGHT_REACH = 125;
 
 export class ZarzeczeWorld {
   // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
-  private static readonly SKY_DAY = new THREE.Color(0x7cc4f5);
-  private static readonly SKY_SUNSET = new THREE.Color(0xe88b5a);
-  private static readonly SKY_NIGHT = new THREE.Color(0x0b1628);
+  private static readonly SKY_DAY = new THREE.Color(0x91c3e6);
+  private static readonly SKY_SUNSET = new THREE.Color(0xf28a52);
+  private static readonly SKY_NIGHT = new THREE.Color(0x142946);
   private static readonly SUN_DAY = new THREE.Color(0xfff7e6);
   private static readonly SUN_SUNSET = new THREE.Color(0xff9c59);
-  private readonly skyColorScratch = new THREE.Color(0x7cc4f5);
+  private readonly skyColorScratch = new THREE.Color(0x91c3e6);
   public readonly group = new THREE.Group();
   public readonly colliders: ColliderBox[] = [];
   public readonly speedBumps: SpeedBump[] = [];
@@ -99,7 +99,6 @@ export class ZarzeczeWorld {
   private farShadowLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
   private ambientLight!: THREE.AmbientLight;
-  private sunDisc!: THREE.Mesh;
   private readonly shadowDir = new THREE.Vector3();
   private readonly shadowRight = new THREE.Vector3();
   private readonly shadowUp = new THREE.Vector3();
@@ -129,6 +128,7 @@ export class ZarzeczeWorld {
 
   constructor(scene: THREE.Scene, initX = 0, initZ = 0) {
     this.scene = scene;
+    freezeStatic(this.group); // empty fixed parent, moving children added below
     this.setupLights();
     this.buildTerrain(initX, initZ);
   }
@@ -148,6 +148,7 @@ export class ZarzeczeWorld {
     this.group.add(this.riversAndBridges.group);
     const przegibek = buildPrzegibekScenery();
     this.group.add(przegibek.group);
+    this.streamer.registerStaticBatches(przegibek.group);
     this.colliders.push(...przegibek.colliders);
     onProgress?.(0.2);
     await yieldFrame();
@@ -158,6 +159,7 @@ export class ZarzeczeWorld {
     this.group.add(this.trails.group);
     // Woods and measured trees everywhere outside the core, solid like the core's (ForestStreamer.ts)
     this.forest = new ForestStreamer(this.scheduler);
+    freezeStatic(this.forest.group); // fixed parent and prewarm meshes, before tiles arrive
     this.group.add(this.forest.group);
     this.streamer.onTileLod = (cx, cz, lod) => this.trails.setTileLod(cx, cz, lod);
     this.streamer.forEachTile((cx, cz, lod) => this.trails.setTileLod(cx, cz, lod));
@@ -330,20 +332,14 @@ export class ZarzeczeWorld {
     this.farShadowLight.shadow.normalBias = 0.09;
     this.scene.add(this.farShadowLight);
     this.scene.add(this.farShadowLight.target);
-
-    this.sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(18, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xfff3b0, depthWrite: false, fog: false })
-    );
-    // Before the distant relief (DistantRelief.ts), which hides it behind the real ridges
-    this.sunDisc.renderOrder = -40;
-    this.scene.add(this.sunDisc);
   }
 
   private buildTerrain(initX: number, initZ: number): void {
     // Chunked LOD terrain & on-demand outer lake-basin streaming (800 m tiles)
     this.streamer = new WorldStreamer(createTerrainMaterial(), this.scheduler, initX, initZ);
     this.group.add(this.streamer.group);
+    this.scene.onBeforeRender = (_, scene, camera) => this.streamer.cullBatches(camera, scene.fog);
+    this.scene.onAfterRender = () => this.streamer.restoreBatches();
   }
 
   private buildLakeAndMarina(): void {
@@ -556,6 +552,7 @@ export class ZarzeczeWorld {
     bindSpeedBumps(this.speedBumps);
     const { group, colliders, speedBumps } = buildRoadNetwork();
     this.group.add(group);
+    this.streamer.registerStaticBatches(group);
     this.colliders.push(...colliders);
     this.speedBumps.push(...speedBumps);
     // The streamed basin's road network (its junctions) is laid out once, here during loading,
@@ -576,6 +573,7 @@ export class ZarzeczeWorld {
   private buildBuildings(): void {
     const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS, ROADS, LANDMARKS);
     this.group.add(buildingsResult.group);
+    this.streamer.registerStaticBatches(buildingsResult.group);
     this.colliders.push(...buildingsResult.colliders);
     this.windowMaterials.push(...buildingsResult.windowMaterials);
   }
@@ -588,6 +586,7 @@ export class ZarzeczeWorld {
   private buildStreetFurniture(): void {
     const core = buildCoreFurniture(this.colliders.slice(), ZARZECZE_CENTRUM_SHELTER);
     this.group.add(core.group);
+    this.streamer.registerStaticBatches(core.group);
     this.colliders.push(...core.colliders);
     this.group.add(furnitureStandIns());
     this.group.add(islandStandIns());
@@ -850,13 +849,6 @@ export class ZarzeczeWorld {
       this.farShadowLight.shadow.needsUpdate = true;
     }
 
-    this.sunDisc.position.set(
-      carPos.x + sunX * 420,
-      carPos.y + sunY * 360,
-      carPos.z + 180
-    );
-    this.sunDisc.visible = sunY > -0.08;
-
     // 4. Day / Dusk / Night sky & lighting palette (module-level palette constants + one
     // scratch color: this runs every frame and must not allocate)
     const dayFactor = THREE.MathUtils.clamp((sunY + 0.12) / 0.55, 0, 1);
@@ -865,7 +857,7 @@ export class ZarzeczeWorld {
     const skyColor = this.skyColorScratch
       .copy(ZarzeczeWorld.SKY_NIGHT)
       .lerp(ZarzeczeWorld.SKY_DAY, dayFactor)
-      .lerp(ZarzeczeWorld.SKY_SUNSET, sunsetFactor * 0.65);
+      .lerp(ZarzeczeWorld.SKY_SUNSET, sunsetFactor * 0.86);
     this.scene.background = skyColor;
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(skyColor);
@@ -948,8 +940,5 @@ export class ZarzeczeWorld {
 
   public applyWeatherFog(fogCover: number, fogColor: THREE.Color): void {
     this.skyline.setWeatherFog(fogCover, fogColor);
-    if (fogCover > 0.55) {
-      this.sunDisc.visible = false;
-    }
   }
 }

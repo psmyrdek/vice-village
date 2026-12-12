@@ -308,6 +308,8 @@ export const CAR_PAINTS: ReadonlyArray<{ id: string; hex: number; css: string; p
   { id: 'turkus', hex: 0x0b7d7a, css: '#14a3a0', points: Infinity, achievement: 'lake' },
   { id: 'fiolet', hex: 0x3b1f6e, css: '#6d3fc0', points: Infinity, achievement: 'night' },
   { id: 'mgla', hex: 0x7d868f, css: '#9aa3ad', points: Infinity, achievement: 'fog' },
+  { id: 'limonka', hex: 0x9aca23, css: '#bbef41', points: Infinity, achievement: 'loops' },
+  { id: 'malina', hex: 0xc01855, css: '#e32a70', points: Infinity, achievement: 'cup' },
   { id: 'miedz', hex: 0x8a4320, css: '#c06a35', points: Infinity, achievement: 'odk-all' },
 ];
 
@@ -350,6 +352,34 @@ const SWEEP_MAX_M = 40;
 /** How far past the next checkpoint progress along the route may run ahead (m). */
 const PROGRESS_LEAD_M = 25;
 
+// Local calendar days, including 23/25 hour days. Keep only the latest standings.
+const cupKey = (r: RunDef) => r.id + '.' + r.route.rev;
+export function dailyCup(date = new Date()) {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  const trails = RUN_SITES.filter(s => s.run.trail);
+  const others = RUN_SITES.filter(s => !s.run.trail);
+  const i = day % others.length;
+  const entries = [trails[day % trails.length], others[i], others[(i+1+Math.floor(day/4)%3)%others.length]];
+  const saved = progress.doc.cup;
+  const legs = entries.map(site => {
+    const time = day === saved.day ? saved.best[cupKey(site.run)] : undefined;
+    return { site, time, medal: time ? medalFor(site.run,time) : null };
+  });
+  const points = legs.reduce((sum,l) => sum + (l.medal ? MEDAL_POINTS[l.medal] : 0), 0);
+  return { day, legs, points };
+}
+
+function scoreCup(run: RunDef, seconds: number) {
+  const date = new Date();
+  const cup = dailyCup(date);
+  if (!cup.legs.some(l => l.site.run === run)) return;
+  if (progress.doc.cup.day !== cup.day) progress.doc.cup = { day: cup.day, best: {} };
+  const best = progress.doc.cup.best;
+  const key = cupKey(run);
+  best[key] = Math.min(seconds,best[key] ?? Infinity);
+  progress.maxStat('max.cupMedals', dailyCup(date).legs.filter(l => l.medal).length);
+}
+
 export class RunTracker {
   private revision = 0;
 
@@ -364,6 +394,9 @@ export class RunTracker {
   private offFor = 0;
   /** Index of the next checkpoint to pass. */
   private nextCp = 0;
+  private splits: number[] = [];
+  private reference?: number[];
+  public splitLabel = '';
   /** Arc length along the route reached so far (m). */
   private progressS = 0;
   /** Distance from the route now (m). */
@@ -388,6 +421,7 @@ export class RunTracker {
       if (saved.best[run.id] !== undefined && saved.rev[run.id] !== run.route.rev) {
         delete saved.best[run.id];
         delete saved.rev[run.id];
+        delete saved.splits[run.id];
         this.droppedOnLoad.push(run.id);
         dropped = true;
       }
@@ -545,6 +579,12 @@ export class RunTracker {
           this.lastZ = z;
           return this.finish(s);
         }
+        const split = Math.round(this.elapsed * 10) / 10;
+        this.splits.push(split);
+        const previous = this.reference?.[this.nextCp];
+        const diff = previous === undefined ? null : split - previous;
+        this.splitLabel = diff === null ? (this.nextCp+1) + '/' + r.checkpoints.length
+          : (diff < 0 ? '−' : '+') + Math.abs(diff).toFixed(1);
         this.nextCp++;
         this.onCheckpoint?.(s, this.nextCp - 1);
       }
@@ -601,6 +641,10 @@ export class RunTracker {
       this.offFor = 0;
       this.offDist = 0;
       this.nextCp = 0;
+      this.splits = [];
+      this.splitLabel = '';
+      const ref = progress.doc.runs.splits[inside.run.id];
+      this.reference = this.bestTime(inside.run) && ref?.length === inside.run.route.checkpoints.length - 1 ? ref : undefined;
       this.progressS = 0;
       this.lastX = x;
       this.lastZ = z;
@@ -631,10 +675,12 @@ export class RunTracker {
 
   private finish(s: RunSite): void {
     const seconds = Math.round(this.elapsed * 10) / 10;
+    scoreCup(s.run, seconds);
     const previousBest = this.bestTime(s.run) ?? null;
     const record = previousBest === null || seconds < previousBest;
     const pointsBefore = this.earnedPoints;
     const saved = progress.doc.runs;
+    if (record || (seconds === previousBest && !this.reference)) saved.splits[s.run.id] = this.splits;
     if (record) {
       saved.best[s.run.id] = seconds;
       saved.rev[s.run.id] = s.run.route.rev;
@@ -664,7 +710,7 @@ export class RunTracker {
   /** Debug: forget every time and paint (also the saved copy). */
   public reset(): void {
     this.abort('reset');
-    progress.doc.runs = { best: {}, rev: {}, earned: 0 };
+    progress.doc.runs = { splits: {}, best: {}, rev: {}, earned: 0 };
     progress.doc.paint = { id: CAR_PAINTS[0].id, at: Date.now() };
     this.revision++;
     progress.debugOverwrite();

@@ -1,0 +1,162 @@
+{
+  "scene": {
+    "vehicle": "car",
+    "pos": [
+      1341,
+      3064,
+      19
+    ],
+    "time": 16,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      1341,
+      2.44,
+      3064
+    ],
+    "headingDeg": 19,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.18,
+    "location": "al. Wolności",
+    "place": {
+      "kind": "street",
+      "title": "al. Wolności",
+      "detail": "Żywiec"
+    },
+    "time": 16,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1343.67,
+        5.94,
+        3071.75
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "jezioro"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "running",
+      "id": "zywiec",
+      "time": 3.1,
+      "hold": 0,
+      "progress": 0.1,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0.5,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "running",
+      "finishShown": true,
+      "guideShown": true,
+      "routeOnMap": "zywiec"
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 133,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 11,
+      "desired": 27
+    },
+    "traffic": {
+      "count": 21,
+      "desired": 20.9,
+      "ringRadius": 700,
+      "perKm": 3.84,
+      "byArea": {
+        "core": 0,
+        "basin": 21,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 9.6,
+      "jsMs": 7.2,
+      "jsMsMax": 8.9,
+      "frame": 581,
+      "calls": 755,
+      "triangles": 2306052,
+      "geometries": 736,
+      "textures": 106
+    }
+  },
+  "eval": {
+    "roughness": [
+      0.18,
+      0.18
+    ],
+    "expected": 0.18,
+    "roads": [
+      "asphalt-streamed",
+      "asphalt"
+    ],
+    "pixels": 0,
+    "badNormals": 0,
+    "drift": []
+  }
+}

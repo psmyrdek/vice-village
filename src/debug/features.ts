@@ -28,6 +28,7 @@ export const FEATURE_DEFS = [
   { name: 'buildings', what: 'house meshes, core and chunks (drawing only: walls stay solid)' },
   { name: 'furniture', what: 'street furniture meshes, core and chunks: pavements, lamps, signs, stops, guardrails (drawing only: all stays solid)' },
   { name: 'chunks', what: 'streamed outer-basin content: roads, houses, trees, bridges, signs and their colliders' },
+  { name: 'chunkCull', what: 'skip scenery batches beyond the view and shadow cameras' },
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },
   { name: 'skyline', what: 'distant relief beyond the far plane (DistantRelief)' },
   // Lighting and post
@@ -40,11 +41,12 @@ export const FEATURE_DEFS = [
   { name: 'mirrors', what: 'the car mirrors render passes' },
   // Effects
   { name: 'rain', what: 'rain particles (the weather still sets grip, wetness and sound)' },
-  { name: 'clouds', what: 'cloud dome' },
+  { name: 'clouds', what: 'sky dome, sun, stars and clouds' },
   { name: 'tyreSmoke', what: 'tyre smoke particles' },
   { name: 'mud', what: 'mud clods thrown by tyres' },
   { name: 'waterFx', what: 'spray, foam and wakes on the water' },
   { name: 'speedLines', what: 'speed lines at high speed' },
+  { name: 'loops', what: 'Free-route races and compass' },
   // Outside the 3D scene
   { name: 'hud', what: 'per-frame HUD update (speedometer, clock, minimap)' },
   { name: 'audio', what: 'Web Audio: context suspended, no per-frame sound updates' },

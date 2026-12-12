@@ -1,0 +1,163 @@
+{
+  "scene": {
+    "cam": null,
+    "vehicle": "foot",
+    "pos": [
+      507,
+      -124,
+      -90
+    ],
+    "time": 7,
+    "weather": "fog",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      507,
+      3.83,
+      -124
+    ],
+    "headingDeg": 270,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 3.66,
+    "location": "Przystań żeglarska",
+    "place": {
+      "kind": "pier",
+      "title": "Przystań żeglarska",
+      "detail": "Jezioro Żywieckie"
+    },
+    "time": 7,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "fog",
+      "rain": 0,
+      "fog": 1,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        502.7,
+        6.08,
+        -124
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "jezioro"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 3,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": null
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 6
+    },
+    "traffic": {
+      "count": 15,
+      "desired": 14.6,
+      "ringRadius": 700,
+      "perKm": 2.43,
+      "byArea": {
+        "core": 15,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.7,
+      "jsMs": 5.9,
+      "jsMsMax": 9.6,
+      "frame": 710,
+      "calls": 291,
+      "triangles": 781198,
+      "geometries": 550,
+      "textures": 101
+    }
+  },
+  "eval": {
+    "roughness": [
+      0.18,
+      0.18
+    ],
+    "expected": 0.18,
+    "roads": [
+      "asphalt-streamed",
+      "asphalt"
+    ],
+    "pixels": 0,
+    "badNormals": 0,
+    "drift": []
+  }
+}

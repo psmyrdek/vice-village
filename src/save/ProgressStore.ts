@@ -53,8 +53,11 @@ export interface SaveDoc {
   v: number;
   /** Odkrycia: place id -> who found it and when (ms). */
   discoveries: Record<string, { mover: string; at: number }>;
-  /** Odcinki: best time per run (s), the route revision it was set on, most medal points ever held. */
-  runs: { best: Record<string, number>; rev: Record<string, string>; earned: number };
+  /** Best finishes per route revision on the latest local calendar day. */
+  cup: { day: number; best: Record<string, number> };
+  loops: Record<string, number>;
+  /** Odcinki record and its splits, route revision and lifetime medal points. */
+  runs: { splits: Record<string, number[]>; best: Record<string, number>; rev: Record<string, string>; earned: number };
   /** The car's paint (CAR_PAINTS id) and when it was chosen (the later choice wins a merge). */
   paint: { id: string; at: number };
   /** Achievement id -> when it was earned (ms). */
@@ -89,7 +92,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 export function freshDoc(): SaveDoc {
-  return { v: SAVE_VERSION, discoveries: {}, runs: { best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
+  return { v: SAVE_VERSION, discoveries: {}, cup: { day: 0, best: {} }, loops: {}, runs: { splits: {}, best: {}, rev: {}, earned: 0 }, paint: { id: 'bayside', at: 0 }, achievements: {}, stats: {} };
 }
 
 /** Keeps the fields this version understands with the right types; unknown fields stay as they are. */
@@ -101,10 +104,20 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
       if (isObj(d) && finite(d.at)) doc.discoveries[id] = { mover: typeof d.mover === 'string' ? d.mover : 'car', at: d.at };
     }
   }
+  if (isObj(raw.cup) && finite(raw.cup.day) && isObj(raw.cup.best)) {
+    doc.cup.day = raw.cup.day;
+    for (const [id,t] of Object.entries(raw.cup.best)) if (finite(t) && t > 0) doc.cup.best[id] = t;
+  }
+  if (isObj(raw.loops)) for (const [id,t] of Object.entries(raw.loops)) if (finite(t) && t > 0) doc.loops[id] = t;
   if (isObj(raw.runs)) {
     const r = raw.runs;
     if (isObj(r.best)) for (const [id, t] of Object.entries(r.best)) if (finite(t) && t > 0) doc.runs.best[id] = t;
     if (isObj(r.rev)) for (const [id, rev] of Object.entries(r.rev)) if (typeof rev === 'string') doc.runs.rev[id] = rev;
+    if (isObj(r.splits)) for (const [id, times] of Object.entries(r.splits)) {
+      if (Array.isArray(times) && times.every((t,i) => finite(t) && t >= 0 && t <= doc.runs.best[id] && (!i || t >= times[i-1]))) {
+        doc.runs.splits[id] = times;
+      }
+    }
     doc.runs.earned = finite(r.earned) ? Math.max(0, Math.floor(r.earned)) : 0;
   }
   if (isObj(raw.paint) && typeof raw.paint.id === 'string') doc.paint = { id: raw.paint.id, at: finite(raw.paint.at) ? raw.paint.at : 0 };
@@ -159,14 +172,22 @@ export function mergeDocs(into: SaveDoc, other: SaveDoc): SaveDoc {
     const mine = into.discoveries[id];
     if (!mine || d.at < mine.at) into.discoveries[id] = { mover: d.mover, at: d.at };
   }
+  if (other.cup.day > into.cup.day) into.cup = { day: other.cup.day, best: {} };
+  if (other.cup.day === into.cup.day) {
+    for (const [id,t] of Object.entries(other.cup.best)) into.cup.best[id] = Math.min(t, into.cup.best[id] ?? Infinity);
+  }
+  for (const [id,t] of Object.entries(other.loops)) into.loops[id] = Math.min(t, into.loops[id] ?? Infinity);
   for (const [id, t] of Object.entries(other.runs.best)) {
     const mine = into.runs.best[id];
     const rev = other.runs.rev[id];
-    if (mine === undefined) {
+    if (mine === undefined || (rev === into.runs.rev[id] && t < mine)) {
+      // The record and its splits are one attempt, even across tabs.
+      if (other.runs.splits[id]) into.runs.splits[id] = other.runs.splits[id];
+      else delete into.runs.splits[id];
       into.runs.best[id] = t;
       if (rev !== undefined) into.runs.rev[id] = rev;
-    } else if (rev === into.runs.rev[id] && t < mine) {
-      into.runs.best[id] = t;
+    } else if (rev === into.runs.rev[id] && t === mine && !into.runs.splits[id] && other.runs.splits[id]) {
+      into.runs.splits[id] = other.runs.splits[id];
     }
   }
   into.runs.earned = Math.max(into.runs.earned, other.runs.earned);

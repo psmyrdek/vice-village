@@ -269,6 +269,7 @@ async function main() {
       if (bootState !== 'ready') throw new Error(bootState);
     };
     await waitReady();
+    console.error("Boot ms", Math.round(await page.evaluate(() => performance.now())));
 
     const results = [];
     for (const scene of scenes) {

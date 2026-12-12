@@ -1,0 +1,163 @@
+{
+  "scene": {
+    "vehicle": "roadbike",
+    "pos": [
+      2711,
+      -4438,
+      70
+    ],
+    "snap": true,
+    "time": 17.4,
+    "weather": "storm",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "pose": null,
+    "pos": [
+      2711,
+      -18.2,
+      -4438
+    ],
+    "headingDeg": 70,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -18.3,
+    "location": "ul. Żywiecka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Żywiecka",
+      "detail": "Czernichów"
+    },
+    "time": 17.4,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "storm",
+      "rain": 1,
+      "fog": 0.4,
+      "wetness": 1,
+      "grip": 0.75
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2715.32,
+        -16,
+        -4436.43
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "jezioro"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 72,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 3,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 13,
+      "desired": 12.8,
+      "ringRadius": 700,
+      "perKm": 2.7,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 13
+      }
+    },
+    "render": {
+      "fps": 15.5,
+      "jsMs": 7.9,
+      "jsMsMax": 14.2,
+      "frame": 281,
+      "calls": 650,
+      "triangles": 2205791,
+      "geometries": 592,
+      "textures": 104
+    }
+  },
+  "eval": {
+    "roughness": [
+      0.6,
+      0.6
+    ],
+    "expected": 0.6,
+    "roads": [
+      "asphalt-streamed",
+      "asphalt"
+    ],
+    "pixels": 0,
+    "badNormals": 0,
+    "drift": []
+  }
+}

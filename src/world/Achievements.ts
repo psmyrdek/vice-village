@@ -1,3 +1,4 @@
+import { LOOPS } from './Loops';
 /**
  * Osiągnięcia: things done in the game, each earned once and kept in the save
  * (src/save/ProgressStore.ts, keyed by `id`: keep ids stable).
@@ -52,6 +53,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'odk-1', name: 'Pierwsze koty za płoty', icon: '★', target: 1, unit: 'count' },
   { id: 'odk-8', name: 'Krajoznawca', icon: '🧭', target: 8, unit: 'count' },
   { id: 'odk-all', name: 'Chodząca mapa', icon: '🗺️', target: DISCOVERIES.length, unit: 'count' },
+  { id: 'loops', name: 'Osiem pętli', icon: '↻', target: LOOPS.length, unit: 'count' },
+  { id: 'cup', name: 'Trzy medale dnia', icon: '🏆', target: 3, unit: 'count' },
   { id: 'medal-1', name: 'Na pudle', icon: '🥉', target: 1, unit: 'count' },
   { id: 'gold-1', name: 'Złota rączka', icon: '🥇', target: 1, unit: 'count' },
   { id: 'medals-all', name: 'Komplet', icon: '🏅', target: RUNS.length, unit: 'count' },
@@ -158,6 +161,8 @@ export class AchievementTracker {
       case 'odk-1':
       case 'odk-8':
       case 'odk-all': return this.sources.foundPlaces();
+      case 'loops': return LOOPS.filter(l => progress.doc.loops[l.id]).length;
+      case 'cup': return progress.stat('max.cupMedals');
       case 'medal-1':
       case 'medals-all': return this.countMedals(false);
       case 'gold-1':

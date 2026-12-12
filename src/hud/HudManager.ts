@@ -238,6 +238,11 @@ export class HudManager {
   private dCardTimer: number | null = null;
   private mapDiscoveriesEl!: HTMLElement;
   private discoveryMarks: readonly HudDiscoveryMark[] = [];
+  private loopTarget?: { x: number; z: number; radius: number };
+  public setLoopTarget(p: typeof this.loopTarget): void {
+    if (this.loopTarget !== p) this.mapDirty = true;
+    this.loopTarget = p;
+  }
   private discoveryTargetId: string | null = null;
   private readonly discoveryLandmarkPin = new Map<string, { x: number; z: number } | null>();
   private lastTargetName = '';
@@ -1661,6 +1666,20 @@ export class HudManager {
     }
     this.drawDiscoveriesOnMap(ctx, w, h, k, dpr);
     this.drawRunsOnMap(ctx, w, h, k, dpr);
+
+    if (this.loopTarget) {
+      const p = this.loopTarget;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(w/2 + (p.x-this.mapCx)*k, h/2 + (p.z-this.mapCz)*k, Math.max(13*dpr,p.radius*k), 0, Math.PI*2);
+      ctx.strokeStyle = '#10263b';
+      ctx.lineWidth = 6*dpr;
+      ctx.stroke();
+      ctx.strokeStyle = '#d5ff78';
+      ctx.lineWidth = 3*dpr;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Pending teleport route line & destination pin
     if (this.teleportTarget) {

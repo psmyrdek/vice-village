@@ -257,7 +257,10 @@ attribute vec4 roadMark;
 varying vec4 vRoadMark;
 `;
 
+// All asphalt materials, including those mounted after weather initialization.
+export const asphaltWetness = { value: 0 };
 const ASPHALT_PARS = /* glsl */ `
+uniform float uWetness;
 varying vec4 vRoadMark;
 float pFlag(float flags, float bit) {
   return mod(floor(flags / bit + 0.001), 2.0);
@@ -271,7 +274,7 @@ float fp = pFoot(w);
 float big = pFbm(w * 0.045);
 float mid = pFbm(w * 0.55 + 31.0);
 // Weathered mid-grey: dark enough to read as tarmac, light enough for shadows to show on it
-vec3 col = ${C('#5a5f66')} * (0.74 + 0.34 * big + 0.24 * mid);
+vec3 col = ${C('#605e5c')} * (0.65 + 0.42 * big + 0.33 * mid);
 float rough = 1.0;
 float h = 0.0;
 
@@ -302,7 +305,7 @@ float fu = fwidth(u) * 0.75;
 vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
 tc = exp(-tc * tc);
 float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12))) * wear;
-col *= 1.0 + 0.3 * track;
+col *= 1.0 + 0.38 * track;
 rough -= 0.2 * track;
 
 // Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
@@ -381,9 +384,12 @@ col = mix(col, ${C('#e9edf0')}, paint);
 rough = mix(rough, 0.74, paint);
 h += paint * 0.0015;
 
-pCol = col;
-pRough = rough;
-pH = h;
+// Water collects unevenly in the worn binder. Reuse its world-space noise
+// so the sheen continues across ribbon, junction and streaming boundaries.
+float film = uWetness * smoothstep(0.24, 0.68, big * 0.6 + mid * 0.4 + 0.06 * track);
+pCol = col * (1.0 - (0.34 * uWetness + 0.24 * film) * (1.0 - 0.68 * paint));
+pRough = rough * (1.0 - 0.38 * uWetness - 0.39 * film);
+pH = h * (1.0 - 0.7 * film);
 `;
 
 /**
@@ -393,8 +399,10 @@ pH = h;
 export function createAsphaltMaterial(name = 'asphalt'): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04 });
   mat.name = name;
+  mat.userData.proceduralAsphalt = true;
   return proceduralize(mat, {
     key: 'asphalt',
+    uniforms: { uWetness: asphaltWetness },
     body: ASPHALT_BODY,
     pars: ASPHALT_PARS,
     vertexPars: ASPHALT_VERTEX_PARS,
@@ -1277,7 +1285,10 @@ float fres = pow(1.0 - ndv, 3.0);
 pCol = vec3(0.72 + 0.4 * swell + 0.12 * (r1 - 0.5)) * (0.9 + 0.2 * gust) * (1.0 - 0.6 * fres);
 // Mirror of the sky at grazing angles, broken up by the ripples
 pEmis = uProcSky * fres * (0.5 + 0.2 * (r1 - 0.5) * pFade(fp, 1.1) + 0.12 * (r2 - 0.5) * fR2);
-pRough = 1.0 + 0.9 * gust * (1.0 - fR3 * 0.5);
+// Break broad highlights into small facets close to the camera. Flatten
+// them into the existing distant reflection as the pixel footprint grows.
+pRough = 1.0 + 0.9 * gust + (r2 - 0.68) * 1.05 * fR2;
+pCol *= mix(vec3(0.55, 0.94, 0.88), vec3(1.0), fres);
 `;
 
 export function createWaterMaterial(
@@ -1311,6 +1322,7 @@ export function createWaterMaterial(
     uniforms.uProcTime.value = (performance.now() / 1000) % 3600;
     if (scene.background instanceof THREE.Color) uniforms.uProcSky.value.copy(scene.background);
   };
+  mat.userData.lakeSurface = true;
   if (opts?.lakeWaves) mat.userData.waveTime = waveTime;
   return mat;
 }

@@ -1,0 +1,233 @@
+[
+  {
+    "tier": "desktop",
+    "version": "light",
+    "boot": 7127,
+    "drive": {
+      "drive": true,
+      "distance": 61.4,
+      "calls": 642,
+      "triangles": 2221576,
+      "jsMs": 5.4,
+      "hitches": 15,
+      "causes": [
+        "gpu-or-idle",
+        "geometry-upload",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 741,
+      "triangles": 2538877,
+      "jsMs": 6,
+      "hitches": 11,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 469,
+      "triangles": 2638808,
+      "jsMs": 5.2,
+      "hitches": 10,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "desktop",
+    "version": "light",
+    "boot": 6681,
+    "drive": {
+      "drive": true,
+      "distance": 25.9,
+      "calls": 657,
+      "triangles": 2277600,
+      "jsMs": 3.7,
+      "hitches": 4,
+      "causes": [
+        "gpu-or-idle",
+        "scenery-build",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 741,
+      "triangles": 2538169,
+      "jsMs": 6.2,
+      "hitches": 37,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 472,
+      "triangles": 2639160,
+      "jsMs": 5.7,
+      "hitches": 26,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "desktop",
+    "version": "light",
+    "boot": 7647,
+    "drive": {
+      "drive": true,
+      "distance": 97.1,
+      "calls": 680,
+      "triangles": 2196863,
+      "jsMs": 8.1,
+      "hitches": 0,
+      "causes": []
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 739,
+      "triangles": 2538669,
+      "jsMs": 8.7,
+      "hitches": 0,
+      "causes": []
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 467,
+      "triangles": 2638952,
+      "jsMs": 7.1,
+      "hitches": 0,
+      "causes": []
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "light",
+    "boot": 11316,
+    "drive": {
+      "drive": true,
+      "distance": 42.9,
+      "calls": 283,
+      "triangles": 874945,
+      "jsMs": 6,
+      "hitches": 37,
+      "causes": [
+        "gpu-or-idle",
+        "debug-tool",
+        "geometry-upload"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 308,
+      "triangles": 1067206,
+      "jsMs": 5.2,
+      "hitches": 8,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 258,
+      "triangles": 1063263,
+      "jsMs": 3.6,
+      "hitches": 5,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "light",
+    "boot": 10671,
+    "drive": {
+      "drive": true,
+      "distance": 91.5,
+      "calls": 351,
+      "triangles": 865883,
+      "jsMs": 6.5,
+      "hitches": 4,
+      "causes": [
+        "gpu-or-idle",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 309,
+      "triangles": 1067656,
+      "jsMs": 5.2,
+      "hitches": 1,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 259,
+      "triangles": 1063323,
+      "jsMs": 5.2,
+      "hitches": 6,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "light",
+    "boot": 10933,
+    "drive": {
+      "drive": true,
+      "distance": 82.3,
+      "calls": 309,
+      "triangles": 872735,
+      "jsMs": 6.6,
+      "hitches": 42,
+      "causes": [
+        "gpu-or-idle",
+        "geometry-upload",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 304,
+      "triangles": 1066556,
+      "jsMs": 5.4,
+      "hitches": 12,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 259,
+      "triangles": 1063287,
+      "jsMs": 5.2,
+      "hitches": 8,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  }
+]
