@@ -1,0 +1,159 @@
+{
+  "scene": {
+    "time": 13,
+    "weather": "clear",
+    "ui": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      10.24,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.14,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        13.74,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 18,
+      "desired": 18
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.7,
+      "ringRadius": 700,
+      "perKm": 1.97,
+      "byArea": {
+        "core": 16,
+        "basin": 2,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 27.5,
+      "jsMs": 8.3,
+      "jsMsMax": 15.1,
+      "frame": 19,
+      "calls": 761,
+      "triangles": 1159108,
+      "geometries": 383,
+      "textures": 95
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "trees": {
+      "n": 946,
+      "floating": 0,
+      "shallow": 0,
+      "maxGap": -0.88,
+      "minReach": 0.41,
+      "maxOffset": 0.73,
+      "maxOffsetRel": 0.12,
+      "minTrunkToCrown": 0.1
+    },
+    "drift": [],
+    "crowns": 1309,
+    "textures": 1,
+    "paint": true,
+    "glass": true
+  }
+}

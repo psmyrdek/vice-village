@@ -1,0 +1,10 @@
+[
+ {"name":"start","time":13,"weather":"clear","ui":true},
+ {"name":"sportowa","pos":[-418,700],"snap":true,"time":15,"weather":"clear","ui":false},
+ {"name":"houses","pos":[-418,700],"snap":true,"vehicle":"foot","time":13,"weather":"clear","ui":false},
+ {"name":"tresna","pos":[2685,-2645],"vehicle":"car","snap":true,"time":15,"weather":"clear","ui":false},
+ {"name":"pass","pos":[-3248,-8213,-104],"vehicle":"mtb","time":14,"weather":"clear","ui":false},
+ {"name":"lake","pos":[1100,-300,-114],"vehicle":"boat","time":6.85,"weather":"clear","ui":false},
+ {"name":"lower","pos":[2711,-4438,70],"vehicle":"roadbike","snap":true,"time":16,"weather":"storm","ui":false},
+ {"name":"night","pos":[2685,-2645],"vehicle":"car","snap":true,"time":22,"weather":"clear","ui":false}
+]

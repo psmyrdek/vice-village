@@ -1,0 +1,215 @@
+[
+  {
+    "tier": "desktop",
+    "version": "refined",
+    "boot": 6944,
+    "drive": {
+      "drive": true,
+      "distance": 63.3,
+      "calls": 635,
+      "triangles": 2289014,
+      "jsMs": 5.2,
+      "hitches": 8,
+      "causes": [
+        "gpu-or-idle",
+        "geometry-upload",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 777,
+      "triangles": 2552239,
+      "jsMs": 7.7,
+      "hitches": 9,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 465,
+      "triangles": 2638416,
+      "jsMs": 7,
+      "hitches": 37,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "desktop",
+    "version": "refined",
+    "boot": 7597,
+    "drive": {
+      "drive": true,
+      "distance": 89.4,
+      "calls": 662,
+      "triangles": 2231531,
+      "jsMs": 7.9,
+      "hitches": 5,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 765,
+      "triangles": 2551709,
+      "jsMs": 8.1,
+      "hitches": 0,
+      "causes": []
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 469,
+      "triangles": 2638980,
+      "jsMs": 7.3,
+      "hitches": 0,
+      "causes": []
+    }
+  },
+  {
+    "tier": "desktop",
+    "version": "refined",
+    "boot": 8357,
+    "drive": {
+      "drive": true,
+      "distance": 93.5,
+      "calls": 669,
+      "triangles": 2253602,
+      "jsMs": 8.9,
+      "hitches": 0,
+      "causes": []
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 761,
+      "triangles": 2550625,
+      "jsMs": 8.9,
+      "hitches": 0,
+      "causes": []
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 469,
+      "triangles": 2638964,
+      "jsMs": 7.3,
+      "hitches": 0,
+      "causes": []
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "refined",
+    "boot": 11077,
+    "drive": {
+      "drive": true,
+      "distance": 86.8,
+      "calls": 306,
+      "triangles": 877419,
+      "jsMs": 7.3,
+      "hitches": 0,
+      "causes": []
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 309,
+      "triangles": 1085856,
+      "jsMs": 6,
+      "hitches": 24,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 258,
+      "triangles": 1063559,
+      "jsMs": 6.2,
+      "hitches": 5,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "refined",
+    "boot": 11567,
+    "drive": {
+      "drive": true,
+      "distance": 95.2,
+      "calls": 312,
+      "triangles": 878750,
+      "jsMs": 6.9,
+      "hitches": 6,
+      "causes": [
+        "gpu-or-idle",
+        "debug-tool"
+      ]
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 309,
+      "triangles": 1086068,
+      "jsMs": 7,
+      "hitches": 0,
+      "causes": []
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 254,
+      "triangles": 1063043,
+      "jsMs": 5.6,
+      "hitches": 1,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    }
+  },
+  {
+    "tier": "mobile",
+    "version": "refined",
+    "boot": 10867,
+    "drive": {
+      "drive": true,
+      "distance": 98.5,
+      "calls": 301,
+      "triangles": 875883,
+      "jsMs": 8.3,
+      "hitches": 0,
+      "causes": []
+    },
+    "village": {
+      "drive": false,
+      "distance": 0,
+      "calls": 316,
+      "triangles": 1086826,
+      "jsMs": 7,
+      "hitches": 10,
+      "causes": [
+        "gpu-or-idle"
+      ]
+    },
+    "map": {
+      "drive": false,
+      "distance": 0,
+      "calls": 241,
+      "triangles": 1058933,
+      "jsMs": 8.4,
+      "hitches": 0,
+      "causes": []
+    }
+  }
+]

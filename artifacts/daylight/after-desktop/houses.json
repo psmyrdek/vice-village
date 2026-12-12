@@ -1,0 +1,165 @@
+{
+  "scene": {
+    "pos": [
+      -418,
+      700
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -416.55,
+      5.74,
+      686.77
+    ],
+    "headingDeg": 263.8,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 5.64,
+    "location": "ul. Sportowa",
+    "place": {
+      "kind": "street",
+      "title": "ul. Sportowa",
+      "detail": "Zarzecze"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -421.18,
+        8.1,
+        686.26
+      ],
+      "fov": 60.1
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 19,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 37,
+      "desired": 37
+    },
+    "traffic": {
+      "count": 23,
+      "desired": 21,
+      "ringRadius": 700,
+      "perKm": 2.17,
+      "byArea": {
+        "core": 21,
+        "basin": 2,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 17.7,
+      "jsMs": 5.2,
+      "jsMsMax": 9.5,
+      "frame": 82,
+      "calls": 780,
+      "triangles": 2478979,
+      "geometries": 553,
+      "textures": 96
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "trees": {
+      "n": 763,
+      "floating": 0,
+      "shallow": 0,
+      "maxGap": -0.88,
+      "minReach": 0.41,
+      "maxOffset": 0.71,
+      "maxOffsetRel": 0.12,
+      "minTrunkToCrown": 0.1
+    },
+    "drift": [],
+    "crowns": 1063,
+    "textures": 1,
+    "paint": true,
+    "glass": true
+  }
+}

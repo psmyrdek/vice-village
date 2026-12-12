@@ -1,0 +1,29 @@
+Boot ms 11098
+
+Hitches (village): 1 in 120 frames / 6.9 s; frame ms p50 65.4 p90 69.1 p99 70.5 max 124.7; over 50 ms 86, over 100 ms 1
+  gpu-or-idle               1x  total 124.7 ms  max 124.7 ms
+  sections (avg / max ms per frame): render 4.37/8.6, colliders 0.21/3.1, traffic 0.19/3.3, hud 0.1/1.8, villagers 0.08/2.1, physics:car 0.07/3.1, grass 0.07/3.1, mood 0.04/1.8, skyTraffic 0.03/1.9, lakeLife 0.02/1.8
+  - 124.7 ms (js 3.9, median 63.5)  |  gpu-or-idle  |  @15515 ms frame 15  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.4
+
+Hitches (map): 34 in 120 frames / 8.2 s; frame ms p50 58.6 p90 118.6 p99 143.6 max 145; over 50 ms 85, over 100 ms 35
+  gpu-or-idle              31x  total 3569 ms  max 145 ms
+  scenery-build             3x  total 344.5 ms  max 123.4 ms
+  sections (avg / max ms per frame): render 4.5/8.5, hud 0.37/16.7, streaming 0.33/5, colliders 0.21/3.2, villagers 0.1/3, physics:car 0.08/3.1, world 0.04/1.8, traffic 0.04/0.2, train 0.03/3.1, speedLines 0.03/3.1
+  - 145 ms (js 4.8, median 58.2)  |  gpu-or-idle  |  @46245 ms frame 89  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.4
+  - 143.6 ms (js 3.6, median 57.7)  |  gpu-or-idle  |  @44747 ms frame 68  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.3
+  - 139.2 ms (js 6.8, median 51.7)  |  gpu-or-idle  |  @40249 ms frame 0  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.3 villagers 3.1
+  - 135.1 ms (js 10.7, median 51.9)  |  gpu-or-idle  |  @40447 ms frame 2  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.8 train 3.1 hud 2.4
+  - 127.6 ms (js 5, median 57.7)  |  gpu-or-idle  |  @42882 ms frame 37  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.4
+  - 126 ms (js 6.6, median 56.8)  |  gpu-or-idle  |  @45148 ms frame 73  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  physics:car 3.1 render 3.1
+  - 125.5 ms (js 5, median 52.2)  |  gpu-or-idle  |  @41182 ms frame 12  |  car 2692,-2638 0 km/h  |  stream 1 jobs, 0.0/3.0 ms  |  render 4.5
+  - 125 ms (js 6.7, median 58.3)  |  gpu-or-idle  |  @46699 ms frame 94  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.8 streaming 1.4
+
+Hitches (drive): 4 in 120 frames / 6.1 s; frame ms p50 50.4 p90 52.6 p99 144 max 151.6; over 50 ms 68, over 100 ms 4
+  gpu-or-idle               3x  total 420.5 ms  max 144 ms
+  debug-tool                1x  total 151.6 ms  max 151.6 ms
+  sections (avg / max ms per frame): render 4.58/10, hud 0.49/3.2, colliders 0.19/3.2, villagers 0.17/3.2, traffic 0.13/3.1, streaming 0.13/7.1, physics:car 0.09/3, lakeLife 0.04/3, waterFx 0.03/2.9, world 0.03/1.8
+  - 151.6 ms (js 3.5, median 50)  |  debug-tool  |  @59339 ms frame 0  |  car 1341.5,3064 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  hud 2 render 1.2  |  debug autopilot setup 141.6ms
+  - 144 ms (js 5.1, median 50)  |  gpu-or-idle  |  @61328 ms frame 38  |  car 1334.5,3046.8 68 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.5
+  - 138.4 ms (js 7.1, median 50.5)  |  gpu-or-idle  |  @63885 ms frame 89  |  car 1340.7,3002.3 73 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.5 villagers 3.2
+  - 138.1 ms (js 6.6, median 49.9)  |  gpu-or-idle  |  @60885 ms frame 31  |  car 1336.8,3052.3 55 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 3.2 colliders 3.1
+3 scene(s) in 66.4 s from local Vite

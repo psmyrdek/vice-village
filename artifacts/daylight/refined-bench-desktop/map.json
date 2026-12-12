@@ -1,0 +1,329 @@
+{
+  "scene": {
+    "pos": [
+      2685,
+      -2645
+    ],
+    "snap": true,
+    "time": 21,
+    "weather": "lightRain"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      2692,
+      32.98,
+      -2638
+    ],
+    "headingDeg": 315,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 32.88,
+    "location": "ul. Leśna",
+    "place": {
+      "kind": "street",
+      "title": "ul. Leśna",
+      "detail": "Tresna • DW 948"
+    },
+    "time": 21,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "fog": 0.25,
+      "wetness": 0.52,
+      "grip": 0.87
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2686.2,
+        36.48,
+        -2632.2
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "tresna"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 75,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 6,
+      "desired": 6.2,
+      "ringRadius": 700,
+      "perKm": 1.13,
+      "byArea": {
+        "core": 0,
+        "basin": 6,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 18.5,
+      "jsMs": 8.1,
+      "jsMsMax": 9.5,
+      "frame": 342,
+      "calls": 465,
+      "triangles": 2638416,
+      "geometries": 504,
+      "textures": 101
+    }
+  },
+  "eval": {
+    "drive": false,
+    "distance": 0,
+    "calls": 465,
+    "triangles": 2638416,
+    "jsMs": 7
+  },
+  "hitches": {
+    "seconds": 7.4,
+    "frames": 120,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 42.7,
+      "p90": 108.2,
+      "p99": 127,
+      "max": 140.7
+    },
+    "over": {
+      "33ms": 80,
+      "50ms": 49,
+      "100ms": 31,
+      "250ms": 0
+    },
+    "hitches": 37,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0,
+      "textureUploads": 0
+    },
+    "textureUploads": [],
+    "textureUploadsInDraw": 0,
+    "byPhase": {
+      "play": 37
+    },
+    "byCause": {
+      "gpu-or-idle": {
+        "count": 37,
+        "totalMs": 3913.6,
+        "maxMs": 127
+      }
+    },
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 4.83,
+        "maxMs": 7
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.37,
+        "maxMs": 0.6
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.33,
+        "maxMs": 14.5
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.16,
+        "maxMs": 0.6
+      },
+      {
+        "name": "streaming",
+        "avgMs": 0.11,
+        "maxMs": 7
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0.11,
+        "maxMs": 0.3
+      },
+      {
+        "name": "world",
+        "avgMs": 0.1,
+        "maxMs": 0.2
+      },
+      {
+        "name": "physics:car",
+        "avgMs": 0.05,
+        "maxMs": 0.2
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.05,
+        "maxMs": 0.2
+      },
+      {
+        "name": "train",
+        "avgMs": 0.04,
+        "maxMs": 0.2
+      },
+      {
+        "name": "grass",
+        "avgMs": 0.03,
+        "maxMs": 0.4
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.02,
+        "maxMs": 0.1
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.02,
+        "maxMs": 0.2
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.02,
+        "maxMs": 0.1
+      },
+      {
+        "name": "mood",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "mud",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0.1
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0.1
+      }
+    ],
+    "worst": [
+      "127 ms (js 6.3, median 45.1)  |  gpu-or-idle  |  @29618 ms frame 46  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 4.8",
+      "126.7 ms (js 7.7, median 44.2)  |  gpu-or-idle  |  @27818 ms frame 17  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 5.8 colliders 0.5",
+      "123.6 ms (js 4.2, median 45.1)  |  gpu-or-idle  |  @29221 ms frame 39  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.3",
+      "123.2 ms (js 4, median 35.3)  |  gpu-or-idle  |  @33721 ms frame 117  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.2",
+      "121.9 ms (js 4.7, median 44.6)  |  gpu-or-idle  |  @30073 ms frame 53  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.6",
+      "118.6 ms (js 8, median 43.5)  |  gpu-or-idle  |  @32119 ms frame 84  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 6.4",
+      "108.7 ms (js 7.2, median 44.3)  |  gpu-or-idle  |  @27636 ms frame 14  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 5.2 colliders 0.5",
+      "108.4 ms (js 7.5, median 55.8)  |  gpu-or-idle  |  @28736 ms frame 30  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 5.6 colliders 0.6",
+      "108.4 ms (js 8.5, median 44)  |  gpu-or-idle  |  @31136 ms frame 67  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 6.8",
+      "108.2 ms (js 5.4, median 43.6)  |  gpu-or-idle  |  @31936 ms frame 81  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 4.3",
+      "108.2 ms (js 8.2, median 43.3)  |  gpu-or-idle  |  @32936 ms frame 96  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 6.3",
+      "108.1 ms (js 7.1, median 44.2)  |  gpu-or-idle  |  @27287 ms frame 10  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 5.1",
+      "108.1 ms (js 3.8, median 44.2)  |  gpu-or-idle  |  @28037 ms frame 21  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.1",
+      "108.1 ms (js 3.3, median 43.7)  |  gpu-or-idle  |  @31520 ms frame 73  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 2.6",
+      "107.7 ms (js 7.3, median 44.2)  |  gpu-or-idle  |  @27137 ms frame 8  |  car 2692,-2638 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 5.3 colliders 0.5"
+    ]
+  }
+}

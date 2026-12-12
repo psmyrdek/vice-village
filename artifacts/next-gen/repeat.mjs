@@ -6,9 +6,11 @@ import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+const refined = process.argv.includes('--daylight-final');
+const daylight = refined || process.argv.includes('--daylight');
 const control = process.argv.includes('--control');
 const pairs = control || process.argv.includes('--pairs');
-const base = pairs && !control ? 'd0fe1ab' : '2b5d990';
+const base = daylight ? '6c228e3' : pairs && !control ? 'd0fe1ab' : '2b5d990';
 const dir = 'artifacts/next-gen';
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trimEnd();
 const changed = git('diff','--name-only','--diff-filter=M',base,'--','src').split('\n');
@@ -17,7 +19,9 @@ const temp = mkdtempSync(join(tmpdir(),'vv-pairs-'));
 const data = [];
 const light = process.argv.includes('--light');
 const final = light || process.argv.includes('--final');
-const schedule = control ? ['before','light','light','before','before','light'] : pairs ? ['before','light','before','light','before','light'] : final ? ['final','final','final'] : ['before','after','after','before'];
+const schedule = refined ? ['refined','refined','refined']
+  : daylight ? ['after','before','before','after']
+  : control ? ['before','light','light','before','before','light'] : pairs ? ['before','light','before','light','before','light'] : final ? ['final','final','final'] : ['before','after','after','before'];
 for(const tier of ['desktop','mobile']) {
   for(const [i,version] of schedule.entries()) {
     const server = await createServer({
@@ -26,7 +30,8 @@ for(const tier of ['desktop','mobile']) {
     });
     try {
       await server.listen();
-      const out = !pairs && final && i === 0 ? dir+(light ? '/light/bench-' : '/final-')+tier : temp;
+      const out = refined && i === 0 ? 'artifacts/daylight/refined-bench-'+tier
+        : !pairs && final && i === 0 ? dir+(light ? '/light/bench-' : '/final-')+tier : temp;
       const args = ['run','shot','--',out,'--url',server.resolvedUrls.local[0],'--scenes',dir+'/scenes.json','--eval','@'+dir+'/bench.js','--state','--hitches'];
       if(tier==='mobile') args.push('--mobile','--cpu','4');
       const child = spawn('npm',args,{stdio:['ignore','ignore','pipe']});
@@ -42,7 +47,9 @@ for(const tier of ['desktop','mobile']) {
       }
       console.log(JSON.stringify(row));
       data.push(row);
-      writeFileSync(dir+(control ? '/light/control.json' : pairs ? '/light/pairs.json' : light ? '/light/measurements.json' : final ? '/final.json' : '/repeats.json'),JSON.stringify(data,null,2)+'\n');
+      const file = refined ? 'artifacts/daylight/refined.json'
+        : daylight ? 'artifacts/daylight/repeats.json' : dir+(control ? '/light/control.json' : pairs ? '/light/pairs.json' : light ? '/light/measurements.json' : final ? '/final.json' : '/repeats.json');
+      writeFileSync(file,JSON.stringify(data,null,2)+'\n');
     } finally {await server.close();}
   }
 }

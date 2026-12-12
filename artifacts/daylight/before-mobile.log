@@ -1,0 +1,20 @@
+Boot ms 11080
+
+Hitches (village): 9 in 120 frames / 13.8 s; frame ms p50 148.5 p90 151.3 p99 152.7 max 152.8; over 50 ms 100, over 100 ms 88
+  gpu-or-idle               9x  total 1268 ms  max 152.7 ms
+  sections (avg / max ms per frame): render 5.28/8.5, colliders 0.31/3.1, hud 0.22/3.1, villagers 0.21/2.2, traffic 0.2/3.3, world 0.12/3.1, lakeLife 0.1/1.9, weather 0.06/2, grass 0.04/2, physics:boat 0.04/1.8
+  - 152.7 ms (js 7.2, median 73.3)  |  gpu-or-idle  |  @19677 ms frame 49  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.8
+  - 151.8 ms (js 7.3, median 58.2)  |  gpu-or-idle  |  @19077 ms frame 45  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 6.7
+  - 150.2 ms (js 5, median 58.4)  |  gpu-or-idle  |  @19377 ms frame 47  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  world 2.5 skyline 2.4 render 1.6
+  - 149.9 ms (js 3.9, median 58.4)  |  gpu-or-idle  |  @19527 ms frame 48  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  hud 2 render 1.5
+  - 148.6 ms (js 7.7, median 73.3)  |  gpu-or-idle  |  @19830 ms frame 50  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 5 villagers 1.9
+  - 148.3 ms (js 7.7, median 58.4)  |  gpu-or-idle  |  @19228 ms frame 46  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 5.1 lakeLife 1.9
+  - 131.1 ms (js 5.4, median 58.4)  |  gpu-or-idle  |  @18612 ms frame 38  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.8
+  - 124.6 ms (js 4.7, median 58.2)  |  gpu-or-idle  |  @18753 ms frame 40  |  car -416.4,685.5 0 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 4.3
+
+Hitches (map): 0 in 120 frames / 14.3 s; frame ms p50 131.2 p90 135.3 p99 136.5 max 138.8; over 50 ms 116, over 100 ms 103
+  sections (avg / max ms per frame): render 5.17/9.6, streaming 0.66/6.1, hud 0.36/14.5, colliders 0.2/3.2, traffic 0.1/1.9, villagers 0.06/1.9, lakeLife 0.05/1.9, physics:car 0.05/3.1, world 0.05/1.9, grass 0.04/1.7
+
+Hitches (drive): 0 in 120 frames / 12.3 s; frame ms p50 101.6 p90 119.5 p99 137.4 max 156.4; over 50 ms 115, over 100 ms 75
+  sections (avg / max ms per frame): render 5.68/9.9, hud 0.29/2.8, traffic 0.27/3.2, streaming 0.26/7.5, colliders 0.21/3.1, villagers 0.21/3.3, physics:car 0.13/2, world 0.05/1.8, lakeLife 0.04/3, physics:boat 0.04/1.9
+3 scene(s) in 107.3 s from local Vite

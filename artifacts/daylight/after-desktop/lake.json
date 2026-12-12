@@ -1,0 +1,169 @@
+{
+  "scene": {
+    "pos": [
+      1100,
+      -300,
+      -114
+    ],
+    "vehicle": "boat",
+    "time": 6.85,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "boat",
+    "pose": null,
+    "pos": [
+      1100,
+      -0.26,
+      -300
+    ],
+    "headingDeg": 246,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": true,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -2.48,
+    "location": "Jezioro Żywieckie",
+    "place": {
+      "kind": "lake",
+      "title": "Jezioro Żywieckie",
+      "detail": "ul. Beskidzka • 710 m"
+    },
+    "time": 6.85,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1091.41,
+        3.24,
+        -303.82
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 3,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "jezioro",
+        "tresna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 64,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 0,
+      "desired": 0,
+      "ringRadius": 700,
+      "perKm": 0,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 60.4,
+      "jsMs": 3.7,
+      "jsMsMax": 7.8,
+      "frame": 347,
+      "calls": 230,
+      "triangles": 1304363,
+      "geometries": 797,
+      "textures": 101
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "trees": {
+      "n": 73,
+      "floating": 0,
+      "shallow": 0,
+      "maxGap": -1.15,
+      "minReach": 0.41,
+      "maxOffset": 0.32,
+      "maxOffsetRel": 0.1,
+      "minTrunkToCrown": 0.1
+    },
+    "drift": [],
+    "crowns": 929,
+    "textures": 1,
+    "paint": true,
+    "glass": true
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "desktop": {
+    "before": {
+      "boot": 6880,
+      "village calls": 745,
+      "village triangles": 2538883,
+      "village jsMs": 6,
+      "village hitches": 9,
+      "map calls": 472,
+      "map triangles": 2639560,
+      "map jsMs": 5.4,
+      "map hitches": 8,
+      "drive calls": 633,
+      "drive triangles": 2264582,
+      "drive jsMs": 7.6,
+      "drive hitches": 78
+    },
+    "beforeDriveCauses": [
+      "gpu-or-idle",
+      "geometry-upload",
+      "scenery-build",
+      "debug-tool"
+    ],
+    "after": {
+      "boot": 7597,
+      "village calls": 765,
+      "village triangles": 2551709,
+      "village jsMs": 8.1,
+      "village hitches": 0,
+      "map calls": 469,
+      "map triangles": 2638964,
+      "map jsMs": 7.3,
+      "map hitches": 0,
+      "drive calls": 662,
+      "drive triangles": 2253602,
+      "drive jsMs": 7.9,
+      "drive hitches": 5
+    },
+    "afterDriveCauses": [
+      "gpu-or-idle",
+      "geometry-upload",
+      "debug-tool"
+    ]
+  },
+  "mobile": {
+    "before": {
+      "boot": 11080,
+      "village calls": 305,
+      "village triangles": 1066772,
+      "village jsMs": 6,
+      "village hitches": 9,
+      "map calls": 259,
+      "map triangles": 1063287,
+      "map jsMs": 5.1,
+      "map hitches": 20,
+      "drive calls": 298,
+      "drive triangles": 873555,
+      "drive jsMs": 6.4,
+      "drive hitches": 5
+    },
+    "beforeDriveCauses": [
+      "gpu-or-idle",
+      "debug-tool",
+      "geometry-upload"
+    ],
+    "after": {
+      "boot": 11077,
+      "village calls": 309,
+      "village triangles": 1086068,
+      "village jsMs": 7,
+      "village hitches": 10,
+      "map calls": 254,
+      "map triangles": 1063043,
+      "map jsMs": 6.2,
+      "map hitches": 1,
+      "drive calls": 306,
+      "drive triangles": 877419,
+      "drive jsMs": 7.3,
+      "drive hitches": 0
+    },
+    "afterDriveCauses": [
+      "gpu-or-idle",
+      "debug-tool"
+    ]
+  }
+}

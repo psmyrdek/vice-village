@@ -1,0 +1,89 @@
+{
+  "desktop": {
+    "before": {
+      "boot": 6880,
+      "village calls": 745,
+      "village triangles": 2538883,
+      "village jsMs": 6,
+      "village hitches": 9,
+      "map calls": 472,
+      "map triangles": 2639560,
+      "map jsMs": 5.4,
+      "map hitches": 8,
+      "drive calls": 633,
+      "drive triangles": 2264582,
+      "drive jsMs": 7.6,
+      "drive hitches": 78
+    },
+    "beforeDriveCauses": [
+      "gpu-or-idle",
+      "geometry-upload",
+      "scenery-build",
+      "debug-tool"
+    ],
+    "after": {
+      "boot": 7367,
+      "village calls": 768,
+      "village triangles": 2558999,
+      "village jsMs": 7.9,
+      "village hitches": 4,
+      "map calls": 472,
+      "map triangles": 2639364,
+      "map jsMs": 6.9,
+      "map hitches": 1,
+      "drive calls": 681,
+      "drive triangles": 2304218,
+      "drive jsMs": 7.6,
+      "drive hitches": 8
+    },
+    "afterDriveCauses": [
+      "gpu-or-idle",
+      "geometry-upload",
+      "scenery-build",
+      "debug-tool"
+    ]
+  },
+  "mobile": {
+    "before": {
+      "boot": 11080,
+      "village calls": 305,
+      "village triangles": 1066772,
+      "village jsMs": 6,
+      "village hitches": 9,
+      "map calls": 259,
+      "map triangles": 1063287,
+      "map jsMs": 5.1,
+      "map hitches": 20,
+      "drive calls": 298,
+      "drive triangles": 873555,
+      "drive jsMs": 6.4,
+      "drive hitches": 5
+    },
+    "beforeDriveCauses": [
+      "gpu-or-idle",
+      "debug-tool",
+      "geometry-upload"
+    ],
+    "after": {
+      "boot": 10845,
+      "village calls": 315,
+      "village triangles": 1089684,
+      "village jsMs": 5.4,
+      "village hitches": 9,
+      "map calls": 262,
+      "map triangles": 1063775,
+      "map jsMs": 5,
+      "map hitches": 34,
+      "drive calls": 309,
+      "drive triangles": 887155,
+      "drive jsMs": 6.6,
+      "drive hitches": 10
+    },
+    "afterDriveCauses": [
+      "gpu-or-idle",
+      "debug-tool",
+      "scenery-build",
+      "geometry-upload"
+    ]
+  }
+}
