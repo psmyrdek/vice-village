@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import type { PackedLattice } from './reliefLattice';
 import type { BakedRoadGrading } from './roadGrading';
 import { reportCrash } from '../crash/CrashDialog';
@@ -51,7 +52,7 @@ export async function loadTerrainData(): Promise<void> {
   const keys = Object.keys(TERRAIN_FILES) as Array<keyof TerrainData>;
   const values = await Promise.all(
     keys.map(async (k) => {
-      const res = await fetch(TERRAIN_FILES[k]);
+      const res = await fetch(assetUrl(TERRAIN_FILES[k]));
       if (!res.ok && OPTIONAL.has(k)) return null;
       if (!res.ok) throw new Error(`${TERRAIN_FILES[k]}: HTTP ${res.status}`);
       return res.json();

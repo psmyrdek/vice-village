@@ -45,9 +45,32 @@ function hitchLog(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [hitchLog()],
-  // The browsers the game runs on at all (three r174 needs WebGL2; structuredClone): top-level
-  // await lets the bundle download alongside the preloaded ground data (src/world/terrainData.ts)
-  build: { target: ['es2022', 'chrome98', 'edge98', 'firefox94', 'safari15.4'] },
+// A re-run deploys a fresh set of URLs even when the commit hasn't changed.
+function deploymentVersion(): string {
+  const { GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT, GITHUB_SHA } = process.env;
+  if (GITHUB_RUN_NUMBER && GITHUB_RUN_ATTEMPT && GITHUB_SHA) {
+    return `${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA.slice(0, 7)}`;
+  }
+  return `local-${Date.now().toString(36)}`;
+}
+
+export default defineConfig(({ command }) => {
+  const version = command === 'build' ? deploymentVersion() : 'dev';
+  return {
+    plugins: [hitchLog(), {
+      name: 'vv-version',
+      transformIndexHtml(html) {
+        return html.replaceAll('__VV_VERSION__', version);
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) });
+      },
+    }],
+    define: { __VV_VERSION__: JSON.stringify(version) },
+    build: {
+      assetsDir: `assets/${version}`,
+      // Top-level await lets ground data download alongside the game.
+      target: ['es2022', 'chrome98', 'edge98', 'firefox94', 'safari15.4'],
+    },
+  };
 });

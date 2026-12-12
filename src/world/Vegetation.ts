@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -45,7 +46,7 @@ import { warmTexture } from './textureWarm';
  */
 
 const HALF = TERRAIN_SIZE / 2;
-const LANDCOVER_URL = 'textures/zarzecze-landcover.png';
+const LANDCOVER_URL = assetUrl('textures/zarzecze-landcover.png');
 /** The terrain meshes' vertex spacing (core lattice and streamed high-detail tiles alike). */
 const LATTICE = 5;
 

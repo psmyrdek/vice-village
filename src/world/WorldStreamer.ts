@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { warmTextures } from './textureWarm';
 import { freezeStatic, unfreeze } from './sceneGraph';
@@ -688,7 +689,7 @@ export class WorldStreamer {
     const have = this.chunkData.get(key);
     if (have) return Promise.resolve(have);
     // The chunk's street furniture sidecar comes with it (StreetFurniture.ts)
-    return Promise.all([fetch(`chunks/c_${key}.json`), loadChunkFurniture(key)])
+    return Promise.all([fetch(assetUrl(`chunks/c_${key}.json`)), loadChunkFurniture(key)])
       .then(([res]) => (res.ok ? (res.json() as Promise<ChunkJson>) : null))
       .then((data) => {
         if (data) this.chunkData.set(key, data);

@@ -20,8 +20,8 @@ const assetCache = new Map<string, Promise<THREE.Group>>();
 
 function getLoader(): GLTFLoader {
   if (sharedLoader) return sharedLoader;
-  const draco = new DRACOLoader();
-  draco.setDecoderPath(assetUrl('draco/'));
+  // Draco appends the JS/WASM filename before its manager resolves the URL.
+  const draco = new DRACOLoader(new THREE.LoadingManager().setURLModifier(file => assetUrl('draco/' + file)));
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
   sharedLoader = loader;

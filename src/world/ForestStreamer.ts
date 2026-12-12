@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { freezeStatic, unfreeze } from './sceneGraph';
 import {
@@ -357,12 +358,12 @@ export class ForestStreamer {
     this.group.add(this.prewarm);
     void Promise.all([
       loadBasinLandcover(),
-      fetch('forest/basin-trees.bin')
+      fetch(assetUrl('forest/basin-trees.bin'))
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((b) => (b ? parseBasinTrees(b) : null))
         .catch(() => null),
       // Every building on the map (the chunks' and the outer villages'), not only a chunk's own
-      fetch('chunks/map-buildings.json')
+      fetch(assetUrl('chunks/map-buildings.json'))
         .then((r) => (r.ok ? (r.json() as Promise<number[][]>) : []))
         .catch(() => [] as number[][]),
     ]).then(([, lidar, buildings]) => {

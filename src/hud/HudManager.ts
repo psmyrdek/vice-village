@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import { RadioStatus } from '../audio/AudioManager';
 import { CarState } from '../vehicle/CarPhysics';
 import { SkylineGauge } from './SkylineGauge';
@@ -272,7 +273,7 @@ export class HudManager {
     this.mapCache.width = this.mapCache.height = Math.round(CACHE_SIZE * this.radarDpr);
     this.buildFullMap();
 
-    fetch('chunks/map-buildings.json')
+    fetch(assetUrl('chunks/map-buildings.json'))
       .then((res) => (res.ok ? (res.json() as Promise<Array<[number, number, number, number, number]>>) : []))
       .then((rows) => {
         if (!Array.isArray(rows) || rows.length === 0) return;

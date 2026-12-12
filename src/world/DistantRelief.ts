@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { PackedLattice, unpackLattice, unpackShares } from './reliefLattice';
 import { sampleReliefHeight } from './elevation';
@@ -36,7 +37,7 @@ let HZ_H: Float32Array | null = null;
 let HZ_FOREST: Float32Array | null = null;
 let horizonLoad: Promise<boolean> | null = null;
 function loadHorizon(): Promise<boolean> {
-  horizonLoad ??= fetch('terrain/horizonRelief.json')
+  horizonLoad ??= fetch(assetUrl('terrain/horizonRelief.json'))
     .then((r) => (r.ok ? (r.json() as Promise<HorizonFile>) : null))
     .then((d) => {
       if (!d) return false;

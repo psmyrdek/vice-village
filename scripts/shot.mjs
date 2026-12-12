@@ -47,6 +47,7 @@ Capture:
                         (same browser profile: saved progress, e.g. Odkrycia and Odcinki,
                         is read back). "eval": "<js>" runs after that scene is applied (before
                         its capture; awaited when it returns a promise), like --eval.
+  --loading <file.png>  also capture the loading screen before the game is ready
   --viewport WxH       default 1440x810
   --dpr <n>             device pixel ratio, default 1
   --mobile              phone: 390x844, DPR 2, touch (combine with --viewport 844x390 for landscape)
@@ -98,6 +99,7 @@ function parseArgs(argv) {
     else if (a === '--settle') opts.scene.settleFrames = Number(next());
     else if (a === '--pixel-ratio') { const v = next(); opts.scene.pixelRatio = v === 'auto' ? null : Number(v); }
     else if (a === '--scenes') opts.scenes = next();
+    else if (a === '--loading') opts.loading = next();
     else if (a === '--viewport') opts.viewport = next();
     else if (a === '--dpr') opts.dpr = Number(next());
     else if (a === '--mobile') opts.mobile = true;
@@ -258,6 +260,12 @@ async function main() {
     pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
     if (opts.tier) pageUrl.searchParams.set('tier', opts.tier);
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    if (opts.loading) {
+      const path = resolve(opts.loading);
+      mkdirSync(dirname(path), { recursive: true });
+      await page.waitForSelector('#loading-screen:not(.done)', { visible: true, timeout: 5000 });
+      await page.screenshot({ path, type: 'png' });
+    }
     // Ready, failed, or the game finished loading without a debug API (a build from before it existed)
     const waitReady = async () => {
       const boot = await page.waitForFunction(

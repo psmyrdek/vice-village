@@ -9,20 +9,37 @@
     <style>
       html, body { background: #0d1620; }
     </style>
+    <!-- A cached page must be able to recover even if its old bundle is gone. -->
+    <script>
+      if ('__VV_VERSION__' !== 'dev') {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(response => response.ok ? response.json() : null)
+          .then(latest => {
+            const url = new URL(location.href);
+            if ((document.readyState !== 'loading' && !document.querySelector('#loading-screen:not(.done)')) ||
+                !latest?.version || latest.version === '__VV_VERSION__' ||
+                url.searchParams.get('v') === latest.version) return;
+            url.searchParams.set('v', latest.version);
+            location.replace(url.href);
+          })
+          .catch(() => {}); // A failed freshness check must never block startup.
+      }
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/hud/mobile.css" />
-      <!-- Ground data read before the first frame (src/world/terrainData.ts): downloads alongside the bundle -->
-    <link rel="preload" href="terrain/reliefElevation.json" as="fetch" crossorigin />
-    <link rel="preload" href="terrain/coreNmt.json" as="fetch" crossorigin />
-    <link rel="preload" href="terrain/tresnaDamNmt.json" as="fetch" crossorigin />
-    <link rel="preload" href="terrain/zarzeczeTrees.json" as="fetch" crossorigin />
-    <link rel="preload" href="terrain/roadGrading.json" as="fetch" crossorigin />
+    <!-- Ground data read before the first frame (src/world/terrainData.ts): downloads alongside the bundle -->
+    <link rel="preload" href="terrain/reliefElevation.json?v=__VV_VERSION__" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/coreNmt.json?v=__VV_VERSION__" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/tresnaDamNmt.json?v=__VV_VERSION__" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/zarzeczeTrees.json?v=__VV_VERSION__" as="fetch" crossorigin />
+    <link rel="preload" href="terrain/roadGrading.json?v=__VV_VERSION__" as="fetch" crossorigin />
   </head>
   <body>
     <div id="game-root"></div>
 
     <!-- Loading screen: shown until assets are loaded and the first frames are rendered -->
     <div id="loading-screen">
+      <span class="loading-version">Wersja __VV_VERSION__</span>
       <div class="loading-card">
         <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
         <p class="loading-heading">Za chwilę ruszamy</p>

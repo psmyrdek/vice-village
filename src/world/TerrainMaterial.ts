@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { TERRAIN_SIZE } from './mapData';
@@ -45,11 +46,11 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   void loadBasinLandcover();
 
   const loader = new THREE.TextureLoader();
-  loader.load('textures/zarzecze-landcover.png', (tex) => {
+  loader.load(assetUrl('textures/zarzecze-landcover.png'), (tex) => {
     tex.colorSpace = THREE.NoColorSpace; // data, not colour
     uniforms.uLandcover.value = tex;
   });
-  loader.load('textures/zarzecze-tint.png', (tex) => {
+  loader.load(assetUrl('textures/zarzecze-tint.png'), (tex) => {
     tex.colorSpace = THREE.NoColorSpace;
     uniforms.uTint.value = tex;
   });

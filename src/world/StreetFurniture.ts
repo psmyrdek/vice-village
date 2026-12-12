@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 /**
  * Streets and roadside furniture for the whole map, one rule set for the Zarzecze core and every
  * streamed chunk (AGENTS.md rule 6: no "core" and "outside"):
@@ -95,7 +96,7 @@ const chunkFiles = new Map<string, FurnitureFile>();
 /** Downloads chunk `key`'s furniture sidecar (WorldStreamer waits for it with the chunk file). */
 export function loadChunkFurniture(key: string): Promise<void> {
   if (chunkFiles.has(key)) return Promise.resolve();
-  return fetch(`chunks/f_${key}.json`)
+  return fetch(assetUrl(`chunks/f_${key}.json`))
     .then((res) => (res.ok ? (res.json() as Promise<FurnitureFile>) : EMPTY_FILE))
     .catch(() => EMPTY_FILE)
     .then((f) => {

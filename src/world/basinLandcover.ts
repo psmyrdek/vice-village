@@ -1,3 +1,4 @@
+import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { terrainData } from './terrainData';
 
@@ -17,7 +18,7 @@ export const BASIN_LC_RECT = {
   maxZ: R.minZ + (R.rows - 1) * R.cell,
 };
 
-export const BASIN_LANDCOVER_URL = 'textures/basin-landcover.png';
+export const BASIN_LANDCOVER_URL = assetUrl('textures/basin-landcover.png');
 
 let pixels: Uint8ClampedArray | null = null;
 let width = 0;
