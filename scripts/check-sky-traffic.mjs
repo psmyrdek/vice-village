@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-const require = createRequire(import.meta.url);
-const threeUrl = pathToFileURL(require.resolve('three')).href;
-const source = (await readFile(new URL('../src/world/SkyTrafficSystem.ts', import.meta.url), 'utf8'))
-  .replace("from 'three'", `from '${threeUrl}'`);
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+// Flights use the terrain and shoreline under the player. Load the same ground
+// data as the route builder before evaluating SkyTrafficSystem and mapData.
+const root = fileURLToPath(new URL('../', import.meta.url));
+const bundled = await build({
+  stdin: {
+    contents: "import './scripts/terrain-data-node.mjs'; export { SkyTrafficSystem } from './src/world/SkyTrafficSystem.ts';",
+    resolveDir: root,
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  write: false,
 });
-const { SkyTrafficSystem } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+globalThis.__VV_ROOT = root;
+const { SkyTrafficSystem } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].contents).toString('base64'));
 
 // The helicopter root stays in the scene (its searchlight must not drop out of the light count);
 // only its body parts are hidden between flights, so "shown" means any non-searchlight part is visible.
