@@ -1,0 +1,140 @@
+{
+  "scene": {
+    "pos": [
+      -12,
+      14,
+      200
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -11.56,
+      16.57,
+      14.41
+    ],
+    "headingDeg": 200,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 16.47,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -13.03,
+        18.82,
+        10.37
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": "pomost"
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 103,
+    "ui": false,
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 7,
+      "desired": 18
+    },
+    "traffic": {
+      "count": 9,
+      "desired": 7.5,
+      "ringRadius": 700,
+      "perKm": 0.7,
+      "byArea": {
+        "core": 9,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.5,
+      "jsMs": 4.6,
+      "jsMsMax": 7.3,
+      "frame": 1267,
+      "calls": 346,
+      "triangles": 997361,
+      "geometries": 543,
+      "textures": 65
+    }
+  }
+}

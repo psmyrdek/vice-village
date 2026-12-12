@@ -1,0 +1,603 @@
+{
+ "core-centre/14h": {
+  "reads": 12,
+  "groups": 24,
+  "lone": 24,
+  "loneInChatPose": 24,
+  "sizes": {
+   "1": 24
+  },
+  "examples": [
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn22",
+    "mode": "chat",
+    "pos": [
+     6.47,
+     16.79,
+     9.23
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn22",
+    "mode": "chat",
+    "pos": [
+     6.47,
+     16.79,
+     9.23
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "core-centre/21h": {
+  "reads": 12,
+  "groups": 15,
+  "lone": 15,
+  "loneInChatPose": 15,
+  "sizes": {
+   "1": 15
+  },
+  "examples": [
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 900
+   },
+   {
+    "key": "chat:shop:poi:shop:-20:7",
+    "mode": "chat",
+    "pos": [
+     -15.71,
+     16.59,
+     10.71
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn22",
+    "mode": "chat",
+    "pos": [
+     6.47,
+     16.79,
+     9.23
+    ],
+    "frame": 30
+   }
+  ]
+ },
+ "core-staszica/14h": {
+  "reads": 12,
+  "groups": 36,
+  "lone": 24,
+  "loneInChatPose": 24,
+  "sizes": {
+   "1": 24,
+   "2": 12
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn40",
+    "mode": "chat",
+    "pos": [
+     -320.88,
+     8.86,
+     257.92
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:dino",
+    "mode": "chat",
+    "pos": [
+     -231.61,
+     8.75,
+     206.62
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn40",
+    "mode": "chat",
+    "pos": [
+     -320.88,
+     8.86,
+     257.92
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:dino",
+    "mode": "chat",
+    "pos": [
+     -231.61,
+     8.75,
+     206.62
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn40",
+    "mode": "chat",
+    "pos": [
+     -320.88,
+     8.86,
+     257.92
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "core-staszica/21h": {
+  "reads": 12,
+  "groups": 3,
+  "lone": 3,
+  "loneInChatPose": 3,
+  "sizes": {
+   "1": 3
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn36",
+    "mode": "chat",
+    "pos": [
+     -243.17,
+     8.8,
+     203.6
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn36",
+    "mode": "chat",
+    "pos": [
+     -243.17,
+     8.8,
+     203.6
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn36",
+    "mode": "chat",
+    "pos": [
+     -243.17,
+     8.8,
+     203.6
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "zywiec-sienkiewicza/14h": {
+  "reads": 12,
+  "groups": 42,
+  "lone": 33,
+  "loneInChatPose": 33,
+  "sizes": {
+   "1": 33,
+   "2": 9
+  },
+  "examples": [
+   {
+    "key": "chat:shop:poi:shop:1932:2278",
+    "mode": "chat",
+    "pos": [
+     1924.13,
+     2.54,
+     2279.05
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn804",
+    "mode": "chat",
+    "pos": [
+     1925.43,
+     2.38,
+     2269.88
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:shop:poi:shop:1932:2278",
+    "mode": "chat",
+    "pos": [
+     1924.13,
+     2.54,
+     2279.05
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn804",
+    "mode": "chat",
+    "pos": [
+     1925.43,
+     2.38,
+     2269.88
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:shop:poi:shop:1932:2278",
+    "mode": "chat",
+    "pos": [
+     1924.13,
+     2.54,
+     2279.05
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "zywiec-sienkiewicza/21h": {
+  "reads": 12,
+  "groups": 15,
+  "lone": 15,
+  "loneInChatPose": 15,
+  "sizes": {
+   "1": 15
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn804",
+    "mode": "chat",
+    "pos": [
+     1925.43,
+     2.38,
+     2269.88
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:restaurant:poi:hotel:1954:2470",
+    "mode": "chat",
+    "pos": [
+     1944.56,
+     4.06,
+     2471.38
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn804",
+    "mode": "chat",
+    "pos": [
+     1925.43,
+     2.38,
+     2269.88
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:restaurant:poi:hotel:1954:2470",
+    "mode": "chat",
+    "pos": [
+     1944.56,
+     4.06,
+     2471.38
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn804",
+    "mode": "chat",
+    "pos": [
+     1925.43,
+     2.38,
+     2269.88
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "pietrzykowice/14h": {
+  "reads": 12,
+  "groups": 96,
+  "lone": 57,
+  "loneInChatPose": 57,
+  "sizes": {
+   "1": 57,
+   "2": 39
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn376",
+    "mode": "chat",
+    "pos": [
+     -879.03,
+     69.83,
+     2405.26
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn413",
+    "mode": "chat",
+    "pos": [
+     -896.03,
+     70.42,
+     2411.52
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn211",
+    "mode": "chat",
+    "pos": [
+     -736.44,
+     66.25,
+     2371.97
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn376",
+    "mode": "chat",
+    "pos": [
+     -879.03,
+     69.83,
+     2405.26
+    ],
+    "frame": 300
+   }
+  ]
+ },
+ "pietrzykowice/21h": {
+  "reads": 12,
+  "groups": 24,
+  "lone": 12,
+  "loneInChatPose": 12,
+  "sizes": {
+   "1": 12,
+   "2": 12
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 900
+   },
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn378",
+    "mode": "chat",
+    "pos": [
+     -988.53,
+     79.05,
+     2478.92
+    ],
+    "frame": 300
+   }
+  ]
+ },
+ "tresna/14h": {
+  "reads": 12,
+  "groups": 21,
+  "lone": 12,
+  "loneInChatPose": 12,
+  "sizes": {
+   "1": 12,
+   "2": 9
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn877",
+    "mode": "chat",
+    "pos": [
+     2884.25,
+     28.23,
+     -2370.82
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn877",
+    "mode": "chat",
+    "pos": [
+     2884.25,
+     28.23,
+     -2370.82
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn877",
+    "mode": "chat",
+    "pos": [
+     2884.25,
+     28.23,
+     -2370.82
+    ],
+    "frame": 900
+   },
+   {
+    "key": "chat:jn:jn877",
+    "mode": "chat",
+    "pos": [
+     2884.25,
+     28.23,
+     -2370.82
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn877",
+    "mode": "chat",
+    "pos": [
+     2884.25,
+     28.23,
+     -2370.82
+    ],
+    "frame": 300
+   }
+  ]
+ },
+ "tresna/21h": {
+  "reads": 12,
+  "groups": 3,
+  "lone": 3,
+  "loneInChatPose": 3,
+  "sizes": {
+   "1": 3
+  },
+  "examples": [
+   {
+    "key": "chat:jn:jn881",
+    "mode": "chat",
+    "pos": [
+     2841.74,
+     30.36,
+     -2431.09
+    ],
+    "frame": 30
+   },
+   {
+    "key": "chat:jn:jn881",
+    "mode": "chat",
+    "pos": [
+     2841.74,
+     30.36,
+     -2431.09
+    ],
+    "frame": 300
+   },
+   {
+    "key": "chat:jn:jn881",
+    "mode": "chat",
+    "pos": [
+     2841.74,
+     30.36,
+     -2431.09
+    ],
+    "frame": 900
+   }
+  ]
+ },
+ "zadziele/14h": {
+  "reads": 12,
+  "groups": 0,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {},
+  "examples": []
+ },
+ "zadziele/21h": {
+  "reads": 12,
+  "groups": 0,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {},
+  "examples": []
+ },
+ "total": {
+  "reads": 144,
+  "groups": 279,
+  "lone": 198,
+  "loneInChatPose": 198,
+  "sizes": {
+   "1": 198,
+   "2": 81
+  }
+ }
+}

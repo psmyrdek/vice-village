@@ -1,0 +1,133 @@
+{
+  "scene": {
+    "time": 22,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      1926.57,
+      2.76,
+      2366.05
+    ],
+    "headingDeg": 187,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 2.76,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Żywiec"
+    },
+    "time": 22,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1926.04,
+        5.01,
+        2361.78
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 485,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 7,
+      "desired": 6
+    },
+    "traffic": {
+      "count": 23,
+      "desired": 23.3,
+      "ringRadius": 700,
+      "perKm": 2.59,
+      "byArea": {
+        "core": 0,
+        "basin": 23,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 23.9,
+      "jsMs": 15.7,
+      "jsMsMax": 210,
+      "frame": 2883,
+      "calls": 743,
+      "triangles": 2038328,
+      "geometries": 655,
+      "textures": 77
+    }
+  }
+}

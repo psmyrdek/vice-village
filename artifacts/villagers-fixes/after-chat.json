@@ -1,0 +1,132 @@
+{
+ "core-centre/14h": {
+  "reads": 12,
+  "groups": 12,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "3": 12
+  },
+  "examples": []
+ },
+ "core-centre/21h": {
+  "reads": 12,
+  "groups": 9,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "3": 9
+  },
+  "examples": []
+ },
+ "core-staszica/14h": {
+  "reads": 12,
+  "groups": 24,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 12,
+   "3": 12
+  },
+  "examples": []
+ },
+ "core-staszica/21h": {
+  "reads": 12,
+  "groups": 0,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {},
+  "examples": []
+ },
+ "zywiec-sienkiewicza/14h": {
+  "reads": 12,
+  "groups": 45,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 9,
+   "3": 36
+  },
+  "examples": []
+ },
+ "zywiec-sienkiewicza/21h": {
+  "reads": 12,
+  "groups": 9,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 3,
+   "3": 6
+  },
+  "examples": []
+ },
+ "pietrzykowice/14h": {
+  "reads": 12,
+  "groups": 102,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 45,
+   "3": 57
+  },
+  "examples": []
+ },
+ "pietrzykowice/21h": {
+  "reads": 12,
+  "groups": 21,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 9,
+   "3": 12
+  },
+  "examples": []
+ },
+ "tresna/14h": {
+  "reads": 12,
+  "groups": 24,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 12,
+   "3": 12
+  },
+  "examples": []
+ },
+ "tresna/21h": {
+  "reads": 12,
+  "groups": 3,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 3
+  },
+  "examples": []
+ },
+ "zadziele/14h": {
+  "reads": 12,
+  "groups": 0,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {},
+  "examples": []
+ },
+ "zadziele/21h": {
+  "reads": 12,
+  "groups": 0,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {},
+  "examples": []
+ },
+ "total": {
+  "reads": 144,
+  "groups": 249,
+  "lone": 0,
+  "loneInChatPose": 0,
+  "sizes": {
+   "2": 93,
+   "3": 156
+  }
+ }
+}

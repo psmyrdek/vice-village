@@ -1042,6 +1042,7 @@ class ViceVillageGame {
         count: this.villagers.count,
         desired: this.villagers.desiredCount,
         near: this.villagers.debugList(x, z, r),
+        removed: this.villagers.debugRemoved(),
       }),
       clearVillagers: () => this.villagers.clear(),
       pinPixelRatio: (ratio: number | true | null) => {

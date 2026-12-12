@@ -1,0 +1,74 @@
+{
+ "core-centre": {
+  "samples": 8320,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "core-staszica": {
+  "samples": 7107,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 22,
+  "villagers": 60,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "zywiec-sienkiewicza": {
+  "samples": 8000,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "pietrzykowice": {
+  "samples": 9440,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 60,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "tresna": {
+  "samples": 4317,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 11,
+  "villagers": 40,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "oczkow": {
+  "samples": 9440,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "total": {
+  "samples": 46624,
+  "inside": 0,
+  "crossings": 0,
+  "villagersInside": 0
+ }
+}

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { limbSegment, loft } from '../vehicle/CharacterParts';
 import { QUALITY } from '../quality';
 import {
+  BRIDGE_BARRIERS,
   ColliderBox,
   DINO_OSP_PLAZA,
   FOOTBALL_PITCH,
@@ -45,7 +46,11 @@ import { LifePlace, hasLampSource, isBusStopSeat, lampsNear, lifePlacesRevision,
  * rain (under umbrellas or hurrying), a hiker or two near Przełęcz Przegibek, and nobody ever
  * walks into the lake.
  *
- * They exist only around the player (spawned out of sight, dropped once far away). They step
+ * They exist only around the player (spawned out of sight, dropped once far away). When fewer
+ * are wanted (dusk, rain, a quieter street) the surplus goes home: in at a front door on their
+ * side of the street, or off down the street until out of the picture; nobody vanishes in view.
+ * They never walk through a solid (buildings, posts, fences, shelters, guardrails), and a chat
+ * group is two or three people, never one. They step
  * out of the way of the player's car and bikes, walk round parked vehicles and NPC cars, wait
  * for traffic before crossing (and NPC traffic stops for them, see TrafficSystem.update), and
  * are solid for every mover (getColliders()).
@@ -73,6 +78,7 @@ type Mode =
   | 'fish' // angler on the pier
   | 'wander' // kids on the pitch
   | 'return' // walking back to their spot after stepping aside
+  | 'home' // off the street to a front door (going in), or off the pier to the shore
   | 'dodge'; // jumping out of a vehicle's way
 
 type Kind = 'adult' | 'elder' | 'kid' | 'hiker' | 'angler';
@@ -187,7 +193,36 @@ interface Villager {
   /** Current joint angles (see J_*). */
   j: Float32Array;
   animSkip: number;
+  /** Fewer people are wanted (night, rain, a quieter place): on the way home. */
+  leaving: boolean;
+  /** Seconds since `leaving` was set. */
+  leaveTime: number;
+  /** 'home' mode: the house they are going into (null: walking off the pier to the shore). */
+  door: ColliderBox | null;
+  /** Seconds before the next look for a front door. */
+  doorWait: number;
+  /** Seconds spent unable to move where they meant to (a solid in the way). */
+  stuck: number;
+  /** A chat group's members (the same array for all of them); null when not chatting. */
+  mates: Villager[] | null;
+  /** Removed from the world (mates still hold the reference). */
+  gone: boolean;
 }
+
+/** cos of the half-angle beyond which someone is out of the picture (wider than any view's half-width). */
+const OUT_OF_FRAME_COS = 0.45;
+/** Body radius for collisions with the static solids (boxes, guardrails). */
+const BODY_R = 0.22;
+/** Guardrail segment as the movers read it (BRIDGE_BARRIERS). */
+interface RailSeg {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  halfThick: number;
+}
+/** Why a villager was taken out of the world (debug tally, `__vv.villagers().removed`). */
+type RemoveReason = 'far' | 'hidden' | 'door' | 'jump';
 
 // Joint slots
 const J_HIP = 0; // + side index (0 = left, 1 = right)
@@ -759,6 +794,11 @@ export class VillagerSystem {
   private spawnTimer = 0;
   private boxTimer = 0;
   private readonly boxGrid = new Map<number, ColliderBox[]>();
+  /** Guardrails (BRIDGE_BARRIERS) near the mover, binned like the boxes. */
+  private readonly railGrid = new Map<number, RailSeg[]>();
+  private readonly detourSeen = new Set<ColliderBox>();
+  /** Debug tally of removals; `inView*`: removed while drawn in front of the camera (by distance). */
+  private readonly removed = { far: 0, hidden: 0, door: 0, jump: 0, inViewNear: 0, inViewMid: 0, inViewFar: 0, outOfFrame: 0 };
   private lastMoverX = NaN;
   private lastMoverZ = NaN;
   private desired = 0;
@@ -836,8 +876,7 @@ export class VillagerSystem {
 
   /** Drops everyone (they are spawned afresh around the mover on the next update). */
   public clear(): void {
-    for (const v of this.villagers) if (v.spot) v.spot.taken = null;
-    this.villagers.length = 0;
+    this.dropAll();
     this.colliders.length = 0;
     this.walkerPoints.length = 0;
     this.crosserPoints.length = 0;
@@ -859,8 +898,13 @@ export class VillagerSystem {
     return this.crosserPoints;
   }
 
+  /** Debug: how many were removed and why since the start (`inView*`: drawn in front of the camera, < 30 m / 30-80 m / farther). */
+  public debugRemoved(): Readonly<Record<string, number>> {
+    return { ...this.removed };
+  }
+
   /** Debug: villagers within `r` m of (x, z), nearest first. */
-  public debugList(x: number, z: number, r: number): Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean }> {
+  public debugList(x: number, z: number, r: number): Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number }> {
     const round = (n: number): number => Math.round(n * 100) / 100;
     return this.villagers
       .map((v) => ({
@@ -874,6 +918,8 @@ export class VillagerSystem {
         street: v.seg !== null,
         pavement: isOnPavement(v.x, v.z),
         water: isPointInLake(v.x, v.z) && !isOnHalnyPier(v.x, v.z),
+        leaving: v.leaving,
+        group: v.mates ? v.mates.filter((m) => !m.gone).length : 0,
       }))
       .filter((e) => e.d <= r)
       .sort((a, b) => a.d - b.d);
@@ -892,10 +938,7 @@ export class VillagerSystem {
 
     // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
     const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
-    if (jumped) {
-      for (const v of this.villagers) if (v.spot) v.spot.taken = null;
-      this.villagers.length = 0;
-    }
+    if (jumped) this.dropAll();
     this.lastMoverX = u.moverX;
     this.lastMoverZ = u.moverZ;
 
@@ -925,14 +968,24 @@ export class VillagerSystem {
     const placeF = THREE.MathUtils.clamp(this.housesNearMover / HOUSES_FULL, 0.08, 1.15);
     this.desired = Math.min(TIER.max, Math.round(TIER.base * daylight * rainF * placeF));
 
-    // Despawn the far away, and the surplus (dusk, rain) once out of sight: far off or behind the camera
+    // Fewer wanted than are out (dusk, rain, a quieter street): that many go home, walking off
+    // to a front door or away down the street, never vanishing in front of the player
+    this.chooseLeavers(u, sunY);
+
+    // Despawn the far away; those going home (and those whose spot closed) once out of sight:
+    // behind the camera, or far enough off to be a speck
     for (let i = this.villagers.length - 1; i >= 0; i--) {
       const v = this.villagers[i];
       const d = Math.hypot(v.x - u.moverX, v.z - u.moverZ);
-      const behind = (v.x - u.viewX) * u.viewDirX + (v.z - u.viewZ) * u.viewDirZ < -4;
-      const surplus = this.villagers.length > this.desired + 1 && (d > TIER.spawnMin * 1.6 || (behind && d > 12));
-      const spotClosed = v.spot && !this.spotOpen(v.spot, u, sunY) && d > TIER.spawnMin * 1.6;
-      if (d > TIER.despawn || surplus || spotClosed) this.remove(i);
+      const dv = Math.hypot(v.x - u.viewX, v.z - u.viewZ);
+      // Out of the picture: behind the camera, or well off to the side of it (outside a 63°
+      // half-angle cone, wider than the view on any screen), or far enough off to be a speck
+      const ahead = (v.x - u.viewX) * u.viewDirX + (v.z - u.viewZ) * u.viewDirZ;
+      const hidden = u.masked === true || (dv > 8 && ahead < OUT_OF_FRAME_COS * dv) || dv > TIER.draw * 0.8;
+      const goes = v.leaving || (v.spot !== null && !this.spotOpen(v.spot, u, sunY));
+      if (v.gone) this.remove(i, 'door', u); // went in at their front door (homeStep)
+      else if (d > TIER.despawn) this.remove(i, 'far', u);
+      else if (goes && hidden) this.remove(i, 'hidden', u);
     }
 
     // Spawn: everyone at once after a jump and behind a jump's veil, while the destination's
@@ -955,10 +1008,77 @@ export class VillagerSystem {
     this.draw(u, dt);
   }
 
-  private remove(i: number): void {
+  private remove(i: number, why: RemoveReason, u: VillagerUpdate): void {
     const v = this.villagers[i];
     if (v.spot) v.spot.taken = null;
+    v.gone = true;
     this.villagers.splice(i, 1);
+    this.removed[why]++;
+    // Debug tally: was it drawn in front of the camera when it went (a door is a believable place)?
+    if (why === 'door' || u.masked) return;
+    const dx = v.x - u.viewX;
+    const dz = v.z - u.viewZ;
+    const dv = Math.hypot(dx, dz);
+    const ahead = dx * u.viewDirX + dz * u.viewDirZ;
+    if (dv > TIER.draw || ahead < 0) return;
+    if (ahead < OUT_OF_FRAME_COS * dv) {
+      this.removed.outOfFrame++;
+      return;
+    }
+    if (dv < 30) this.removed.inViewNear++;
+    else if (dv < 80) this.removed.inViewMid++;
+    else this.removed.inViewFar++;
+  }
+
+  /** Everyone out at once (a jump, `villagers('clear')`): every state they were in ends with them. */
+  private dropAll(): void {
+    for (const v of this.villagers) {
+      if (v.spot) v.spot.taken = null;
+      v.gone = true;
+    }
+    this.removed.jump += this.villagers.length;
+    this.villagers.length = 0;
+  }
+
+  /**
+   * Keeps the number out at the number wanted without anyone vanishing: when fewer are wanted,
+   * that many are sent home (the ones whose spot has closed first, then walkers, then the others),
+   * and when more are wanted again those still walking off change their minds.
+   */
+  private chooseLeavers(u: VillagerUpdate, sunY: number): void {
+    let staying = 0;
+    for (const v of this.villagers) if (!v.leaving) staying++;
+    if (staying > this.desired) {
+      const cands = this.villagers.filter((v) => !v.leaving);
+      const rank = (v: Villager): number =>
+        (v.spot && !this.spotOpen(v.spot, u, sunY) ? 0 : 10) +
+        (v.mode === 'walk' || v.mode === 'waitCross' || v.mode === 'cross' ? 0 : 5) +
+        // the farther from the player, the sooner (they are out of sight sooner)
+        -Math.min(4.9, Math.hypot(v.x - u.moverX, v.z - u.moverZ) / 40);
+      cands.sort((a, b) => rank(a) - rank(b));
+      for (let k = 0; k < staying - this.desired && k < cands.length; k++) this.startLeaving(cands[k], u);
+    } else if (staying < this.desired) {
+      // Wanted again: someone still walking down the street stays out after all
+      let need = this.desired - staying;
+      for (const v of this.villagers) {
+        if (need <= 0) break;
+        if (v.leaving && v.mode === 'walk') {
+          v.leaving = false;
+          v.leaveTime = 0;
+          need--;
+        }
+      }
+    }
+    for (const v of this.villagers) if (v.leaving) v.leaveTime += u.dt;
+  }
+
+  private startLeaving(v: Villager, u: VillagerUpdate): void {
+    v.leaving = true;
+    v.leaveTime = 0;
+    v.doorWait = rand(0.5, 2.5);
+    // Home is somewhere off down the street, away from the player, unless a door turns up first
+    if (v.mode === 'walk' && v.seg && (u.moverX - v.x) * v.seg.ux * v.dir + (u.moverZ - v.z) * v.seg.uz * v.dir > 0) v.dir = -v.dir as 1 | -1;
+    if (v.mode === 'chat' || v.mode === 'stand' || v.mode === 'sit' || v.mode === 'fish' || v.mode === 'wander' || v.mode === 'return') this.leaveSpot(v);
   }
 
   // ------------------------------------------------------------ places
@@ -1223,12 +1343,94 @@ export class VillagerSystem {
   }
 
   private clearOfSolids(x: number, z: number, pad: number): boolean {
-    const list = this.boxGrid.get(this.boxKey(x, z));
-    if (list) {
-      for (const b of list) if (x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad) return false;
-    }
+    if (this.solidAt(x, z, pad)) return false;
     for (const v of this.villagers) if (Math.abs(v.x - x) < 1.1 && Math.abs(v.z - z) < 1.1) return false;
     return true;
+  }
+
+  /** Distance from (x, z) to a guardrail segment. */
+  private static railDist(x: number, z: number, r: RailSeg): number {
+    const dx = r.bx - r.ax;
+    const dz = r.bz - r.az;
+    const t = THREE.MathUtils.clamp(((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(x - r.ax - dx * t, z - r.az - dz * t);
+  }
+
+  /** A static solid (box or guardrail) within `pad` m of (x, z). */
+  private solidAt(x: number, z: number, pad: number): boolean {
+    const key = this.boxKey(x, z);
+    const list = this.boxGrid.get(key);
+    if (list) {
+      for (const b of list) if (x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad) return true;
+    }
+    const rails = this.railGrid.get(key);
+    if (rails) for (const r of rails) if (VillagerSystem.railDist(x, z, r) < r.halfThick + pad) return true;
+    return false;
+  }
+
+  /**
+   * Would a step from (x0, z0) to (x1, z1) take the body into a solid? Only solids it is not
+   * already touching count, so someone getting up from a bench (whose seat is a collider) or
+   * caught by a solid that streamed in round them can always step out.
+   */
+  private stepBlocked(x0: number, z0: number, x1: number, z1: number, r: number): boolean {
+    const key = this.boxKey(x1, z1);
+    const list = this.boxGrid.get(key);
+    if (list) {
+      for (const b of list) {
+        if (!(x1 > b.minX - r && x1 < b.maxX + r && z1 > b.minZ - r && z1 < b.maxZ + r)) continue;
+        if (!(x0 > b.minX - r && x0 < b.maxX + r && z0 > b.minZ - r && z0 < b.maxZ + r)) return true;
+      }
+    }
+    const rails = this.railGrid.get(key);
+    if (rails) {
+      for (const rl of rails) {
+        const lim = rl.halfThick + r;
+        if (VillagerSystem.railDist(x1, z1, rl) < lim && VillagerSystem.railDist(x0, z0, rl) >= lim) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Is the straight line from (x0, z0) to (x1, z1) free of solids for a body (solids touching the start excepted)? */
+  private pathClear(x0: number, z0: number, x1: number, z1: number, r = BODY_R): boolean {
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.ceil(d / 0.25));
+    let px = x0;
+    let pz = z0;
+    for (let k = 1; k <= n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n;
+      const z = z0 + ((z1 - z0) * k) / n;
+      if (this.stepBlocked(px, pz, x, z, r)) return false;
+      px = x;
+      pz = z;
+    }
+    return true;
+  }
+
+  /**
+   * Moves a villager by (dx, dz), never into a solid: the whole step, else sliding along it
+   * (one axis), else not at all. Returns the fraction of the step made; `stuck` counts the time
+   * they could not go where they meant to.
+   */
+  private stepBy(v: Villager, dx: number, dz: number, dt: number): number {
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) return 1;
+    let made = 0;
+    if (!this.stepBlocked(v.x, v.z, v.x + dx, v.z + dz, BODY_R)) {
+      v.x += dx;
+      v.z += dz;
+      made = 1;
+    } else if (Math.abs(dx) > 1e-4 && !this.stepBlocked(v.x, v.z, v.x + dx, v.z, BODY_R)) {
+      v.x += dx;
+      made = Math.abs(dx) / len;
+    } else if (Math.abs(dz) > 1e-4 && !this.stepBlocked(v.x, v.z, v.x, v.z + dz, BODY_R)) {
+      v.z += dz;
+      made = Math.abs(dz) / len;
+    }
+    if (made < 0.5) v.stuck += dt;
+    else v.stuck = Math.max(0, v.stuck - dt * 2);
+    return made;
   }
 
   private trySpawnWalker(u: VillagerUpdate, sunY: number, minR: number): void {
@@ -1292,13 +1494,21 @@ export class VillagerSystem {
       if (onRailway(spot.x, spot.z)) continue;
       // A meeting point at a junction is one only where people live
       if (spot.group.startsWith('jn') && this.housesNear(spot.x, spot.z, 50) < 4) continue;
-      const members = spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot];
-      let placed = 0;
-      for (const m of members) {
-        if (this.villagers.length >= this.desired && placed > 0) break;
-        // Furniture people sit on is a collider itself: seats are not checked against solids
-        if (m.kind !== 'sit' && !this.clearOfSolids(m.x, m.z, 0.25)) continue;
-        if (isPointInLake(m.x, m.z) && !isOnHalnyPier(m.x, m.z)) continue;
+      // Who can stand there (checked before anyone of the group is put down, so the group's own
+      // members never block each other). Furniture people sit on is a collider itself: seats are
+      // not checked against solids
+      const members = (spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot]).filter(
+        (m) => (m.kind === 'sit' || this.clearOfSolids(m.x, m.z, 0.25)) && !(isPointInLake(m.x, m.z) && !isOnHalnyPier(m.x, m.z)),
+      );
+      if (members.length === 0) continue;
+      // A chat takes two: a group comes out whole (or as two of three) or not at all, within the
+      // number wanted
+      const room = this.desired - this.villagers.length;
+      if (spot.kind === 'chat' && (members.length < 2 || room < 2)) continue;
+      const n = Math.min(members.length, Math.max(1, room));
+      const mates: Villager[] | null = spot.kind === 'chat' ? [] : null;
+      for (let mi = 0; mi < n; mi++) {
+        const m = members[mi];
         const roll = Math.random();
         const kind: Kind = m.kindOfPerson ?? (roll < 0.3 ? 'elder' : 'adult');
         const v = this.makeVillager(kind, m.x, m.z);
@@ -1310,8 +1520,11 @@ export class VillagerSystem {
         if (m.kind === 'wander' && m.world) v.look.pace = rand(0.9, 1.3); // a stroll on the beach
         v.tx = m.x;
         v.tz = m.z;
+        if (mates) {
+          mates.push(v);
+          v.mates = mates;
+        }
         this.villagers.push(v);
-        placed++;
       }
       return;
     }
@@ -1358,6 +1571,13 @@ export class VillagerSystem {
       latOff: 0,
       j: new Float32Array(J_COUNT),
       animSkip: Math.floor(Math.random() * 3),
+      leaving: false,
+      leaveTime: 0,
+      door: null,
+      doorWait: 0,
+      stuck: 0,
+      mates: null,
+      gone: false,
     };
   }
 
@@ -1410,6 +1630,9 @@ export class VillagerSystem {
       case 'return':
         this.returnStep(v, dt);
         break;
+      case 'home':
+        this.homeStep(v, dt);
+        break;
       case 'wander':
         if (v.spot && !this.spotOpen(v.spot, u, this.sunY) && Math.random() < dt * 0.3) this.leaveSpot(v);
         else this.wanderStep(v, dt);
@@ -1424,6 +1647,13 @@ export class VillagerSystem {
       default:
         // chat / stand / fish: stay put, look around, talk with the hands
         v.speed = 0;
+        // Nobody left to talk to (the others went home or out of range): they go too
+        if (v.mode === 'chat' && !this.hasMate(v)) {
+          v.mates = null;
+          this.leaveSpot(v);
+          if (v.mode === 'chat') v.mode = 'stand'; // nowhere to walk off to: they stand and look about
+          return;
+        }
         // The place closes (evening, rain) while they are in sight: they walk off
         if (v.spot && !this.spotOpen(v.spot, u, this.sunY) && v.timer <= 0 && Math.random() < 0.3) {
           this.leaveSpot(v);
@@ -1438,6 +1668,119 @@ export class VillagerSystem {
           v.gesture = v.mode === 'chat' && Math.random() < 0.5 ? rand(1.5, 3.5) : 0;
         }
         v.gesture = Math.max(0, v.gesture - dt);
+    }
+  }
+
+  /** Someone else of the chat group is still there (talking, or stepping back after a dodge). */
+  private hasMate(v: Villager): boolean {
+    if (!v.mates || !v.spot) return false;
+    for (const m of v.mates) if (m !== v && !m.gone && m.spot !== null && m.spot.group === v.spot.group) return true;
+    return false;
+  }
+
+  /**
+   * Someone going home off the street: a house on their side of the street, close by, that they
+   * can walk straight up to without a solid (a fence, a post, another house) in between. They go
+   * in at its wall (null: none in reach).
+   */
+  private findDoor(v: Villager): { box: ColliderBox; x: number; z: number } | null {
+    const seg = v.seg;
+    let best: { box: ColliderBox; x: number; z: number } | null = null;
+    let bestD = 28;
+    const seen = new Set<ColliderBox>();
+    for (let cx = -3; cx <= 3; cx++) {
+      for (let cz = -3; cz <= 3; cz++) {
+        const list = this.boxGrid.get(this.boxKey(v.x + cx * BOX_CELL, v.z + cz * BOX_CELL));
+        if (!list) continue;
+        for (const b of list) {
+          if (seen.has(b)) continue;
+          seen.add(b);
+          // Buildings only (the boxes with a roof height), not a garden shed's worth of box
+          if (b.topY === undefined || (b.maxX - b.minX) * (b.maxZ - b.minZ) < 12) continue;
+          const px = THREE.MathUtils.clamp(v.x, b.minX, b.maxX);
+          const pz = THREE.MathUtils.clamp(v.z, b.minZ, b.maxZ);
+          const d = Math.hypot(px - v.x, pz - v.z);
+          if (d < 0.5 || d > bestD) continue;
+          // Stop just short of the wall
+          const tx = px + ((v.x - px) / d) * (BODY_R + 0.12);
+          const tz = pz + ((v.z - pz) / d) * (BODY_R + 0.12);
+          if (seg) {
+            // On their own side of the street, never across the carriageway
+            const cs = THREE.MathUtils.clamp((tx - seg.x1) * seg.ux + (tz - seg.z1) * seg.uz, 0, seg.len);
+            const lat = (tx - seg.x1 - seg.ux * cs) * -seg.uz + (tz - seg.z1 - seg.uz * cs) * seg.ux;
+            const myLat = (v.x - seg.x1 - seg.ux * cs) * -seg.uz + (v.z - seg.z1 - seg.uz * cs) * seg.ux;
+            if (Math.sign(lat) !== Math.sign(myLat) || Math.abs(lat) < seg.halfW + 0.4) continue;
+          }
+          if (isPointInLake(tx, tz) || onRailway(tx, tz) || !this.pathClear(v.x, v.z, tx, tz)) continue;
+          bestD = d;
+          best = { box: b, x: tx, z: tz };
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Back onto the walk line of the nearest street, walking on (false: no street in reach or the way there is blocked). */
+  private rejoinStreet(v: Villager): boolean {
+    const near = this.net.nearest(v.x, v.z, 45);
+    if (!near) return false;
+    const seg = near.seg;
+    const lat = (v.x - seg.x1 - seg.ux * near.s) * -seg.uz + (v.z - seg.z1 - seg.uz * near.s) * seg.ux;
+    const latSide: 1 | -1 = lat >= 0 ? 1 : -1;
+    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    const side = pavOn(seg, latSide) ? latSide : pickSide(seg, dir);
+    // The way onto the walking line (a little ahead, where they will join it) must be open
+    const probe = { ...v, latSeg: null } as Villager;
+    probe.side = side;
+    let ok = false;
+    for (const ahead of [1.3, 3, -1.3, -3]) {
+      const s = THREE.MathUtils.clamp(near.s + ahead, 0, seg.len);
+      const [tx, tz] = this.segPoint(seg, s, this.baseLat(probe, seg, s));
+      if (this.pathClear(v.x, v.z, tx, tz)) {
+        ok = true;
+        v.dir = ahead > 0 ? dir : (-dir as 1 | -1);
+        break;
+      }
+    }
+    if (!ok) return false;
+    v.seg = seg;
+    v.s = near.s;
+    v.side = side;
+    v.latSeg = null;
+    v.detour = THREE.MathUtils.clamp(lat - this.baseLat(v, seg, near.s), -2.6, 2.6);
+    v.detourTarget = 0;
+    v.mode = 'walk';
+    v.stuck = 0;
+    v.crossCooldown = rand(10, 40);
+    return true;
+  }
+
+  /** Walking straight to a front door (going in when there), off the pier to its landward end, or out of a bus shelter. */
+  private homeStep(v: Villager, dt: number): void {
+    const d = Math.hypot(v.tx - v.x, v.tz - v.z);
+    if (d < 0.12) {
+      if (v.door) {
+        v.gone = true; // removed (as 'door') by the update loop
+        return;
+      }
+      // Off the pier / out of the shelter: on along the street
+      if (!this.rejoinStreet(v)) {
+        v.mode = 'stand';
+        v.timer = rand(20, 60);
+      }
+      return;
+    }
+    v.speed += (v.look.pace - v.speed) * Math.min(1, dt * 4);
+    this.moveToward(v, v.tx, v.tz, v.speed, dt, false);
+    if (v.stuck > 1.2) {
+      // Something got in the way (a parked car, someone else): back to the street
+      v.door = null;
+      v.doorWait = rand(3, 6);
+      v.stuck = 0;
+      if (!this.rejoinStreet(v)) {
+        v.mode = 'stand';
+        v.timer = rand(10, 30);
+      }
     }
   }
 
@@ -1516,6 +1859,29 @@ export class VillagerSystem {
     } else v.waitTime = 0;
     v.detour += THREE.MathUtils.clamp(v.detourTarget - v.detour, -1.3 * dt, 1.3 * dt);
 
+    // Going home: in at the first front door on their side of the street they can walk up to
+    if (v.leaving) {
+      v.doorWait -= dt;
+      if (v.doorWait <= 0 && !v.blocked && !atGate) {
+        v.doorWait = 1;
+        const door = this.findDoor(v);
+        if (door) {
+          v.mode = 'home';
+          v.door = door.box;
+          v.tx = door.x;
+          v.tz = door.z;
+          v.stuck = 0;
+          return;
+        }
+      }
+    }
+    // Walked into something the look-ahead did not see (a solid streamed in, a corner): turn round
+    if (v.stuck > 1.2) {
+      v.stuck = 0;
+      v.dir = -v.dir as 1 | -1;
+      v.detourTarget = 0;
+    }
+
     v.s += v.dir * v.speed * dt;
     if (v.s < 0 || v.s > seg.len) this.nextSegment(v);
     const cur = v.seg!;
@@ -1526,7 +1892,12 @@ export class VillagerSystem {
       v.dir = -v.dir as 1 | -1;
       return;
     }
+    const sBefore = v.s - v.dir * v.speed * dt;
+    const x0 = v.x;
+    const z0 = v.z;
     this.moveToward(v, cx, cz, v.speed, dt, Math.abs(lat) < cur.halfW);
+    // Held back by a solid: the walking line waits for them (it never runs on ahead of the body)
+    if (cur === seg && v.speed > 0.05 && Math.hypot(v.x - x0, v.z - z0) < v.speed * dt * 0.3) v.s = THREE.MathUtils.clamp(sBefore, 0, seg.len);
 
     // Crossing: at a zebra crossing whenever one comes up, elsewhere now and then on quiet streets
     v.crossCooldown -= dt;
@@ -1539,11 +1910,16 @@ export class VillagerSystem {
           break;
         }
       }
-      if (atZebra ? Math.random() < 0.6 : !cur.main && Math.random() < 0.06) {
-        v.mode = 'waitCross';
-        v.crossFrom = this.baseLat(v, cur, v.s);
-        v.crossTo = -v.crossFrom;
-        v.waitTime = 0;
+      if ((atZebra ? Math.random() < 0.6 : !cur.main && Math.random() < 0.06) && !v.leaving) {
+        // Only where the way across is open (no guardrail, post or island in between)
+        const from = this.baseLat(v, cur, v.s);
+        const [ax, az] = this.segPoint(cur, v.s, -from);
+        if (this.pathClear(v.x, v.z, ax, az)) {
+          v.mode = 'waitCross';
+          v.crossFrom = from;
+          v.crossTo = -from;
+          v.waitTime = 0;
+        }
       }
     }
   }
@@ -1591,8 +1967,7 @@ export class VillagerSystem {
     if (d > 1e-4) {
       // Catch up a little when the line jumps (a corner, a detour)
       const step = Math.min(d, speed * dt * (d > 1.8 ? 1.25 : 1));
-      v.x += (dx / d) * step;
-      v.z += (dz / d) * step;
+      this.stepBy(v, (dx / d) * step, (dz / d) * step, dt);
       if (speed > 0.05) v.heading = this.turnToward(v.heading, Math.atan2(-dx, -dz), dt * 7);
     }
     v.y += (this.ground(v.x, v.z, onRoad, v.y) - v.y) * Math.min(1, dt * 14);
@@ -1633,10 +2008,17 @@ export class VillagerSystem {
       const cfz = -Math.cos(car.heading);
       for (const k of [-0.62, 0, 0.62]) addCircle(car.x + cfx * car.halfLength * k, car.z + cfz * car.halfLength * k, car.halfWidth + 0.1);
     }
-    // Solid boxes: project the corners onto the street frame
-    const list = this.boxGrid.get(this.boxKey(v.x + fx * 2, v.z + fz * 2));
-    if (list) {
+    // Solid boxes: project the corners onto the street frame (every cell the look-ahead reaches)
+    const keys = new Set<number>();
+    for (const a of [0, 2.3, 4.6]) keys.add(this.boxKey(v.x + fx * a, v.z + fz * a));
+    const seen = this.detourSeen;
+    seen.clear();
+    for (const key of keys) {
+      const list = this.boxGrid.get(key);
+      if (!list) continue;
       for (const b of list) {
+        if (seen.has(b)) continue;
+        seen.add(b);
         let aMin = Infinity;
         let aMax = -Infinity;
         let lMin = Infinity;
@@ -1651,6 +2033,30 @@ export class VillagerSystem {
         }
         if (aMax < -0.4 || aMin > 4.5) continue;
         intervals.push([lMin - body, lMax + body]);
+      }
+    }
+    // Guardrails: the stretch of rail within the look-ahead, as an interval across the street
+    for (const key of keys) {
+      const rails = this.railGrid.get(key);
+      if (!rails) continue;
+      for (const r of rails) {
+        let aMin = Infinity;
+        let aMax = -Infinity;
+        let lMin = Infinity;
+        let lMax = -Infinity;
+        for (let t = 0; t <= 1.0001; t += 0.125) {
+          const px = r.ax + (r.bx - r.ax) * t;
+          const pz = r.az + (r.bz - r.az) * t;
+          const a = (px - v.x) * fx + (pz - v.z) * fz;
+          if (a < -0.4 || a > 4.5) continue;
+          const l = (px - ox) * nx + (pz - oz) * nz;
+          aMin = Math.min(aMin, a);
+          aMax = Math.max(aMax, a);
+          lMin = Math.min(lMin, l);
+          lMax = Math.max(lMax, l);
+        }
+        if (aMax < aMin) continue;
+        intervals.push([lMin - body - r.halfThick, lMax + body + r.halfThick]);
       }
     }
     const free = (l: number): boolean => {
@@ -1733,6 +2139,13 @@ export class VillagerSystem {
     const lat = (v.x - ox) * -seg.uz + (v.z - oz) * seg.ux;
     const speed = Math.max(v.look.pace * 1.2, 1.35);
     v.speed = speed;
+    if (v.stuck > 1.2) {
+      // Something solid in the way across: back to their own side
+      v.stuck = 0;
+      v.mode = 'walk';
+      v.crossCooldown = rand(20, 50);
+      return;
+    }
     const remaining = v.crossTo - lat;
     if (Math.abs(remaining) < 0.15) {
       // Over: now on the other side; with no pavement, keep left of the new direction
@@ -1808,11 +2221,11 @@ export class VillagerSystem {
     const d = Math.hypot(dx, dz);
     if (d > 0.05) {
       const step = Math.min(d, v.speed * dt);
-      v.x += (dx / d) * step;
-      v.z += (dz / d) * step;
+      this.stepBy(v, (dx / d) * step, (dz / d) * step, dt);
     }
     v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 14);
     if (v.timer > 0 && d > 0.05) return;
+    v.stuck = 0;
     v.speed = 0;
     if (v.resume === 'walk' && v.seg) {
       // Back to the street from wherever the jump landed
@@ -1840,6 +2253,11 @@ export class VillagerSystem {
     }
     v.speed = 1.2;
     this.moveToward(v, s.x, s.z, v.speed, dt, false);
+    if (v.stuck > 1.2) {
+      // The way back is blocked: they give the spot up
+      v.stuck = 0;
+      this.leaveSpot(v);
+    }
   }
 
   private wanderStep(v: Villager, dt: number): void {
@@ -1870,28 +2288,66 @@ export class VillagerSystem {
     }
     v.speed += (v.look.pace - v.speed) * Math.min(1, dt * 3);
     this.moveToward(v, v.tx, v.tz, v.speed, dt, false);
+    if (v.stuck > 0.8) {
+      // Ran up against something: stop there and pick somewhere else
+      v.stuck = 0;
+      v.tx = v.x;
+      v.tz = v.z;
+    }
   }
 
-  /** Leaves a spot: onto the nearest street and away, or (no street) simply stays. */
+  /**
+   * Leaves a spot: off the pier along its deck first; going home, in at a front door close by;
+   * otherwise onto the nearest street and away. Where no way out is open (no street in reach, a
+   * fence in between) they stay a while longer.
+   */
   private leaveSpot(v: Villager): void {
-    const near = this.net.nearest(v.x, v.z, 45);
-    // Off the pier only along the pier (and anglers fish on in the rain): they stay until out of range
-    if (!near || isOnHalnyPier(v.x, v.z)) {
+    const release = (): void => {
+      if (v.spot) v.spot.taken = null;
+      v.spot = null;
+      v.mates = null;
+    };
+    if (isOnHalnyPier(v.x, v.z)) {
+      // Along the deck to its landward end, then on along the street
+      const p = HALNY_PIER;
+      release();
+      v.mode = 'home';
+      v.door = null;
+      v.tx = p.xStart + 0.6;
+      v.tz = THREE.MathUtils.clamp(v.z, p.z - p.halfWidth + 0.7, p.z + p.halfWidth - 0.7);
+      v.stuck = 0;
+      return;
+    }
+    if (v.leaving) {
+      const door = this.findDoor(v);
+      if (door) {
+        release();
+        v.mode = 'home';
+        v.door = door.box;
+        v.tx = door.x;
+        v.tz = door.z;
+        v.stuck = 0;
+        return;
+      }
+    }
+    if (v.mode === 'sit') {
+      // Up from the seat and out the way they face (a bus shelter is open at the front, its
+      // walls are the collider round the bench), then on to the street
+      release();
+      v.mode = 'home';
+      v.door = null;
+      v.tx = v.x - Math.sin(v.heading) * 1.3;
+      v.tz = v.z - Math.cos(v.heading) * 1.3;
+      v.stuck = 0;
+      return;
+    }
+    const was = v.mode;
+    if (!this.rejoinStreet(v)) {
+      v.mode = was;
       v.timer = rand(20, 60);
       return;
     }
-    if (v.spot) v.spot.taken = null;
-    v.spot = null;
-    v.seg = near.seg;
-    v.s = near.s;
-    v.dir = Math.random() < 0.5 ? 1 : -1;
-    const lat = (v.x - near.seg.x1 - near.seg.ux * near.s) * -near.seg.uz + (v.z - near.seg.z1 - near.seg.uz * near.s) * near.seg.ux;
-    const latSide: 1 | -1 = lat >= 0 ? 1 : -1;
-    v.side = pavOn(near.seg, latSide) ? latSide : pickSide(near.seg, v.dir);
-    v.detour = THREE.MathUtils.clamp(lat - this.baseLat(v, near.seg, near.s), -2.6, 2.6);
-    v.detourTarget = 0;
-    v.mode = 'walk';
-    v.crossCooldown = rand(10, 40);
+    release();
   }
 
   // ------------------------------------------------------------ outputs
@@ -1929,6 +2385,25 @@ export class VillagerSystem {
       }
     }
     this.housesNearMover = houses;
+    // Guardrails (bridges, the dam, the street furniture's): solid for villagers as for every mover
+    this.railGrid.clear();
+    const reach = TIER.despawn + 20;
+    for (const r of BRIDGE_BARRIERS) {
+      if (r.maxX < mx - reach || r.minX > mx + reach || r.maxZ < mz - reach || r.minZ > mz + reach) continue;
+      const pad = r.halfThick + 1;
+      const c0x = Math.floor((Math.min(r.ax, r.bx) - pad) / BOX_CELL);
+      const c1x = Math.floor((Math.max(r.ax, r.bx) + pad) / BOX_CELL);
+      const c0z = Math.floor((Math.min(r.az, r.bz) - pad) / BOX_CELL);
+      const c1z = Math.floor((Math.max(r.az, r.bz) + pad) / BOX_CELL);
+      for (let cx = c0x; cx <= c1x; cx++) {
+        for (let cz = c0z; cz <= c1z; cz++) {
+          const key = (cx + 4096) * 8192 + (cz + 4096);
+          const list = this.railGrid.get(key);
+          if (list) list.push(r);
+          else this.railGrid.set(key, [r]);
+        }
+      }
+    }
   }
 
   private collectOutputs(u: VillagerUpdate): void {

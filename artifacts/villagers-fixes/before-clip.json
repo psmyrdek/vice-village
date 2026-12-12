@@ -1,0 +1,111 @@
+{
+ "core-centre": {
+  "samples": 6740,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 14,
+  "villagers": 51,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "core-staszica": {
+  "samples": 5840,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 19,
+  "villagers": 52,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "zywiec-sienkiewicza": {
+  "samples": 7313,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 46,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "pietrzykowice": {
+  "samples": 7360,
+  "inside": 1,
+  "crossings": 1,
+  "seatExit": 0,
+  "villagers": 46,
+  "byLabel": {
+   "Znak D-6": 2
+  },
+  "byMode": {
+   "walk": 2
+  },
+  "examples": [
+   {
+    "id": 256,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -1006.45,
+     2467.02
+    ],
+    "from": [
+     -1006.45,
+     2467.16
+    ],
+    "what": "Znak D-6",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 256,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -1006.46,
+     2466.88
+    ],
+    "from": [
+     -1006.45,
+     2467.02
+    ],
+    "what": "Znak D-6",
+    "how": "crossing",
+    "phase": "14h clear"
+   }
+  ],
+  "villagersInvolved": 1
+ },
+ "tresna": {
+  "samples": 7360,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 46,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "oczkow": {
+  "samples": 7359,
+  "inside": 0,
+  "crossings": 0,
+  "seatExit": 0,
+  "villagers": 47,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "total": {
+  "samples": 41972,
+  "inside": 1,
+  "crossings": 1,
+  "villagersInside": 1
+ }
+}

@@ -1,0 +1,334 @@
+{
+ "core-centre": {
+  "samples": 8480,
+  "inside": 0,
+  "crossings": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "core-staszica": {
+  "samples": 6949,
+  "inside": 15,
+  "crossings": 2,
+  "villagers": 59,
+  "byLabel": {
+   "Przystanek Zarzecze Dom Ludowy": 17
+  },
+  "byMode": {
+   "walk": 17
+  },
+  "examples": [
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360,
+     264.47
+    ],
+    "from": [
+     -359.99,
+     264.46
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.15,
+     264.62
+    ],
+    "from": [
+     -360,
+     264.47
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.33,
+     264.89
+    ],
+    "from": [
+     -360.15,
+     264.62
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.5,
+     265.2
+    ],
+    "from": [
+     -360.33,
+     264.89
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.65,
+     265.53
+    ],
+    "from": [
+     -360.5,
+     265.2
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.81,
+     265.93
+    ],
+    "from": [
+     -360.65,
+     265.53
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -360.97,
+     266.36
+    ],
+    "from": [
+     -360.81,
+     265.93
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "inside",
+    "phase": "21h clear"
+   },
+   {
+    "id": 198,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     -361.12,
+     266.81
+    ],
+    "from": [
+     -360.97,
+     266.36
+    ],
+    "what": "Przystanek Zarzecze Dom Ludowy",
+    "how": "crossing",
+    "phase": "21h clear"
+   }
+  ],
+  "villagersInvolved": 2
+ },
+ "zywiec-sienkiewicza": {
+  "samples": 8000,
+  "inside": 0,
+  "crossings": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "pietrzykowice": {
+  "samples": 9440,
+  "inside": 0,
+  "crossings": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "tresna": {
+  "samples": 4425,
+  "inside": 15,
+  "crossings": 2,
+  "villagers": 39,
+  "byLabel": {
+   "Przystanek Tresna": 17
+  },
+  "byMode": {
+   "walk": 17
+  },
+  "examples": [
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2836.12,
+     -2464.81
+    ],
+    "from": [
+     2836.15,
+     -2464.77
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2836,
+     -2464.9
+    ],
+    "from": [
+     2836.12,
+     -2464.81
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2835.82,
+     -2465.01
+    ],
+    "from": [
+     2836,
+     -2464.9
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2835.59,
+     -2465.12
+    ],
+    "from": [
+     2835.82,
+     -2465.01
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2835.37,
+     -2465.19
+    ],
+    "from": [
+     2835.59,
+     -2465.12
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 401,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2868.71,
+     -2397.21
+    ],
+    "from": [
+     2868.65,
+     -2397.16
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 409,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2835.09,
+     -2465.27
+    ],
+    "from": [
+     2835.37,
+     -2465.19
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   },
+   {
+    "id": 401,
+    "mode": "walk",
+    "spot": null,
+    "pos": [
+     2868.85,
+     -2397.34
+    ],
+    "from": [
+     2868.71,
+     -2397.21
+    ],
+    "what": "Przystanek Tresna",
+    "how": "inside",
+    "phase": "14h clear"
+   }
+  ],
+  "villagersInvolved": 2
+ },
+ "oczkow": {
+  "samples": 9440,
+  "inside": 0,
+  "crossings": 0,
+  "villagers": 59,
+  "byLabel": {},
+  "byMode": {},
+  "examples": [],
+  "villagersInvolved": 0
+ },
+ "total": {
+  "samples": 46734,
+  "inside": 30,
+  "crossings": 4,
+  "villagersInside": 4
+ }
+}

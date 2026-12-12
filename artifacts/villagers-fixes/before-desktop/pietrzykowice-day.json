@@ -1,0 +1,140 @@
+{
+  "scene": {
+    "pos": [
+      -883,
+      2385,
+      203
+    ],
+    "snap": true,
+    "vehicle": "foot",
+    "time": 14,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "pose": "walk",
+    "pos": [
+      -882.4,
+      68.94,
+      2384.75
+    ],
+    "headingDeg": 203,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 68.94,
+    "location": "ul. Poselska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Poselska",
+      "detail": "Pietrzykowice"
+    },
+    "time": 14,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -884.08,
+        71.19,
+        2380.79
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 699,
+    "ui": false,
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 10,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 21,
+      "desired": 20.9,
+      "ringRadius": 700,
+      "perKm": 1.67,
+      "byArea": {
+        "core": 0,
+        "basin": 21,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 14.5,
+      "jsMs": 6.2,
+      "jsMsMax": 8,
+      "frame": 3840,
+      "calls": 613,
+      "triangles": 1796484,
+      "geometries": 663,
+      "textures": 76
+    }
+  }
+}

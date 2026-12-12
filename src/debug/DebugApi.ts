@@ -84,7 +84,9 @@ export interface DebugHost {
   getVillagers(x: number, z: number, r: number): {
     count: number;
     desired: number;
-    near: Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean }>;
+    near: Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number }>;
+    /** Removals since boot by reason (far, hidden, door, jump) and, of those removed while in front of the camera and drawn, how many were in the picture (inViewNear < 30 m, inViewMid < 80 m, inViewFar) or off to its side (outOfFrame: more than 63° off the view direction). */
+    removed: Readonly<Record<string, number>>;
   };
   /** Drops every villager; a fresh crowd is spawned round the mover on the next frame. */
   clearVillagers(): void;
@@ -896,8 +898,9 @@ export function installDebugApi(host: DebugHost) {
     lakeLife: () => host.getLakeLife(),
     /**
      * Villagers on foot (src/world/Villagers.ts) within `r` m (default 150) of (x, z) (default: the
-     * active mover): `{ count, desired, near: [{ id, kind, mode, pos, d, umbrella, spot, street, pavement, water }] }`,
-     * nearest first. `villagers('clear')` drops them all (they respawn round the mover).
+     * active mover): `{ count, desired, removed, near: [{ id, kind, mode, pos, d, umbrella, spot, street, pavement, water, leaving, group }] }`,
+     * nearest first (`leaving`: going home because fewer are wanted; `group`: chat group members present;
+     * `removed`: removals by reason, and how many were drawn in front of the camera when they went). `villagers('clear')` drops them all (they respawn round the mover).
      */
     villagers: (x?: number | 'clear', z?: number, r = 150) => {
       if (x === 'clear') {

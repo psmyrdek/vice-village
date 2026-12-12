@@ -1,0 +1,9 @@
+[
+  { "name": "core-day", "pos": [-12, 14, 200], "snap": true, "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "eval": "__vv.frames(300)" },
+  { "name": "core-night-same-spot", "time": 22, "weather": "clear", "ui": false, "eval": "__vv.frames(900)" },
+  { "name": "core-rain-same-spot", "pos": [-12, 14, 200], "snap": true, "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "eval": "(async () => { await __vv.frames(300); await __vv.apply({ weather: 'storm' }); await __vv.frames(900); })()" },
+  { "name": "zywiec-sienkiewicza-day", "pos": [1927, 2366, 187], "snap": true, "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "eval": "__vv.frames(300)" },
+  { "name": "zywiec-sienkiewicza-night-same-spot", "time": 22, "weather": "clear", "ui": false, "eval": "__vv.frames(900)" },
+  { "name": "pietrzykowice-day", "pos": [-883, 2385, 203], "snap": true, "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "eval": "__vv.frames(300)" },
+  { "name": "tresna-day", "pos": [2869, -2370, 117], "snap": true, "vehicle": "foot", "time": 14, "weather": "clear", "ui": false, "eval": "__vv.frames(300)" }
+]
