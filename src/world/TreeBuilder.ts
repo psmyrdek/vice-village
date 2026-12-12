@@ -1,3 +1,4 @@
+import { foliageMap, softenCrown, SOLID_UV } from './Foliage';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -95,9 +96,9 @@ const tmpColor = new THREE.Color();
 type ColorFn = (out: THREE.Color, x: number, y: number, z: number, face: number) => void;
 
 /** Converts to un-indexed triangles and bakes a colour per vertex. */
-function finish(geo: THREE.BufferGeometry, colorFn: ColorFn): THREE.BufferGeometry {
+function finish(geo: THREE.BufferGeometry, colorFn: ColorFn, solid = false): THREE.BufferGeometry {
   const flat = geo.index ? geo.toNonIndexed() : geo;
-  flat.deleteAttribute('uv');
+  if (solid) flat.attributes.uv.array.fill(SOLID_UV);
   const pos = flat.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -144,7 +145,7 @@ function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, 
       pos.setX(i, pos.getX(i) + lean * t * t * height);
     }
   }
-  return finish(geo, colorFn);
+  return finish(geo, colorFn, true);
 }
 
 /** A lumpy leaf mass: an icosphere with every vertex pushed in or out. */
@@ -168,7 +169,9 @@ function blob(
     const flatten = y < 0 ? 0.7 : 1; // crowns are flatter underneath
     pos.setXYZ(i, x * k * scale[0] + at[0], y * k * flatten * scale[1] + at[1], z * k * scale[2] + at[2]);
   }
-  return finish(geo, colorFn);
+  const crown = finish(geo, colorFn, radius < 0.2);
+  softenCrown(crown, ...at);
+  return crown;
 }
 
 /** One whorl of conifer boughs: a cone with a ragged, drooping skirt. */
@@ -185,7 +188,11 @@ function bough(radius: number, height: number, y: number, seed: number, colorFn:
     pos.setXYZ(i, x * k, pos.getY(i) - hash(a, seed + 5) * radius * 0.22, z * k);
   }
   geo.translate(0, y, 0);
-  return finish(geo, colorFn);
+  const whorl = finish(geo, colorFn);
+  // More sprays around the skirt than from the skirt to the tip.
+  const uv = whorl.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2);
+  return whorl;
 }
 
 // ---------------------------------------------------------------------------
@@ -591,7 +598,7 @@ let sharedTreeMat: THREE.MeshStandardMaterial | null = null;
 /** The material every species tree is drawn with. */
 export function treeMaterial(): THREE.MeshStandardMaterial {
   if (!sharedTreeMat) {
-    sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+    sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: foliageMap(), alphaTest: 0.48 });
   }
   return sharedTreeMat;
 }

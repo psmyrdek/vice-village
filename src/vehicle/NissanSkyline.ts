@@ -33,79 +33,15 @@ export class NissanSkyline {
   /** Smoothed driver head turn into the corner: + = right (body-local +X), -1..1 at full lock. */
   private headTurn = 0;
 
-  constructor(renderer?: THREE.WebGLRenderer) {
+  constructor() {
     this.root.add(this.bodyGroup);
     this.bodyGroup.add(this.interior.group);
     this.addContactShadow();
     this.lights = this.setupLights();
     this.setHeadlights(false);
 
-    const envMap = renderer ? this.createEnvMap(renderer) : null;
-    this.loadModel(envMap);
-  }
-
-  /**
-   * Builds a high-contrast outdoor sky / horizon / ground PMREM reflection map.
-   * The crisp horizon line and sun highlight give metallic car paint and glass
-   * realistic lacquer reflections instead of a flat indoor-studio / plastic look.
-   */
-  private createEnvMap(renderer: THREE.WebGLRenderer): THREE.Texture {
-    const W = 512;
-    const H = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d')!;
-
-    // Upper hemisphere: natural muted sky (avoids blinding plastic glare on clearcoat)
-    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.52);
-    sky.addColorStop(0.0, '#1e3a5f');
-    sky.addColorStop(0.5, '#4b749f');
-    sky.addColorStop(0.88, '#9ab5cc');
-    sky.addColorStop(1.0, '#bccad6');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H * 0.52);
-
-    // Subtle soft cloud bands
-    ctx.fillStyle = 'rgba(235, 242, 248, 0.18)';
-    for (const [cx, cy, rx, ry] of [
-      [110, 62, 68, 12],
-      [270, 48, 84, 14],
-      [420, 74, 72, 11],
-      [195, 92, 56, 9],
-    ]) {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Soft sun highlight
-    const sunGrad = ctx.createRadialGradient(148, 56, 2, 148, 56, 30);
-    sunGrad.addColorStop(0.0, 'rgba(255, 250, 232, 0.7)');
-    sunGrad.addColorStop(0.4, 'rgba(255, 246, 214, 0.25)');
-    sunGrad.addColorStop(1.0, 'rgba(255, 246, 214, 0.0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(108, 16, 80, 80);
-
-    // Lower hemisphere: dark asphalt & Beskid foliage
-    const ground = ctx.createLinearGradient(0, H * 0.5, 0, H);
-    ground.addColorStop(0.0, '#2c3a2e');
-    ground.addColorStop(0.2, '#1d261f');
-    ground.addColorStop(0.6, '#14181c');
-    ground.addColorStop(1.0, '#0b0e11');
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, H * 0.5, W, H * 0.5);
-
-    const equirect = new THREE.CanvasTexture(canvas);
-    equirect.mapping = THREE.EquirectangularReflectionMapping;
-    equirect.colorSpace = THREE.SRGBColorSpace;
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    const envRT = pmrem.fromEquirectangular(equirect);
-    equirect.dispose();
-    pmrem.dispose();
-    return envRT.texture;
+    // Use the scene's weather and time-dependent reflections, even when parked.
+    this.loadModel();
   }
 
   private createContactShadowTexture(): THREE.CanvasTexture {
@@ -193,7 +129,7 @@ export class NissanSkyline {
     };
   }
 
-  private loadModel(envMap: THREE.Texture | null): void {
+  private loadModel(): void {
     const loader = new GLTFLoader();
     loader.load(
       assetUrl('models/nissan-skyline-r34.glb'),
@@ -218,23 +154,17 @@ export class NissanSkyline {
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
 
-            if (envMap) {
-              mat.envMap = envMap;
-              mat.envMapIntensity = 0.45;
-            }
-
             if (mat.name === 'paint-0') {
               // Grounded satin-metallic Bayside Blue automotive paint (matches scene sun & shadows)
               mat.color.setHex(this.paintHex);
               this.paintMats.push(mat);
-              mat.metalness = 0.42;
-              mat.roughness = 0.34;
+              mat.metalness = 0.48;
+              mat.roughness = 0.21;
               if (mat instanceof THREE.MeshPhysicalMaterial) {
-                mat.clearcoat = 0.28;
-                mat.clearcoatRoughness = 0.26;
+                mat.clearcoat = 0.61;
+                mat.clearcoatRoughness = 0.155;
                 mat.reflectivity = 0.55;
               }
-              mat.envMapIntensity = 0.55;
             } else if (mat.name === 'glass-0') {
               // Headlight outer glass lens (disable expensive transmission pass)
               if (mat instanceof THREE.MeshPhysicalMaterial) {
@@ -252,16 +182,15 @@ export class NissanSkyline {
               // Deeply tinted opaque cabin windows (hides empty interior shell without plastic sheen)
               if (mat instanceof THREE.MeshPhysicalMaterial) {
                 mat.transmission = 0;
-                mat.clearcoat = 0.35;
-                mat.clearcoatRoughness = 0.14;
+                mat.clearcoat = 0.5;
+                mat.clearcoatRoughness = 0.135;
               }
               mat.transparent = false;
               mat.opacity = 1.0;
               mat.depthWrite = true;
-              mat.color.setHex(0x0b121c);
-              mat.roughness = 0.16;
-              mat.metalness = 0.18;
-              mat.envMapIntensity = 0.65;
+              mat.color.setHex(0x142436);
+              mat.roughness = 0.11;
+              mat.metalness = 0.02;
               mat.needsUpdate = true;
               this.cabinGlassMeshes.push(obj);
               obj.visible = !this.interiorViewActive;
@@ -275,20 +204,16 @@ export class NissanSkyline {
               mat.color.setHex(0x14181e);
               mat.metalness = 0.04;
               mat.roughness = 0.88;
-              mat.envMapIntensity = 0.18;
             } else if (mat.name === 'Material.004') {
               // Exhaust tip & brushed metal accents
               mat.metalness = 0.78;
               mat.roughness = 0.28;
-              mat.envMapIntensity = 0.8;
             } else if (mat.name === 'Material.010' || mat.name === 'Material.012') {
               // Alloy wheels & tires
               mat.roughness = Math.max(mat.roughness, 0.42);
               mat.metalness = Math.min(mat.metalness, 0.55);
-              mat.envMapIntensity = 0.5;
             } else if (mat.metalness > 0.85 && mat.roughness > 0.45) {
               mat.metalness = 0.25;
-              mat.envMapIntensity = 0.35;
             }
           }
         });

@@ -1,3 +1,4 @@
+import { sunSouth } from './SunPath';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { freezeStatic } from './sceneGraph';
@@ -77,7 +78,7 @@ export class ZarzeczeWorld {
   private static readonly SKY_DAY = new THREE.Color(0x91c3e6);
   private static readonly SKY_SUNSET = new THREE.Color(0xf28a52);
   private static readonly SKY_NIGHT = new THREE.Color(0x142946);
-  private static readonly SUN_DAY = new THREE.Color(0xfff7e6);
+  private static readonly SUN_DAY = new THREE.Color(0xffedcd);
   private static readonly SUN_SUNSET = new THREE.Color(0xff9c59);
   private readonly skyColorScratch = new THREE.Color(0x91c3e6);
   public readonly group = new THREE.Group();
@@ -287,7 +288,7 @@ export class ZarzeczeWorld {
   }
 
   private setupLights(): void {
-    this.hemiLight = new THREE.HemisphereLight(0x9bd7ff, 0x3b5e38, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0xadcfff, 0x655343, 0.85);
     this.scene.add(this.hemiLight);
 
     this.ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
@@ -337,6 +338,8 @@ export class ZarzeczeWorld {
   private buildTerrain(initX: number, initZ: number): void {
     // Chunked LOD terrain & on-demand outer lake-basin streaming (800 m tiles)
     this.streamer = new WorldStreamer(createTerrainMaterial(), this.scheduler, initX, initZ);
+    this.streamer.refineSunCulling(this.sunLight);
+    this.streamer.refineSunCulling(this.farShadowLight);
     this.group.add(this.streamer.group);
     this.scene.onBeforeRender = (_, scene, camera) => this.streamer.cullBatches(camera, scene.fog);
     this.scene.onAfterRender = () => this.streamer.restoreBatches();
@@ -821,7 +824,7 @@ export class ZarzeczeWorld {
     const sunX = Math.cos(sunAngle);
     const sunDist = 220;
 
-    this.shadowDir.set(sunX * sunDist, Math.max(25, sunY * sunDist), 85).normalize();
+    this.shadowDir.set(sunX * sunDist, Math.max(25, sunY * sunDist), sunDist * sunSouth(sunY)).normalize();
     this.shadowRight.crossVectors(this.worldUp, this.shadowDir).normalize();
     this.shadowUp.crossVectors(this.shadowDir, this.shadowRight).normalize();
 
@@ -866,14 +869,14 @@ export class ZarzeczeWorld {
     // 5. Distant relief: Skrzyczne beacon, Góra Żar lights
     this.skyline.update(elapsedTime, dayFactor, skyColor, carPos);
 
-    const totalSunIntensity = 0.2 + dayFactor * 1.55;
+    const totalSunIntensity = 0.2 + dayFactor * 2.45;
     this.sunLight.color.copy(ZarzeczeWorld.SUN_DAY).lerp(ZarzeczeWorld.SUN_SUNSET, sunsetFactor);
     this.sunLight.intensity = totalSunIntensity * 0.74;
     this.farShadowLight.color.copy(this.sunLight.color);
     this.farShadowLight.intensity = totalSunIntensity * 0.26;
 
-    this.hemiLight.intensity = 0.25 + dayFactor * 0.7;
-    this.ambientLight.intensity = 0.14 + dayFactor * 0.22;
+    this.hemiLight.intensity = 0.25 + dayFactor * 0.48;
+    this.ambientLight.intensity = 0.14 + dayFactor * 0.06;
 
     // Night illumination for house windows & streetlamps (pushes above selective bloom threshold)
     const nightGlow = 1 - dayFactor;

@@ -18,8 +18,8 @@ interface SkyPalette {
 const PALETTES: Record<EnvPreset, SkyPalette> = {
   day: {
     zenith: '#1d4370',
-    midSky: '#4e7ea8',
-    horizon: '#b8d0e2',
+    midSky: '#679cd0',
+    horizon: '#eaf2ff',
     sunColor: '255, 250, 232',
     sunAlpha: 0.92,
     sunX: 148,
@@ -152,6 +152,20 @@ export class EnvironmentIBL {
     ground.addColorStop(1.0, p.groundBot);
     ctx.fillStyle = ground;
     ctx.fillRect(0, H * 0.5, W, H * 0.5);
+
+    // A broken treeline against the bright horizon gives curved paint and
+    // windows a readable reflection. Wrap the ridge at the panorama seam.
+    ctx.fillStyle = p.groundTop;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.5);
+    for (let x = 0; x <= W; x++) {
+      const a = x * 2 * Math.PI / W;
+      const ridge = 9 + 4 * Math.cos(3 * a) + 3 * Math.sin(7 * a);
+      const trees = 7 * Math.pow(0.5 + 0.5 * Math.sin(51 * a + 3 * Math.sin(11 * a)), 3);
+      ctx.lineTo(x, H * 0.5 - ridge - trees);
+    }
+    ctx.lineTo(W, H * 0.5);
+    ctx.fill();
 
     const equirect = new THREE.CanvasTexture(canvas);
     equirect.mapping = THREE.EquirectangularReflectionMapping;

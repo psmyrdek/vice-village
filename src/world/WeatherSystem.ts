@@ -1,3 +1,4 @@
+import { sunSouth } from './SunPath';
 import * as THREE from 'three';
 import { asphaltWetness } from './ProceduralSurfaces';
 
@@ -158,11 +159,11 @@ void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   // The horizon meets the fog exactly. Cooler high air stays blue above the amber belt.
-  float up = smoothstep(0.0, 0.54, h);
+  float up = smoothstep(0.0, 0.36, h);
   float nearSun = max(0.0, dot(d, uSun));
   float glow = nearSun * nearSun;
   glow *= glow;
-  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.033, 0.23, 0.64), uDay);
+  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.024, 0.19, 0.56), uDay);
   zenith = mix(zenith, vec3(0.046, 0.075, 0.235), uGold);
   vec3 sky = mix(uHorizon, zenith, up * uClear);
   float belt = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.12, 0.41, h));
@@ -620,7 +621,8 @@ export class WeatherSystem {
       this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : this.cGrey
     );
     const angle = (hour - 6) * Math.PI / 12;
-    (u.uSun.value as THREE.Vector3).set(Math.cos(angle), Math.sin(angle), 85 / 220).normalize();
+    const sunY = Math.sin(angle);
+    (u.uSun.value as THREE.Vector3).set(Math.cos(angle), sunY, sunSouth(sunY)).normalize();
     u.uDay.value = dayFactor;
     u.uGold.value = sunsetFactor;
     u.uClear.value = (1 - THREE.MathUtils.smoothstep(this.cloudCover, 0.45, 0.93)) *

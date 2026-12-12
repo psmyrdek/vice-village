@@ -1,3 +1,4 @@
+import { foliageMap } from './Foliage';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { warmTextures } from './textureWarm';
@@ -114,7 +115,7 @@ const sharedRoadMat = withRoadOffset(createAsphaltMaterial('asphalt-streamed'));
 /** Streamed roads float a little higher than the core's (coarser terrain tiles further out). */
 const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main + 0.04;
 const sharedTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x245c38, roughness: 0.88, flatShading: true });
+const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x326e48, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((obj) => {
@@ -208,7 +209,12 @@ export class WorldStreamer {
     this.terrainMat = terrainMat;
     this.group.add(this.terrainGroup);
     this.group.add(this.contentGroup);
-    // Only the three fixed containers exist here. Rising chunks stay dynamic.
+    // Roundabout pines use a non-instanced version of the crown material.
+    const pine = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), sharedPineMat);
+    pine.castShadow = true;
+    pine.visible = false;
+    this.group.add(pine);
+    // Only fixed containers and the stand-in exist here. Rising chunks stay dynamic.
     freezeStatic(this.group);
     // Plan the tiles & start chunk fetches around the actual spawn/resume spot; boot() runs the
     // scheduler in slices behind the loading screen.
@@ -216,6 +222,24 @@ export class WorldStreamer {
   }
 
   private readonly permanent: StaticBatch[] = [];
+  private readonly casterBounds = new WeakMap<THREE.Object3D, THREE.Box3>();
+
+  /**
+   * Three tests each caster against a sphere. On hills and flat, wide street
+   * batches that sphere often touches both light volumes while the geometry
+   * lies outside. Refine the positive hits using the same conservative world
+   * boxes as the main camera. Only specialize the two sun frustums, leaving
+   * moving objects, animated vertices and every other camera alone.
+   */
+  public refineSunCulling(light: THREE.DirectionalLight): void {
+    const frustum = light.shadow.getFrustum();
+    const intersects = frustum.intersectsObject.bind(frustum);
+    frustum.intersectsObject = (obj) => {
+      if (!intersects(obj)) return false;
+      const box = FEATURES.chunkCull && this.casterBounds.get(obj);
+      return !box || frustum.intersectsBox(box);
+    };
+  }
 
   public registerStaticBatches(root: THREE.Object3D, batches = this.permanent): void {
     root.updateWorldMatrix(true, true);
@@ -225,6 +249,7 @@ export class WorldStreamer {
       if (box.isEmpty()) return;
       box.min.y -= APPEAR_DEPTH;
       batches.push({ node, box });
+      if (node.castShadow) this.casterBounds.set(node, box);
     });
   }
 

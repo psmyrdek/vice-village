@@ -279,12 +279,14 @@ float rough = 1.0;
 float h = 0.0;
 
 // Aggregate: individual stones in the binder
-float fAgg = pFade(fp, 0.03);
-vec3 agg = pVoronoi(w * 46.0);
+float fAgg = pFade(fp, 0.04);
+vec3 agg = fAgg > 0.0 ? pVoronoi(w * 36.0) : vec3(0.0);
 float stone = smoothstep(0.55, 0.2, agg.x) * fAgg;
 col *= 1.0 + stone * (agg.z - 0.45) * 0.9;
 col = mix(col, ${C('#7f858c')}, stone * smoothstep(0.86, 0.96, agg.z) * 0.3);
-col *= 1.0 + (pNoise(w * 190.0) - 0.5) * 0.28 * pFade(fp, 0.01);
+// Small patches of exposed aggregate still read from the chase camera.
+float grit = (pNoise(w * 19.0) - 0.5) * pFade(fp, 0.086);
+col *= 1.0 + grit * 0.32;
 h += stone * 0.0016;
 
 float roadW = vRoadMark.x;
@@ -305,13 +307,13 @@ float fu = fwidth(u) * 0.75;
 vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
 tc = exp(-tc * tc);
 float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12))) * wear;
-col *= 1.0 + 0.38 * track;
+col *= 1.0 + 0.26 * track;
 rough -= 0.2 * track;
 
 // Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
 // inner lane line of a tapered carriageway, u > 1, there is no verge)
 float verge = smoothstep(0.045, 0.0, min(abs(u), abs(1.0 - u))) * step(u, 1.0) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
-col = mix(col, ${C('#6b6558')}, verge * 0.55);
+col = mix(col, ${C('#796b57')} * (1.0 + grit), verge * 0.68);
 
 // Repair patches: a re-laid stretch of one wheel path, 1.2-2.6 m by 2-6 m, cut roughly along
 // the lane (edges wander with the noise, corners are not square), a shade darker and smoother
@@ -328,7 +330,7 @@ float roomE = dE + (v - pc.y) - mix(6.0, 18.0, jE);
 float hasPatch = step(0.72, pHash(pg + 9.4)) * isLane * step(0.0, min(roomS, roomE)) * step(pg.y, 1.5) * step(-0.5, pg.y);
 float pAA = fp * 0.8 + 0.01;
 float pIn = pFill(pd, pAA) * hasPatch;
-col = mix(col, col * (0.86 + 0.06 * pr.y), pIn);
+col = mix(col, col * (0.71 + 0.12 * pr.y), pIn);
 rough = mix(rough, rough - 0.08, pIn);
 float patchSeam = pBand(pd, -0.025, 0.025, pAA) * hasPatch * (0.5 + 0.5 * pNoise(w * 2.3));
 
@@ -644,7 +646,7 @@ void pWindow(
   // Mullions between panes, plus a transom on two-light windows
   float paneW = 2.0 * gb.x / panes;
   float dm = (0.5 - abs(fract((p.x + gb.x) / paneW) - 0.5)) * paneW;
-  float bars = 1.0 - smoothstep(0.02, 0.02 + aa * 2.0, dm);
+  float bars = 1.0 - smoothstep(0.02, 0.02 + aa * 0.6, dm);
   bars = max(bars, panes < 2.5 ? pBand(p.y, gb.y * 0.32 - 0.018, gb.y * 0.32 + 0.018, aa) : 0.0);
   // Only the edge mullions exist at the glass border; suppress the ones on the frame itself
   bars *= step(0.03, gb.x - abs(p.x));
@@ -774,7 +776,7 @@ vec2 wid = vec2(bay + faceId * 13.0, fl + seed * 191.0);
 float wr = pHash(wid);
 float wr2 = pHash(wid + 41.7);
 
-vec2 wb = vec2(min(WIN_HW, bw * 0.5 - 0.4), min(0.64, flH * 0.5 - 0.52));
+vec2 wb = vec2(min(WIN_HW, bw * 0.5 - 0.4), min(0.74, flH * 0.5 - 0.48));
 float vc = min(flH * 0.5 + 0.08, 1.65);
 vec2 wp = vec2(ub, vf - vc);
 
@@ -819,9 +821,9 @@ if (hasWin) {
     col = mix(col, uTrim, surround * 0.92);
   #endif
   #if SHUTTERS == 1
-    float sw = 0.16;
+    float sw = 0.225;
     // Decide shutters per house (not randomly per window on the same wall)
-    if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && bSeed > 0.68) {
+    if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && bSeed > 0.32) {
       vec2 sp = vec2(abs(wp.x) - wb.x - sw - 0.04, wp.y);
       float sm = pFill(pBox(sp, vec2(sw, wb.y)), aa);
       float slat = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(wp.y / 0.065) - 0.5));
@@ -933,7 +935,9 @@ if (inPlinth > 0.0) {
 }
 col *= 1.0 - 0.22 * pBand(v, plinthH, plinthH + 0.05, aa + 0.01);
 // Grounding shade where the wall meets the lawn
-col *= 0.72 + 0.28 * smoothstep(0.0, 0.35, v);
+col *= 0.55 + 0.45 * smoothstep(0.0, 0.6, v);
+// The underside of the roof overhang shields the top of the wall.
+col *= 0.49 + 0.51 * smoothstep(0.03, 0.46, H - v);
 
 // Top and bottom faces are never seen as elevations
 float isCap = step(0.5, an.y);
@@ -971,7 +975,7 @@ export function createFacadeMaterial(opts: FacadeOptions): THREE.MeshStandardMat
     SHUTTERS: shutters,
     FLOWERS: arch === 0 ? 0 : 1,
     BAY_W: arch === 0 ? '4.2' : arch === 1 ? '3.9' : '3.8',
-    WIN_HW: arch === 0 ? '0.7' : arch === 1 ? '0.56' : '0.52',
+    WIN_HW: arch === 0 ? '0.92' : arch === 1 ? '0.74' : '0.64',
     PANES: arch === 0 ? '3.0' : '2.0',
     WIN_FRAME: arch === 2 ? C('#f1ebde') : C('#f2f2ef'),
     DOOR_COL: arch === 0 ? C('#6d5236') : arch === 1 ? C('#5c3820') : C('#4f321c'),
@@ -1172,11 +1176,11 @@ float fFine = pFade(fp, 0.04);
 float fMid = pFade(fp, 0.6);
 
 // ---- meadow ----
-vec3 grass = mix(${C('#3f6c2d')}, ${C('#6a9a3f')}, clamp(0.5 * n1 + 0.5 * n2, 0.0, 1.0));
-grass = mix(grass, ${C('#93a04d')}, smoothstep(0.55, 0.85, pFbm(w / 23.0 + 40.0)) * 0.4);   // drier sward
+vec3 grass = mix(${C('#354e28')}, ${C('#708944')}, smoothstep(0.27, 0.73, 0.48 * n1 + 0.52 * n2));
+grass = mix(grass, ${C('#ac9a50')}, smoothstep(0.49, 0.78, pFbm(w / 23.0 + 40.0)) * 0.56);   // drier sward
 grass = mix(grass, ${C('#2f5c33')}, smoothstep(0.58, 0.8, pFbm(w / 3.0 + 90.0)) * 0.35 * fMid);  // clover
 // Tussocks: soft clumps a hand-span across
-grass *= 1.0 + (pFbm(w * 2.3 + 7.0) - 0.5) * 0.5 * fMid;
+grass *= 1.0 + (pFbm(w * 3.8 + 7.0) - 0.5) * 0.95 * fMid;
 // Blades: fine streaks that swirl with the lie of the grass
 // Blades: short streaks lying three ways, so the sward has no grain direction
 float blades = max(

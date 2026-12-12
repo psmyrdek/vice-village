@@ -1,3 +1,4 @@
+import { foliageMap, softenCrown } from './Foliage';
 import * as THREE from 'three';
 import { freezeStatic } from './sceneGraph';
 import { type JobStep, type StreamJob, StreamScheduler } from './StreamScheduler';
@@ -380,8 +381,8 @@ export class MtbTrailsScenery {
   private readonly spruceGeo: THREE.ConeGeometry;
   private readonly beechGeo: THREE.IcosahedronGeometry;
   private readonly trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b24, roughness: 0.92 });
-  private readonly spruceMat = new THREE.MeshStandardMaterial({ color: 0x1f4f30, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-  private readonly beechMat = new THREE.MeshStandardMaterial({ color: 0x4f7a2c, roughness: 0.88, flatShading: true });
+  private readonly spruceMat = new THREE.MeshStandardMaterial({ color: 0x2d683b, roughness: 0.94, map: foliageMap(), alphaTest: 0.48, side: THREE.DoubleSide });
+  private readonly beechMat = new THREE.MeshStandardMaterial({ color: 0x608338, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
   /** Hidden stand-ins for every material the build will use (compile() walks hidden objects). */
   private readonly prewarm = new THREE.Group();
 
@@ -405,6 +406,9 @@ export class MtbTrailsScenery {
     this.beechGeo = new THREE.IcosahedronGeometry(2.7, 0);
     this.beechGeo.scale(1, 1.15, 1);
     this.beechGeo.translate(0, 5.6, 0);
+    softenCrown(this.beechGeo, 0, 5.6, 0);
+    const uv = this.spruceGeo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2);
 
     // Stand-ins: the ribbon, a plain and an instanced mesh of each forest and timber material,
     // a textured plate. Hidden, never drawn; only there so the boot's compile() builds the

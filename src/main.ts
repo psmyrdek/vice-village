@@ -432,7 +432,7 @@ class ViceVillageGame {
     this.world = new ZarzeczeWorld(this.scene, initPos.x, initPos.z);
     this.scene.add(this.world.group);
 
-    this.carModel = new NissanSkyline(this.renderer);
+    this.carModel = new NissanSkyline();
     this.scene.add(this.carModel.root);
 
     this.vegetation = new Vegetation(this.scene, this.world.scheduler);

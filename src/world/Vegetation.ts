@@ -1,3 +1,4 @@
+import { foliageMap, softenCrown } from './Foliage';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
@@ -494,11 +495,11 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
     const px = -sa;
     const pz = ca;
     const root = 0.02 + rnd() * 0.075;
-    const leanMid = 0.06 + rnd() * 0.08;
-    const leanTip = leanMid + 0.12 + rnd() * 0.16;
+    const leanMid = 0.036 + rnd() * 0.08;
+    const leanTip = leanMid + 0.095 + rnd() * 0.14;
     const h = 0.55 + rnd() * 0.5;
     const hMid = h * 0.52;
-    const hw0 = (0.04 + rnd() * 0.024) * widen;
+    const hw0 = (0.026 + rnd() * 0.018) * widen;
     const hw1 = hw0 * 0.52;
     const twist = (rnd() - 0.5) * 0.03;
 
@@ -689,7 +690,7 @@ vGrassColor = vec3(0.0);
     heightK = mix(heightK, 0.78, isField);
     float patchH = 0.62 + 0.78 * clump + 0.22 * macro;
     float scale = (0.72 + 0.55 * h.w) * fade;
-    float H = 0.46 * heightK * patchH * scale;
+    float H = 0.50 * heightK * patchH * scale;
     float W = (0.95 + 0.55 * h2.y) * scale * mix(1.0, 0.72, isField);
 
     float ang = h2.z * 6.2831853;
@@ -841,11 +842,12 @@ function buildBushGeometry(): THREE.BufferGeometry {
     g.scale(1, sq, 1);
     g.rotateY(i * 1.3);
     g.translate(x, y, z);
+    softenCrown(g, x, y, z);
     parts.push(g);
   });
   const geo = mergeGeometries(parts)!;
   parts.forEach((p) => p.dispose());
-  geo.computeVertexNormals(); // non-indexed → per-face (flat) normals
+
   // Darker toward the ground (cheap ambient occlusion)
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -1198,10 +1200,10 @@ export class Vegetation {
     uGrassAhead: { value: new THREE.Vector2() },
     uWind: { value: new THREE.Vector2() },
     uTime: { value: 0 },
-    uMeadowBase: { value: srgb(0x2d5822) },
-    uMeadowTipA: { value: srgb(0x649836) },
-    uMeadowTipB: { value: srgb(0x90b446) },
-    uMeadowDryTip: { value: srgb(0xbca854) },
+    uMeadowBase: { value: srgb(0x283c1b) },
+    uMeadowTipA: { value: srgb(0x729049) },
+    uMeadowTipB: { value: srgb(0xb6b95d) },
+    uMeadowDryTip: { value: srgb(0xd2b976) },
     uWoodBase: { value: srgb(0x24461e) },
     uWoodTip: { value: srgb(0x557d34) },
     uFieldBase: { value: srgb(0x8a7844) },
@@ -1223,7 +1225,8 @@ export class Vegetation {
     vertexColors: true,
     roughness: 0.9,
     metalness: 0,
-    flatShading: true,
+    map: foliageMap(),
+    alphaTest: 0.48,
   });
   private readonly reedGeo = buildReedGeometry();
   private readonly reedMat: THREE.MeshStandardMaterial;

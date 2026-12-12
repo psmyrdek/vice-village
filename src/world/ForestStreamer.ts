@@ -139,6 +139,12 @@ const lodUniforms = {
 /** `near`: drop instances past uNearR; `far`: drop them inside it, thin them past uThinR. */
 function lodMaterial(base: THREE.MeshStandardMaterial, mode: 'near' | 'far', key: string): THREE.MeshStandardMaterial {
   const mat = base.clone();
+  // Far proxies are already smaller than the leaf pattern. Match its mean tint.
+  if (mode === 'far') {
+    mat.map = null;
+    mat.alphaTest = 0;
+    mat.color.setRGB(0.49, 0.44, 0.52);
+  }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lodUniforms);
     shader.vertexShader = shader.vertexShader
@@ -344,10 +350,13 @@ export class ForestStreamer {
     // The clearance index once, behind the loading screen
     clearSegmentsFor(0, 0);
     const { near, far } = materials();
-    const tiny = farGeometry().conifer;
+
     for (const [mat, shadow] of [[near, true], [far, false]] as const) {
       for (const receive of [true, false]) {
-        const m = new THREE.InstancedMesh(tiny, mat, 1);
+        // The near shader needs crown UVs and both variants use instance tint.
+        const geo = shadow ? treeVariantGeometry('spruce', 0) : farGeometry().conifer;
+        const m = new THREE.InstancedMesh(geo, mat, 1);
+        m.setColorAt(0, WHITE);
         m.castShadow = shadow;
         m.receiveShadow = receive;
         this.prewarm.add(m);

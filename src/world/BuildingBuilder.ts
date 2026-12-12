@@ -555,6 +555,11 @@ function classifyRoofColour(rgb: number): RoofColorKey {
 
 function roofTintFor(rgb: number, ref: THREE.Color): THREE.Color {
   const photo = new THREE.Color().setHex(rgb, THREE.SRGBColorSpace); // → linear working space
+  // In shaded red tiles the orthophoto carries a violet cast. Keep the
+  // measured value on slate and neutral roofs, limit blue only on warm tile.
+  if (ref !== FLAT_ROOF_REF && photo.r > photo.g * 1.3 && photo.r > photo.b * 1.15) {
+    photo.b = Math.min(photo.b, photo.g * 0.88);
+  }
   const t = new THREE.Color(
     (photo.r * ORTHO_EXPOSURE) / Math.max(0.01, ref.r),
     (photo.g * ORTHO_EXPOSURE) / Math.max(0.01, ref.g),
@@ -1251,11 +1256,11 @@ function getHouseKit(): HouseKit {
     return mat;
   };
 
-  const kostkaMats = ['#d4cdc1', '#e2d4b7', '#cbd0c8'].map((wall) =>
+  const kostkaMats = ['#d7b79c', '#edcf91', '#abc3b7'].map((wall) =>
     lit(createFacadeMaterial({ arch: 'kostka', wall }))
   );
   const beskidzkiShutters = ['#5c3b24', '#385441', '#4a3525'];
-  const beskidzkiMats = ['#efe6d5', '#f1e1b5', '#ebe8e1'].map((wall, v) =>
+  const beskidzkiMats = ['#edd8b6', '#eaba79', '#e5e3d7'].map((wall, v) =>
     lit(createFacadeMaterial({ arch: 'beskidzki', wall, accent: beskidzkiShutters[v], shutters: v !== 2 }))
   );
   const cottageMats = ['#b07a44', '#885a34'].map((wall) =>
