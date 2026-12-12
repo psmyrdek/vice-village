@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import { foliageMap } from './Foliage';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
@@ -116,6 +117,7 @@ const sharedRoadMat = withRoadOffset(createAsphaltMaterial('asphalt-streamed'));
 const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main + 0.04;
 const sharedTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
 const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x326e48, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
+dustWithSnow(sharedPineMat);
 
 function disposeGroup(group: THREE.Object3D): void {
   group.traverse((obj) => {

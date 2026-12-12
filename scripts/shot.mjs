@@ -23,7 +23,7 @@ Scene (all optional; what is not given stays as the game has it):
   --snap                snap --pos to the nearest road (and face along it if no heading)
   --vehicle <v>         car | roadbike | mtb | foot | boat
   --time <h>            hour of day 0..24, pinned
-  --weather <w>         clear | cloudy | overcast | lightRain | storm | fog
+  --weather <w>         clear | cloudy | overcast | lightRain | storm | fog | snow
   --cam x,y,z           fixed camera (world metres); without it the game camera is used
   --look x,y,z          point the fixed camera looks at (default: the mover)
   --fov <deg>           field of view of the fixed camera

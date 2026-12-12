@@ -1,0 +1,300 @@
+{
+  "scene": {
+    "time": 12,
+    "weather": "snow"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      10.24,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.14,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 12,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0,
+      "grip": 0.62
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        13.74,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 4,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 18,
+      "desired": 18
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.7,
+      "ringRadius": 700,
+      "perKm": 1.97,
+      "byArea": {
+        "core": 17,
+        "basin": 1,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.9,
+      "jsMs": 9.1,
+      "jsMsMax": 10.1,
+      "frame": 46,
+      "calls": 732,
+      "triangles": 1134049,
+      "geometries": 381,
+      "textures": 96
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "flakes": 4250
+  },
+  "hitches": {
+    "seconds": 1.4,
+    "frames": 6,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 83.5,
+      "p90": 91.8,
+      "p99": 91.8,
+      "max": 91.8
+    },
+    "over": {
+      "33ms": 5,
+      "50ms": 5,
+      "100ms": 0,
+      "250ms": 0
+    },
+    "hitches": 0,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0,
+      "textureUploads": 0
+    },
+    "textureUploads": [
+      "play frame 6 @-808.1,678.2: render-target 585x1266 [outside a draw] 0 ms"
+    ],
+    "textureUploadsInDraw": 0,
+    "byPhase": {},
+    "byCause": {},
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 8.95,
+        "maxMs": 11
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.37,
+        "maxMs": 1.9
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.32,
+        "maxMs": 1.8
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0.13,
+        "maxMs": 0.2
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.12,
+        "maxMs": 0.2
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.08,
+        "maxMs": 0.1
+      },
+      {
+        "name": "train",
+        "avgMs": 0.05,
+        "maxMs": 0.1
+      },
+      {
+        "name": "world",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.02,
+        "maxMs": 0.1
+      },
+      {
+        "name": "streaming",
+        "avgMs": 0.02,
+        "maxMs": 0.1
+      },
+      {
+        "name": "grass",
+        "avgMs": 0.02,
+        "maxMs": 0.1
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "physics:car",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mud",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mood",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0
+      }
+    ],
+    "worst": []
+  }
+}

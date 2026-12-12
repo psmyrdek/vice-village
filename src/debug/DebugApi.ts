@@ -11,7 +11,7 @@
  */
 import type * as THREE_NS from 'three';
 import type { CarState } from '../vehicle/CarPhysics';
-import type { WeatherState, WeatherSystem } from '../world/WeatherSystem';
+import { WEATHERS, type WeatherState, type WeatherSystem } from '../world/WeatherSystem';
 import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
 import { basinRoadNetwork, coreRoadNetwork } from '../world/roadNetwork';
@@ -38,7 +38,6 @@ import { HitchRecorder, type HitchContext, hitchEvent, installTextureUploadTrack
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
-const WEATHERS: WeatherState[] = ['clear', 'cloudy', 'overcast', 'lightRain', 'storm', 'fog'];
 
 /** Values the frame loop in main.ts reads every frame; null means "game decides". */
 export interface DebugOverrides {
@@ -508,6 +507,8 @@ export function installDebugApi(host: DebugHost) {
       weather: {
         state: w.state,
         rain: round(w.rainIntensity),
+        snow: round(w.snowIntensity),
+        snowCover: round(w.snowDepth),
         fog: round(w.fogDensity),
         wetness: round(w.wetness),
         grip: round(w.gripFactor),
@@ -547,7 +548,7 @@ export function installDebugApi(host: DebugHost) {
       `${s.vehicle}${s.pose ? ` (${s.pose})` : ''}  ${s.speedKmh} km/h  ${s.location}`,
       `pos ${s.pos.join(', ')}  heading ${s.headingDeg}°  terrain ${s.terrainY}`,
       `road ${s.onRoad}  water ${s.inWater}  drift ${s.drifting}  dark ${s.dark}`,
-      `time ${s.time}${s.timePinned ? ' (pinned)' : ''}  ${s.weather.state}  rain ${s.weather.rain}  fog ${s.weather.fog}  grip ${s.weather.grip}`,
+      `time ${s.time}${s.timePinned ? ' (pinned)' : ''}  ${s.weather.state}  rain ${s.weather.rain}  snow ${s.weather.snow}  fog ${s.weather.fog}  grip ${s.weather.grip}`,
       `cam ${s.camera.mode}  ${s.camera.pos.join(', ')}  fov ${s.camera.fov}`,
       `${s.quality.tier} @${s.quality.pixelRatio}x  ${s.render.fps} fps  js ${s.render.jsMs} ms (max ${s.render.jsMsMax})  ${s.render.calls} calls  ${(s.render.triangles / 1000).toFixed(0)}k tris  geo ${s.render.geometries}  tex ${s.render.textures}${s.streaming ? '  streaming…' : ''}`,
       `hitches ${s.hitches}${s.features ? `  off: ${s.features}` : ''}`,

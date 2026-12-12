@@ -1,0 +1,319 @@
+{
+  "scene": {
+    "pos": [
+      -3248,
+      -8213,
+      -104
+    ],
+    "vehicle": "mtb",
+    "time": 10,
+    "weather": "snow"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -3152.27,
+      287.62,
+      -8189.13
+    ],
+    "headingDeg": 256,
+    "speedKmh": 37,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 287.61,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "offroad",
+      "title": "Przełęcz Przegibek",
+      "detail": "ul. Bielska • 140 m"
+    },
+    "time": 10,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0,
+      "grip": 0.62
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -3157.16,
+        290.14,
+        -8190.35
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "tresna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 15,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": null
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 4,
+      "desired": 3.5,
+      "ringRadius": 700,
+      "perKm": 3.35,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 4
+      }
+    },
+    "render": {
+      "fps": 15.6,
+      "jsMs": 7.7,
+      "jsMsMax": 11.1,
+      "frame": 641,
+      "calls": 694,
+      "triangles": 1748182,
+      "geometries": 541,
+      "textures": 98
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "flakes": 4250
+  },
+  "hitches": {
+    "seconds": 0.8,
+    "frames": 7,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 65.4,
+      "p90": 469.9,
+      "p99": 469.9,
+      "max": 469.9
+    },
+    "over": {
+      "33ms": 5,
+      "50ms": 5,
+      "100ms": 1,
+      "250ms": 1
+    },
+    "hitches": 1,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0,
+      "textureUploads": 0
+    },
+    "textureUploads": [
+      "play frame 6 @-3149.7,-8188.5: render-target 585x1266 [outside a draw] 0 ms"
+    ],
+    "textureUploadsInDraw": 0,
+    "byPhase": {
+      "play": 1
+    },
+    "byCause": {
+      "long-task": {
+        "count": 1,
+        "totalMs": 469.9,
+        "maxMs": 469.9
+      }
+    },
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 4.94,
+        "maxMs": 6.6
+      },
+      {
+        "name": "physics:mtb",
+        "avgMs": 0.71,
+        "maxMs": 3
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.11,
+        "maxMs": 0.2
+      },
+      {
+        "name": "streaming",
+        "avgMs": 0.1,
+        "maxMs": 0.7
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "train",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mud",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "world",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "weather",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "hud",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "grass",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mood",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0
+      }
+    ],
+    "worst": [
+      "469.9 ms (js 6.6, median 67.7)  |  long-task  |  @62001 ms frame 6  |  mtb -3149.7,-8188.5 38 km/h  |  stream 0 jobs, 0.0/3.0 ms  |  render 6.2  |  texture render-target 585x1266 [outside a draw]  |  long tasks 469 ms"
+    ]
+  }
+}

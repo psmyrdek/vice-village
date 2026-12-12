@@ -1,3 +1,4 @@
+import { snowCover, dustWithSnow } from './SnowCover';
 import * as THREE from 'three';
 
 /**
@@ -231,6 +232,7 @@ export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec
     shader.fragmentShader = fs;
   };
   mat.customProgramCacheKey = () => `proc:${spec.key}`;
+  if (/^(roof-|masonry-|paver|facade-|foundation)/.test(spec.key)) dustWithSnow(mat);
   return mat;
 }
 
@@ -261,6 +263,7 @@ varying vec4 vRoadMark;
 export const asphaltWetness = { value: 0 };
 const ASPHALT_PARS = /* glsl */ `
 uniform float uWetness;
+uniform float uSnow;
 varying vec4 vRoadMark;
 float pFlag(float flags, float bit) {
   return mod(floor(flags / bit + 0.001), 2.0);
@@ -392,6 +395,10 @@ float film = uWetness * smoothstep(0.24, 0.68, big * 0.6 + mid * 0.4 + 0.06 * tr
 pCol = col * (1.0 - (0.34 * uWetness + 0.24 * film) * (1.0 - 0.68 * paint));
 pRough = rough * (1.0 - 0.38 * uWetness - 0.39 * film);
 pH = h * (1.0 - 0.7 * film);
+// Existing wheel paths compact the snow. Keep the markings readable through slush.
+float slush = uSnow * clamp(0.23 + 0.4 * big + 0.2 * mid - 0.56 * track + 0.16 * grit, 0.04, 0.86);
+pCol = mix(pCol, vec3(0.69, 0.77, 0.87), slush);
+pRough = mix(pRough, 0.93, slush);
 `;
 
 /**
@@ -404,7 +411,7 @@ export function createAsphaltMaterial(name = 'asphalt'): THREE.MeshStandardMater
   mat.userData.proceduralAsphalt = true;
   return proceduralize(mat, {
     key: 'asphalt',
-    uniforms: { uWetness: asphaltWetness },
+    uniforms: { uWetness: asphaltWetness, uSnow: snowCover },
     body: ASPHALT_BODY,
     pars: ASPHALT_PARS,
     vertexPars: ASPHALT_VERTEX_PARS,
@@ -1257,7 +1264,9 @@ ground = mix(ground, forest, forestM);
 ground *= 1.0 - 0.3 * vColor.b;
 ground = mix(ground, sand, vColor.r);
 ground = mix(ground, vec3(0.045, 0.11, 0.13), vColor.g);
-pCol = ground;
+float cover = uSnow * (1.0 - vColor.g) * smoothstep(0.28, 0.85, vProcWN.y);
+vec3 powder = vec3(0.76, 0.84, 0.93) * (0.78 + 0.30 * n3 - 0.18 * forestM - 0.16 * vColor.b);
+pCol = mix(ground, powder, cover * (0.9 + 0.1 * n3));
 pH = furH * fieldM * (1.0 - forestM) * (1.0 - vColor.r);
 `;
 

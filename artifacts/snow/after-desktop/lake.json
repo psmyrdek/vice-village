@@ -1,0 +1,321 @@
+{
+  "scene": {
+    "pos": [
+      1100,
+      -300,
+      -114
+    ],
+    "vehicle": "boat",
+    "time": 8,
+    "weather": "snow"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "boat",
+    "pose": null,
+    "pos": [
+      1100,
+      -0.15,
+      -300
+    ],
+    "headingDeg": 246,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": true,
+    "inLake": true,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": -2.48,
+    "location": "Jezioro Żywieckie",
+    "place": {
+      "kind": "lake",
+      "title": "Jezioro Żywieckie",
+      "detail": "ul. Beskidzka • 710 m"
+    },
+    "time": 8,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0,
+      "grip": 0.62
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1091.41,
+        3.35,
+        -303.82
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 3,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "jezioro",
+        "tresna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 8,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 3
+    },
+    "traffic": {
+      "count": 0,
+      "desired": 0,
+      "ringRadius": 700,
+      "perKm": 0,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 32,
+      "jsMs": 6.4,
+      "jsMsMax": 9,
+      "frame": 389,
+      "calls": 210,
+      "triangles": 1213658,
+      "geometries": 819,
+      "textures": 101
+    }
+  },
+  "eval": {
+    "pixels": 0,
+    "badNormals": 0,
+    "flakes": 4250
+  },
+  "hitches": {
+    "seconds": 0.4,
+    "frames": 7,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 33.2,
+      "p90": 200.9,
+      "p99": 200.9,
+      "max": 200.9
+    },
+    "over": {
+      "33ms": 3,
+      "50ms": 2,
+      "100ms": 2,
+      "250ms": 0
+    },
+    "hitches": 2,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0,
+      "textureUploads": 0
+    },
+    "textureUploads": [
+      "play frame 6 @1100,-300: render-target 1440x810 [outside a draw] 0 ms"
+    ],
+    "textureUploadsInDraw": 0,
+    "byPhase": {
+      "play": 2
+    },
+    "byCause": {
+      "long-task": {
+        "count": 1,
+        "totalMs": 200.9,
+        "maxMs": 200.9
+      },
+      "gpu-or-idle": {
+        "count": 1,
+        "totalMs": 108.3,
+        "maxMs": 108.3
+      }
+    },
+    "sections": [
+      {
+        "name": "render",
+        "avgMs": 2.93,
+        "maxMs": 3.6
+      },
+      {
+        "name": "colliders",
+        "avgMs": 0.26,
+        "maxMs": 0.4
+      },
+      {
+        "name": "skyTraffic",
+        "avgMs": 0.06,
+        "maxMs": 0.1
+      },
+      {
+        "name": "lakeLife",
+        "avgMs": 0.06,
+        "maxMs": 0.1
+      },
+      {
+        "name": "train",
+        "avgMs": 0.04,
+        "maxMs": 0.1
+      },
+      {
+        "name": "traffic",
+        "avgMs": 0.04,
+        "maxMs": 0.1
+      },
+      {
+        "name": "hud",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "physics:boat",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "weather",
+        "avgMs": 0.03,
+        "maxMs": 0.1
+      },
+      {
+        "name": "tyreSmoke",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "streaming",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "skyline",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "world",
+        "avgMs": 0.01,
+        "maxMs": 0.1
+      },
+      {
+        "name": "villagers",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "carVisuals",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "waterFx",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mud",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "ibl",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "audio",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "grass",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "speedLines",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mood",
+        "avgMs": 0,
+        "maxMs": 0
+      },
+      {
+        "name": "mirrors",
+        "avgMs": 0,
+        "maxMs": 0
+      }
+    ],
+    "worst": [
+      "200.9 ms (js 4.5, median 33.3)  |  long-task  |  @28579 ms frame 6  |  boat 1100,-300 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.4  |  texture render-target 1440x810 [outside a draw]  |  long tasks 200 ms",
+      "108.3 ms (js 4.2, median 33.3)  |  gpu-or-idle  |  @28370 ms frame 2  |  boat 1100,-300 0 km/h  |  stream 0 jobs, 0.0/4.0 ms  |  render 3.2"
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import { sunSouth } from './SunPath';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
@@ -395,6 +396,7 @@ export class ZarzeczeWorld {
     const hw = HALNY_PIER.halfWidth;
 
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.85 });
+    dustWithSnow(woodMat);
     const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3d22, roughness: 0.9 });
 
     // Deck draped along getPierDeckHeight(x): boardwalk on the bank, level over the water

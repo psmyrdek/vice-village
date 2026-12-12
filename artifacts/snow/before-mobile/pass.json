@@ -1,0 +1,179 @@
+{
+  "scene": {
+    "pos": [
+      -3248,
+      -8213,
+      -104
+    ],
+    "vehicle": "mtb",
+    "time": 10,
+    "weather": "overcast"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "pose": null,
+    "pos": [
+      -3152.38,
+      287.65,
+      -8189.16
+    ],
+    "headingDeg": 256,
+    "speedKmh": 39,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 287.64,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "offroad",
+      "title": "Przełęcz Przegibek",
+      "detail": "ul. Bielska • 140 m"
+    },
+    "time": 10,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "overcast",
+      "rain": 0,
+      "fog": 0.15,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -3157.29,
+        290.17,
+        -8190.38
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 16,
+      "waiting": [],
+      "ids": [
+        "tresna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 59,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": null
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 4,
+      "desired": 3.5,
+      "ringRadius": 700,
+      "perKm": 3.35,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 4
+      }
+    },
+    "render": {
+      "fps": 19.4,
+      "jsMs": 7.1,
+      "jsMsMax": 10.7,
+      "frame": 587,
+      "calls": 526,
+      "triangles": 1388560,
+      "geometries": 543,
+      "textures": 98
+    }
+  },
+  "hitches": {
+    "seconds": 0,
+    "frames": 0,
+    "thresholdMs": 50,
+    "frameMs": {
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "over": {
+      "33ms": 0,
+      "50ms": 0,
+      "100ms": 0,
+      "250ms": 0
+    },
+    "hitches": 0,
+    "dropped": 0,
+    "masked": {
+      "frames": 0,
+      "seconds": 0,
+      "over50ms": 0,
+      "textureUploads": 0
+    },
+    "textureUploads": [],
+    "textureUploadsInDraw": 0,
+    "byPhase": {},
+    "byCause": {},
+    "sections": [],
+    "worst": []
+  }
+}

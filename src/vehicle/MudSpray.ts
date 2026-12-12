@@ -66,7 +66,8 @@ export class MudSpray {
     carVz: number,
     intensity: number,
     dt: number,
-    dry = false
+    dry = false,
+    powder = false
   ): void {
     if (intensity <= 0.02) return;
     this.carry += (25 + 95 * intensity) * dt;
@@ -95,7 +96,10 @@ export class MudSpray {
       this.age[i] = 0;
       this.landed[i] = 0;
       // Wet brown earth, with some bits of torn grass; dry trail dirt is pale grit (`dry`)
-      if (dry) {
+      if (powder) {
+        this.color.setRGB(0.76, 0.85, 0.97);
+        this.scale[i] *= 0.64;
+      } else if (dry) {
         const v = 0.8 + r() * 0.4;
         this.color.setRGB(0.5 * v, 0.4 * v, 0.29 * v);
         this.scale[i] *= 0.55;

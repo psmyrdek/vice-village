@@ -209,11 +209,6 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
 
   // ---- effects
   hook(t.weather, 'update', { section: 'weather' });
-  hook(t.weather, 'applyRain', { feature: 'rain' });
-  onFeature('rain', (on) => {
-    const mesh = priv<THREE.Mesh>(t.weather, 'rainMesh');
-    if (mesh && !on) mesh.visible = false; // applyRain shows it again when on and raining
-  });
   hook(t.weather, 'applyClouds', { feature: 'clouds' });
   toggleVisible('clouds', () => [priv<THREE.Mesh>(t.weather, 'cloudMesh')]);
 

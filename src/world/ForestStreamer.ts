@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { freezeStatic, unfreeze } from './sceneGraph';
@@ -172,6 +173,7 @@ function lodMaterial(base: THREE.MeshStandardMaterial, mode: 'near' | 'far', key
       );
   };
   mat.customProgramCacheKey = () => key;
+  dustWithSnow(mat);
   return mat;
 }
 

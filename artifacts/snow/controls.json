@@ -1,0 +1,188 @@
+{
+  "scene": {
+    "weather": "snow",
+    "time": 12
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -808.06,
+      10.24,
+      678.18
+    ],
+    "headingDeg": 315.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 10.14,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Zarzecze"
+    },
+    "time": 12,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0,
+      "grip": 0.62
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -813.84,
+        13.74,
+        684
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 16,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 18,
+      "desired": 17.7,
+      "ringRadius": 700,
+      "perKm": 1.97,
+      "byArea": {
+        "core": 17,
+        "basin": 1,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 9.8,
+      "jsMs": 9.8,
+      "jsMsMax": 11.3,
+      "frame": 30,
+      "calls": 1090,
+      "triangles": 2619849,
+      "geometries": 433,
+      "textures": 96
+    }
+  },
+  "eval": {
+    "thaw": {
+      "state": "overcast",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0.99,
+      "fog": 0.15,
+      "wetness": 0.01,
+      "grip": 0.62
+    },
+    "settling": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0.01,
+      "grip": 0.62
+    },
+    "storm": {
+      "state": "storm",
+      "rain": 1,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0.4,
+      "wetness": 1,
+      "grip": 0.75
+    },
+    "clear": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "manual": {
+      "state": "snow",
+      "rain": 0,
+      "snow": 1,
+      "snowCover": 1,
+      "fog": 0.57,
+      "wetness": 0,
+      "grip": 0.62
+    }
+  }
+}

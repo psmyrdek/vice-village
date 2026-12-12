@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import { foliageMap, softenCrown, SOLID_UV } from './Foliage';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -599,6 +600,7 @@ let sharedTreeMat: THREE.MeshStandardMaterial | null = null;
 export function treeMaterial(): THREE.MeshStandardMaterial {
   if (!sharedTreeMat) {
     sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: foliageMap(), alphaTest: 0.48 });
+    dustWithSnow(sharedTreeMat);
   }
   return sharedTreeMat;
 }

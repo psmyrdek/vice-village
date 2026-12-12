@@ -1,3 +1,4 @@
+import { dustWithSnow, snowCover } from './SnowCover';
 import { foliageMap, softenCrown } from './Foliage';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
@@ -611,6 +612,7 @@ uniform vec3 uFlowerA;
 uniform vec3 uFlowerB;
 uniform vec3 uFlowerC;
 uniform vec3 uFlowerD;
+uniform float uSnow;
 varying vec3 vGrassColor;
 
 vec4 vvHash42(vec2 p) {
@@ -690,7 +692,7 @@ vGrassColor = vec3(0.0);
     heightK = mix(heightK, 0.78, isField);
     float patchH = 0.62 + 0.78 * clump + 0.22 * macro;
     float scale = (0.72 + 0.55 * h.w) * fade;
-    float H = 0.50 * heightK * patchH * scale;
+    float H = (1.0 - 0.64 * uSnow) * 0.50 * heightK * patchH * scale;
     float W = (0.95 + 0.55 * h2.y) * scale * mix(1.0, 0.72, isField);
 
     float ang = h2.z * 6.2831853;
@@ -752,7 +754,7 @@ vGrassColor = vec3(0.0);
     float fSel = fract(flowerSpecies * 1.65 + h.y * 0.32);
     vec3 flower = fSel < 0.36 ? uFlowerA : (fSel < 0.70 ? uFlowerB : (fSel < 0.91 ? uFlowerC : uFlowerD));
     flower *= 0.88 + 0.24 * h2.y;
-    vGrassColor = mix(col, flower, isFlowerKind);
+    vGrassColor = mix(mix(col, flower, isFlowerKind), vec3(0.66, 0.75, 0.85), uSnow * (0.5 + 0.46 * clump));
   }
 }
 `;
@@ -764,7 +766,7 @@ function createGrass(win: { uHeight: { value: THREE.Texture }; uMask: { value: T
     metalness: 0,
     side: THREE.DoubleSide,
   });
-  const shaderUniforms = { ...uniforms, ...win };
+  const shaderUniforms = { ...uniforms, ...win, uSnow: snowCover };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shaderUniforms);
     shader.vertexShader = shader.vertexShader
@@ -1245,6 +1247,7 @@ export class Vegetation {
 
   constructor(scene: THREE.Scene, private readonly scheduler: StreamScheduler | null = null) {
     this.group.name = 'vegetation';
+    dustWithSnow(this.bushMat);
     scene.add(this.group);
     this.reedMat = createReedMaterial(this.uniforms);
     this.grass = createGrass(this.win, this.uniforms);

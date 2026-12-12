@@ -1,3 +1,4 @@
+import { snowCover } from './SnowCover';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
@@ -28,6 +29,7 @@ function solidTexture(r: number, g: number, b: number): THREE.DataTexture {
 
 export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   const uniforms = {
+    uSnow: snowCover,
     // Placeholders until the maps load: all meadow, neutral tint
     uLandcover: { value: solidTexture(0, 0, 0) as THREE.Texture },
     uTint: { value: solidTexture(128, 128, 128) as THREE.Texture },
@@ -64,6 +66,7 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   return proceduralize(mat, {
     key: 'terrain',
     pars: /* glsl */ `
+      uniform float uSnow;
       uniform sampler2D uLandcover;
       uniform sampler2D uTint;
       uniform float uTerrainSize;

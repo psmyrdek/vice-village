@@ -40,6 +40,7 @@ export const FEATURE_DEFS = [
   { name: 'mood', what: 'post-processing (MoodFilter composer): off renders straight to the canvas' },
   { name: 'mirrors', what: 'the car mirrors render passes' },
   // Effects
+  { name: 'snow', what: 'snowflakes and settled snow (weather still sets grip)' },
   { name: 'rain', what: 'rain particles (the weather still sets grip, wetness and sound)' },
   { name: 'clouds', what: 'sky dome, sun, stars and clouds' },
   { name: 'tyreSmoke', what: 'tyre smoke particles' },

@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import { foliageMap, softenCrown } from './Foliage';
 import * as THREE from 'three';
 import { freezeStatic } from './sceneGraph';
@@ -399,6 +400,7 @@ export class MtbTrailsScenery {
       polygonOffsetUnits: -2,
     });
     this.dirtMat.name = 'mtb-trail-dirt';
+    for (const mat of [this.dirtMat, this.spruceMat, this.beechMat, this.woodMat, this.darkWoodMat]) dustWithSnow(mat);
     this.trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 3.2, 5, 1, true);
     this.trunkGeo.translate(0, 1.3, 0);
     this.spruceGeo = new THREE.ConeGeometry(2.0, 7.2, 7, 1, true);

@@ -1315,7 +1315,7 @@ class ViceVillageGame {
 
   /**
    * True when lights are needed: from dusk to dawn (sun under ~9 degrees), and in daytime
-   * rain, storm or thick fog. Each limit is looser once the lights are on, so they do not
+   * rain, snow, storm or thick fog. Each limit is looser once the lights are on, so they do not
    * flicker right at a threshold.
    */
   private isDark(): boolean {
@@ -1323,7 +1323,7 @@ class ViceVillageGame {
     const sunY = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2);
     return (
       sunY < (on ? 0.2 : 0.15) ||
-      this.weather.rainIntensity > (on ? 0.12 : 0.25) ||
+      Math.max(this.weather.rainIntensity, this.weather.snowIntensity) > (on ? 0.12 : 0.25) ||
       this.weather.fogDensity > (on ? 0.35 : 0.5)
     );
   }
@@ -2225,12 +2225,14 @@ class ViceVillageGame {
   private updateTireSmoke(dt: number, cs: CarState, emitting: boolean): void {
     const slide = THREE.MathUtils.clamp((Math.abs(cs.lateralSpeed) - 2.5) / 7, 0.25, 1);
     // Rubber only smokes on a hard surface: nothing on grass, gravel or in the water
-    const onTarmac = emitting && cs.isOnRoad && !cs.inWater;
+    const contact = emitting && !cs.inWater && cs.suspensionBounce < 0.09;
+    const powder = this.weather.snowOnGround;
+    const onTarmac = contact && cs.isOnRoad && !powder;
     const burn = onTarmac ? this.carPhysics.burnout : 0;
     const target = Math.max(onTarmac && cs.isDrifting ? slide : 0, burn > 0.25 ? burn : 0);
     const k = target > this.smokeIntensity ? 9 : 3.2;
     this.smokeIntensity += (target - this.smokeIntensity) * Math.min(1, dt * k);
-    const intensity = emitting && this.smokeIntensity > 0.04 ? this.smokeIntensity : 0;
+    const intensity = onTarmac && this.smokeIntensity > 0.04 ? this.smokeIntensity : 0;
     // Spinning tyres fling the smoke out behind the car
     const fling = 7 * burn;
 
@@ -2238,11 +2240,11 @@ class ViceVillageGame {
     const rightZ = -Math.sin(cs.heading);
     const fwdX = -Math.sin(cs.heading);
     const fwdZ = -Math.cos(cs.heading);
-    // On soft ground the tyres dig in and throw mud instead: hard in a slide or a burnout,
+    // Tyres throw loose powder or mud, especially in a slide or burnout,
     // a light spatter whenever the car is driven hard across the grass
     const speed = Math.hypot(cs.vx, cs.vz);
     let mud = 0;
-    if (emitting && !cs.isOnRoad && !cs.inWater) {
+    if (contact && (!cs.isOnRoad || powder)) {
       const drive = Math.abs(cs.accelG) > 2.5 && speed > 1.5 ? 0.35 : speed > 8 ? 0.15 : 0;
       mud = Math.max(cs.isDrifting ? slide : 0, this.carPhysics.burnout, drive);
     }
@@ -2268,7 +2270,9 @@ class ViceVillageGame {
           cs.vx,
           cs.vz,
           mud,
-          dt
+          dt,
+          false,
+          powder
         );
       }
       this.tireSmoke.emitFromTire(
@@ -2295,13 +2299,17 @@ class ViceVillageGame {
     const onBike = this.isOnBike();
     const physics = this.bikePhysics;
     const bs = physics.state;
-    const surface = onBike && !bs.inWater ? physics.trailSurface : null;
+    const contact = onBike && !bs.inWater && !physics.airborne;
+    const surface = contact ? physics.trailSurface : null;
     const speed = Math.hypot(bs.vx, bs.vz);
     const wet = this.weather.wetness;
     let dust = 0;
     let mud = 0;
     let grit = 0;
-    if (surface === 'dirt' && speed > 2.2) {
+    const powder = contact && this.weather.snowOnGround;
+    if (powder && speed > 2.2) {
+      mud = Math.min(1, (speed - 2.2) / 13);
+    } else if (surface === 'dirt' && speed > 2.2) {
       const hard = bs.isBraking || bs.isDrifting || Math.abs(bs.lateralSpeed) > 1.2 ? 1 : 0;
       const base = Math.min(1, (speed - 2.2) / 9);
       if (wet > 0.35) mud = Math.min(1, base * 0.35 + hard * 0.55);
@@ -2316,12 +2324,12 @@ class ViceVillageGame {
     const rz = bs.position.z - fwdZ * 0.55;
     this.tireSmoke.emitFromTire('bike-rear', rx, bs.position.y, rz, bs.vx * 0.3, bs.vz * 0.3, dust * 0.55, true, dt);
     if (mud > 0) {
-      this.mudSpray.emit(rx, bs.position.y, rz, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.45, dt);
-      this.mudSpray.emit(bs.position.x + fwdX * 0.55, bs.position.y, bs.position.z + fwdZ * 0.55, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.2, dt);
+      this.mudSpray.emit(rx, bs.position.y, rz, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.45, dt, false, powder);
+      this.mudSpray.emit(bs.position.x + fwdX * 0.55, bs.position.y, bs.position.z + fwdZ * 0.55, -fwdX, -fwdZ, bs.vx, bs.vz, mud * 0.2, dt, false, powder);
     } else if (grit > 0.1) {
       this.mudSpray.emit(rx, bs.position.y, rz, -fwdX, -fwdZ, bs.vx, bs.vz, grit * 0.35, dt, true);
     }
-    this.audio.setTrailRoll(surface && speed > 0.8 ? Math.min(1, speed / 12) : 0, surface === 'wood', wet);
+    this.audio.setTrailRoll(!powder && surface && speed > 0.8 ? Math.min(1, speed / 12) : 0, surface === 'wood', wet);
   }
 
   private placeDriftSkidMarks(pos: THREE.Vector3, heading: number): void {
@@ -2834,7 +2842,7 @@ class ViceVillageGame {
 
     // Light sensor: headlights come on by themselves whenever it is actually dark (dusk to
     // dawn, measured by the sun's height like the sky and street lamps are) and go off again
-    // in daylight. Rain, storms and thick fog count as dark too. L still overrides by hand
+    // in daylight. Rain, snow, storms and thick fog count as dark too. L still overrides by hand
     // until the next change between dark and light.
     const isNight = this.isDark();
     // Street plates are retroreflective: readable in headlights at night and in thick weather
@@ -2968,7 +2976,7 @@ class ViceVillageGame {
 
       // Drift tyre smoke & persistent asphalt skid marks (car)
       this.updateTireSmoke(dt, cs, true);
-      if (cs.isDrifting && cs.isOnRoad) {
+      if (cs.isDrifting && cs.isOnRoad && !cs.inWater && cs.suspensionBounce < 0.09 && !this.weather.snowOnGround) {
         this.placeDriftSkidMarks(cs.position, cs.heading);
       }
     } else if (this.activeVehicle === 'foot') {
@@ -3130,7 +3138,7 @@ class ViceVillageGame {
     if (this.started) {
       // Tyres only screech on a hard surface (same condition as the tyre smoke): a slide or a
       // burnout on grass throws mud without the squeal, and in water there is no sound at all
-      const onTarmac = s.isOnRoad && !s.inWater;
+      const onTarmac = s.isOnRoad && !s.inWater && !this.weather.snowOnGround && s.suspensionBounce < 0.09;
       // Gradual tyre scrub for actual lateral slip, never a full-volume on/off
       // squeal. A decaying burnout value alone must not squeal after driving away.
       const slideSqueal = s.isDrifting ? THREE.MathUtils.clamp((Math.abs(s.lateralSpeed) - 3.2) / 8, 0, 1) : 0;

@@ -1,0 +1,7 @@
+[
+  {"name":"road","time":12,"weather":"overcast"},
+  {"name":"tresna","pos":[2685,-2645],"vehicle":"roadbike","snap":true,"time":15,"weather":"overcast"},
+  {"name":"pass","pos":[-3248,-8213,-104],"vehicle":"mtb","time":10,"weather":"overcast"},
+  {"name":"lake","pos":[1100,-300,-114],"vehicle":"boat","time":8,"weather":"overcast"},
+  {"name":"night","pos":[-418,700],"vehicle":"foot","snap":true,"time":22,"weather":"overcast"}
+]

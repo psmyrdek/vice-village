@@ -1,11 +1,15 @@
+import { FEATURES } from '../debug/features';
+import { snowCover } from './SnowCover';
 import { sunSouth } from './SunPath';
 import * as THREE from 'three';
 import { asphaltWetness } from './ProceduralSurfaces';
 
-export type WeatherState = 'clear' | 'cloudy' | 'overcast' | 'lightRain' | 'storm' | 'fog';
+export const WEATHERS = ['clear', 'cloudy', 'overcast', 'lightRain', 'storm', 'fog', 'snow'] as const;
+export type WeatherState = typeof WEATHERS[number];
 
 interface WeatherParams {
   cloudCover: number; // 0..1
+  snow: number; // 0..1
   rain: number; // 0..1
   fog: number; // 0..1
   windSpeed: number; // m/s
@@ -13,26 +17,25 @@ interface WeatherParams {
 }
 
 const STATE_PARAMS: Record<WeatherState, WeatherParams> = {
-  clear: { cloudCover: 0.14, rain: 0, fog: 0, windSpeed: 2.0, storm: 0 },
-  cloudy: { cloudCover: 0.5, rain: 0, fog: 0, windSpeed: 4.0, storm: 0 },
-  overcast: { cloudCover: 0.86, rain: 0, fog: 0.15, windSpeed: 5.0, storm: 0 },
-  lightRain: { cloudCover: 0.9, rain: 0.4, fog: 0.25, windSpeed: 5.5, storm: 0 },
-  storm: { cloudCover: 1.0, rain: 1.0, fog: 0.4, windSpeed: 12.0, storm: 1 },
-  fog: { cloudCover: 0.45, rain: 0, fog: 1.0, windSpeed: 0.8, storm: 0 },
+  clear: { cloudCover: 0.14, snow: 0, rain: 0, fog: 0, windSpeed: 2.0, storm: 0 },
+  cloudy: { cloudCover: 0.5, snow: 0, rain: 0, fog: 0, windSpeed: 4.0, storm: 0 },
+  overcast: { cloudCover: 0.86, snow: 0, rain: 0, fog: 0.15, windSpeed: 5.0, storm: 0 },
+  lightRain: { cloudCover: 0.9, snow: 0, rain: 0.4, fog: 0.25, windSpeed: 5.5, storm: 0 },
+  storm: { cloudCover: 1.0, snow: 0, rain: 1.0, fog: 0.4, windSpeed: 12.0, storm: 1 },
+  snow: { cloudCover: 0.96, snow: 1, rain: 0, fog: 0.57, windSpeed: 2.4, storm: 0 },
+  fog: { cloudCover: 0.45, snow: 0, rain: 0, fog: 1.0, windSpeed: 0.8, storm: 0 },
 };
 
 // Weighted next-state table; no direct jumps between clear and storm
 const TRANSITIONS: Record<WeatherState, Array<[WeatherState, number]>> = {
   clear: [['cloudy', 4], ['overcast', 3], ['fog', 2]],
   cloudy: [['clear', 2], ['overcast', 3], ['lightRain', 4], ['fog', 1]],
-  overcast: [['cloudy', 1], ['lightRain', 4], ['storm', 3], ['fog', 1]],
+  overcast: [['cloudy', 1], ['lightRain', 4], ['storm', 3], ['fog', 1], ['snow', 2]],
   lightRain: [['overcast', 3], ['storm', 2], ['cloudy', 2]],
   storm: [['lightRain', 4], ['overcast', 2]],
-  fog: [['clear', 3], ['cloudy', 3], ['overcast', 1]],
+  fog: [['clear', 3], ['cloudy', 3], ['overcast', 1], ['snow', 1]],
+  snow: [['overcast', 4], ['fog', 1]],
 };
-
-// Manual cycle order (test key)
-const STATE_ORDER: WeatherState[] = ['clear', 'cloudy', 'overcast', 'lightRain', 'storm', 'fog'];
 
 const STATE_TOASTS: Record<WeatherState, string> = {
   clear: 'Przejaśnia się — słońce nad Beskidami',
@@ -40,6 +43,7 @@ const STATE_TOASTS: Record<WeatherState, string> = {
   overcast: 'Zachmurzenie całkowite nad Zarzeczem',
   lightRain: 'Zaczyna kropić — uważaj na mokrym asfalcie',
   storm: 'Nadciąga burza nad Jezioro Żywieckie!',
+  snow: 'Śnieg nad Beskidami',
   fog: 'Mgła nad Jeziorem Żywieckim — zwolnij',
 };
 
@@ -59,12 +63,19 @@ uniform vec3 uVel;
 uniform float uLength;
 uniform float uWidth;
 varying float vAlpha;
-varying float vSide;
+uniform float uFlakes;
+varying vec2 vShape;
 
 void main() {
   // Drops are world-stable; the box wraps around the camera
   vec3 origin = cameraPosition - uBox * 0.5;
   vec3 head = origin + mod(position * uBox + uOffset - origin, uBox);
+  if (uFlakes > 0.0) {
+    // Different phases and fall speeds, wrapped in world metres like rain.
+    float phase = aRand * 37.0 + uFlakes * (1.1 + aRand);
+    head = origin + mod(head - origin + vec3(0.38 * sin(phase),
+      uFlakes * (aRand - 0.5), 0.28 * cos(phase * 0.71)), uBox);
+  }
   vec3 p = head - uVel * uLength * (0.7 + 0.6 * aRand) * aCorner.y;
 
   vec3 toCam = p - cameraPosition;
@@ -79,7 +90,15 @@ void main() {
   float edgeXZ = 1.0 - smoothstep(0.7, 1.0, max(rel.x, rel.y));
   float edgeY = 1.0 - smoothstep(0.75, 1.0, abs(head.y - cameraPosition.y) / (uBox.y * 0.5));
   vAlpha = (1.0 - aCorner.y * 0.9) * smoothstep(0.6, 2.4, dist) * edgeXZ * edgeY;
-  vSide = aCorner.x;
+  vShape = vec2(aCorner.x, aCorner.y * 2.0 - 1.0);
+  if (uFlakes > 0.0) {
+    vec4 eye = viewMatrix * vec4(head, 1.0);
+    float radius = (0.008 + aRand * 0.024) * (1.0 + dist * 0.065);
+    eye.xy += radius * vShape;
+    vAlpha = smoothstep(0.95, 2.8, dist) * edgeXZ * edgeY;
+    gl_Position = projectionMatrix * eye;
+    return;
+  }
 
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
@@ -89,10 +108,13 @@ const RAIN_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
 varying float vAlpha;
-varying float vSide;
+uniform float uFlakes;
+varying vec2 vShape;
 
 void main() {
-  float a = vAlpha * uOpacity * (1.0 - vSide * vSide);
+  float d2 = vShape.x * vShape.x;
+  if (uFlakes > 0.0) d2 += vShape.y * vShape.y;
+  float a = vAlpha * uOpacity * (1.0 - d2);
   if (a < 0.003) discard;
   gl_FragColor = vec4(uColor, a);
   #include <colorspace_fragment>
@@ -211,7 +233,7 @@ interface WetMaterial {
 }
 
 /**
- * Procedural weather: state machine with cross-faded parameters, camera-following rain,
+ * Procedural weather: state machine with cross-faded parameters, camera-following precipitation,
  * a noise cloud dome, fog/sky/light modulation, lightning and wet asphalt.
  * Call update() after ZarzeczeWorld.update() so it composes with the day/night palette.
  */
@@ -221,6 +243,9 @@ export class WeatherSystem {
   // Continuous parameters (all interpolated, never snapped)
   public cloudCover = STATE_PARAMS.clear.cloudCover;
   public rainIntensity = 0;
+  public snowIntensity = 0;
+  public snowDepth = 0; // fractional ground coverage, never physical height
+  public get snowOnGround(): boolean { return this.snowDepth > 0.35; }
   public fogDensity = 0;
   public windSpeed = STATE_PARAMS.clear.windSpeed;
   public stormLevel = 0;
@@ -244,6 +269,8 @@ export class WeatherSystem {
   private readonly pulseTime = [-99, -99, -99];
   private readonly pulseAmp = [0, 0, 0];
   private clockTime = 0;
+  private flakeTime = 1; // integrated with the same capped dt as the wind and descent
+  private manualCoverFrom: number | null = null;
 
   // Scene refs found at runtime (supports dual-cascade sun directional lights)
   private sunLights: THREE.DirectionalLight[] = [];
@@ -337,6 +364,7 @@ export class WeatherSystem {
         uBox: { value: RAIN_BOX.clone() },
         uOffset: { value: new THREE.Vector3() },
         uVel: { value: new THREE.Vector3(0, -9, 0) },
+        uFlakes: { value: 0 },
         uLength: { value: 0.06 },
         uWidth: { value: 0.011 },
         uColor: { value: new THREE.Color() },
@@ -349,6 +377,7 @@ export class WeatherSystem {
       toneMapped: false,
     });
     this.rainMesh = new THREE.Mesh(this.rainGeo, this.rainMat);
+    this.rainMesh.name = 'precipitation';
     this.rainMesh.frustumCulled = false;
     this.rainMesh.renderOrder = 10; // after the lake water and other transparents
     this.rainMesh.visible = false;
@@ -388,16 +417,17 @@ export class WeatherSystem {
     this.wind.set(Math.cos(this.windAngle), Math.sin(this.windAngle)).multiplyScalar(this.windSpeed);
   }
 
-  /** 1 when dry, ~0.75 on soaked asphalt. */
+  /** 1 when dry, 0.75 soaked, 0.62 on packed snow. */
   public get gripFactor(): number {
-    return 1 - 0.25 * this.wetness;
+    return 1 - Math.max(0.25 * this.wetness, 0.38 * this.snowDepth);
   }
 
   /** Test helper: jump to the next state in a fixed order with a short cross-fade. */
   public cycleState(): WeatherState {
-    const next = STATE_ORDER[(STATE_ORDER.indexOf(this.state) + 1) % STATE_ORDER.length];
+    const next = WEATHERS[(WEATHERS.indexOf(this.state) + 1) % WEATHERS.length];
     this.beginTransition(next, 0.8, 20);
     // Manual switches also set the road wetness right away instead of soaking in / drying out
+    this.manualCoverFrom = this.snowDepth;
     this.wetness = STATE_PARAMS[next].rain > 0.05 ? Math.max(this.wetness, STATE_PARAMS[next].rain) : 0;
     return next;
   }
@@ -405,6 +435,7 @@ export class WeatherSystem {
   /** Debug: switch to a state at once and stay there (no automatic change afterwards). */
   public forceState(next: WeatherState): void {
     this.beginTransition(next, 0.01, Infinity);
+    this.snowDepth = STATE_PARAMS[next].snow;
     this.wetness = STATE_PARAMS[next].rain > 0.05 ? STATE_PARAMS[next].rain : 0;
   }
 
@@ -435,7 +466,7 @@ export class WeatherSystem {
     this.applySkyAndFog(dayFactor, fogEff);
     this.applyLights();
     this.applyClouds(dt, dayFactor, sunsetFactor, fogEff, timeOfDayHours);
-    this.applyRain(dt, dayFactor);
+    this.applyPrecipitation(dt, dayFactor);
     this.applyWetSurfaces();
   }
 
@@ -469,7 +500,9 @@ export class WeatherSystem {
   }
 
   private beginTransition(next: WeatherState, blendSec: number, holdSec: number): void {
+    this.manualCoverFrom = null;
     this.from.cloudCover = this.cloudCover;
+    this.from.snow = this.snowIntensity;
     this.from.rain = this.rainIntensity;
     this.from.fog = this.fogDensity;
     this.from.windSpeed = this.windSpeed;
@@ -493,6 +526,8 @@ export class WeatherSystem {
     const tAll = smooth(t);
 
     this.cloudCover = f.cloudCover + (to.cloudCover - f.cloudCover) * tCover;
+    const tSnow = smooth(clamp01(to.snow > f.snow ? (t - 0.35) / 0.65 : t / 0.65));
+    this.snowIntensity = f.snow + (to.snow - f.snow) * tSnow;
     this.rainIntensity = f.rain + (to.rain - f.rain) * tRain;
     this.stormLevel = f.storm + (to.storm - f.storm) * tRain;
     this.fogDensity = f.fog + (to.fog - f.fog) * tAll;
@@ -503,6 +538,18 @@ export class WeatherSystem {
     const gust = 1 + 0.22 * Math.sin(elapsed * 0.73) * Math.sin(elapsed * 0.29 + 1.3);
     const speed = this.windSpeed * gust;
     this.wind.set(Math.cos(this.windAngle) * speed, Math.sin(this.windAngle) * speed);
+
+    if (this.manualCoverFrom !== null) {
+      // The weather button previews the complete state over its short crossfade.
+      this.snowDepth = this.manualCoverFrom + (to.snow - this.manualCoverFrom) * tAll;
+      if (t === 1) this.manualCoverFrom = null;
+    } else if (this.snowIntensity || this.snowDepth) {
+      // Natural showers settle over ~14 seconds. Thaw leaves a damp road.
+      const melt = Math.min(this.snowDepth, dt * (1 - this.snowIntensity) * (1 + 4 * this.rainIntensity) / 45);
+      this.snowDepth = clamp01(this.snowDepth + dt * this.snowIntensity / 14 - melt);
+      this.wetness = Math.min(1, this.wetness + melt * 0.8);
+    }
+    snowCover.value = FEATURES.snow ? this.snowDepth : 0;
 
     // Roads soak in ~25 s of heavy rain and dry over a couple of minutes
     if (this.rainIntensity > 0.05) {
@@ -633,14 +680,17 @@ export class WeatherSystem {
     u.uFlash.value = this.lightningFlash;
   }
 
-  private applyRain(dt: number, dayFactor: number): void {
+  private applyPrecipitation(dt: number, dayFactor: number): void {
     const rain = this.rainIntensity;
-    const count = Math.floor(MAX_DROPS * clamp01(rain * 1.1));
+    const flakes = this.snowIntensity > rain && this.snowIntensity > 0.001;
+    const enabled = flakes ? FEATURES.snow : FEATURES.rain;
+    const count = enabled ? Math.floor(MAX_DROPS * (flakes ? this.snowIntensity * 0.85 : clamp01(rain * 1.1))) : 0;
     this.rainMesh.visible = count > 0;
     if (!this.rainMesh.visible) return;
 
     const fall = 8 + 3 * rain;
-    this.rainVel.set(this.wind.x * 0.9, -fall, this.wind.y * 0.9);
+    if (flakes) this.rainVel.set(this.wind.x * 0.45, -1.55, this.wind.y * 0.45);
+    else this.rainVel.set(this.wind.x * 0.9, -fall, this.wind.y * 0.9);
     this.rainOffset.addScaledVector(this.rainVel, dt);
     this.rainOffset.x = ((this.rainOffset.x % RAIN_BOX.x) + RAIN_BOX.x) % RAIN_BOX.x;
     this.rainOffset.y = ((this.rainOffset.y % RAIN_BOX.y) + RAIN_BOX.y) % RAIN_BOX.y;
@@ -651,6 +701,13 @@ export class WeatherSystem {
     (u.uOffset.value as THREE.Vector3).copy(this.rainOffset);
     (u.uVel.value as THREE.Vector3).copy(this.rainVel);
     const color = u.uColor.value as THREE.Color;
+    if (flakes) this.flakeTime += dt;
+    u.uFlakes.value = flakes ? this.flakeTime : 0;
+    if (flakes) {
+      color.setRGB(0.84, 0.92, 1).multiplyScalar(0.28 + 0.72 * dayFactor);
+      u.uOpacity.value = 0.94;
+      return;
+    }
     color.copy(this.cRainNight).lerp(this.cRainDay, dayFactor);
     if (this.lightningFlash > 0) color.lerp(this.cFlash, Math.min(1, this.lightningFlash));
     u.uOpacity.value = 0.22 + 0.3 * rain;
