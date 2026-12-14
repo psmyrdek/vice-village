@@ -7,6 +7,10 @@ import { asphaltWetness } from './ProceduralSurfaces';
 export const WEATHERS = ['clear', 'cloudy', 'overcast', 'lightRain', 'storm', 'fog', 'snow'] as const;
 export type WeatherState = typeof WEATHERS[number];
 
+export function surfaceGrip(wetness: number, snowDepth: number): number {
+  return 1 - Math.max(0.25 * wetness, 0.38 * snowDepth);
+}
+
 interface WeatherParams {
   cloudCover: number; // 0..1
   snow: number; // 0..1
@@ -16,7 +20,7 @@ interface WeatherParams {
   storm: number; // 0..1, lightning activity
 }
 
-const STATE_PARAMS: Record<WeatherState, WeatherParams> = {
+export const STATE_PARAMS: Record<WeatherState, WeatherParams> = {
   clear: { cloudCover: 0.14, snow: 0, rain: 0, fog: 0, windSpeed: 2.0, storm: 0 },
   cloudy: { cloudCover: 0.5, snow: 0, rain: 0, fog: 0, windSpeed: 4.0, storm: 0 },
   overcast: { cloudCover: 0.86, snow: 0, rain: 0, fog: 0.15, windSpeed: 5.0, storm: 0 },
@@ -419,7 +423,7 @@ export class WeatherSystem {
 
   /** 1 when dry, 0.75 soaked, 0.62 on packed snow. */
   public get gripFactor(): number {
-    return 1 - Math.max(0.25 * this.wetness, 0.38 * this.snowDepth);
+    return surfaceGrip(this.wetness, this.snowDepth);
   }
 
   /** Test helper: jump to the next state in a fixed order with a short cross-fade. */

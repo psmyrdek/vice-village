@@ -446,6 +446,15 @@ export class CarPhysics {
       }
     }
 
+    // Gravity along the four-wheel contact plane. The horizontal component
+    // of its unit normal points downhill, including when driving in reverse.
+    // Apply before the handbrake so it can arrest and hold the car on a grade.
+    // Keep a stationary vehicle at rest until the driver sets it moving.
+    if (!burning && !s.inWater && vFwd !== 0) {
+      const n = s.groundNormal;
+      vFwd += 9.81 * (n.x * fwdX + n.z * fwdZ) * dt;
+    }
+
     // Handbrake: locked rear wheels drag at a fixed rate (tyre friction), which keeps enough
     // momentum at speed to carry a slide instead of stopping the car dead
     if (input.handbrake) {

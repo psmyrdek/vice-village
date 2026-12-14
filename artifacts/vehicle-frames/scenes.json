@@ -1,0 +1,218 @@
+[
+  {
+    "name": "kerb-30",
+    "path": "/frame.png?vehicle=mtb&speed=22.5&tick=17",
+    "physics": {
+      "x": 168.78378823729824,
+      "y": 8.197410032125095,
+      "z": -7.937300429866721,
+      "heading": -1.2217304763960306,
+      "speed": 6.20437786950186,
+      "road": true,
+      "pavement": true,
+      "water": false,
+      "airborne": true,
+      "gap": 0.8222714477806026
+    },
+    "actual": {
+      "x": 168.78378823729824,
+      "y": 8.196696350741275,
+      "z": -7.937300429866721,
+      "heading": -1.2217304763960306,
+      "speed": 6.20437786950186,
+      "road": true,
+      "pavement": true,
+      "water": false,
+      "airborne": true,
+      "gap": 0.8229600736415286
+    },
+    "after": {
+      "actual": {
+        "x": 168.78378823729824,
+        "y": 7.370984344651044,
+        "z": -7.937300429866721,
+        "heading": -1.2217304763960306,
+        "speed": 6.20437786950186,
+        "road": true,
+        "pavement": true,
+        "water": false,
+        "airborne": false,
+        "gap": -0.002751932448703087
+      },
+      "physics": {
+        "x": 168.78378823729824,
+        "y": 7.371846374181006,
+        "z": -7.937300429866721,
+        "heading": -1.2217304763960306,
+        "speed": 6.20437786950186,
+        "road": true,
+        "pavement": true,
+        "water": false,
+        "airborne": false,
+        "gap": -0.0032922101634866863
+      }
+    }
+  },
+  {
+    "name": "kerb-60",
+    "path": "/frame.png?vehicle=mtb&speed=22.5&hz=60&tick=34",
+    "physics": {
+      "x": 168.78261530624667,
+      "y": 8.803549797457753,
+      "z": -7.936873517877092,
+      "heading": -1.2217304763960306,
+      "speed": 6.200080448001801,
+      "road": true,
+      "pavement": true,
+      "water": false,
+      "airborne": true,
+      "gap": 1.428366786576647
+    },
+    "actual": {
+      "x": 168.78261530624667,
+      "y": 8.803506668289549,
+      "z": -7.936873517877092,
+      "heading": -1.2217304763960306,
+      "speed": 6.200080448001801,
+      "road": true,
+      "pavement": true,
+      "water": false,
+      "airborne": true,
+      "gap": 1.4297241194032706
+    },
+    "after": {
+      "actual": {
+        "x": 168.78261530624667,
+        "y": 7.369114624663953,
+        "z": -7.936873517877092,
+        "heading": -1.2217304763960306,
+        "speed": 6.200080448001801,
+        "road": true,
+        "pavement": true,
+        "water": false,
+        "airborne": false,
+        "gap": -0.004667924222324871
+      },
+      "physics": {
+        "x": 168.78261530624667,
+        "y": 7.3698734420107845,
+        "z": -7.936873517877092,
+        "heading": -1.2217304763960306,
+        "speed": 6.200080448001801,
+        "road": true,
+        "pavement": true,
+        "water": false,
+        "airborne": false,
+        "gap": -0.005309568870321968
+      }
+    }
+  },
+  {
+    "name": "przegibek-up",
+    "path": "/frame.png?vehicle=car&pos=-2252,-8347.1,65.29&tick=45&speed=21.6",
+    "physics": {
+      "x": -2258.0641794812336,
+      "y": 141.58490742818884,
+      "z": -8349.890493334817,
+      "heading": 1.139525468627098,
+      "speed": 3.1093974662753725,
+      "road": true,
+      "pavement": false,
+      "water": false,
+      "airborne": false,
+      "gap": 0.0002973497254288304
+    },
+    "actual": {
+      "x": -2258.0641794812336,
+      "y": 141.58490742818884,
+      "z": -8349.890493334817,
+      "heading": 1.139525468627098,
+      "speed": 3.1093974662753725,
+      "road": true,
+      "pavement": false,
+      "water": false,
+      "airborne": false,
+      "gap": 0.0002973497254288304
+    },
+    "after": {
+      "actual": {
+        "x": -2257.146486978746,
+        "y": 141.4843532224302,
+        "z": -8349.468207876489,
+        "heading": 1.139525468627098,
+        "speed": 1.8627032639904852,
+        "road": true,
+        "pavement": false,
+        "water": false,
+        "airborne": false,
+        "gap": 2.842170943040401e-14
+      },
+      "physics": {
+        "x": -2257.146486978746,
+        "y": 141.4843532224302,
+        "z": -8349.468207876489,
+        "heading": 1.139525468627098,
+        "speed": 1.8627032639904852,
+        "road": true,
+        "pavement": false,
+        "water": false,
+        "airborne": false,
+        "gap": 2.842170943040401e-14
+      }
+    }
+  },
+  {
+    "name": "przegibek-down",
+    "path": "/frame.png?vehicle=car&pos=-2260.2,-8350.86,-114.71&tick=45&speed=21.6",
+    "physics": {
+      "x": -2254.135820518766,
+      "y": 141.15248521790363,
+      "z": -8348.069506665184,
+      "heading": -2.002067184962695,
+      "speed": 3.1093974662753934,
+      "road": true,
+      "pavement": false,
+      "water": false,
+      "airborne": false,
+      "gap": 1.1652900866465643e-12
+    },
+    "actual": {
+      "x": -2254.135820518766,
+      "y": 141.15248521790363,
+      "z": -8348.069506665184,
+      "heading": -2.002067184962695,
+      "speed": 3.1093974662753934,
+      "road": true,
+      "pavement": false,
+      "water": false,
+      "airborne": false,
+      "gap": 1.1652900866465643e-12
+    },
+    "after": {
+      "actual": {
+        "x": -2253.2229193953904,
+        "y": 141.0520279608716,
+        "z": -8347.649426008273,
+        "heading": -2.002067184962695,
+        "speed": 4.3528488516997665,
+        "road": true,
+        "pavement": false,
+        "water": false,
+        "airborne": false,
+        "gap": 0.0004546161454470621
+      },
+      "physics": {
+        "x": -2253.2229193953904,
+        "y": 141.0520279608716,
+        "z": -8347.649426008273,
+        "heading": -2.002067184962695,
+        "speed": 4.3528488516997665,
+        "road": true,
+        "pavement": false,
+        "water": false,
+        "airborne": false,
+        "gap": 0.0004546161454470621
+      }
+    }
+  }
+]

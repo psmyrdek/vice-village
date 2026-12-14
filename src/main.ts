@@ -1058,6 +1058,12 @@ class ViceVillageGame {
       camera: this.camera,
       renderer: this.renderer,
       overrides,
+      pause: paused => {
+        if (paused === !!overrides.paused) return;
+        overrides.paused = paused;
+        if (paused) cancelAnimationFrame(this.animationFrame);
+        else this.animationFrame = requestAnimationFrame(this.animate);
+      },
       weather: this.weather,
       isStarted: () => this.started,
       isIntro: () => this.introCinema,
@@ -1083,6 +1089,9 @@ class ViceVillageGame {
       },
       getVehicle: () => this.activeVehicle,
       getState: () => this.getActiveState(),
+      isAirborne: () => this.isOnBike() && this.bikePhysics.airborne,
+      step: (dt, draw) => this.frame(dt, draw),
+      resetVisuals: () => (this.isOnBike() ? this.getActiveBikeModel() : this.carModel).resetVisuals(),
       getWalkerPose: () => this.walker.pose,
       getCameraMode: () => this.effectiveCameraMode(),
       getTime: () => this.timeOfDayHours,
@@ -2779,9 +2788,10 @@ class ViceVillageGame {
    * frame often leaves the game playable); three in a row mean the game cannot go on, and
    * the player gets the crash dialog instead of a frozen picture.
    */
+  private animationFrame = 0;
   private animate = (): void => {
     if (hasCrashed()) return;
-    requestAnimationFrame(this.animate);
+    this.animationFrame = requestAnimationFrame(this.animate);
     try {
       this.frame();
       this.failedFrames = 0;
@@ -2817,7 +2827,7 @@ class ViceVillageGame {
     });
   }
 
-  private frame(forcedDt?: number): void {
+  private frame(forcedDt?: number, draw = true): void {
     const recordDebug = forcedDt === undefined;
     if (recordDebug) this.debug?.onFrameStart?.();
 
@@ -2833,7 +2843,8 @@ class ViceVillageGame {
       this.mood.setSize(window.innerWidth, window.innerHeight, nextRatio);
     }
 
-    const dt = forcedDt !== undefined ? forcedDt : Math.min(0.05, this.clock.getDelta());
+    const realDt = forcedDt ?? Math.min(0.05, this.clock.getDelta());
+    const dt = forcedDt ?? this.debug?.driveDt ?? realDt;
     const elapsed = this.clock.elapsedTime;
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
@@ -3254,7 +3265,7 @@ class ViceVillageGame {
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     // While a jump holds, the frosted frame drawn last stays on screen: the GPU and the frame's
     // time go to building the destination (a resize clears the canvas: draw once then)
-    if (this.relocation?.phase !== 'hold' || this.redrawHeld) {
+    if (draw && (this.relocation?.phase !== 'hold' || this.redrawHeld)) {
       this.redrawHeld = false;
       this.carModel.renderMirrors(this.renderer, this.scene);
       this.mood.render();

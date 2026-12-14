@@ -10,6 +10,7 @@
  * New debug needs go here (or into DebugHost in main.ts), not into one-off scripts.
  */
 import type * as THREE_NS from 'three';
+import { rollingStart, rideSample } from './ride';
 import type { CarState } from '../vehicle/CarPhysics';
 import { WEATHERS, type WeatherState, type WeatherSystem } from '../world/WeatherSystem';
 import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
@@ -46,7 +47,10 @@ export interface DebugOverrides {
   onFrame: (() => void) | null;
   /** Called first thing in the frame loop, so the API can time the frame's JavaScript. */
   onFrameStart: (() => void) | null;
-  /** Replaces the player's controls while set (the autopilot); null hands them back. */
+  /** Fixed simulation step in seconds during scripted drives. */
+  driveDt?: number;
+  paused?: boolean;
+  /** Replaces the player's controls while set (the autopilot). */
   input: ((dt: number) => DebugInput | null) | null;
 }
 
@@ -67,6 +71,7 @@ export interface DebugHost {
   camera: THREE_NS.PerspectiveCamera;
   renderer: THREE_NS.WebGLRenderer;
   overrides: DebugOverrides;
+  pause(paused: boolean): void;
   weather: WeatherSystem;
   isStarted(): boolean;
   isIntro(): boolean;
@@ -92,6 +97,9 @@ export interface DebugHost {
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   getState(): CarState;
+  isAirborne(): boolean;
+  step(dt: number, draw: boolean): void;
+  resetVisuals(): void;
   getWalkerPose(): string;
   getCameraMode(): string;
   getTime(): number;
@@ -738,6 +746,66 @@ export function installDebugApi(host: DebugHost) {
     };
   };
 
+  // Keep the frame service independent of which vehicle the previous request left on the road.
+  const parking = new Map<string, [number, number, number]>();
+  const rememberParking = () => {
+    const s = host.getState();
+    if (!parking.has(host.getVehicle())) parking.set(host.getVehicle(), [s.position.x, s.position.z, s.heading]);
+  };
+  // Independent test cases must not inherit parked obstacles from an earlier drive.
+  const prepareVehicle = (vehicle: DebugVehicle) => {
+    rememberParking();
+    if (host.getVehicle() === vehicle) return;
+    host.teleport(...parking.get(host.getVehicle())!, false);
+    if (!host.setVehicle(vehicle)) throw new Error('Could not switch vehicle');
+    rememberParking();
+  };
+  // Streaming takes a variable number of frames. Discard all movement, grade
+  // smoothing and suspension history accumulated while loading the road.
+  const prepareDrive = async (scene: Omit<DebugScene, 'pos'> & { pos: [number, number, number] }) => {
+    await apply({ settleFrames: 2, ...scene });
+    const [x, z, degrees] = scene.pos;
+    host.teleport(x, z, degrees * Math.PI / 180, false);
+    host.resetVisuals();
+    return state();
+  };
+  /** Settle streaming first, reset again, then advance only the requested fixed ticks.
+   * Read the WebGL canvas synchronously before Chrome discards its drawing buffer. */
+  const snapshot = async (request: {
+    scene: Omit<DebugScene, 'pos'> & { vehicle: 'car' | 'roadbike' | 'mtb'; pos: [number, number, number] };
+    speed: number; tick: number; hz: number; input: DebugInput; camera: 'side' | 'chase' | 'fixed';
+  }, png = true) => {
+    const { scene, speed, tick, hz, input, camera } = request;
+    if (!Number.isInteger(tick) || tick < 0 || tick > 600 || !(hz >= 20 && hz <= 120)) throw new Error('Invalid simulation range');
+    const previous = host.overrides.input;
+    host.pause(false);
+    try {
+      prepareVehicle(scene.vehicle);
+      await prepareDrive({ ...scene, cam: scene.cam ?? null, ui: false,
+        features: 'traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,audio=0' });
+      rollingStart(host.getState(), speed / 3.6);
+      // A zero-dt update can still consume an edge-triggered input (MTB hop).
+      host.overrides.input = tick ? () => input : () => ({
+        throttle: 0, steer: 0, brake: 0, handbrake: false, sprint: false,
+      });
+      for (let i = 1; i < tick; i++) host.step(1 / hz, false);
+      const s = host.getState();
+      if (camera !== 'fixed') {
+        const { x, y, z } = s.position;
+        const a = s.heading + (camera === 'side' ? Math.PI / 2 : 0);
+        const distance = scene.vehicle === 'car' ? 8 : 5;
+        host.overrides.camera = {
+          pos: [x + distance * Math.sin(a), y + (camera === 'side' ? 1.1 : 2.4), z + distance * Math.cos(a)],
+          look: [x, y + 0.75, z], fov: scene.fov ?? 38,
+        };
+      }
+      host.step(tick ? 1 / hz : 0, true);
+      return { sample: rideSample(s, host.isAirborne()), image: png ? host.renderer.domElement.toDataURL('image/png') : null };
+    } finally {
+      host.overrides.input = previous;
+    }
+  };
+
   const api = {
     /** True once the game runs and any scene from the URL has been applied. */
     get ready(): boolean {
@@ -758,7 +826,40 @@ export function installDebugApi(host: DebugHost) {
       else crashRequested = true;
     },
     state,
+    snapshot,
+    prepareVehicle,
+    prepareDrive,
+    pause: host.pause,
     frames,
+    /** Sample every physics tick. Between displayed frames the same game loop
+     * runs synchronously, omitting only the final WebGL draw. */
+    drive: async (control: (step: number) => DebugInput | null, hz = 30, drawEvery = 1) => {
+      if (!Number.isInteger(drawEvery) || drawEvery < 1) throw new Error('Invalid draw interval');
+      if (!(hz >= 20 && hz <= 120) || host.overrides.driveDt) throw new Error('Invalid or overlapping drive');
+      const previous = host.overrides.input;
+      host.overrides.driveDt = 1 / hz;
+      try {
+        for (let step = 0; step < 1800; step++) {
+          const input = control(step);
+          if (!input) return;
+          host.overrides.input = () => input;
+          if (step % drawEvery === 0) await frames();
+          else host.step(1 / hz, false);
+        }
+        throw new Error('Drive exceeded 1800 steps');
+      } finally {
+        host.overrides.input = previous;
+        delete host.overrides.driveDt;
+      }
+    },
+    /** Rolling start after scene settlement. Leave the drivetrain to the normal frame loop. */
+    rollingStart: (speed: number) => {
+      if (!['car', 'mtb', 'roadbike'].includes(host.getVehicle()) || !Number.isFinite(speed) || speed < 0) {
+        throw new Error('Expected a wheeled vehicle and a nonnegative speed in m/s');
+      }
+      rollingStart(host.getState(), speed);
+    },
+    ride: () => rideSample(host.getState(), host.isAirborne()),
     settle,
     /**
      * Feature switches (src/debug/features.ts). `features()` lists them with their state;

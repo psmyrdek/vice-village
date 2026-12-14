@@ -2161,6 +2161,14 @@ export class Bicycle {
     return this.headlightsOn;
   }
 
+  /** Reset accumulated animation phases before an independent debug snapshot. */
+  public resetVisuals(): void {
+    this.frontWheel.rotation.x = this.rearWheel.rotation.x = 0;
+    this.crankAngle = this.crankGroup.rotation.x = this.leftPedal.rotation.x = this.rightPedal.rotation.x = 0;
+    this.cyclistPelvisGroup.position.copy(this.basePelvisPos);
+    this.bodyGroup.rotation.z = this.divePitch = 0;
+  }
+
   public updateVisuals(
     dt: number,
     speed: number,

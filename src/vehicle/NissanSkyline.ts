@@ -343,6 +343,12 @@ export class NissanSkyline {
     return this.headTurn * 0.035;
   }
 
+  /** Reset accumulated animation phases before an independent debug snapshot. */
+  public resetVisuals(): void {
+    for (const wheel of this.wheels) wheel.rotation.x = 0;
+    this.bodyGroup.rotation.z = this.bodyGroup.rotation.x = this.headTurn = 0;
+  }
+
   public updateVisuals(
     dt: number,
     speed: number,

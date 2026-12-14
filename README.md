@@ -20,6 +20,100 @@ npm run preview
 
 Run the accelerated day/night sky-traffic checks with `npm run test:sky`.
 
+## Vehicle checks
+
+`npm run test:physics` runs the 24 driving scenarios with the real car and
+bike solvers in Node. It repeats them to catch nondeterminism, then sweeps
+432 kerb crossings (vehicle, approach angle, speed, weather and physics rate).
+`.vv-debug/physics.json` includes a frame URL for each crossing at peak lift
+or first contact. The test exits nonzero on any failure, including missed
+pavement contact. No browser is required.
+
+`npm run test:vehicles` additionally checks the full game and compares the
+failure reasons for each drive against the fast runner.
+
+Desktop, portrait and landscape run in parallel with two Chrome workers each.
+One keeps Wyszyńskiego loaded for street tests. The other runs the coasting
+tests at Tresna and Przegibek. Each device runs eight scenarios for the
+car, road bike and MTB, for 72 checks in total.
+
+While `npm run frames` is running, repeated `npm run test:vehicles` commands
+reuse six game pages and a shared Vite server. Each page applies the next
+scene directly, returns parked vehicles to their original locations, and
+pauses between runs. Edits to the game, public data or driving scenarios
+trigger a page reload on the next suite run. The pool closes after ten
+minutes without a suite request. Without the frame service the same test
+command starts its own browsers and closes them on completion.
+
+Each device reports timings for its slower worker. `boot` includes the
+initial page load or reload, `settle` includes world streaming and scene
+setup, and `drive` includes physics and rendering. The workers run in
+parallel, so these times overlap across devices. The runner resets the
+vehicle after streaming, checks every physics step and draws every twelfth
+step during a drive. Use the frame service for a specific intermediate tick.
+These timings measure test throughput and cannot be used to estimate game FPS.
+
+The drives cover acceleration, wet nighttime braking, steering, a kerb crossing,
+the handbrake (MTB bunny hop), and coasting on level, uphill and downhill roads.
+The runner uses the game's debug controls and a 30 Hz physics step. It disables
+traffic and villagers for repeatability. Touch gestures and keyboard bindings
+need separate checks.
+
+The kerb check requires pavement contact above 18 km/h and at least 4 m of
+travel after contact. An unrequested launch or 20 cm of lift fails the drive.
+At the first detected MTB pavement contact, the suite backs up 1.6 m and
+coasts across the same edge at 30 and 60 Hz. If a slower run stays grounded
+and the faster one jumps, four more runs narrow the speed range where this
+changes. These are measurements at one crossing, not a universal speed limit.
+
+The coast checks start at 21.6 km/h and release all controls for 1.5 seconds.
+Compared with level ground at Tresna, the climb and descent on Przegibek
+must each change final speed in the expected direction. The suite measures
+the grade from the drive itself. It allows 40–160% of the speed change
+predicted by gravity along that slope, to accommodate drag, engine braking
+and smoothing of the ground normal. Bikes must also gain speed downhill.
+
+A failed drive or page problem exits nonzero. See `.vv-debug/vehicles-*.json`
+for the latest results per device and full samples for failed drives. Sample
+positions and gaps use metres, speed uses m/s and heading uses radians.
+Each row's relative URL opens the starting scene on the dev server. The
+script applies the rolling start and controls after the scene has loaded.
+Edit the routes and checks in `scripts/vehicle-drives.js`.
+
+## Request a frame or a physics trace
+
+Start `npm run frames` from the repository root. The service listens only on
+`127.0.0.1:5399`. The first image or game-state request starts Chrome through
+the same session code as `npm run shot`. Subsequent requests reuse that
+game. Stop with Ctrl+C and restart after changing code or world data.
+
+- [Physics trace](http://127.0.0.1:5399/physics.json?vehicle=mtb&speed=22.5&tick=17) returns every step including tick zero in Node.
+- [Game state](http://127.0.0.1:5399/state.json?vehicle=mtb&speed=22.5&tick=17) returns the final sample in Chrome.
+- [PNG at tick 17](http://127.0.0.1:5399/frame.png?vehicle=mtb&speed=22.5&tick=17) and [the same instant at 60 Hz](http://127.0.0.1:5399/frame.png?vehicle=mtb&speed=22.5&hz=60&tick=34) render 960×540 images. The `X-Vehicle-State` header reports the sample used for the picture.
+- [All 24 Node drives](http://127.0.0.1:5399/tests.json) reuse the loaded road data. Each response includes `Server-Timing` in ms.
+
+Example of a downhill coast on Przegibek
+
+```bash
+curl -f 'http://127.0.0.1:5399/frame.png?vehicle=roadbike&pos=-2260.2,-8350.86,-114.71&speed=21.6&tick=45&camera=chase' -o downhill.png
+```
+
+All three scenario endpoints accept the same query parameters.
+
+- `vehicle` is `mtb` (default), `roadbike` or `car`. `pos=x,z,headingDeg` defaults to `165.475,-6.733,-70` approaching the Wyszyńskiego kerb. North is 0°, west 90°.
+- `speed` sets initial km/h (0–240, default 0). Output `speed` is forward m/s. Heading is returned in radians. Gap is metres above the wheel surface at the vehicle centre.
+- `tick` is the number of steps from reset (0–600, default 0). `hz` is the physics frequency (20–120, default 30). Controls are held for that many steps. `throttle` and `brake` take 0–1, `steer` and `pitch` take −1 to 1, and `handbrake` and `sprint` take 0 or 1. Defaults are zero.
+- `time` defaults to 14. `weather` accepts clear, cloudy, overcast, lightRain, storm, fog or snow. `camera` accepts side (default), chase or fixed with `cam=x,y,z&look=x,y,z`. `fov` defaults to 38 degrees.
+
+The fast path loads terrain, roads, junctions and validator pavement strips
+for both networks. It omits scenery colliders, speed bumps, parked vehicles
+and some local kerb lowering at crossings. Use Chrome to confirm a finding.
+The frame service resets the vehicle after streaming and advances the game
+without drawing intermediate ticks. It disables traffic, villagers, train,
+aircraft and lake life. The URL describes a short controlled drive, not a
+save of the entire world. Animated scenery, lighting and weather particles
+can vary between pictures. Compare the numerical state for repeatability.
+
 ## Play online
 
 [Open the game on GitHub Pages](https://psmyrdek.github.io/vice-village/).

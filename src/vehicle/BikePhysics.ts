@@ -712,10 +712,16 @@ export class BikePhysics {
     if (isMtb) {
       const AIR_GRAVITY = 19.5; // crisp, non-floaty Earth gravity
       const rawGroundY = targetY;
-      const rawRise = this.prevGroundValid && dt > 0.001 ? (rawGroundY - this.prevGroundY) / dt : 0;
+      // Kerbs and deck seams are steps, not ramps. Differencing a step over dt
+      // would launch the bike harder at higher frame rates. Only track a slope
+      // between consecutive samples on bare ground or an MTB trail.
+      const rampSurface = !s.isOnRoad && !s.inWater && (this.trailSurface !== null || desiredOffset === 0);
+      const trackRise = rampSurface && this.prevGroundValid && dt > 0.001;
+      const rawRise = trackRise ? (rawGroundY - this.prevGroundY) / dt : 0;
+      if (!trackRise) this.prevGroundRise = 0;
 
       if (!this.airborne && !s.inWater) {
-        if (this.prevGroundValid && vFwd > 5.0 && dt > 0.001) {
+        if (trackRise && vFwd > 5.0) {
           // Compare recent peak upward ramp velocity (held briefly over ~150 ms so a rounded
           // 0.5 m kicker crest doesn't smear it out) against the current surface slope.
           const rampDrop = this.prevGroundRise - rawRise;
@@ -729,11 +735,9 @@ export class BikePhysics {
             this.pitchVel += Math.min(2.8, this.airVel * 0.42);
           }
         }
-        if (!this.airborne) {
+        if (trackRise && !this.airborne) {
           // Capture peak upward ramp velocity immediately; decay gently (~6/s) so crest lips trigger cleanly
-          this.prevGroundRise = this.prevGroundValid
-            ? (rawRise > this.prevGroundRise ? rawRise : THREE.MathUtils.lerp(this.prevGroundRise, rawRise, Math.min(1, dt * 6)))
-            : rawRise;
+          this.prevGroundRise = Math.max(rawRise, THREE.MathUtils.lerp(this.prevGroundRise, rawRise, Math.min(1, dt * 6)));
         }
       } else if (this.airborne) {
         if (s.inWater) {
@@ -756,7 +760,7 @@ export class BikePhysics {
         }
       }
       this.prevGroundY = rawGroundY;
-      this.prevGroundValid = true;
+      this.prevGroundValid = rampSurface;
     }
 
     s.position.y = groundY + s.suspensionBounce + this.airHeight;

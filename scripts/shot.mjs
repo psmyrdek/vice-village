@@ -58,6 +58,7 @@ Capture:
                         --eval @file.js reads it from a file
   --wait <ms>           extra wait before the capture (animations, toasts)
   --state               also write the state as <out>.json (always printed)
+  --strict              exit nonzero on any reported page problem
   --live                shoot the deployed game (main on GitHub Pages) instead of the local code:
                         the quick way to a "before" frame, with no checkout and no build
   --url <url>           use a server that already runs instead of starting one
@@ -105,6 +106,7 @@ function parseArgs(argv) {
     else if (a === '--mobile') opts.mobile = true;
     else if (a === '--eval') { const v = next(); opts.eval = v.startsWith('@') ? readFileSync(v.slice(1), 'utf8') : v; }
     else if (a === '--wait') opts.wait = Number(next());
+    else if (a === '--strict') opts.strict = true;
     else if (a === '--state') opts.state = true;
     else if (a === '--url') opts.url = next();
     else if (a === '--live') opts.url = LIVE_URL;
@@ -179,25 +181,16 @@ function summariseProfile(profile, top = 30) {
     .map(([key, ms]) => `${ms.toFixed(0).padStart(6)} ms ${((ms / total) * 100).toFixed(1).padStart(5)}%  ${key}`);
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  if (opts.help) {
-    console.log(HELP);
-    return 0;
-  }
+/** One local game build can serve multiple independent shot sessions. */
+export async function openShotServer() {
+  const { createServer } = await import('vite');
+  // HMR off: an edit made while a capture runs must not reload the page mid-shot
+  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5390, strictPort: false, hmr: false } });
+  await server.listen();
+  return server;
+}
 
-  let scenes;
-  if (opts.scenes) {
-    scenes = JSON.parse(readFileSync(opts.scenes, 'utf8'));
-    if (!Array.isArray(scenes) || scenes.some((s) => !s.name)) throw new Error('--scenes: expected an array of scenes, each with a "name"');
-    if (!opts.out) throw new Error('--scenes needs an output directory as the first argument');
-    scenes = scenes.map((s) => ({ ...opts.scene, ...s }));
-  } else {
-    scenes = [{ ...opts.scene }];
-    if (!opts.out && !opts.state) throw new Error('Give an output PNG path, or --state for the state alone (see --help)');
-  }
-  const outPath = (scene) => (opts.scenes ? join(opts.out, `${scene.name}.png`) : opts.out);
-
+export async function openShot(opts = {}) {
   let [width, height] = opts.mobile ? [390, 844] : [1440, 810];
   if (opts.viewport) {
     [width, height] = opts.viewport.split('x').map(Number);
@@ -205,24 +198,24 @@ async function main() {
   }
   const dpr = opts.dpr ?? (opts.mobile ? 2 : 1);
 
-  const t0 = Date.now();
+
   let server = null;
   let browser = null;
-  let failed = false;
+  const close = async () => {
+    await browser?.close().catch(() => {});
+    await server?.close().catch(() => {});
+  };
   try {
     let url = opts.url;
     if (!url) {
-      const { createServer } = await import('vite');
-      // HMR off: an edit made while a capture runs must not reload the page mid-shot
-      server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5390, strictPort: false, hmr: false } });
-      await server.listen();
+      server = await openShotServer();
       url = server.resolvedUrls.local[0];
     }
 
     browser = await puppeteer.launch({
       executablePath: findChrome(),
       // An --eval may drive a whole run through the debug API: no limit on one call
-      protocolTimeout: 0,
+      protocolTimeout: opts.timeout ?? 0,
       headless: true,
       args: [
         '--no-first-run',
@@ -258,6 +251,7 @@ async function main() {
 
     const pageUrl = new URL(url);
     pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
+    if (opts.fresh) pageUrl.searchParams.set('intro', '0'); // Ignore saved sessions on worker reloads.
     if (opts.tier) pageUrl.searchParams.set('tier', opts.tier);
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (opts.loading) {
@@ -277,8 +271,40 @@ async function main() {
       if (bootState !== 'ready') throw new Error(bootState);
     };
     await waitReady();
-    console.error("Boot ms", Math.round(await page.evaluate(() => performance.now())));
+    if (!opts.quiet) console.error("Boot ms", Math.round(await page.evaluate(() => performance.now())));
 
+    return { page, waitReady, cdp, problems, url, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(HELP);
+    return 0;
+  }
+
+  let scenes;
+  if (opts.scenes) {
+    scenes = JSON.parse(readFileSync(opts.scenes, 'utf8'));
+    if (!Array.isArray(scenes) || scenes.some((s) => !s.name)) throw new Error('--scenes: expected an array of scenes, each with a "name"');
+    if (!opts.out) throw new Error('--scenes needs an output directory as the first argument');
+    scenes = scenes.map((s) => ({ ...opts.scene, ...s }));
+  } else {
+    scenes = [{ ...opts.scene }];
+    if (!opts.out && !opts.state) throw new Error('Give an output PNG path, or --state for the state alone (see --help)');
+  }
+  const outPath = (scene) => (opts.scenes ? join(opts.out, `${scene.name}.png`) : opts.out);
+
+  const t0 = Date.now();
+  let failed = false;
+  let session;
+  try {
+    session = await openShot(opts);
+    const { page, waitReady, cdp, problems, url } = session;
     const results = [];
     for (const scene of scenes) {
       const { name, reload, eval: sceneEval, ...sceneArgs } = scene;
@@ -345,6 +371,7 @@ async function main() {
     }
     console.error(`${results.length} scene(s) in ${((Date.now() - t0) / 1000).toFixed(1)} s from ${url}`);
     if (problems.length) {
+      if (opts.strict) failed = true;
       console.error(`\n${problems.length} problem(s) reported by the page:`);
       for (const p of [...new Set(problems)]) console.error(`  - ${p}`);
     }
@@ -352,13 +379,12 @@ async function main() {
     failed = true;
     console.error(`shot.mjs failed: ${err.message}`);
   } finally {
-    await browser?.close().catch(() => {});
-    await server?.close().catch(() => {});
+    await session?.close();
   }
   return failed ? 1 : 0;
 }
 
-main().then(
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().then(
   (code) => process.exit(code),
   (err) => {
     console.error(`shot.mjs failed: ${err.message}`);

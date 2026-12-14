@@ -8,6 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "shot": "node scripts/shot.mjs",
+    "frames": "node scripts/frames.mjs",
+    "test:physics": "node scripts/check-physics.mjs",
+    "test:vehicles": "node scripts/check-vehicles.mjs",
     "test:sky": "node scripts/check-sky-traffic.mjs"
   },
   "dependencies": {

@@ -1534,7 +1534,8 @@ function outerVertexHeight(ix: number, iz: number): number {
   const h = computeTerrainHeight(ix * T_CELL, iz * T_CELL);
   outerCacheKey[slot] = key;
   outerCacheH[slot] = h;
-  return h;
+  // Match a cache hit on the first query too. A cold vertex must not change a replay.
+  return outerCacheH[slot];
 }
 function outerMeshHeight(x: number, z: number): number {
   const gx = x / T_CELL;
