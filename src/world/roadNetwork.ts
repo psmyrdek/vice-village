@@ -163,6 +163,8 @@ export interface RoadNode {
   cutX: number;
   cutZ: number;
   cutScale: number;
+  /** On a roundabout's ring (RoundaboutBuilder draws the ring itself): the polygon stays as laid out. */
+  onRing?: boolean;
   /** A setback limit left neighbouring arms overlapping (fillets are dropped then). */
   capped: boolean;
   /** Outline of the junction polygon, counter-clockwise; empty for a mitre node. */
@@ -446,6 +448,7 @@ function layoutNodes(
       cutZ: 0,
       cutScale: 1,
       capped: false,
+      onRing: arms.some((a) => roads[a.pi].ring),
       boundary: [],
     };
     nodes.push(node);
@@ -589,6 +592,8 @@ function layoutNodes(
 
 const armKey = (pi: number, vi: number, dir: number) => `${pi}:${vi}:${dir}`;
 const PHI_STRAIGHT = (160 * Math.PI) / 180;
+/** Wider than this, the corner is the outside of a bend (junctionBoundary rounds it). */
+const PHI_OUTER = (183 * Math.PI) / 180;
 
 /** Where an arm's corner fillet would want its tangent point with the full kerb radius. */
 function wantedSetback(arm: RoadArm): number {
@@ -1208,6 +1213,26 @@ function junctionBoundary(node: RoadNode): Array<[number, number]> {
       }
       push([f.bx, f.bz]);
       line([f.bx, f.bz], bStart);
+    } else if (!node.rawOutline && !node.onRing && corner && corner.phi > PHI_OUTER) {
+      // The outside of a bend: along A's edge to the node, round it and out along B's edge. A
+      // chord from one section to the other would cut the corner off the carriageway.
+      const turn = corner.phi - Math.PI;
+      const arc = turn * Math.max(A.h, B.h);
+      const total = A.setback + arc + B.setback;
+      const half = (s: number) => A.h + (B.h - A.h) * (s / total); // widths ease into each other
+      const along = (arm: RoadArm, d: number, h: number, side: 1 | -1) =>
+        push([node.x + arm.ux * d - arm.uz * h * side, node.z + arm.uz * d + arm.ux * h * side]);
+      const aSteps = Math.ceil(A.setback / 4);
+      for (let j = 1; j <= aSteps; j++) along(A, A.setback * (1 - j / aSteps), half((A.setback * j) / aSteps), 1);
+      const arcSteps = Math.max(1, Math.ceil(arc / 1.2));
+      const from = A.angle + Math.PI / 2;
+      for (let j = 1; j <= arcSteps; j++) {
+        const h = half(A.setback + (arc * j) / arcSteps);
+        const ang = from + (turn * j) / arcSteps;
+        push([node.x + Math.cos(ang) * h, node.z + Math.sin(ang) * h]);
+      }
+      const bSteps = Math.ceil(B.setback / 4);
+      for (let j = 1; j < bSteps; j++) along(B, (B.setback * j) / bSteps, half(A.setback + arc + (B.setback * j) / bSteps), -1);
     } else {
       line(aEnd, bStart);
     }
@@ -1527,14 +1552,52 @@ export function ribbonPieces(layout: RoadLayout, roads: NetworkRoad[]): RibbonPi
  * area's boolean ops turn the fold into a notch in the kerb line).
  */
 function unfoldJoints(joints: RibbonJoint[]): void {
+  const back = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
+    (bx - ax) * (cx - bx) + (bz - az) * (cz - bz) < 0 && Math.hypot(bx - ax, bz - az) > 1e-3;
+  // Only the side that folds (the inside of the bend) is drawn together, so the outside keeps
+  // its full curve; the end sections stay where the junctions meet them
+  for (let pass = 0; pass < 60; pass++) {
+    let changed = false;
+    for (let j = 1; j < joints.length - 1; j++) {
+      const a = joints[j - 1];
+      const b = joints[j];
+      const c = joints[j + 1];
+      const keepA = j === 1;
+      const keepC = j === joints.length - 2;
+      if (back(a.lx, a.lz, b.lx, b.lz, c.lx, c.lz)) {
+        const to = keepC ? c : keepA ? a : null;
+        const x = to ? to.lx : (b.lx + c.lx) / 2;
+        const z = to ? to.lz : (b.lz + c.lz) / 2;
+        b.lx = x;
+        b.lz = z;
+        if (!to) {
+          c.lx = x;
+          c.lz = z;
+        }
+        changed = true;
+      }
+      if (back(a.rx, a.rz, b.rx, b.rz, c.rx, c.rz)) {
+        const to = keepC ? c : keepA ? a : null;
+        const x = to ? to.rx : (b.rx + c.rx) / 2;
+        const z = to ? to.rz : (b.rz + c.rz) / 2;
+        b.rx = x;
+        b.rz = z;
+        if (!to) {
+          c.rx = x;
+          c.rz = z;
+        }
+        changed = true;
+      }
+    }
+    if (!changed) return;
+  }
+  // Still folded: drop the sections that fold
   for (let pass = 0; pass < 4; pass++) {
     let changed = false;
     for (let j = 1; j < joints.length - 1; j++) {
       const a = joints[j - 1];
       const b = joints[j];
       const c = joints[j + 1];
-      const back = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
-        (bx - ax) * (cx - bx) + (bz - az) * (cz - bz) < 0 && Math.hypot(bx - ax, bz - az) > 1e-3;
       if (back(a.lx, a.lz, b.lx, b.lz, c.lx, c.lz) || back(a.rx, a.rz, b.rx, b.rz, c.rx, c.rz)) {
         joints.splice(j, 1);
         j--;
@@ -1581,8 +1644,59 @@ export function junctionOutline(node: RoadNode): Array<[number, number]> {
       // keep the boundary
     }
   }
+  if (!node.rawOutline && !node.onRing) out = withArmStubs(node, out);
   outlineCache.set(node, out);
   return out;
+}
+
+/**
+ * Every arm's carriageway from the node to where its ribbon begins is asphalt. Where a corner had
+ * no room (a capped node, a fork at a sharp angle) the polygon can miss part of it: added here.
+ */
+function withArmStubs(node: RoadNode, outline: Array<[number, number]>): Array<[number, number]> {
+  const inside = (x: number, z: number): boolean => {
+    let c = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [ax, az] = outline[i];
+      const [bx, bz] = outline[j];
+      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c;
+    }
+    return c;
+  };
+  const stubs: Ring[][] = [];
+  for (const arm of node.arms) {
+    if (arm.setback < 1) continue;
+    let short = false;
+    for (let d = 0.3; d < arm.setback && !short; d += 0.7) {
+      for (const f of [-0.9, 0, 0.9]) if (!inside(node.x + arm.ux * d - arm.uz * arm.h * f, node.z + arm.uz * d + arm.ux * arm.h * f)) short = true;
+    }
+    if (!short) continue;
+    const r = armSectionPoint(node, arm, 0);
+    const l = armSectionPoint(node, arm, 1);
+    const ox = arm.uz * arm.h;
+    const oz = -arm.ux * arm.h;
+    const ring: Ring = [[node.x + ox, node.z + oz], r, l, [node.x - ox, node.z - oz]];
+    ring.push(ring[0]);
+    stubs.push([ring.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000] as [number, number])]);
+  }
+  if (stubs.length === 0 || outline.length < 3) return outline;
+  try {
+    const u = polygonClipping.union([outline.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000] as [number, number])], ...stubs);
+    let best: Ring | null = null;
+    let area = 0;
+    for (const poly of u) {
+      let s2 = 0;
+      const r = poly[0];
+      for (let i = 0, k = r.length - 1; i < r.length; k = i++) s2 += (r[k][0] + r[i][0]) * (r[k][1] - r[i][1]);
+      if (Math.abs(s2) > area) {
+        area = Math.abs(s2);
+        best = r;
+      }
+    }
+    return best ? best.slice(0, -1).map(([x, z]) => [x, z] as [number, number]) : outline;
+  } catch {
+    return outline;
+  }
 }
 
 export function ringCrossesItself(b: ReadonlyArray<readonly [number, number] | readonly number[]>): boolean {
