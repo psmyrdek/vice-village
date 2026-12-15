@@ -66,45 +66,47 @@ npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json --mobile
 ## Pull Requests
 - **Attach screenshots to every PR that has them**: if the task produced screenshots along the way (headless-Chrome or live captures verifying a visual change, before/after, layout or artifact checks), attach them to the PR when opening it — embed them in the description or add a comment; `gh pr create` / `gh pr comment` upload local image paths referenced in the markdown body. Commit verification captures to `artifacts/<task>/` (like `artifacts/mobile-ux/`) with a short README naming each file, and take before/after with identical framing (same viewport, DPR, game state) so they compare directly. A PR with no screenshots for the task needs none.
 
-## LiDAR & orthophoto bake (buildings, trees, ground)
-- `node scripts/fetch-lidar.mjs [--basin]` downloads GUGiK open data per 500 m PL-1992 (EPSG:2180) tile into `data-raw/lidar/` (gitignored): NMT and NMPT at 1 m (WCS, slow: ~30 s per tile, runs 4 at a time, skips tiles on disk) and the ORTO orthophoto at 0.5 m (WMS). Endpoints and axis orders are in `scripts/lidar-common.mjs`.
-- `node scripts/bake-lidar.mjs` writes: `l: [eaveH, roofH, form, ridgeAxis, roofRGB]` on each footprint in `osmZarzecze.json` and `public/chunks/c_*.json` (form 0 flat / 1 gable / 2 hip; missing where LiDAR does not confirm the outline, which keeps the procedural fallback in `BuildingBuilder.ts`), `zarzeczeTrees.json` (`[x, z, conifer, height, crownRadius]`, crowns ≥ 5 m thinned so overlapping crowns keep the tallest), and `zarzecze-landcover.png` / `zarzecze-tint.png` over the core. Re-run it after `fetch-osm.mjs` or `fetch-basin-osm.mjs`, which rewrite the footprints without `l`.
-- Footprints also carry what they are (`bt` building type, `lv` levels, `use` amenity / `shop:*`, `n` name, from `fetch-basin-osm.mjs`, which also tags the core's): `BuildingBuilder.ts` classifies them with the LiDAR heights into house, blok, public building, hall, retail, garage or church (`ArchetypeFacades.ts`), at their real size. Named places and village boundaries are in `lakeBasinMeta.json` (`pois`, `localities`): `getPoisNear()` in `basinPois.ts`.
-- Footprint frame: local x runs along `(cos rot, sin rot)` in (x, z) for both extracts, which three's `rotation.y` reaches with `-rot` (`rotSign: -1`); the minimap and the vegetation masks draw them the same way.
-- `node scripts/bake-basin-trees.mjs` runs the same crown finder on every basin tile on disk (villages, gardens, hedgerows and riverbanks of the basin and the corridor) and writes `public/forest/basin-trees.bin` (measured crowns plus a 50 m coverage bitmap per 800 m tile, read by `ForestStreamer.ts`) and `data-raw/relief/canopy_*.json` (canopy share per 12.5 m cell, folded into the land cover map by `bake-relief.mjs`: run it first).
-- Elevation everywhere is the GUGiK NMT (see "Real relief, horizon and forest"): the core is 5 m cell means of the 1 m tiles (`public/terrain/coreNmt.json`, `node scripts/bake-core-nmt.mjs`, after `fetch-lidar.mjs`), so the pitch, the pier, the wał, the marina and the bridges stand on the real ground and derive their own heights from it (the pitch pad from the ground at its centre, the wał crest from the highest ground across its line, bridge decks from their ends).
-
-## Odcinki (timed runs)
-- The timed runs (`RUNS` in `src/world/Runs.ts`, the Odcinki tab under Zawody) run on fixed routes in `src/world/runRoutes.json`, written by `node scripts/build-run-routes.mjs` from the road data, the Przegibek route, the pier and the lake. Re-run it after changing roads, the shoreline or the pier: a route whose polyline changes gets a new revision, and saved best times for that run only are dropped. Medal times come from autopilot drives recorded in `MEASURED` in that script; drive a changed route again (`artifacts/round-4/scripts/drive-runs.js`) and update its entry.
-
 ## Coordinate System
 - Origin `(0, 0)`: `origin` in `src/world/osmZarzecze.json`. **Never change it**, or every hand-placed landmark shifts. `+X` east, `+Z` south, `+Y` metres above the Jezioro Żywieckie water level.
 - Bounds and sizes: `WORLD_BOUNDS`, `TERRAIN_TILE_BOUNDS`, `TERRAIN_SIZE`, `TERRAIN_SEGMENTS`, `CHUNK_SIZE` in `src/world/mapData.ts`; the corridor in `src/world/przegibekCorridor.ts`.
 - Clamp movers with `clampToPlayableArea()` (never `WORLD_BOUNDS` alone: it leaves out the Przegibek corridor).
 - `Y` can be below 0 (the valley below the dam, `isBelowDam()`): use `getWaterFloorY()` to float and `isPointInLake()` for "in water"; both cover both lakes.
 
-## Chunked Streaming, Lake Basin & Rivers Architecture
-- **`src/world/WorldStreamer.ts`**: divides the basin into `800 m × 800 m` tiles whose terrain detail falls with distance from the mover (levels in the file). Outer-basin roads, lakeside buildings and bridges are lazy-loaded from `public/chunks/c_{cx}_{cz}.json` and disposed when the player moves away. Every build is a sliced job on the StreamScheduler (`src/world/StreamScheduler.ts`).
-- **`src/world/roadNetwork.ts`**: one asphalt builder for the core (`RoadBuilder.ts`) and every streamed chunk. The streamed roads are laid out once as a single network (`basinRoadNetwork()`, from `basinRoadIndex.json`, so junctions between ways stored in different chunks exist). Junction polygons are registered with `registerJunctionArea()`; `isOnJunctionArea()` (movers' on-road tests, villagers, trees) and `clearanceAt()` (sign posts) read them. Re-run `node scripts/build-road-index.mjs` after changing chunk roads.
-- **`src/world/StreetFurniture.ts`**: kerbs and kostka pavements, street lamps, crossings, bus stops, town signs, speed bumps, delineators and guardrails, one rule set for the core (`ZarzeczeWorld.buildStreetFurniture()`) and every chunk (`WorldStreamer.buildChunkScene`). Heights and levels follow a Polish street (file header). Data: `node scripts/fetch-basin-furniture.mjs` writes `src/world/streetPlan.json`, `src/world/coreFurniture.json` and `public/chunks/f_{cx}_{cz}.json`; re-run it after `fetch-osm.mjs` / `fetch-basin-osm.mjs` (road shapes are its keys; the Overpass answer is cached in `data-raw/furniture/`, `--refresh` fetches again). Whatever a build registers (raised strips per owner with `registerRaisedStrip(..., owner)` / `unregisterRaisedStrips()`, pole and shelter colliders, guardrails in `BRIDGE_BARRIERS`, crossings in `PEDESTRIAN_CROSSINGS`, speed bumps, lamp spots) goes live with its chunk and is released with it. `isOnPavement()` is the hard-surface test; other systems read `getLampSpotsNear()`, `getLampSpots()` and `getBusStops()`. `node scripts/road-check.mjs` checks kerbs and pavements over the whole map.
-- **`src/world/RiverAndBridgeBuilder.ts`**: the rivers (carved into the terrain via `riverCarveDepth()` in `mapData.ts`), road and railway bridges (drivable deck via `getBridgeDeckHeight()`) and the body of Zapora w Tresnej.
-- **Ground**: `src/world/elevation.ts` blends the core's 5 m NMT (`public/terrain/coreNmt.json`) into the 25 m relief lattice (`public/terrain/reliefElevation.json`, `scripts/bake-relief.mjs`) and puts the dam's 5 m grid (`tresnaNmt.ts`) on top. Named places and village boundaries: `src/world/lakeBasinMeta.json` (`scripts/fetch-basin-osm.mjs`).
+## World architecture (entry points)
+Each file's header explains how it works and holds its numbers.
+- Streaming: `src/world/WorldStreamer.ts` (800 m terrain tiles and outer-basin chunks from `public/chunks/`), `src/world/StreamScheduler.ts` (every lazy build is a sliced job), `src/world/ForestStreamer.ts` (trees outside the core).
+- Ground: `src/world/terrainData.ts` (ground data from `public/terrain/`), `src/world/elevation.ts` (how the 5 m and 25 m NMT grids blend), `src/world/roadGrading.ts` (road beds), `src/world/basinLandcover.ts` (field / woodland / built-up map).
+- Roads and streets: `src/world/roadNetwork.ts` (one asphalt builder for the core and every chunk), `src/world/StreetFurniture.ts` (kerbs, pavements, lamps, crossings, stops, signs), `src/world/RiverAndBridgeBuilder.ts` (rivers, bridges, the dam body).
+- Buildings and trees: `src/world/BuildingBuilder.ts` (footprints with LiDAR heights, archetypes), `src/world/TreeBuilder.ts`.
+- Sky and distance: `src/world/heightFog.ts`, `src/world/DistantRelief.ts` (the real horizon).
+
+## Rules for world code
+- The core and the streamed chunks share one builder per kind of thing (roads, street furniture, buildings, trees). Change the shared builder, never a core-only or chunk-only path.
+- Whatever a chunk's build registers (raised strips, colliders, guardrails, crossings, lamp spots) is registered under its owner and released when the chunk goes.
+- Heights come from the real ground (GUGiK NMT): hand-placed structures (the pitch, the pier, the wał, the marina, bridges) derive their height from the ground under them, never from a hard-coded number.
+- Never import a large JSON into the bundle: ground data lives in `public/terrain/` and is loaded by `terrainData.ts`; anything not needed for the first frame is fetched lazily by its own module. Node scripts that bundle `mapData.ts` import `scripts/terrain-data-node.mjs` first.
+- Materials get the height fog through `fog: true`; nothing needs a new uniform.
+- renderOrder below −25 is reserved for the horizon: no other opaque object may use it.
+- After changing roads, run `node scripts/road-check.mjs`; `badNormals` must be 0.
+
+## Baked data: what to re-run
+Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
+
+| After changing | Re-run, in this order |
+|---|---|
+| OSM roads or buildings (`fetch-osm.mjs`, `fetch-basin-osm.mjs`) | `bake-lidar.mjs` (the fetch drops the LiDAR heights from footprints), `fetch-basin-furniture.mjs`, `build-road-index.mjs`, `bake-road-grading.mjs`, `build-run-routes.mjs` |
+| The Przegibek route | `bake-relief.mjs` |
+| LiDAR tiles (`fetch-lidar.mjs [--basin]`) | `bake-core-nmt.mjs`, `bake-lidar.mjs`, `bake-basin-trees.mjs` |
+| Relief data (`fetch-relief.mjs`) | `bake-basin-trees.mjs`, then `bake-relief.mjs` |
+| Ground data, bridges, level crossings or the Przegibek bed | `bake-road-grading.mjs` |
+| Anything a timed run's route crosses | drive the changed Odcinki again (Odcinki (timed runs)) |
+
+## Odcinki (timed runs)
+- The timed runs (`RUNS` in `src/world/Runs.ts`, the Odcinki tab under Zawody) run on fixed routes in `src/world/runRoutes.json`, written by `node scripts/build-run-routes.mjs` from the road data, the Przegibek route, the pier and the lake. Re-run it after changing roads, the shoreline or the pier: a route whose polyline changes gets a new revision, and saved best times for that run only are dropped. Medal times come from autopilot drives recorded in `MEASURED` in that script; drive a changed route again (`artifacts/round-4/scripts/drive-runs.js`) and update its entry.
 
 ## Przegibek Corridor & Zapora w Tresnej
 - The road from Zapora w Tresnej up to Przełęcz Przegibek is part of the playable map (`src/world/przegibekCorridor.ts`), held to the same quality as everywhere else (World Consistency, rule 6).
-- Its height profile is baked along the route: after `node scripts/fetch-basin-osm.mjs` changes the route, re-run `node scripts/bake-relief.mjs`.
 - `src/world/tresnaDam.ts` is the dam's shape for every system (water, colliders, trees, villagers, road beds): query it, never model the dam a second time.
-
-## Real relief, horizon and forest
-- **Pipeline**: `node scripts/fetch-relief.mjs` (into `data-raw/relief/`, gitignored; slow, skips what is on disk), then `node scripts/bake-basin-trees.mjs`, then `node scripts/bake-relief.mjs`. Then drive the changed Odcinki again (Odcinki (timed runs)).
-- **Ground data at boot** (`src/world/terrainData.ts`): the relief lattice, the core and dam 5 m grids and the core's LiDAR crowns live in `public/terrain/`, not in the JS bundle, and are awaited at the module's top level, so every height query is synchronous from the first line. Node scripts that bundle `mapData.ts` import `scripts/terrain-data-node.mjs` first. Anything not needed for the first frame is fetched lazily by its own module; never import a large JSON into the bundle.
-- **`reliefElevation.json`** (format: `src/world/reliefLattice.ts`) covers `TERRAIN_TILE_BOUNDS` plus a margin (`R` in `bake-relief.mjs`; change both together).
-- **Fog** (`src/world/heightFog.ts`, installed before the first shader compiles) replaces three's fog chunks. Every material with `fog: true` gets it; nothing needs a new uniform.
-- **Horizon** (`src/world/DistantRelief.ts`, feature switch `skyline`): the real relief beyond the far plane, drawn first, after which the depth buffer is cleared. Nothing else may use a renderOrder below −25 for opaque objects.
-- **Land cover** (`public/textures/basin-landcover.png`, `src/world/basinLandcover.ts`): R field, G woodland, B built-up over the relief lattice, from OpenStreetMap and LiDAR canopy. The terrain shader reads it everywhere and the core's finer LiDAR map on top (same channels, no other core / outside difference). `sampleBasinLandcover()` is the CPU copy.
-- **Trees outside the core** (`src/world/ForestStreamer.ts`): a sliced job per 800 m tile around the mover, measured LiDAR crowns where the tiles exist, otherwise woods from the land cover; the core's species, geometry and material (`TreeBuilder.ts`) and colliders like the core's. `__vv.stream().forest` reports them.
-- **Road beds** (`src/world/roadGrading.ts`): every road on the map lies on a graded longitudinal profile, as real roads are built, not on the raw ground; `computeTerrainHeight()` applies it after the Przegibek bed, and buildings keep their own ground (`setRoadGradingKeepOut`). The result is baked: `node scripts/bake-road-grading.mjs` writes `public/terrain/roadGrading.json` (without it, or when it was baked for other roads, the game computes it at boot and warns). Re-run it after changing roads, ground data, bridges, level crossings or the Przegibek bed.
-- **Checks**: `__vv.roadSteps()` (`src/world/roadSteps.ts`; in node `artifacts/real-relief/scripts/road-steps.mjs`) measures height steps and kinks of every road; the road surface validator (`src/world/roadCheck.ts`, `__vv.roadCheck()`, `node scripts/road-check.mjs [--json out.json] [--no-grading]`) lists its counters in the file, and `badNormals` must be 0; `__vv.roadTileCheck()` raycasts drawn roads against drawn high terrain tiles; `artifacts/real-relief/scripts/sections.js` samples cross-sections for the RMS check against the NMT.
 
 ## Expanding the Map in Any Direction
 
@@ -127,7 +129,7 @@ Follow these steps in order whenever you extend the map further north (`-Z`), so
 - Set `HALF` in `scripts/bake-core-nmt.mjs` to `TERRAIN_SIZE / 2`, fetch the 1 m tiles (`node scripts/fetch-lidar.mjs`), then run `node scripts/bake-core-nmt.mjs`. It reports the core lake level (≈ 341.3 m ASL, the relief lattice's reference) and the RMS against the 25 m relief lattice (≈ 0.7 m); cells without a tile are filled from the relief lattice.
 
 ### 4. Rebake Landcover, Tint Textures & Tree Positions
-- `public/textures/zarzecze-landcover.png` (`1024×1024`, R = field, G = woodland, B = built-up), `public/textures/zarzecze-tint.png` (`256×256`) and `public/terrain/zarzeczeTrees.json` cover `[-TERRAIN_SIZE/2, +TERRAIN_SIZE/2]` and come from GUGiK LiDAR + orthophoto (see "LiDAR & orthophoto bake" above).
+- `public/textures/zarzecze-landcover.png` (`1024×1024`, R = field, G = woodland, B = built-up), `public/textures/zarzecze-tint.png` (`256×256`) and `public/terrain/zarzeczeTrees.json` cover `[-TERRAIN_SIZE/2, +TERRAIN_SIZE/2]` and come from GUGiK LiDAR + orthophoto (written by `scripts/bake-lidar.mjs`).
 - Update `TERRAIN_HALF` in `scripts/bake-lidar.mjs` and `CORE_RECT` in `scripts/fetch-lidar.mjs`, then run `node scripts/fetch-lidar.mjs --basin && node scripts/bake-lidar.mjs`. (`scripts/expand-terrain-assets.py` is the old orthophoto-only expansion and would overwrite the baked maps with stretched, partly synthetic ones: do not run it.)
 
 ### 5. Update Runtime Bounds & World Meshes
