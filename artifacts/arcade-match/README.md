@@ -10,3 +10,4 @@ Taken with `scripts/shot.mjs`, the match played by keyboard events through `__vv
 - `phone-portrait.jpg`: 390x844, second half (the camera turns with the team), pass and shot
 - `phone-portrait-goal.jpg`: 390x844, a goal, without the ball (one button, the tackle)
 - `phone-landscape.jpg`: 844x390
+- `switch-desktop.png`, `switch-phone.png`: changing men by hand (Q, "Zmień"), the arrow at the edge towards the player's man out of view

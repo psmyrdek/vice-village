@@ -64,6 +64,8 @@ const FORMATION: ReadonlyArray<readonly [number, number]> = [
 
 const RUN = 6.3;
 const SPRINT = 8.3;
+/** How good the other side is against someone at the controls (1, and 0.62 to win a challenge: as good as ours). */
+const RIVAL = { speed: 0.93, challenge: 0.4, think: 1.55, spread: 1.5, shoot: 0.65 };
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -101,7 +103,6 @@ export class MatchSim {
   private restart: { x: number; z: number; taker: MatchPlayer } | null = null;
   private firstKick: Team;
   private kickTeam: Team = 0;
-  private switchT = 0;
   private buffer: { act: 'pass' | 'shoot'; t: number } | null = null;
   private stillT = 0;
   private stillX = 0;
@@ -208,7 +209,6 @@ export class MatchSim {
 
     this.immune -= STEP;
     this.kickerT -= STEP;
-    this.switchT -= STEP;
     if (this.buffer && (this.buffer.t -= STEP) <= 0) this.buffer = null;
     if (this.owner) this.ownT += STEP;
     this.pickActive();
@@ -349,24 +349,31 @@ export class MatchSim {
     return best;
   }
 
-  /** The man on the ball, the one a pass is going to, or the one nearest the ball. */
+  /**
+   * Control follows our own ball: to the man who has it, the one a pass is going to, the taker of
+   * a set piece. Without the ball it stays where the player left it, until they ask (switchMan).
+   */
   private pickActive(): void {
     const o = this.owner;
-    let want: MatchPlayer;
-    if (this.phase === 'dead' && this.restart!.taker.team === 0 && this.restart!.taker.n > 0) want = this.restart!.taker;
-    else if (o && o.team === 0 && o.n > 0) want = o;
-    else if (!o && this.receiver && this.receiver.team === 0 && this.receiver.n > 0) want = this.receiver;
-    else {
-      const b = this.ball;
-      const near = this.nearest(0, b.x + b.vx * 0.3, b.z + b.vz * 0.3, true);
-      const d = (p: MatchPlayer): number => Math.hypot(p.x - b.x, p.z - b.z);
-      // Not back and forth between two men equally near
-      if (near === this.active || this.switchT > 0 || (d(near) > d(this.active) - 2 && this.active.stun <= 0)) return;
-      want = near;
-    }
-    if (want === this.active) return;
-    this.active = want;
-    this.switchT = 0.6;
+    const r = this.restart;
+    if (this.phase === 'dead' && r && r.taker.team === 0 && r.taker.n > 0) this.active = r.taker;
+    else if (o && o.team === 0 && o.n > 0) this.active = o;
+    else if (!o && this.receiver && this.receiver.team === 0 && this.receiver.n > 0) this.active = this.receiver;
+  }
+
+  /** Q: over to our man nearest the ball; from him, to the next nearest. */
+  public switchMan(): void {
+    if ((this.phase !== 'play' && this.phase !== 'dead') || this.owner?.team === 0) return;
+    const b = this.ball;
+    const x = b.x + b.vx * 0.3;
+    const z = b.z + b.vz * 0.3;
+    const near = this.nearest(0, x, z, true);
+    this.active = near === this.active ? this.nearest(0, x, z, true, near) : near;
+  }
+
+  /** Someone is playing: the other side goes easier on them than on a team left to itself. */
+  private get eased(): boolean {
+    return !this.auto && this.idle < 3;
   }
 
   private aim(p: MatchPlayer): { x: number; z: number } {
@@ -450,7 +457,7 @@ export class MatchSim {
     // A defender at his shoulder spoils it
     const foe = this.nearest((1 - p.team) as Team, p.x, p.z, true);
     const hurried = Math.hypot(foe.x - p.x, foe.z - p.z) < 2.2 ? 1.7 : 1;
-    const spread = (this.rng() + this.rng() - 1) * (1.3 + dist * 0.085) * hurried;
+    const spread = (this.rng() + this.rng() - 1) * (1.3 + dist * 0.085) * hurried * (p.team === 1 && this.eased ? RIVAL.spread : 1);
     const tz = side * (2.1 + this.rng() * 0.9) + spread;
     const v = 22 + this.rng() * 4;
     const t = dist / v;
@@ -469,7 +476,7 @@ export class MatchSim {
     p.cool = 0.75;
     p.lunge = 0.3;
     p.face = Math.atan2(b.z - p.z, b.x - p.x);
-    this.challenge(p, 1.9, 0.52);
+    this.challenge(p, 2, 0.55);
   }
 
   private challenge(p: MatchPlayer, reach: number, chance: number): boolean {
@@ -477,7 +484,7 @@ export class MatchSim {
     if (!o || o.team === p.team || o.n === 0 || this.immune > 0) return false;
     if (Math.hypot(o.x - p.x, o.z - p.z) > reach) return false;
     if (this.rng() > chance) {
-      p.stun = p === this.active && !this.auto ? 0.65 : 0.45;
+      p.stun = p === this.active && !this.auto ? 0.5 : 0.45;
       return false;
     }
     o.stun = 0.55;
@@ -520,9 +527,9 @@ export class MatchSim {
       tz = go[1];
       speed = go[2];
     }
+    if (p.team === 1 && this.eased) speed *= RIVAL.speed;
     // Nobody plays as well for the player as they do themselves
     if (p.team === 0 && !byHand && !this.auto) speed *= 0.95;
-    if (p.team === 1 && !this.auto) speed *= 1.03;
     if (this.owner === p) speed *= 0.86;
     if (p.stun > 0) speed *= 0.25;
     if (p.lunge > 0) {
@@ -629,13 +636,16 @@ export class MatchSim {
       return [x, z, Math.hypot(x - p.x, z - p.z) > 9 ? SPRINT : RUN];
     }
     // Defending: one presses the ball, one covers behind him, the rest hold their places
-    const first = this.nearest(p.team, o.x, o.z, true);
+    // (when the player's man is the nearest and not on him yet, a mate presses as well)
+    const a = this.active;
+    const late = p.team === 0 && !this.auto && Math.hypot(a.x - o.x, a.z - o.z) > 1.8;
+    const first = this.nearest(p.team, o.x, o.z, true, late ? a : undefined);
     const dist = Math.hypot(o.x - p.x, o.z - p.z);
     // Whoever is close enough goes in, not only the one pressing
     if (dist < 1.45 && o.n !== 0 && p.cool <= 0 && this.immune <= 0 && p.stun <= 0) {
       p.cool = 0.8 + this.rng() * 0.6;
       p.kick = 0.2;
-      this.challenge(p, 1.6, p.team === 0 && !this.auto ? 0.42 : 0.62);
+      this.challenge(p, 1.6, p.team === 1 ? (this.eased ? RIVAL.challenge : 0.62) : this.auto ? 0.62 : 0.45);
     }
     if (p === first && o.n !== 0) {
       const lead = Math.min(0.5, dist * 0.06);
@@ -656,10 +666,10 @@ export class MatchSim {
     const waits = p === this.active && !this.auto;
     if (waits && this.idle < 3) return [p.x, p.z, 0];
     if (p.think <= 0) {
-      p.think = 0.22 + this.rng() * 0.2;
+      p.think = (0.22 + this.rng() * 0.2) * (p.team === 1 && this.eased ? RIVAL.think : 1);
       const wide = Math.abs(p.z) / (Math.abs(HALF_L * d - p.x) + 1);
       const clear = this.openness(p, p.x + (HALF_L * d - p.x) * 0.3, p.z * 0.7) > 0.9;
-      const chance = toGoal < 27 && wide < 1.5 ? clamp(1.05 - toGoal / 27, 0.04, 0.8) * (clear ? 1 : 0.35) : 0;
+      const chance = toGoal < 27 && wide < 1.5 ? clamp(1.05 - toGoal / 27, 0.04, 0.8) * (clear ? 1 : 0.35) * (p.team === 1 && this.eased ? RIVAL.shoot : 1) : 0;
       if (this.rng() < chance) {
         this.shot(p, 0, 0);
         return [p.x, p.z, 0];

@@ -1568,6 +1568,8 @@ class ViceVillageGame {
     } else if (code === 'KeyF') {
       if (!this.match.active) this.interact();
       else if (this.match.over) this.playAgain();
+    } else if (code === 'KeyQ') {
+      if (this.matchPlays) this.match.current!.sim.switchMan();
     } else if (code === 'KeyE' || code === 'Space') {
       if (this.matchPlays) this.match.current!.sim[code === 'KeyE' ? 'passOrTackle' : 'shoot']();
     } else if (code === 'Escape') {
@@ -2172,6 +2174,7 @@ class ViceVillageGame {
     const sim = () => (this.matchPlays ? this.match.current!.sim : null);
     this.match.hud.onPass = () => sim()?.passOrTackle();
     this.match.hud.onShoot = () => sim()?.shoot();
+    this.match.hud.onSwitch = () => sim()?.switchMan();
     this.match.hud.onLeave = () => this.leaveMatch();
     this.match.hud.onAgain = () => this.playAgain();
     this.match.onEvent = (e) => {

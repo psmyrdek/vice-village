@@ -116,14 +116,33 @@ const scripted = (s, n) => {
     if (s.hasBall) {
       if (Math.hypot(46 * d - p.x, p.z) < 20) s.shoot();
       else if (s.players.some((q) => q.team === 1 && Math.hypot(q.x - p.x, q.z - p.z) < 2.2)) s.passOrTackle();
-    } else if (o && o.team === 1 && Math.hypot(o.x - p.x, o.z - p.z) < 1.9) s.passOrTackle();
+    } else if (s.players.some((q) => q.team === 0 && q.n > 0 && Math.hypot(q.x - s.ball.x, q.z - s.ball.z) < Math.hypot(p.x - s.ball.x, p.z - s.ball.z) - 2)) s.switchMan();
+    else if (o && o.team === 1 && Math.hypot(o.x - p.x, o.z - p.z) < 1.9) s.passOrTackle();
   }
   const t = s.hasBall ? [46 * d, p.z * 0.4] : [s.ball.x, s.ball.z];
   const l = Math.hypot(t[0] - p.x, t[1] - p.z) || 1;
   return { x: (t[0] - p.x) / l, z: (t[1] - p.z) / l, sprint: true };
 };
+// An ordinary one: a decision a second, seldom sprints, steers by where the ball was half a second ago
+// and off the line, changes men late.
+const trail = [];
+const ordinary = (s, n) => {
+  if (n === 1) trail.length = 0;
+  trail.push([s.ball.x, s.ball.z]);
+  const [bx, bz] = trail[Math.max(0, trail.length - 30)];
+  const d = s.dir(0), p = s.active, o = s.owner;
+  if (n % 60 === 0) {
+    if (s.hasBall) {
+      if (Math.hypot(46 * d - p.x, p.z) < 24) s.shoot();
+      else if (s.players.some((q) => q.team === 1 && Math.hypot(q.x - p.x, q.z - p.z) < 3)) s.passOrTackle();
+    } else if (Math.hypot(p.x - bx, p.z - bz) > 12) s.switchMan();
+    else if (o && o.team === 1 && Math.hypot(o.x - p.x, o.z - p.z) < 2.6) s.passOrTackle();
+  }
+  const a = (s.hasBall ? Math.atan2(-p.z * 0.6, 46 * d - p.x) : Math.atan2(bz - p.z, bx - p.x)) + Math.sin(n / 47) * 0.6;
+  return { x: Math.cos(a), z: Math.sin(a), sprint: n % 360 < 120 };
+};
 const n = Math.max(20, total / 4);
-for (const [name, drive] of [['simple player', scripted], ['nobody at the controls', () => none]]) {
+for (const [name, drive] of [['quick player', scripted], ['ordinary player', ordinary], ['nobody at the controls', () => none]]) {
   let w = 0, d = 0, l = 0, gf = 0, ga = 0, sf = 0, sa = 0, ball = 0;
   for (let i = 0; i < n; i++) {
     const { score: [h, v], shots, own } = play(5 + i * 104729, { auto: false, drive });
@@ -132,7 +151,8 @@ for (const [name, drive] of [['simple player', scripted], ['nobody at the contro
     gf += h; ga += v;
   }
   console.log(`${name}: W/D/L ${w}/${d}/${l}, goals ${(gf / n).toFixed(1)} : ${(ga / n).toFixed(1)}, shots ${(sf / n).toFixed(1)} : ${(sa / n).toFixed(1)}, possession ${((ball / n) * 100).toFixed(0)} %`);
-  if (name === 'simple player') assert(w > n * 0.35 && l > 0, 'the match is not beatable, or no contest');
+  if (name === 'quick player') assert(w > n * 0.7, 'the match is not beatable');
+  else if (name === 'ordinary player') assert(w > n * 0.35 && l > 0, 'too hard for most, or no contest');
   else assert(l > w, 'the match wins itself');
 }
 console.log('Match checks passed.');
