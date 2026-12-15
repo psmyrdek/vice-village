@@ -57,17 +57,31 @@
     <!-- A cached page must be able to recover even if its old bundle is gone. -->
     <script>
       if ('__VV_VERSION__' !== 'dev') {
-        fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
-          .then(response => response.ok ? response.json() : null)
-          .then(latest => {
-            const url = new URL(location.href);
-            if ((document.readyState !== 'loading' && !document.querySelector('#loading-screen:not(.done)')) ||
-                !latest?.version || latest.version === '__VV_VERSION__' ||
-                url.searchParams.get('v') === latest.version) return;
-            url.searchParams.set('v', latest.version);
+        // Also works when the entry script itself was removed by a Pages deployment.
+        let navigating = false;
+        window.__vvCheckRelease = async () => {
+          const url = new URL(location.href);
+          if (url.searchParams.has('vvRetry')) return false;
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4000);
+          try {
+            const response = await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: controller.signal });
+            const latest = response.ok ? (await response.json()).version : null;
+            if (navigating) return true;
+            if (typeof latest !== 'string' || !latest || latest === '__VV_VERSION__' ||
+                (document.readyState !== 'loading' && !document.querySelector('#loading-screen:not(.done)'))) return false;
+            url.searchParams.set('v', latest);
+            url.searchParams.set('vvRetry', '1');
             location.replace(url.href);
-          })
-          .catch(() => {}); // A failed freshness check must never block startup.
+            navigating = true;
+            return true;
+          } catch {
+            return navigating;
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        void window.__vvCheckRelease();
       }
     </script>
     <link rel="stylesheet" href="/src/style.css" />
