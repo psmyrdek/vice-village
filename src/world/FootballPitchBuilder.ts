@@ -1,4 +1,5 @@
 import { dustWithSnow } from './SnowCover';
+import { freeCanvasOnceUploaded } from './textureWarm';
 import * as THREE from 'three';
 import { ColliderBox, FOOTBALL_PITCH } from './mapData';
 
@@ -121,6 +122,8 @@ function createPitchTexture(): THREE.CanvasTexture {
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.name = 'football-turf';
+  freeCanvasOnceUploaded(tex);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;

@@ -83,6 +83,7 @@ Each file's header explains how it works and holds its numbers.
 - Camera: `updateCamera()` in `src/main.ts` places it, `src/camera/CameraLook.ts` adds the player's own turn (right mouse button, a finger on the view), `src/camera/CameraCollision.ts` keeps it out of walls.
 - What F does on foot (getting in, the bench, the match, the hoops): one entry each in `footActions` (`src/main.ts`, rules in `src/FootActions.ts`). Whatever moves the player ends a running one through `footActions.endAll()`.
 - Cyclists in the traffic: cars with a `rider` in `src/world/TrafficSystem.ts` (same lanes, junctions, zebras and colliders, their own pool; how many and where: `ridersWanted()`), drawn by `CyclistModel.ts`, which bakes the player's own road bike and rider (`bakeSource()`): a change to either shows on both. Switch: `cyclists`. `artifacts/cyclists/scripts/watch.mjs` after changing how cars pass.
+- Vehicles nobody is in: they stay where they were left, also after a reload (`SavedSession.parked`, `parkedPoses()` and `restoreSavedSession()` in `src/main.ts`). `state().vehicles` says where each one is and how far from there its model is drawn (`off`). `npm run test:return` reloads the game in every mover and goes back to the car.
 - Vehicles on the maps: every vehicle the player can get into is one entry in `drivables` (`src/main.ts`).
 - Buildings and trees: `src/world/BuildingBuilder.ts` (footprints with LiDAR heights, archetypes), `src/world/TreeBuilder.ts`.
 - Sky and distance: `src/world/heightFog.ts`, `src/world/DistantRelief.ts` (the real horizon).

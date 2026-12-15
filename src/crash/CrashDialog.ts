@@ -8,6 +8,7 @@ import { recordGameCrash } from './ErrorMonitoring';
  * Self-contained on purpose (own markup, own styles, no HUD or game imports): it has to
  * work when the thing that broke is the HUD, the renderer or the boot sequence itself.
  */
+import { noteGraphicsLost } from '../quality';
 
 export interface CrashContext {
   /** Last frame as an image URL, taken the moment the crash is reported; null if it cannot be drawn. */
@@ -63,6 +64,7 @@ export function installCrashHandler(canvas: HTMLCanvasElement, ctx: CrashContext
   canvas.addEventListener('webglcontextlost', (event) => {
     restored = false;
     event.preventDefault();
+    noteGraphicsLost();
     reportCrash('graphics', new Error('WebGL context lost'));
   });
 

@@ -41,7 +41,15 @@ const STATS_FLUSH_MS = 20000;
 export type SavedVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const SAVED_VEHICLES = new Set<string>(['car', 'roadbike', 'mtb', 'foot', 'boat']);
 
+export interface SavedPose {
+  x: number;
+  z: number;
+  heading: number;
+}
+
 export interface SavedSession {
+  /** Where the vehicles nobody is in were left (one that is missing stands at its usual place). */
+  parked?: Partial<Record<SavedVehicle, SavedPose>>;
   vehicle: SavedVehicle;
   x: number;
   z: number;
@@ -138,6 +146,13 @@ function sanitize(raw: Record<string, unknown>): SaveDoc {
       heading: raw.session.heading,
       at: finite(raw.session.at) ? raw.session.at : 0,
     };
+    if (isObj(raw.session.parked)) {
+      const parked: SavedSession['parked'] = {};
+      for (const [id, p] of Object.entries(raw.session.parked)) {
+        if (SAVED_VEHICLES.has(id) && isObj(p) && finite(p.x) && finite(p.z) && finite(p.heading)) parked[id as SavedVehicle] = { x: p.x, z: p.z, heading: p.heading };
+      }
+      doc.session.parked = parked;
+    }
   } else {
     delete doc.session;
   }
@@ -441,12 +456,12 @@ export class ProgressStore {
   }
 
   /** Saves the active vehicle & world position so reloads resume where the player left off. */
-  public setSession(vehicle: SavedVehicle, x: number, z: number, heading: number, flushNow = false): void {
+  public setSession(vehicle: SavedVehicle, x: number, z: number, heading: number, parked: NonNullable<SavedSession['parked']>, flushNow = false): void {
+    const pose = (p: SavedPose): SavedPose => ({ x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, heading: Math.round(p.heading * 1000) / 1000 });
     this.doc.session = {
       vehicle,
-      x: Math.round(x * 100) / 100,
-      z: Math.round(z * 100) / 100,
-      heading: Math.round(heading * 1000) / 1000,
+      ...pose({ x, z, heading }),
+      parked: Object.fromEntries(Object.entries(parked).map(([id, p]) => [id, pose(p)])),
       at: Date.now(),
     };
     if (flushNow) this.flush();

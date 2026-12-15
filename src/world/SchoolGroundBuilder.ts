@@ -6,6 +6,8 @@ import {
   schoolToLocal, schoolToWorld, trackCorner,
 } from './schoolGround';
 import { dustWithSnow } from './SnowCover';
+import { QUALITY } from '../quality';
+import { freeCanvasOnceUploaded } from './textureWarm';
 
 /**
  * Draws the school's sports ground (schoolGround.ts): everything stands in its local frame
@@ -47,7 +49,7 @@ function seeded(seed: number): () => number {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
-const COURT_PX = 2048;
+const COURT_PX = QUALITY.name === 'mobile' ? 1280 : 2048;
 const COURT_K = COURT_PX / (COURT.halfU * 2);
 const COURT_H = Math.round(COURT.halfV * 2 * COURT_K);
 const SMALL_W = Math.round(SMALL_COURT.halfU * 2 * COURT_K);
@@ -183,6 +185,7 @@ function courtTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.name = 'school-court';
+  freeCanvasOnceUploaded(tex);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;

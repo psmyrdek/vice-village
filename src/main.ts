@@ -71,7 +71,7 @@ import { RunsHud, type TurnCue } from './hud/RunsHud';
 import { MOVER_COLOR } from './hud/moverIcons';
 import { AchievementTracker } from './world/Achievements';
 import { AchievementsHud } from './hud/AchievementsHud';
-import { progress } from './save/ProgressStore';
+import { progress, type SavedSession } from './save/ProgressStore';
 import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
 import { HoopGame } from './world/HoopGame';
 import { isInTrailArea } from './world/mtbTrails';
@@ -560,7 +560,7 @@ class ViceVillageGame {
     this.scene.add(this.mtbBikeModel.root);
 
     this.carPhysics = new CarPhysics();
-    this.carPhysics.reset(this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
+    this.parkVehicle('car', this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
 
     // The bikes stand in a rack at the strażnica (OSP Zarzecze) until someone rides them
     const rack = buildOspBikeRack(this.world.colliders, 3);
@@ -930,6 +930,16 @@ class ViceVillageGame {
     const h = saved.heading;
     const t = this.clock.elapsedTime;
 
+    // Whatever the player was not in stands where it was left
+    for (const id of ['car', 'roadbike', 'mtb'] as const) {
+      const p = saved.parked?.[id];
+      if (!p || id === saved.vehicle) continue;
+      const at = clampToPlayableArea(p.x, p.z, { x: p.x, z: p.z });
+      this.parkVehicle(id, at.x, at.z, p.heading);
+    }
+    const boat = saved.parked?.boat;
+    if (boat && saved.vehicle !== 'boat' && isPointInLake(boat.x, boat.z) && waterBodyAt(boat.x, boat.z) !== 'zar') this.boatPhysics.reset(boat.x, boat.z, boat.heading, t);
+
     if (saved.vehicle === 'boat') {
       if (isPointInLake(x, z) && waterBodyAt(x, z) !== 'zar') {
         this.boatPhysics.reset(x, z, h, t);
@@ -968,6 +978,22 @@ class ViceVillageGame {
     return true;
   }
 
+  /** The vehicles nobody is in that are not at their usual place (racked bikes, the moored boat). */
+  private parkedPoses(): NonNullable<SavedSession['parked']> {
+    const out: NonNullable<SavedSession['parked']> = {};
+    const note = (id: 'car' | BikeMode | 'boat', s: { position: THREE.Vector3; heading: number }, usual?: { x: number; z: number }): void => {
+      if (id === this.activeVehicle) return;
+      // (a match in progress has moved it off the pitch for a while)
+      const p = this.matchMoved.find((m) => m.id === id) ?? { x: s.position.x, z: s.position.z, heading: s.heading };
+      if (!usual || Math.hypot(p.x - usual.x, p.z - usual.z) > 2.5) out[id] = { x: p.x, z: p.z, heading: p.heading };
+    };
+    note('car', this.carPhysics.state);
+    note('roadbike', this.roadBikePhysics.state, this.bikeSlots[0]);
+    note('mtb', this.mtbBikePhysics.state, this.bikeSlots[1]);
+    note('boat', this.boatPhysics.state, this.boatMooring);
+    return out;
+  }
+
   /** Persists the active vehicle & world position into the versioned save (every ~7 s & on exit). */
   private saveSession(flushNow = false): void {
     if (this.savingSession || !this.started || this.introCinema || this.relocation || this.world.funicular.aboard) return;
@@ -983,7 +1009,7 @@ class ViceVillageGame {
     this.savingSession = true;
     try {
       this.lastSavedSession = { vehicle: this.activeVehicle, x: s.position.x, z: s.position.z };
-      progress.setSession(this.activeVehicle, s.position.x, s.position.z, s.heading, flushNow);
+      progress.setSession(this.activeVehicle, s.position.x, s.position.z, s.heading, this.parkedPoses(), flushNow);
     } finally {
       this.savingSession = false;
     }
@@ -1185,6 +1211,20 @@ class ViceVillageGame {
             choice: choice && { dist: choice.dist, locked: choice.locked, chosen: choice.chosen, exits: choice.exits.map((e) => ({ name: e.name, angleDeg: Math.round((e.angle * 180) / Math.PI) })) },
           };
         },
+      },
+      getVehicles: () => {
+        // Where each vehicle is for the game, and how far from there its model is drawn (null: not drawn)
+        const of = (s: { position: THREE.Vector3 }, root: THREE.Object3D) => {
+          let drawn = true;
+          for (let o: THREE.Object3D | null = root; o; o = o.parent) drawn &&= o.visible && (o !== root || o.parent !== null);
+          return { x: s.position.x, z: s.position.z, off: drawn ? Math.hypot(root.position.x - s.position.x, root.position.z - s.position.z) : null };
+        };
+        return {
+          car: of(this.carPhysics.state, this.carModel.root),
+          roadbike: of(this.roadBikePhysics.state, this.roadBikeModel.root),
+          mtb: of(this.mtbBikePhysics.state, this.mtbBikeModel.root),
+          boat: of(this.boatPhysics.state, this.boatModel.root),
+        };
       },
       getState: () => this.getActiveState(),
       isAirborne: () => this.activeVehicle === 'car' ? this.carPhysics.airborne : this.isOnBike() && this.bikePhysics.airborne,

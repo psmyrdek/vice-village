@@ -55,8 +55,8 @@ export function sweepAt(t: number, period: number): number {
  * towards the ends of the sweep, so a bad press goes wide (a long one over the board) instead
  * of coming back off the glass by luck.
  */
-export const aimOffset = (aim: number, dist: number): number => (0.62 + 0.035 * dist) * aim + 1.1 * aim ** 3;
-export const powerOffset = (power: number, dist: number): number => (0.7 + 0.04 * dist) * power + 2.6 * power ** 3;
+export const aimOffset = (aim: number, dist: number): number => (0.42 + 0.024 * dist) * aim + 1.1 * aim ** 3;
+export const powerOffset = (power: number, dist: number): number => (0.48 + 0.027 * dist) * power + 2.6 * power ** 3;
 
 export type Outcome = 'swish' | 'rim' | 'out' | 'miss';
 export interface FlightEvent {
