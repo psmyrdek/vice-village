@@ -25,6 +25,7 @@ import {
   pointToSegmentDistance,
   signedLakeDistance,
   registerJunctionLayout,
+  FOOTBALL_PITCH,
 } from './mapData';
 import { SpeedBump, ZARZECZE_CENTRUM_SHELTER, buildRoadNetwork } from './RoadBuilder';
 import {
@@ -74,6 +75,10 @@ interface Sailboat {
 const LAMP_LIGHTS = QUALITY.name === 'mobile' ? 4 : 10;
 /** Lamps farther than this are never lit (their light would not reach the player's view). */
 const LAMP_LIGHT_REACH = 125;
+/** A pooled light's colour, reach and decay on a street lamp, and on a floodlight mast. */
+const LAMP_LIGHT = { color: 0xffcf7a, distance: 36, decay: 1.6 };
+const FLOODLIGHT = { color: 0xeaf1ff, distance: 130, decay: 1.2 };
+const FLOODLIGHT_GAIN = 4;
 
 export class ZarzeczeWorld {
   // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
@@ -609,7 +614,7 @@ export class ZarzeczeWorld {
     this.group.add(islandStandIns());
     this.streetLampBulbMats.push(...furnitureGlowMaterials());
     for (let i = 0; i < LAMP_LIGHTS; i++) {
-      const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
+      const pl = new THREE.PointLight(LAMP_LIGHT.color, 0, LAMP_LIGHT.distance, LAMP_LIGHT.decay);
       this.group.add(pl);
       this.streetPointLights.push(pl);
     }
@@ -924,6 +929,14 @@ export class ZarzeczeWorld {
    * Spare lights stay visible at intensity 0 (the light count, and so the shaders, never change).
    */
   private placeLampLights(carPos: THREE.Vector3, intensity: number): void {
+    if (this.floodlights) {
+      this.streetPointLights.forEach((pl, i) => {
+        const spot = this.floodlights![i];
+        if (spot) pl.position.copy(spot);
+        pl.intensity = spot ? intensity * FLOODLIGHT_GAIN : 0;
+      });
+      return;
+    }
     const near = getLampSpotsNear(carPos.x, carPos.z, LAMP_LIGHT_REACH + 30, this.lampNear);
     const dist = this.lampDist;
     const order = this.lampOrder;
@@ -947,6 +960,31 @@ export class ZarzeczeWorld {
       pl.position.copy(spot);
       pl.intensity = intensity * (1 - THREE.MathUtils.smoothstep(dist[order[i]], cut * 0.7, cut));
     }
+  }
+
+  private floodlights: THREE.Vector3[] | null = null;
+
+  /**
+   * An arcade match: after dark the pooled lamp lights shine from the pitch's four masts instead
+   * of the street's lamps (the same number of lights, so no shader changes), and the ball lying
+   * on the centre spot is put away.
+   */
+  public setMatch(on: boolean): void {
+    const fp = FOOTBALL_PITCH;
+    this.floodlights = on
+      ? [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([sx, sz]) => {
+          const [x, z] = fp.toWorld(sx * (fp.halfL - 2.5), sz * (fp.halfW - 2.5));
+          return new THREE.Vector3(x, fp.padY + 14, z);
+        })
+      : null;
+    const l = on ? FLOODLIGHT : LAMP_LIGHT;
+    for (const pl of this.streetPointLights) {
+      pl.color.setHex(l.color);
+      pl.distance = l.distance;
+      pl.decay = l.decay;
+    }
+    const ball = this.group.getObjectByName('pitch-ball');
+    if (ball) ball.visible = !on;
   }
 
   /** Parts the debug feature switches reach into (src/debug/gameFeatures.ts). */

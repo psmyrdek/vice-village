@@ -851,6 +851,9 @@ function flashTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** A place to watch the football pitch from. */
+const isStand = (s: Spot): boolean => s.group.startsWith('bleachers') || s.group.startsWith('touchline');
+
 export class VillagerSystem {
   public readonly group = new THREE.Group();
 
@@ -951,6 +954,11 @@ export class VillagerSystem {
       this.flashes.push({ sprite, left: 0 });
     }
   }
+
+  /** An arcade match is on: nobody else on the pitch. */
+  private matchOn = false;
+  /** Kids sent off the pitch for it, and their places. */
+  private readonly benched: Array<{ v: Villager; from: Spot; to: Spot }> = [];
 
   /** How many villagers exist now, and how many the time of day and weather call for. */
   public get count(): number {
@@ -1415,6 +1423,11 @@ export class VillagerSystem {
 
   private spotOpen(s: Spot, u: VillagerUpdate, sunY: number): boolean {
     if (u.rain > s.maxRain) return false;
+    if (this.matchOn) {
+      if (s.group.startsWith('pitch')) return false;
+      // Under the floodlights people stay to watch into the evening
+      if (isStand(s)) return u.hour >= s.from && u.hour < 22.5;
+    }
     const h = u.hour;
     if (h < s.from || h >= s.to) return false;
     if (sunY < 0.02 && !s.night) return false;
@@ -1894,10 +1907,53 @@ export class VillagerSystem {
     return best?.id ?? null;
   }
 
-  /** A goal on the marina's screen: most of those watching throw their arms up. */
-  public cheer(): void {
+  /**
+   * An arcade match begins or ends on the pitch, behind a veil: the kids kicking about there
+   * watch from beside it (or go home), and have the pitch back afterwards.
+   */
+  public setMatch(on: boolean): void {
+    if (on === this.matchOn) return;
+    this.matchOn = on;
+    const move = (v: Villager, to: Spot): void => {
+      if (v.spot) v.spot.taken = null;
+      v.spot = to;
+      to.taken = v;
+      v.mode = to.kind;
+      v.x = v.tx = to.x;
+      v.z = v.tz = to.z;
+      v.y = Number.isFinite(to.y) ? to.y : this.ground(to.x, to.z, false, v.y);
+      v.heading = to.heading;
+      v.timer = rand(2, 5);
+      v.speed = v.stuck = 0;
+    };
+    if (on) {
+      const free = (this.spots ?? []).filter((s) => isStand(s) && !s.taken);
+      for (let i = this.villagers.length - 1; i >= 0; i--) {
+        const v = this.villagers[i];
+        if (!v.spot?.group.startsWith('pitch')) continue;
+        const from = v.spot;
+        const to = free.pop();
+        if (!to) {
+          from.taken = null;
+          v.spot = null;
+          v.gone = true;
+          this.villagers.splice(i, 1);
+          continue;
+        }
+        this.benched.push({ v, from, to });
+        move(v, to);
+      }
+    } else {
+      for (const { v, from, to } of this.benched) if (v.spot === to && !v.gone && !from.taken) move(v, from);
+      this.benched.length = 0;
+    }
+  }
+
+  /** A goal: most of those watching throw their arms up (on the marina's terrace, or beside the pitch). */
+  public cheer(place: 'terrace' | 'pitch' = 'terrace', share = 0.75): void {
     for (const v of this.villagers) {
-      if (!v.spot?.group.startsWith('terrace') || v.act || v.umbrella || Math.random() < 0.25) continue;
+      if (!v.spot || !(place === 'pitch' ? isStand(v.spot) : v.spot.group.startsWith('terrace'))) continue;
+      if (v.act || v.umbrella || Math.random() > share) continue;
       if (v.mode === 'sit' || v.mode === 'stand') this.gesture(v, 'cheer', 1.8 + Math.random() * 1.4);
     }
   }

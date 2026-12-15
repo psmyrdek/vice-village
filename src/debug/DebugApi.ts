@@ -64,6 +64,9 @@ export interface DebugInput {
   pitch?: number;
 }
 
+/** `false` ends the match; see `__vv.match()`. */
+export type ArcadeMatchCommand = false | { opponent?: number; seed?: number; half?: 1 | 2; clock?: number; score?: [number, number]; auto?: boolean };
+
 /** What the game lets the debug API touch (built by ViceVillageGame.createDebugHost()). */
 export interface DebugHost {
   THREE: typeof THREE_NS;
@@ -96,6 +99,8 @@ export interface DebugHost {
   clearVillagers(): void;
   /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
   matchGoal(): void;
+  /** The arcade match (src/match): starts one, changes the running one, or ends it; its state. */
+  arcadeMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null;
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
@@ -1018,6 +1023,14 @@ export function installDebugApi(host: DebugHost) {
       const s = host.getState();
       return host.getVillagers(x ?? s.position.x, z ?? s.position.z, r);
     },
+    /**
+     * The arcade match on the football pitch (src/match): its state (score, clock, phase, ball,
+     * players), or null. `match({ opponent: 0..9, seed, half, clock, score: [h, a] })` starts one
+     * at once, wherever the player was (clock: seconds played in the half); `match({ clock: 170 })`
+     * on a running match moves its clock; `auto: true` lets both teams play by themselves;
+     * `match(false)` ends it. Keyboard events drive it as a player does.
+     */
+    match: (cmd?: ArcadeMatchCommand) => host.arcadeMatch(cmd),
     /** A goal on the screen of the marina's terrace (the people there cheer). */
     matchGoal: () => host.matchGoal(),
     /** Makes the nearest villager who can take a picture of the mover, shake a fist at it or wave: their id, or null. */

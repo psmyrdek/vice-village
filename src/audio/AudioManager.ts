@@ -686,6 +686,82 @@ export class AudioManager {
     src.stop(now + len + 0.05);
   }
 
+  /** The football match: the referee's whistle (blasts of the given lengths, s). */
+  public playWhistle(blasts: readonly number[]): void {
+    if (!this.ctx || !this.masterGain) return;
+    let t = this.ctx.currentTime + 0.02;
+    for (const len of blasts) {
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.07, t + 0.02);
+      env.gain.setValueAtTime(0.07, t + len - 0.04);
+      env.gain.linearRampToValueAtTime(0.0001, t + len);
+      env.connect(this.masterGain);
+      // The pea: a fast warble on two close tones
+      const pea = this.ctx.createOscillator();
+      const depth = this.ctx.createGain();
+      pea.frequency.value = 38;
+      depth.gain.value = 130;
+      pea.connect(depth);
+      for (const freq of [2350, 2790]) {
+        const osc = this.ctx.createOscillator();
+        osc.frequency.value = freq;
+        depth.connect(osc.frequency);
+        osc.connect(env);
+        osc.start(t);
+        osc.stop(t + len);
+      }
+      pea.start(t);
+      pea.stop(t + len);
+      t += len + 0.12;
+    }
+  }
+
+  /** A boot on the ball (`force` 0..1), or the ball on the woodwork. */
+  public playKick(force: number, wood = false): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(wood ? 520 : 150 + force * 60, now);
+    osc.frequency.exponentialRampToValueAtTime(wood ? 410 : 55, now + (wood ? 0.3 : 0.09));
+    const len = wood ? 0.45 : 0.13;
+    gain.gain.setValueAtTime(wood ? 0.22 : 0.12 + force * 0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + len + 0.02);
+  }
+
+  /** The people beside the pitch: a roar for a goal (1), an "ooh" for a near miss (about 0.4). */
+  public playCrowd(level: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const len = 0.8 + level * 2;
+    for (const [freq, q, g] of [[620, 1.6, 1], [1150, 2.2, 0.6]]) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      const band = this.ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = q;
+      band.frequency.setValueAtTime(freq * 0.8, now);
+      band.frequency.linearRampToValueAtTime(freq * 1.15, now + 0.35);
+      band.frequency.linearRampToValueAtTime(freq * 0.75, now + len);
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.2 * level * g, now + 0.2);
+      env.gain.exponentialRampToValueAtTime(0.001, now + len);
+      src.connect(band);
+      band.connect(env);
+      env.connect(this.masterGain);
+      src.start(now, Math.random());
+      src.stop(now + len + 0.05);
+    }
+  }
+
   /** The click of a camera: two short ticks of the shutter. */
   public playShutter(gain: number, pan: number): void {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer || gain < 0.02) return;

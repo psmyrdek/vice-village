@@ -6,6 +6,8 @@ import { HOME_TEAM, OPPONENTS } from './teams';
 
 export interface Fixture {
   seed: number;
+  /** Index into OPPONENTS. */
+  opponent: number;
   names: [string, string];
   kits: [Kit, Kit];
   sim: MatchSim;
@@ -13,10 +15,12 @@ export interface Fixture {
 
 export function drawFixture(seed: number, opponent?: number): Fixture {
   const rng = makeRng(seed ^ 0x5bd1e995);
-  const i = Math.floor(rng() * OPPONENTS.length);
+  const drawn = Math.floor(rng() * OPPONENTS.length);
+  const i = opponent ?? drawn;
   return {
     seed,
-    names: [HOME_TEAM, OPPONENTS[opponent ?? i]],
+    opponent: i,
+    names: [HOME_TEAM, OPPONENTS[i]],
     kits: drawKits(rng),
     sim: new MatchSim(seed),
   };

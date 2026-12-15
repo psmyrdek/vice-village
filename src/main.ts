@@ -1,6 +1,7 @@
 import { freezeStatic } from './world/sceneGraph';
 import { LoopRace } from './world/Loops';
 import { Play } from './hud/Play';
+import { ArcadeMatch, type MatchOptions } from './match/ArcadeMatch';
 import { FEATURES } from './debug/features';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
@@ -40,7 +41,7 @@ import { EnvironmentIBL } from './world/EnvironmentIBL';
 import { Vegetation } from './world/Vegetation';
 import { setStreetSignGlow, setStreetSignTextureInit } from './world/StreetSigns';
 import { StreetLocator } from './world/StreetLocator';
-import { BRIDGE_BARRIERS, HALNY_PIER, VENUES, isOnHalnyPier, signedLakeDistance } from './world/mapData';
+import { BRIDGE_BARRIERS, FOOTBALL_PITCH, HALNY_PIER, VENUES, isOnHalnyPier, signedLakeDistance } from './world/mapData';
 import { BikeSlot, buildOspBikeRack } from './world/BikeRack';
 import { LakeLife } from './world/LakeLife';
 import { CircleObstacle, OrientedBoxObstacle, WalkerPhysics } from './vehicle/WalkerPhysics';
@@ -51,7 +52,7 @@ import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
-import { DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
+import { ArcadeMatchCommand, DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
 import { installHeightFog } from './world/heightFog';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
@@ -76,9 +77,9 @@ type VehicleMode = 'foot' | 'car' | 'roadbike' | 'mtb' | 'boat';
 type BikeMode = 'roadbike' | 'mtb';
 
 /** Something the player can get into with F while on foot. */
-type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
+type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' } | { kind: 'match' };
 
-type RelocationKind = 'race' | 'jump' | 'trails' | 'reset' | 'resume';
+type RelocationKind = 'match' | 'race' | 'jump' | 'trails' | 'reset' | 'resume';
 
 /** A jump under way (see ViceVillageGame.relocate()). */
 interface Relocation {
@@ -491,6 +492,10 @@ class ViceVillageGame {
       const { gain, pan } = this.soundAt(x, z, 8);
       this.audio.playShutter(gain, pan);
     };
+
+    // In the scene before the prewarm too
+    this.match = new ArcadeMatch(this.scene);
+    this.bindMatch();
 
     if (this.world.matchScreen) this.world.matchScreen.onGoal = () => this.villagers.cheer();
 
@@ -1103,6 +1108,7 @@ class ViceVillageGame {
       }),
       clearVillagers: () => this.villagers.clear(),
       matchGoal: () => this.world.matchScreen?.goal(0),
+      arcadeMatch: (cmd) => this.debugMatch(cmd),
       reactVillager: (act) => {
         const { x, z } = this.getActiveState().position;
         return this.villagers.react(act, x, z);
@@ -1128,6 +1134,7 @@ class ViceVillageGame {
       teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
         this.loopRace.start(null);
         this.finishRelocation(); // a debug scene puts the player down at once
+        this.endMatch();
         this.startBrake = null;
         let h = heading ?? this.getActiveState().heading;
         if (snapToRoad) {
@@ -1269,7 +1276,7 @@ class ViceVillageGame {
         traffic: this.traffic, skyTraffic: this.skyTraffic, lakeLife: this.lakeLife, villagers: this.villagers, crossing: this.crossing,
         vegetation: this.vegetation, weather: this.weather, envIbl: this.envIbl, mood: this.mood,
         carModel: this.carModel, tireSmoke: this.tireSmoke, mudSpray: this.mudSpray, waterFx: this.waterFx,
-        speedLines: this.speedLines, hud: this.hud, audio: this.audio,
+        speedLines: this.speedLines, match: this.match, hud: this.hud, audio: this.audio,
         movers: { car: this.carPhysics, roadbike: this.roadBikePhysics, mtb: this.mtbBikePhysics, foot: this.walker, boat: this.boatPhysics },
       }),
     };
@@ -1280,6 +1287,7 @@ class ViceVillageGame {
     if (!this.started) return false;
     this.finishRelocation();
     if (this.activeVehicle === mode) return true;
+    this.endMatch();
     const t = this.clock.elapsedTime;
     if (this.activeVehicle !== 'foot') {
       // interact() refuses to let anyone out of a moving vehicle: bring it to rest first
@@ -1405,6 +1413,10 @@ class ViceVillageGame {
     };
     window.addEventListener('pointerdown', unlockAudio);
 
+    // Escape closes the map, the help or the menu first; only then does it leave a match
+    window.addEventListener('keydown', () => {
+      this.escapeTaken = this.hud.inputBlocked || this.mobile.menuOpen;
+    }, true);
     window.addEventListener('keydown', (e) => {
       if (this.started) {
         this.audio.init();
@@ -1445,6 +1457,7 @@ class ViceVillageGame {
       const pct = this.audio.adjustRadioVolume(0.1);
       this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
     } else if (code === 'KeyC') {
+      if (this.match.active) return; // the match has its own camera
       const order = CAMERA_MODES[this.activeVehicle];
       const current = order.indexOf(this.effectiveCameraMode());
       this.cameraMode = order[(current + 1) % order.length];
@@ -1475,7 +1488,12 @@ class ViceVillageGame {
     } else if (code === 'KeyP') {
       this.weather.cycleState();
     } else if (code === 'KeyF') {
-      this.interact();
+      if (!this.match.active) this.interact();
+      else if (this.match.over) this.playAgain();
+    } else if (code === 'KeyE' || code === 'Space') {
+      if (this.matchPlays) this.match.current!.sim[code === 'KeyE' ? 'passOrTackle' : 'shoot']();
+    } else if (code === 'Escape') {
+      if (this.match.active && !this.escapeTaken) this.leaveMatch();
     } else if (code === 'Backspace') {
       this.resetActive();
     }
@@ -1509,6 +1527,7 @@ class ViceVillageGame {
   }
 
   private setMode(mode: VehicleMode): void {
+    if (mode !== 'foot') this.endMatch();
     // A run is timed on one mover: getting out of it (or into another) ends the run
     if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
     this.keys.clear();
@@ -1575,6 +1594,7 @@ class ViceVillageGame {
   private static readonly ROAD_BIKE_TARGET: Interaction = { kind: 'bike', bike: 'roadbike' };
   private static readonly MTB_TARGET: Interaction = { kind: 'bike', bike: 'mtb' };
   private static readonly BOAT_TARGET: Interaction = { kind: 'boat' };
+  private static readonly MATCH_TARGET: Interaction = { kind: 'match' };
   private readonly interaction = { target: ViceVillageGame.CAR_TARGET, label: '' };
 
   /** Distance from the walker to a body axis of half-length `half`, minus its half-width. */
@@ -1612,6 +1632,15 @@ class ViceVillageGame {
       out.target = ViceVillageGame.BOAT_TARGET;
       out.label = 'F: wsiądź do łodzi';
     }
+    if (bestD === Infinity && FEATURES.match) {
+      const fp = FOOTBALL_PITCH;
+      const [lx, lz] = this.match.toPitch(p.x, p.z);
+      if (Math.abs(lx) < fp.fieldLength / 2 + 6 && Math.abs(lz) < fp.fieldWidth / 2 + 6 && Math.abs(p.y - fp.padY) < 2) {
+        out.target = ViceVillageGame.MATCH_TARGET;
+        out.label = 'F: Zagraj mecz';
+        return out;
+      }
+    }
     return bestD < Infinity ? out : null;
   }
 
@@ -1624,7 +1653,9 @@ class ViceVillageGame {
       const found = this.findInteraction();
       if (!found) return;
       const target = found.target;
-      if (target.kind === 'car') {
+      if (target.kind === 'match') {
+        this.startMatch();
+      } else if (target.kind === 'car') {
         this.setMode('car');
       } else if (target.kind === 'bike') {
         const { model } = this.bikeParts(target.bike);
@@ -1760,6 +1791,182 @@ class ViceVillageGame {
   }
 
   private startBrake: RunSite | null = null;
+
+  // ------------------------------------------------------------ the arcade match (src/match)
+
+  private match!: ArcadeMatch;
+  /** Vehicles that stood on the pitch, moved beside it for the match, and where they were. */
+  private readonly matchMoved: Array<{ id: 'car' | BikeMode; x: number; z: number; heading: number }> = [];
+  /** Escape was closing the map, the help or the menu. */
+  private escapeTaken = false;
+
+  private bindMatch(): void {
+    const sim = () => (this.matchPlays ? this.match.current!.sim : null);
+    this.match.hud.onPass = () => sim()?.passOrTackle();
+    this.match.hud.onShoot = () => sim()?.shoot();
+    this.match.hud.onLeave = () => this.leaveMatch();
+    this.match.hud.onAgain = () => this.playAgain();
+    this.match.onEvent = (e) => {
+      if (e === 'whistle') this.audio.playWhistle([0.35]);
+      else if (e === 'half') this.audio.playWhistle([0.3, 0.6]);
+      else if (e === 'full') this.audio.playWhistle([0.3, 0.3, 0.9]);
+      else if (e === 'kick') this.audio.playKick(0.25);
+      else if (e === 'shot') this.audio.playKick(1);
+      else if (e === 'tackle') this.audio.playKick(0.1);
+      else if (e === 'post') {
+        this.audio.playKick(1, true);
+        this.audio.playCrowd(0.4);
+      } else if (e === 'save') this.audio.playCrowd(0.3);
+      else {
+        // The village cheers its own side; a few came with the visitors
+        const home = e === 'goal0';
+        this.audio.playCrowd(home ? 1 : 0.35);
+        this.villagers.cheer('pitch', home ? 0.95 : 0.25);
+      }
+    };
+  }
+
+  /** The match is running and the player's keys belong to it. */
+  private get matchPlays(): boolean {
+    return this.match.active && this.relocation === null && !this.hud.inputBlocked && !this.mobile.menuOpen;
+  }
+
+  /** F at the pitch: behind the veil the teams come out and the camera goes to the touchline. */
+  private startMatch(opts?: MatchOptions): void {
+    this.runs.noteJump('jump');
+    this.haltActiveMover();
+    const { x, z } = this.walker.state.position;
+    this.relocate({
+      kind: 'match', destX: x, destZ: z, destY: this.walker.state.position.y, destHeading: this.walker.state.heading,
+      arrive: () => this.beginMatch(opts),
+    });
+  }
+
+  /** Out of the match: behind the veil the player is put down on foot beside the pitch. */
+  private leaveMatch(): void {
+    if (!this.match.active || this.relocation) return;
+    const [x, z] = this.match.exitSpot();
+    this.relocate({
+      kind: 'match', destX: x, destZ: z, destY: FOOTBALL_PITCH.padY, destHeading: FOOTBALL_PITCH.rot,
+      arrive: (r) => {
+        this.endMatch();
+        this.placeActiveMover(r.destX, r.destZ, r.destHeading);
+      },
+    });
+  }
+
+  private playAgain(): void {
+    if (!this.matchPlays) return;
+    this.match.start(0, 0);
+  }
+
+  private beginMatch(opts?: MatchOptions): void {
+    this.endMatch();
+    const { x, z } = this.walker.state.position;
+    this.match.start(x, z, opts);
+    this.pedestrian.root.visible = false;
+    this.villagers.setMatch(true);
+    this.world.setMatch(true);
+    // Nothing stands on the pitch: a car or a bike left there waits beside it
+    const fp = FOOTBALL_PITCH;
+    for (const [id, physics, lx] of [['car', this.carPhysics, -20], ['roadbike', this.roadBikePhysics, -14], ['mtb', this.mtbBikePhysics, -11]] as const) {
+      const p = physics.state.position;
+      const [px, pz] = this.match.toPitch(p.x, p.z);
+      if (Math.abs(px) > fp.fieldLength / 2 + 3.5 || Math.abs(pz) > fp.fieldWidth / 2 + 2.5) continue;
+      this.matchMoved.push({ id, x: p.x, z: p.z, heading: physics.state.heading });
+      const [tx, tz] = fp.toWorld(lx, fp.halfW + 1);
+      this.parkVehicle(id, tx, tz, fp.rot - Math.PI / 2);
+    }
+  }
+
+  /** Everything the match changed goes back as it was. The caller puts the player somewhere. */
+  private endMatch(): void {
+    if (!this.match.active) return;
+    this.match.stop();
+    this.keys.clear();
+    for (const m of this.matchMoved) this.parkVehicle(m.id, m.x, m.z, m.heading);
+    this.matchMoved.length = 0;
+    this.villagers.setMatch(false);
+    this.world.setMatch(false);
+    this.achievements.noteRelocate();
+    this.discoveries.noteJump();
+    const [x, z] = this.match.exitSpot();
+    this.walker.reset(x, z, FOOTBALL_PITCH.rot, this.clock.elapsedTime);
+    this.pedestrian.root.position.copy(this.walker.state.position);
+    this.pedestrian.root.rotation.y = FOOTBALL_PITCH.rot;
+    this.pedestrian.root.visible = this.activeVehicle === 'foot' || this.activeVehicle === 'boat';
+    this.camCollision.reset();
+    this.camera.fov = this.camFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private parkVehicle(id: 'car' | BikeMode, x: number, z: number, heading: number): void {
+    if (id !== 'car') {
+      this.bikeParts(id).physics.reset(x, z, heading);
+      this.placeParkedBike(id, false);
+      return;
+    }
+    this.carPhysics.reset(x, z, heading);
+    const cs = this.carPhysics.state;
+    this.carModel.root.position.copy(cs.position);
+    this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
+  }
+
+  /** A frame of the match: keys or the thumb stick go to the player's man; the walker, unseen, follows the play. */
+  private updateMatch(dt: number): void {
+    const plays = this.matchPlays;
+    const stick = this.match.hud.stick;
+    const held = (a: string, b: string): number => (plays && (this.keys.has(a) || this.keys.has(b)) ? 1 : 0);
+    let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
+    let sprint = held('ShiftLeft', 'ShiftRight') > 0;
+    if (plays && (stick.x || stick.y)) {
+      ({ x, y } = stick);
+      sprint = Math.hypot(x, y) > 0.92;
+    }
+    const l = Math.hypot(x, y);
+    if (l > 1) {
+      x /= l;
+      y /= l;
+    }
+    // The ground has to be wet or white, not the air: the same grip the bikes feel
+    this.match.update(dt, !plays, { x, y, sprint }, this.weather.gripFactor, this.weather.snowOnGround);
+    const [ax, az] = this.match.anchor();
+    const p = this.walker.state.position;
+    p.x = ax;
+    p.z = az;
+    p.y = FOOTBALL_PITCH.padY + 0.06;
+  }
+
+  private debugMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null {
+    if (cmd === false) {
+      this.finishRelocation();
+      if (this.match.active) {
+        this.leaveMatch();
+        this.finishRelocation();
+      }
+    } else if (cmd) {
+      const { auto, ...opts } = cmd;
+      if (this.match.active && cmd.seed === undefined && cmd.opponent === undefined) {
+        const sim = this.match.current!.sim;
+        if (cmd.clock !== undefined || cmd.half !== undefined) sim.setClock(cmd.half ?? sim.half, cmd.clock ?? 0);
+        if (cmd.score) [sim.score[0], sim.score[1]] = cmd.score;
+      } else {
+        this.finishRelocation();
+        if (!this.debugSetVehicle('foot')) return null;
+        this.endMatch();
+        const { x, z } = this.walker.state.position;
+        if (Math.hypot(x - FOOTBALL_PITCH.cx, z - FOOTBALL_PITCH.cz) > 60) {
+          const [tx, tz] = this.match.exitSpot();
+          this.walker.reset(tx, tz, FOOTBALL_PITCH.rot, this.clock.elapsedTime);
+        }
+        this.startMatch(opts);
+        this.finishRelocation();
+      }
+      if (auto !== undefined) this.match.current!.sim.auto = auto;
+    }
+    return this.match.debugState();
+  }
 
   /** Change transport behind the veil so the departure scene still has its rider. */
   private launchRun(site: RunSite): void {
@@ -1993,6 +2200,8 @@ class ViceVillageGame {
 
   /** The mover goes to the destination (the view is covered): held there until the reveal. */
   private arriveRelocation(r: Relocation): void {
+    // Any other jump takes the player away from a match
+    if (r.kind !== 'match') this.endMatch();
     r.arrive(r);
     r.arrived = true;
     this.camHeading = r.destHeading;
@@ -2415,7 +2624,7 @@ class ViceVillageGame {
    * driving; only a hard impact gives one short, small jolt.
    */
   private applyCameraFeel(dt: number, elapsed: number): void {
-    if (!this.started) return;
+    if (!this.started || this.match.active) return;
     const s = this.getActiveState();
     const speed = Math.abs(s.speedKmh);
 
@@ -2441,6 +2650,10 @@ class ViceVillageGame {
   }
 
   private updateCamera(dt: number, elapsed: number, colliders: ColliderBox[]): void {
+    if (this.match.active) {
+      this.match.film(this.camera, dt);
+      return;
+    }
     const s = this.getActiveState();
     const isBike = this.isOnBike();
     const camMode = this.effectiveCameraMode();
@@ -2746,7 +2959,7 @@ class ViceVillageGame {
   /** The player as NPC drivers see them: null on and in the water, and while a jump holds them. */
   private trafficPlayer(): TrafficPlayer | null {
     const s = this.getActiveState();
-    if (this.activeVehicle === 'boat' || s.inWater) return null;
+    if (this.activeVehicle === 'boat' || s.inWater || this.match.active) return null;
     const p = this.trafficPlayerScratch;
     const car = this.activeVehicle === 'car';
     const foot = this.activeVehicle === 'foot';
@@ -2789,7 +3002,7 @@ class ViceVillageGame {
     for (const bike of [this.roadBikePhysics.state, this.mtbBikePhysics.state]) {
       if (!bike.inWater) circle(bike.position.x, bike.position.z, 0.75);
     }
-    if (this.activeVehicle === 'foot' && this.walker.pose === 'walk') circle(s.position.x, s.position.z, 0.45);
+    if (this.activeVehicle === 'foot' && this.walker.pose === 'walk' && !this.match.active) circle(s.position.x, s.position.z, 0.45);
     this.villagers.update({
       dt,
       moverX: s.position.x,
@@ -2895,7 +3108,8 @@ class ViceVillageGame {
     const elapsed = this.clock.elapsedTime;
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
-    this.timeOfDayHours = (this.timeOfDayHours + dt * 0.04) % 24;
+    // (slower during a match: an afternoon game ends in the afternoon)
+    this.timeOfDayHours = (this.timeOfDayHours + dt * (this.match.active ? 0.0055 : 0.04)) % 24;
     if (this.debug && this.debug.time !== null) this.timeOfDayHours = this.debug.time;
 
     // Light sensor: headlights come on by themselves whenever it is actually dark (dusk to
@@ -3010,7 +3224,9 @@ class ViceVillageGame {
     let impact = 0;
     // While a jump waits behind the veil the mover stays exactly where it was put down
     const moverHeld = this.relocation?.phase === 'hold';
-    if (moverHeld) {
+    if (this.match.active) {
+      this.updateMatch(dt);
+    } else if (moverHeld) {
       // held: no physics, nothing moves (the view is frosted and not drawn)
     } else if (this.activeVehicle === 'car') {
       this.carPhysics.surfaceGrip = this.weather.gripFactor;
@@ -3102,7 +3318,7 @@ class ViceVillageGame {
     const s = this.getActiveState();
 
     // Odkrycia: wherever the player is, in whatever they move (not during the opening or a map jump)
-    const live = this.started && !this.introCinema && this.relocation === null;
+    const live = this.started && !this.introCinema && this.relocation === null && !this.match.active;
     this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
     this.updateRuns(dt, elapsed, s, live);
     this.updateAchievements(dt, s, live);
@@ -3142,7 +3358,7 @@ class ViceVillageGame {
     // held mover reads as stopped, but nobody gets in or out of it until the jump ends
     const jumping = this.relocation !== null;
     this.mobile.setJumping(jumping);
-    const interactionPrompt = jumping ? null
+    const interactionPrompt = jumping || this.match.active ? null
       : this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
     // Touch: the button to get out appears once the vehicle has come to rest and goes again
@@ -3295,10 +3511,10 @@ class ViceVillageGame {
     // and damp smoothly so switching modes or leaving the intro never jolts vertically.
     const viewWidth = window.innerWidth, viewHeight = window.innerHeight;
     const cameraMode = this.effectiveCameraMode();
-    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.relocation?.flight
+    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.relocation?.flight && !this.match.active
       && (cameraMode === 'chase' || cameraMode === 'close')
       ? Math.round(viewHeight * (viewHeight < 700 ? .14 : .06)) : 0;
-    if (!this.started) {
+    if (!this.started || this.match.active) {
       this.camViewOffset = targetViewOffset;
     } else {
       const k = 1 - Math.exp(-dt * 6);

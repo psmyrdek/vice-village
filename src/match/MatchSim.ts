@@ -178,7 +178,16 @@ export class MatchSim {
     b.py = b.y;
     b.pz = b.z;
     this.phaseT += STEP;
-    if (this.phase === 'full') return;
+    if (this.phase === 'full' || this.phase === 'break') {
+      // The whistle has gone: they pull up, whoever is in the air lands, the ball rolls out
+      this.owner = null;
+      this.receiver = null;
+      this.restart = null;
+      for (const p of this.players) this.movePlayer(p, false, 0);
+      this.separate();
+      this.moveBall();
+      if (this.phase === 'full') return;
+    }
     if (this.phase === 'ready') {
       if (this.phaseT < READY_S) return;
       this.phase = 'play';
@@ -585,6 +594,7 @@ export class MatchSim {
     const b = this.ball;
     const o = this.owner;
     const d = this.dir(p.team);
+    if (this.phase === 'break' || this.phase === 'full') return [p.x, p.z, 0];
     if (this.phase === 'goal') {
       if (this.phaseT < 2.2) {
         if (p === this.scorer) return [p.x + d, p.z + Math.sign(p.z || 1) * 2, 4.5];

@@ -1,0 +1,63 @@
+/* The arcade match. Only the board, the panel and the touch controls of the match are on screen
+   while it runs; no backdrop-filter (see mobile.css). */
+.match-on .hud-top-left, .match-on #hud-discovery, .match-on #radio-banner, .match-on .radar-wrap,
+.match-on .hud-bottom-right, .match-on #hud-prompt, .match-on .run-panel, .match-on .discovery-card, .match-on .loop-chip, .match-on .play-panel, .match-on .play-open,
+.match-on .mobile-drive, .match-on #mobile-interact, .match-on .mobile-toolbar [data-mobile-action='KeyC'] { display: none !important; }
+.match-hud { position: absolute; inset: 0; pointer-events: none; font-family: inherit; color: #f4f8ff; }
+.match-hud [hidden], .match-hud[hidden] { display: none !important; }
+
+.mh-board { position: absolute; top: 20px; left: 20px; min-width: 250px; border-radius: 8px; overflow: hidden; background: #0a1828e6; box-shadow: 0 4px 18px #0006; }
+.mh-team { display: grid; grid-template-columns: 12px 1fr 34px; align-items: center; gap: 10px; padding: 0 0 0 10px; height: 34px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.mh-team + .mh-team { border-top: 1px solid #ffffff1c; }
+.mh-team i { width: 12px; height: 20px; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff55; }
+.mh-team span { overflow: hidden; text-overflow: ellipsis; }
+.mh-team b { height: 100%; display: grid; place-items: center; background: #ffffff1a; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mh-clock { display: flex; justify-content: space-between; padding: 5px 10px; background: #ffe14a; color: #12202e; font-size: 13px; font-weight: 800; }
+.mh-time { font-variant-numeric: tabular-nums; }
+
+.mh-leave { pointer-events: auto; position: absolute; top: 142px; left: 20px; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 0; border-radius: 8px; background: #0a1828cc; color: inherit; font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.mh-leave:hover { background: #17314dee; }
+.mh-leave kbd { padding: 3px 7px; border-radius: 5px; background: #ffffff22; font: inherit; font-size: 11px; }
+.mh-leave svg { display: none; }
+
+.mh-goal { position: absolute; left: 0; right: 0; top: 24%; text-align: center; }
+.mh-goal span { display: inline-block; font-size: clamp(64px, 11vw, 132px); font-weight: 900; font-style: italic; line-height: 1; color: #ffe14a; text-shadow: 0 4px 0 #0a1828, 0 8px 30px #000a; animation: mh-goal .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes mh-goal { from { transform: scale(.4); opacity: 0; } }
+
+.mh-panel { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); padding: 22px 22px 24px; border-radius: 14px; background: #0a1828f2; box-shadow: 0 16px 60px #0009; text-align: center; }
+.mh-panel h2 { margin: 0 0 14px; font-size: 20px; font-weight: 800; color: #ffe14a; }
+.mh-result { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.mh-result b { font-size: 44px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mh-actions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; }
+.mh-actions button { pointer-events: auto; min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; background: #ffffff1f; color: inherit; }
+.mh-actions .mh-again { background: #ffe14a; color: #12202e; }
+.mh-leave:focus-visible, .mh-actions button:focus-visible, .mh-btn:focus-visible { outline: 3px solid #bdfb72; outline-offset: 3px; }
+
+/* Thumbs: the stick appears under the left one, the two buttons sit in the right one's arc */
+.mh-touch { display: none; }
+.touch-ui .mh-touch { display: block; }
+.mh-zone { pointer-events: auto; touch-action: none; position: absolute; left: 0; bottom: 0; width: 55%; height: 46%; }
+.mh-pad { position: absolute; left: calc(var(--touch-edge) + 66px); top: calc(100% - var(--touch-bottom) - 76px); width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: #0a182866; border: 2px solid #ffffff40; }
+.mh-pad.held { background: #0a182899; border-color: #ffffff80; }
+.mh-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: #f4f8ffcc; }
+.mh-btn { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; position: absolute; border: 2px solid #ffffff59; border-radius: 50%; color: #f4f8ff; font: inherit; font-size: 13px; font-weight: 800; }
+.mh-pass { right: var(--touch-right); bottom: calc(var(--touch-bottom) + 18px); width: 92px; height: 92px; background: #1d5fb8d9; }
+.mh-shoot { right: calc(var(--touch-right) + 74px); bottom: calc(var(--touch-bottom) + 104px); width: 78px; height: 78px; background: #c8372bd9; }
+.mh-btn:active { filter: brightness(1.35); }
+
+.touch-ui .mh-board { top: max(10px, env(safe-area-inset-top)); left: var(--touch-edge); min-width: 0; width: min(216px, calc(100% - var(--touch-edge) - var(--touch-right) - 140px)); }
+.touch-ui .mh-team { height: 26px; grid-template-columns: 9px 1fr 26px; gap: 6px; padding-left: 7px; font-size: 11px; letter-spacing: -.02em; }
+.touch-ui .mh-team i { width: 9px; height: 15px; }
+.touch-ui .mh-team b { font-size: 14px; }
+.touch-ui .mh-clock { padding: 3px 8px; font-size: 11px; }
+/* The way out takes the place of the camera button in the toolbar's row */
+.touch-ui .mh-leave { top: max(10px, env(safe-area-inset-top)); left: auto; right: calc(var(--touch-right) + 94px); width: 40px; height: 40px; padding: 0; justify-content: center; border: 1px solid #ffffff30; border-radius: 13px; }
+.touch-ui .mh-leave kbd, .touch-ui .mh-leave span { display: none; }
+.touch-ui .mh-leave svg { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.touch-ui .mh-panel { padding: 18px 16px 20px; }
+.touch-ui .mh-result { font-size: 14px; gap: 10px; }
+.touch-ui .mh-result b { font-size: 36px; }
+@media (orientation: landscape) and (max-height: 550px) {
+  .touch-ui .mh-zone { height: 70%; width: 45%; }
+  .mh-goal { top: 16%; }
+}
