@@ -44,6 +44,8 @@ import { TRAIL_LIPS } from './mtbTrails';
 import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
 import { type MarinaTerrace, TERRACE_HOURS, buildMarinaTerrace, isOnMarinaTerrace } from './marinaTerrace';
 import { isNearEmbankment } from './zarzeczeEmbankment';
+import { isInSchoolGround } from './schoolGround';
+import { type SchoolGround, buildSchoolGround } from './SchoolGroundBuilder';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
 import { StreamScheduler } from './StreamScheduler';
@@ -95,6 +97,8 @@ export class ZarzeczeWorld {
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
   private terrace: MarinaTerrace | null = null;
   private terraceClock = 0;
+  /** The school's courts and track (the basketball round swings its nets). */
+  public schoolGround: SchoolGround | null = null;
   /** The football match on the marina's screen. */
   public get matchScreen(): MarinaTerrace['screen'] | null {
     return this.terrace?.screen ?? null;
@@ -194,6 +198,9 @@ export class ZarzeczeWorld {
     this.group.add(this.terrace.group);
     this.colliders.push(...this.terrace.colliders);
     this.windowMaterials.push(...this.terrace.lightMaterials);
+    this.schoolGround = buildSchoolGround();
+    this.group.add(this.schoolGround.group);
+    this.colliders.push(...this.schoolGround.colliders);
     onProgress?.(0.84);
     await yieldFrame();
 
@@ -690,6 +697,7 @@ export class ZarzeczeWorld {
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
       if (isOnMarinaTerrace(x, z, 4)) continue;
+      if (isInSchoolGround(x, z, 1)) continue;
       // Junction corners (core and streamed) reach past both roads' edges with their fillets
       if (isOnAnyJunction(x, z, 3)) continue;
       const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
@@ -764,6 +772,7 @@ export class ZarzeczeWorld {
       signedLakeDistance(x, z) > -3 ||
       getBridgeDeckHeight(x, z) !== null ||
       isPointInFootballPitch(x, z, 2) ||
+      isInSchoolGround(x, z, 1) ||
       solids.some((c) => x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6)
     );
     const built = buildStreetSigns(spots);

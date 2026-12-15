@@ -67,6 +67,7 @@ import { AchievementTracker } from './world/Achievements';
 import { AchievementsHud } from './hud/AchievementsHud';
 import { progress } from './save/ProgressStore';
 import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
+import { HoopGame } from './world/HoopGame';
 import { isInTrailArea } from './world/mtbTrails';
 import { setTextureUploader, warmScene } from './world/textureWarm';
 
@@ -75,8 +76,8 @@ type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 type VehicleMode = 'foot' | 'car' | 'roadbike' | 'mtb' | 'boat';
 type BikeMode = 'roadbike' | 'mtb';
 
-/** Something the player can get into with F while on foot. */
-type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
+/** Something the player can get into (or start) with F while on foot. */
+type Interaction = { kind: 'hoops' } | { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' };
 
 type RelocationKind = 'race' | 'jump' | 'trails' | 'reset' | 'resume';
 
@@ -308,6 +309,8 @@ class ViceVillageGame {
   ];
   private readonly vehicleMarks: HudVehicleMark[] = [];
   private shownFinish: RunSite | null = null;
+  /** Rzuty do kosza on the school's court. */
+  private hoops!: HoopGame;
   private readonly discoveryTarget: HudDiscoveryTarget = { id: '', name: '', distance: 0, relAngle: 0 };
   private weather!: WeatherSystem;
   private envIbl!: EnvironmentIBL;
@@ -560,6 +563,15 @@ class ViceVillageGame {
 
     this.audio = new AudioManager();
     this.hud = new HudManager(this.locator);
+    this.hoops = new HoopGame({
+      scene: this.scene, ground: this.world.schoolGround!, walker: this.walker, pedestrian: this.pedestrian, audio: this.audio,
+      parked: () => [
+        { s: this.carPhysics.state, halfL: 2.2, halfW: 0.95, top: 1.4 },
+        { s: this.roadBikePhysics.state, halfL: 0.9, halfW: 0.3, top: 0 },
+        { s: this.mtbBikePhysics.state, halfL: 0.9, halfW: 0.3, top: 0 },
+      ].map(({ s, ...size }) => ({ x: s.position.x, z: s.position.z, heading: s.heading, ...size })),
+      snow: () => this.weather.snowOnGround,
+    });
     this.speedLines = new SpeedLinesFx(this.scene, QUALITY.name === 'mobile');
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
     this.hud.onTeleportTrails = () => this.startTrailheadJump();
@@ -1103,6 +1115,10 @@ class ViceVillageGame {
       }),
       clearVillagers: () => this.villagers.clear(),
       matchGoal: () => this.world.matchScreen?.goal(0),
+      hoops: (o) => {
+        if (o?.start !== undefined && this.activeVehicle !== 'foot') this.debugSetVehicle('foot');
+        return this.hoops.debug(o);
+      },
       reactVillager: (act) => {
         const { x, z } = this.getActiveState().position;
         return this.villagers.react(act, x, z);
@@ -1127,6 +1143,7 @@ class ViceVillageGame {
       setVehicle: (mode: string) => this.debugSetVehicle(mode as VehicleMode),
       teleport: (x: number, z: number, heading: number | null, snapToRoad: boolean) => {
         this.loopRace.start(null);
+        this.hoops.abort();
         this.finishRelocation(); // a debug scene puts the player down at once
         this.startBrake = null;
         let h = heading ?? this.getActiveState().heading;
@@ -1429,6 +1446,7 @@ class ViceVillageGame {
   private performAction(code: string): void {
     if (!this.started) return;
     this.audio.init();
+    if (this.hoops.key(code)) return;
     if (code === 'KeyM') { this.hud.toggleMap(); return; }
     if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
     if (code === 'KeyR') {
@@ -1511,6 +1529,7 @@ class ViceVillageGame {
   private setMode(mode: VehicleMode): void {
     // A run is timed on one mover: getting out of it (or into another) ends the run
     if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
+    this.hoops.abort();
     this.keys.clear();
     this.mobile.setMode(mode);
     this.speedLines.reset();
@@ -1571,6 +1590,7 @@ class ViceVillageGame {
     return this.offsetPose(x, z, heading, offsets[0][0], offsets[0][1]);
   }
 
+  private static readonly HOOPS_TARGET: Interaction = { kind: 'hoops' };
   private static readonly CAR_TARGET: Interaction = { kind: 'car' };
   private static readonly ROAD_BIKE_TARGET: Interaction = { kind: 'bike', bike: 'roadbike' };
   private static readonly MTB_TARGET: Interaction = { kind: 'bike', bike: 'mtb' };
@@ -1612,6 +1632,11 @@ class ViceVillageGame {
       out.target = ViceVillageGame.BOAT_TARGET;
       out.label = 'F: wsiądź do łodzi';
     }
+    if (bestD === Infinity && this.hoops.canStart()) {
+      bestD = 0;
+      out.target = ViceVillageGame.HOOPS_TARGET;
+      out.label = 'F: Rzuty do kosza';
+    }
     return bestD < Infinity ? out : null;
   }
 
@@ -1624,7 +1649,11 @@ class ViceVillageGame {
       const found = this.findInteraction();
       if (!found) return;
       const target = found.target;
-      if (target.kind === 'car') {
+      if (target.kind === 'hoops') {
+        this.keys.clear();
+        this.mobile.reset();
+        this.hoops.start();
+      } else if (target.kind === 'car') {
         this.setMode('car');
       } else if (target.kind === 'bike') {
         const { model } = this.bikeParts(target.bike);
@@ -1942,6 +1971,7 @@ class ViceVillageGame {
   }): void {
     this.startBrake = null;
     this.loopRace.start(null);
+    this.hoops.abort();
     this.keys.clear();
     this.mobile.setJumping(true);
     this.mobile.reset();
@@ -3038,7 +3068,8 @@ class ViceVillageGame {
         this.placeDriftSkidMarks(cs.position, cs.heading);
       }
     } else if (this.activeVehicle === 'foot') {
-      this.updateOnFoot(dt, input, allColliders, elapsed);
+      if (this.hoops.active) this.hoops.update(dt, elapsed, this.hud.inputBlocked || this.mobile.menuOpen);
+      else this.updateOnFoot(dt, input, allColliders, elapsed);
     } else if (this.activeVehicle === 'boat') {
       // Engine handled with the idle boat below
     } else {
@@ -3142,7 +3173,7 @@ class ViceVillageGame {
     // held mover reads as stopped, but nobody gets in or out of it until the jump ends
     const jumping = this.relocation !== null;
     this.mobile.setJumping(jumping);
-    const interactionPrompt = jumping ? null
+    const interactionPrompt = jumping || this.hoops.active ? null
       : this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
     // Touch: the button to get out appears once the vehicle has come to rest and goes again
@@ -3272,6 +3303,7 @@ class ViceVillageGame {
     } else {
       this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
+      this.hoops.applyCamera(this.camera, dt);
     }
     const debugCam = this.debug?.camera;
     if (debugCam) {

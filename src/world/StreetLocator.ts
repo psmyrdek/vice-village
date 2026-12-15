@@ -30,6 +30,7 @@ import {
 } from './mapData';
 import { StreetName, formatRouteNumber, isRouteNumber, splitStreetName } from './streetNames';
 import { LOCALITY_DATA } from './basinPois';
+import { isInSchoolGround } from './schoolGround';
 
 export type PlaceKind =
   | 'street' // a named street
@@ -339,7 +340,7 @@ export class StreetLocator {
       (Math.hypot(x - DAM_CENTRE[0], z - DAM_CENTRE[1]) < 330 && Math.abs(z - damLineZ(x)) < 25);
     const extras = (...parts: string[]) => parts.filter((p) => p).join(' • ');
 
-    if (isPointInFootballPitch(x, z, 4)) {
+    if (isPointInFootballPitch(x, z, 4) || isInSchoolGround(x, z)) {
       return make('pitch', 'Boisko', extras(landmark ?? '', locality));
     }
 
