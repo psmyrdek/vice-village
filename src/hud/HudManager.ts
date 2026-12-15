@@ -112,6 +112,14 @@ export interface HudRunMark {
   medal: Medal | null;
 }
 
+/** A vehicle standing somewhere that the player can get into (main.ts lists them in `drivables`). */
+export interface HudVehicleMark {
+  id: string;
+  kind: MoverKind;
+  x: number;
+  z: number;
+}
+
 /** The finish of the run being timed. */
 export interface HudRunFinish {
   x: number;
@@ -252,6 +260,8 @@ export class HudManager {
   // Odcinki: open start gates and the finish of the run being timed, on both maps
   private runMarks: readonly HudRunMark[] = [];
   private runFinish: HudRunFinish | null = null;
+  /** Vehicles the player can get into, where they stand now. */
+  private vehicleMarks: HudVehicleMark[] = [];
   /** Every route (faint on the full map), and the one being run or previewed with its progress. */
   private runRoutes: readonly HudRunRoute[] = [];
   private activeRoute: HudRunRoute | null = null;
@@ -597,6 +607,18 @@ export class HudManager {
     this.mapDirty = true;
   }
 
+  /** Called every frame; the maps are redrawn only when a vehicle moved, appeared or was taken. */
+  public setVehicleMarks(marks: readonly HudVehicleMark[]): void {
+    const old = this.vehicleMarks;
+    const same =
+      old.length === marks.length &&
+      marks.every((m, i) => old[i].id === m.id && Math.abs(old[i].x - m.x) < 0.5 && Math.abs(old[i].z - m.z) < 0.5);
+    if (same) return;
+    this.vehicleMarks = marks.map((m) => ({ ...m }));
+    this.lastRadarX = NaN;
+    this.mapDirty = true;
+  }
+
   /** The finish of the run being timed, or null. */
   public setRunFinish(finish: HudRunFinish | null): void {
     if (finish === this.runFinish) return;
@@ -712,6 +734,45 @@ export class HudManager {
     ctx.stroke();
     ctx.restore();
     drawMoverIcon(ctx, mover, px, py + size * 0.05, size * 1.45, color);
+  }
+
+  /** A vehicle to get into: a filled badge (a run's gate is a white disc with the same icon). */
+  private drawVehicleMark(ctx: CanvasRenderingContext2D, px: number, py: number, kind: MoverKind, size: number): void {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    ctx.roundRect(px - size, py - size, size * 2, size * 2, size * 0.55);
+    ctx.fillStyle = moverCss(kind);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    drawMoverIcon(ctx, kind, px, py, size * 1.5, '#ffffff');
+  }
+
+  /** The vehicles on the full map; ones standing together (the bike rack) are drawn side by side. */
+  private drawVehiclesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const size = 11;
+    const gap = size * 2 + 3;
+    const placed: Array<[number, number]> = [];
+    for (const m of this.vehicleMarks) {
+      let px = (w / 2 + (m.x - this.mapCx) * k) / dpr;
+      const py = (h / 2 + (m.z - this.mapCz) * k) / dpr;
+      if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
+      for (let i = 0; i < placed.length; i++) {
+        const hit = placed.find(([x, y]) => Math.abs(x - px) < gap - 0.5 && Math.abs(y - py) < gap - 0.5);
+        if (!hit) break;
+        px = hit[0] + gap;
+      }
+      placed.push([px, py]);
+      this.drawVehicleMark(ctx, px, py, m.kind, size);
+    }
+    ctx.restore();
   }
 
   /** The finish: a chequered disc ringed in the mover's colour. */
@@ -1667,6 +1728,7 @@ export class HudManager {
     }
     this.drawDiscoveriesOnMap(ctx, w, h, k, dpr);
     this.drawRunsOnMap(ctx, w, h, k, dpr);
+    this.drawVehiclesOnMap(ctx, w, h, k, dpr);
 
     if (this.loopTarget) {
       const p = this.loopTarget;
@@ -1908,6 +1970,11 @@ export class HudManager {
       const [sx, sy] = toScreen(mark.x, mark.z);
       if (Math.hypot(sx - c, sy - c) > rim) continue;
       this.drawRunMark(ctx, sx, sy, mark.mover, touch ? 6.5 : 8);
+    }
+    for (const mark of this.vehicleMarks) {
+      const [sx, sy] = toScreen(mark.x, mark.z);
+      if (Math.hypot(sx - c, sy - c) > rim) continue;
+      this.drawVehicleMark(ctx, sx, sy, mark.kind, 8);
     }
     if (this.runFinish) {
       let [sx, sy] = toScreen(this.runFinish.x, this.runFinish.z);

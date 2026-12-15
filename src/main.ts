@@ -56,7 +56,7 @@ import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './qualit
 import { installHeightFog } from './world/heightFog';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
-import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute } from './hud/HudManager';
+import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute, HudVehicleMark } from './hud/HudManager';
 import { SpeedLinesFx } from './hud/SpeedLinesFx';
 import { CAR_PAINTS, RUN_SITES, RunTracker, START_HOLD_S, markerBaseY, type RunSite } from './world/Runs';
 import { BEACON_GOLD, PlaceBeacons } from './world/PlaceBeacons';
@@ -296,6 +296,17 @@ class ViceVillageGame {
   private readonly runMarks: HudRunMark[] = [];
   private readonly runFinishMark: HudRunFinish = { x: 0, z: 0, radius: 0, mover: 'car' };
   private runMarksRev = -1;
+  /**
+   * Every vehicle the player can get into, for the maps. A new one needs only its entry here
+   * (and, for a new kind, a pictogram and a colour in src/hud/moverIcons.ts).
+   */
+  private readonly drivables: ReadonlyArray<{ id: string; kind: Exclude<VehicleMode, 'foot'>; at: () => THREE.Vector3; taken: () => boolean }> = [
+    { id: 'car', kind: 'car', at: () => this.carPhysics.state.position, taken: () => this.activeVehicle === 'car' },
+    { id: 'roadbike', kind: 'roadbike', at: () => this.roadBikePhysics.state.position, taken: () => this.activeVehicle === 'roadbike' },
+    { id: 'mtb', kind: 'mtb', at: () => this.mtbBikePhysics.state.position, taken: () => this.activeVehicle === 'mtb' },
+    { id: 'boat', kind: 'boat', at: () => this.boatPhysics.state.position, taken: () => this.activeVehicle === 'boat' },
+  ];
+  private readonly vehicleMarks: HudVehicleMark[] = [];
   private shownFinish: RunSite | null = null;
   private readonly discoveryTarget: HudDiscoveryTarget = { id: '', name: '', distance: 0, relAngle: 0 };
   private weather!: WeatherSystem;
@@ -3137,6 +3148,15 @@ class ViceVillageGame {
     this.exitOffered = !jumping && this.activeVehicle !== 'foot' && moverSpeed < (this.exitOffered ? 6 : 2.5);
     this.mobile.updateContext(this.activeVehicle === 'foot' && this.walker.pose === 'swim', interactionPrompt, this.exitOffered);
     this.hud.setPrompt(interactionPrompt);
+
+    // The vehicles nobody is in, on both maps (the one being driven is the player's own dot)
+    this.vehicleMarks.length = 0;
+    for (const d of this.drivables) {
+      if (d.taken()) continue;
+      const p = d.at();
+      this.vehicleMarks.push({ id: d.id, kind: d.kind, x: p.x, z: p.z });
+    }
+    this.hud.setVehicleMarks(this.vehicleMarks);
 
     this.lakeLife.update(dt, elapsed, this.waterFx, this.camera.position);
     this.waterFx.setLight(0.25 + 0.75 * THREE.MathUtils.clamp((Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2) + 0.12) / 0.55, 0, 1));
