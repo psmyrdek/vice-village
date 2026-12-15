@@ -53,6 +53,7 @@ import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
 import { ChaseCameraCollision } from './camera/CameraCollision';
+import { CameraLook } from './camera/CameraLook';
 import { ArcadeMatchCommand, DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
 import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
 import { installHeightFog } from './world/heightFog';
@@ -350,6 +351,8 @@ class ViceVillageGame {
   private camKick = 0; // 0..1, set on impact, decays
   private camViewOffset = 0;
   private readonly camCollision = new ChaseCameraCollision();
+  /** The player's own turn of the camera (right mouse button, finger). */
+  private look!: CameraLook;
   private relocation: Relocation | null = null;
   /** Debug (`__vv.jump({ freeze: true })`): the jump under way stops where it is, still drawn. */
   private jumpFrozen = false;
@@ -412,6 +415,8 @@ class ViceVillageGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     root.appendChild(this.renderer.domElement);
+    this.look = new CameraLook(this.renderer.domElement, () =>
+      this.started && !this.introCinema && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.relocation && !this.match.active && !this.watching);
 
     this.scene = new THREE.Scene();
     // An auto-updated root forces every descendant to recompute its world matrix,
@@ -1154,6 +1159,7 @@ class ViceVillageGame {
         this.keys.clear();
         this.mobile.reset();
         this.camHeading = h;
+        this.look.reset();
         this.camCollision.reset();
         this.speedLines.reset();
         this.discoveries.noteRelocate();
@@ -1381,6 +1387,7 @@ class ViceVillageGame {
 
   private bindEvents(): void {
     this.mobile.onAction = code => this.performAction(code);
+    this.mobile.homeLabel = () => this.homeLabel();
     const clearInputs = (): void => { this.keys.clear(); this.mobile.reset(); };
     window.addEventListener('blur', clearInputs);
     document.addEventListener('visibilitychange', clearInputs);
@@ -1462,6 +1469,7 @@ class ViceVillageGame {
       const order = CAMERA_MODES[this.activeVehicle];
       const current = order.indexOf(this.effectiveCameraMode());
       this.cameraMode = order[(current + 1) % order.length];
+      this.look.reset();
       this.camCollision.reset();
     } else if (code === 'KeyT') {
       // Jump time of day by +4 hours (Day -> Sunset -> Night -> Morning)
@@ -1533,6 +1541,7 @@ class ViceVillageGame {
     if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
     this.keys.clear();
     this.watching = null;
+    this.look.reset();
     this.mobile.setMode(mode);
     this.speedLines.reset();
     this.activeVehicle = mode;
@@ -2218,6 +2227,7 @@ class ViceVillageGame {
   }): void {
     this.startBrake = null;
     this.watching = null;
+    this.look.reset();
     this.loopRace.start(null);
     this.keys.clear();
     this.mobile.setJumping(true);
@@ -2428,6 +2438,23 @@ class ViceVillageGame {
   /** The veil's colour: the fog's (sky at the horizon), so it follows the hour and the weather. */
   private veilColor(): THREE.Color {
     return this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : (this.scene.background as THREE.Color);
+  }
+
+  /** Where resetActive() would take the player now, as the touch menu's button says it. */
+  private homeLabel(): string {
+    if (this.match.active) return 'Wyjdź z meczu';
+    switch (this.activeVehicle) {
+      case 'foot':
+        return 'Wróć do auta';
+      case 'car':
+        return 'Wróć na start';
+      case 'boat':
+        return 'Wróć do przystani';
+      default: {
+        const p = this.mtbBikePhysics.state.position;
+        return this.activeVehicle === 'mtb' && isInTrailArea(p.x, p.z) ? 'Wróć na górę tras' : 'Wróć do stojaka';
+      }
+    }
   }
 
   /** Backspace: send whatever the player is using back home (on the MTB trails: back up to the trailhead). */
@@ -2881,6 +2908,12 @@ class ViceVillageGame {
     const headingRate = isCloseOrInterior ? 1 : 1 - Math.exp(-dt * followRate);
     this.camHeading += dHeading * headingRate;
 
+    // The player's own turn of the camera. On board it turns the head, outside it carries the
+    // camera round the mover (the car's seats and the boat's helm leave less room to turn)
+    const onBoard = camMode === 'hood' || camMode === 'interior';
+    this.look.update(dt, s.forwardSpeed > 1, onBoard ? (camMode === 'hood' && this.activeVehicle !== 'boat' ? 1.5 : 2.1) : Infinity);
+    const { yaw, pitch } = this.look;
+
     // Once settled inside the cockpit or bike POV, bind directly to bodyGroup so lean/pitch
     // stays pixel-locked with the dashboard/handlebars.
     if (
@@ -2895,19 +2928,38 @@ class ViceVillageGame {
       }
       this.camera.position.copy(this.interiorCamPos);
       this.camera.lookAt(this.interiorCamLook);
+      this.turnHead(yaw, pitch);
       this.camCollision.reset();
       return;
     }
-    const fwdX = -Math.sin(this.camHeading);
-    const fwdZ = -Math.cos(this.camHeading);
-    const rightX = Math.cos(this.camHeading);
-    const rightZ = -Math.sin(this.camHeading);
+    const viewHeading = this.camHeading + (onBoard ? 0 : yaw);
+    const fwdX = -Math.sin(viewHeading);
+    const fwdZ = -Math.cos(viewHeading);
+    const rightX = Math.cos(viewHeading);
+    const rightZ = -Math.sin(viewHeading);
     // Rise per metre travelled forward on the current slope
     const fwdSlope = -(s.groundNormal.x * fwdX + s.groundNormal.z * fwdZ) / s.groundNormal.y;
 
-    const camX = s.position.x - fwdX * this.camBack + rightX * this.camRight;
-    const camZ = s.position.z - fwdZ * this.camBack + rightZ * this.camRight;
-    let camY = s.position.y + effectiveCamHeight + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
+    // Up and down: along a circle round the mover, from just above the ground to nearly overhead;
+    // what is left of a look upwards tips the view towards the sky
+    let back = this.camBack;
+    let height = effectiveCamHeight;
+    let ahead = this.camLookAhead;
+    let skyward = 0;
+    if (!onBoard && pitch !== 0 && back > 0.5) {
+      const rise = height - this.camLookY;
+      const r = Math.hypot(back, rise);
+      const usual = Math.atan2(rise, back);
+      const wanted = usual + pitch;
+      const angle = THREE.MathUtils.clamp(wanted, Math.min(usual, -0.03), 1.35);
+      back = r * Math.cos(angle);
+      height = this.camLookY + r * Math.sin(angle);
+      ahead *= THREE.MathUtils.clamp(Math.cos(angle) / Math.cos(usual), 0, 1);
+      skyward = Math.max(0, angle - wanted);
+    }
+    const camX = s.position.x - fwdX * back + rightX * this.camRight;
+    const camZ = s.position.z - fwdZ * back + rightZ * this.camRight;
+    let camY = s.position.y + height + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
 
     // Never let exterior chase cameras dip into a hillside behind the vehicle
     if (this.camBack > 1.5) {
@@ -2947,10 +2999,19 @@ class ViceVillageGame {
 
     this.camera.position.set(finalX, finalY, finalZ);
     this.camera.lookAt(
-      s.position.x + fwdX * this.camLookAhead + rightX * this.camLookRight,
-      s.position.y + this.camLookY + fwdSlope * this.camLookAhead,
-      s.position.z + fwdZ * this.camLookAhead + rightZ * this.camLookRight
+      s.position.x + fwdX * ahead + rightX * this.camLookRight,
+      s.position.y + this.camLookY + fwdSlope * ahead,
+      s.position.z + fwdZ * ahead + rightZ * this.camLookRight
     );
+    if (onBoard) this.turnHead(yaw, pitch);
+    else if (skyward > 0) this.camera.rotateX(skyward);
+  }
+
+  /** Turns the camera where it is: to the side about the vertical, then up or down. */
+  private turnHead(yaw: number, pitch: number): void {
+    if (yaw === 0 && pitch === 0) return;
+    this.camera.rotateOnWorldAxis(this.worldUp, yaw);
+    this.camera.rotateX(THREE.MathUtils.clamp(-pitch, -0.75, 0.75));
   }
 
   private readonly idleInput: BikeInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, sprint: false };
@@ -3553,7 +3614,7 @@ class ViceVillageGame {
       );
       let hudTarget: HudDiscoveryTarget | null = null;
       if (this.loopRace.route || this.play.visible) {
-        this.play.update(s.position.x, s.position.z, this.camHeading, live && FEATURES.loops && this.runs.currentPhase === 'idle');
+        this.play.update(s.position.x, s.position.z, this.camHeading + this.look.yaw, live && FEATURES.loops && this.runs.currentPhase === 'idle');
       }
       this.hud.setLoopTarget(this.loopRace.target);
       if (target) {
@@ -3561,7 +3622,7 @@ class ViceVillageGame {
         hudTarget.id = target.place.id;
         hudTarget.name = target.place.name;
         hudTarget.distance = target.distance;
-        hudTarget.relAngle = target.bearing - this.camHeading;
+        hudTarget.relAngle = target.bearing - this.camHeading - this.look.yaw;
       }
       this.hud.setDiscoveryTarget(hudTarget);
     }

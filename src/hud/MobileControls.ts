@@ -4,12 +4,15 @@ import type { HudVehicleMode } from './HudManager';
 /** Pointer-owned controls: releasing one thumb never releases the other thumb. */
 export class MobileControls {
   public onAction?: (code: string) => void;
+  /** Where the menu's way back leads now (its button says so). */
+  public homeLabel?: () => string;
   private readonly root = document.getElementById('mobile-controls')!;
   private readonly menu = document.getElementById('mobile-menu')!;
   private readonly primary = document.getElementById('mobile-throttle')!;
   private readonly secondary = document.getElementById('mobile-brake')!;
   private readonly auxiliary = document.getElementById('mobile-aux')!;
   private readonly interact = document.getElementById('mobile-interact') as HTMLButtonElement;
+  private readonly home = document.querySelector<HTMLElement>('#mobile-menu [data-mobile-action="Backspace"]')!;
   private readonly more = document.getElementById('mobile-more')!;
   private readonly media = matchMedia('(pointer: coarse), (max-width: 700px)');
   private readonly held = new Map<number, string>();
@@ -62,6 +65,7 @@ export class MobileControls {
     this.more.addEventListener('click', () => {
       this.reset();
       const open = this.menu.hidden;
+      if (open && this.homeLabel) this.home.textContent = this.homeLabel();
       this.menu.hidden = !open;
       this.more.setAttribute('aria-expanded', String(open));
       if (open) document.getElementById('mobile-menu-close')!.focus();

@@ -1490,7 +1490,8 @@ export class HudManager {
       (e) => {
         e.preventDefault();
         const rect = this.mapCanvas.getBoundingClientRect();
-        zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top);
+        // (a trackpad's pinch comes as a wheel with Ctrl and small steps)
+        zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - rect.left, e.clientY - rect.top);
       },
       { passive: false }
     );
@@ -1499,18 +1500,44 @@ export class HudManager {
       this.mapDirty = true;
     });
 
-    // Drag to pan; on touch screens also recognise double-tap (iOS Safari does not fire dblclick
-    // reliably on a canvas with touch-action: none and pointer capture).
+    // Drag to pan, two fingers to pan and zoom about the point between them; on touch screens
+    // also recognise double-tap (iOS Safari does not fire dblclick reliably on a canvas with
+    // touch-action: none and pointer capture).
     let drag: { id: number; x: number; y: number; dist: number } | null = null;
+    const fingers = new Map<number, { x: number; y: number }>();
     let lastDragDist = 0;
     let lastTouchTap = { t: 0, x: 0, y: 0 };
     let handledTouchDoubleTapAt = 0;
     this.mapCanvas.addEventListener('pointerdown', (e) => {
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.mapCanvas.setPointerCapture(e.pointerId);
       this.mapCanvas.classList.add('dragging');
+      // A second finger makes it a pinch: neither of them is a tap any more
+      if (fingers.size > 1) {
+        drag = null;
+        lastDragDist = Infinity;
+        lastTouchTap.t = 0;
+      } else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
     });
     this.mapCanvas.addEventListener('pointermove', (e) => {
+      const finger = fingers.get(e.pointerId);
+      if (finger && fingers.size === 2) {
+        const [other] = [...fingers].filter(([id]) => id !== e.pointerId).map(([, f]) => f);
+        const before = Math.hypot(finger.x - other.x, finger.y - other.y);
+        const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+        // The middle of the two moved by half of what this one did
+        this.mapCx -= (e.clientX - finger.x) / 2 / this.mapZoom;
+        this.mapCz -= (e.clientY - finger.y) / 2 / this.mapZoom;
+        finger.x = e.clientX;
+        finger.y = e.clientY;
+        const rect = this.mapCanvas.getBoundingClientRect();
+        zoomAt(after / Math.max(24, before), (finger.x + other.x) / 2 - rect.left, (finger.y + other.y) / 2 - rect.top);
+        return;
+      }
+      if (finger) {
+        finger.x = e.clientX;
+        finger.y = e.clientY;
+      }
       if (!drag || drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
@@ -1543,7 +1570,12 @@ export class HudManager {
         }
         drag = null;
       }
-      this.mapCanvas.classList.remove('dragging');
+      // One finger of a pinch stays down: it pans on from where it is, and is no tap
+      if (fingers.delete(e.pointerId) && fingers.size === 1) {
+        const [[id, f]] = fingers;
+        drag = { id, x: f.x, y: f.y, dist: Infinity };
+      }
+      if (fingers.size === 0) this.mapCanvas.classList.remove('dragging');
     };
     this.mapCanvas.addEventListener('pointerup', endDrag);
     this.mapCanvas.addEventListener('pointercancel', endDrag);
