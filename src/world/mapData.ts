@@ -2,7 +2,7 @@ import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
 import { coreNmtWeight, sampleDemHeight } from './elevation';
-import { EMBANKMENT, EMBANKMENT_SAMPLES, embankmentY, initEmbankment } from './zarzeczeEmbankment';
+import { EMBANKMENT, EMBANKMENT_CORE_DROP, EMBANKMENT_SAMPLES, embankmentGround, embankmentY, initEmbankment } from './zarzeczeEmbankment';
 import {
   CORRIDOR_HALF_WIDTH,
   LOWER_LAKE_LEVEL,
@@ -1486,7 +1486,9 @@ const T_STRIDE = TERRAIN_SEGMENTS + 1;
 const terrainLattice = new Float32Array(T_STRIDE * T_STRIDE);
 for (let iz = 0; iz < T_STRIDE; iz++) {
   for (let ix = 0; ix < T_STRIDE; ix++) {
-    terrainLattice[iz * T_STRIDE + ix] = computeTerrainHeight(-T_HALF + ix * T_CELL, -T_HALF + iz * T_CELL);
+    const x = -T_HALF + ix * T_CELL;
+    const z = -T_HALF + iz * T_CELL;
+    terrainLattice[iz * T_STRIDE + ix] = embankmentGround(x, z, computeTerrainHeight(x, z));
   }
 }
 
@@ -1501,9 +1503,6 @@ export function getTerrainHeight(x: number, z: number): number {
   const e = embankmentY(x, z);
   return e > h ? e : h;
 }
-
-/** How far the terrain mesh stays under the wał's own mesh, so the two never z-fight. */
-const EMBANKMENT_CORE_DROP = 0.35;
 
 /**
  * Height for the vertices of the high-detail terrain mesh: the ground, bulged up under the wał

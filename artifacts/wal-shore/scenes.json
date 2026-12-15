@@ -1,0 +1,48 @@
+[
+ {
+  "name": "before-crest",
+  "vehicle": "foot",
+  "pos": [
+   456,
+   300,
+   0
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   420,
+   32,
+   440
+  ],
+  "look": [
+   462,
+   2,
+   340
+  ],
+  "fov": 60
+ },
+ {
+  "name": "before-slabs",
+  "vehicle": "foot",
+  "pos": [
+   410,
+   671,
+   0
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false,
+  "cam": [
+   425,
+   14,
+   700
+  ],
+  "look": [
+   440,
+   3,
+   600
+  ],
+  "fov": 60
+ }
+]
