@@ -1,0 +1,80 @@
+/* Rzuty do kosza. No backdrop-filter: it lies over the live canvas (see mobile.css). */
+.hoops { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: pointer; color: #fff; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.hoops[hidden], .hoops [hidden] { display: none !important; }
+.hoops button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+.hoop-score, .hoop-x, .hoop-bar, .hoop-flash, .hoop-press, .hoop-end { position: absolute; }
+
+.hoop-score { top: 84px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 9px 18px; border-radius: 14px; background: #0a1828e0; white-space: nowrap; }
+.hoop-dots { display: flex; gap: 6px; }
+.hoop-dots i { width: 13px; height: 13px; border-radius: 50%; background: #ffffff26; box-sizing: border-box; }
+.hoop-dots .now { background: none; border: 2.5px solid #ffcb54; }
+.hoop-dots .in { background: #b9f26b; }
+.hoop-dots .off { background: none; border: 2.5px solid #ff7f66; }
+.hoop-count { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hoop-best { font-size: 13px; font-weight: 700; color: #bcd3e6; }
+.hoop-best:empty { display: none; }
+.hoop-x { top: 64px; right: 20px; width: 44px; height: 44px; border-radius: 13px; background: #0a1828e0; font-size: 25px; line-height: 1; }
+
+.hoop-bar { display: flex; gap: 8px; align-items: center; opacity: .5; transition: opacity .12s; pointer-events: none; }
+.hoop-bar.on, .hoop-bar.set { opacity: 1; }
+.hoop-bar span { font-size: 14px; font-weight: 800; text-shadow: 0 1px 4px #000c; }
+.hoop-track { position: relative; box-sizing: border-box; border: 3px solid #0a1828e0; border-radius: 12px; overflow: hidden; --c: #e4573d 0 22%, #f0b33c 33%, #f0b33c 41%, #67d05b 43% 57%, #f0b33c 59%, #f0b33c 67%, #e4573d 78%; }
+.hoop-track i { position: absolute; inset: 0; will-change: transform; }
+.hoop-track i::before { content: ''; position: absolute; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2.5px #0a1828; }
+.hoop-bar:not(.on):not(.set) i { visibility: hidden; }
+.hoop-bar.set i::before { background: #ffcb54; }
+.hoop-aim { flex-direction: column-reverse; }
+.hoop-aim .hoop-track { width: 100%; height: 34px; background: linear-gradient(90deg, var(--c)); }
+.hoop-aim i::before { left: calc(50% - 3px); width: 6px; top: 0; bottom: 0; }
+.hoop-power { flex-direction: column; }
+.hoop-power .hoop-track { width: 34px; height: 100%; background: linear-gradient(0deg, var(--c)); }
+.hoop-power i::before { top: calc(50% - 3px); height: 6px; left: 0; right: 0; }
+
+.hoop-flash { top: 25%; left: 0; right: 0; text-align: center; font-size: 54px; font-weight: 900; font-style: italic; opacity: 0; pointer-events: none; text-shadow: 0 3px 0 #0a1828, 0 4px 18px #000b; }
+.hoop-flash.show { animation: hoop-pop .75s ease-out both; }
+.hoop-flash.in { color: #cdff7e; }
+.hoop-flash.off { color: #ffab99; }
+@keyframes hoop-pop { 0% { opacity: 0; transform: scale(.6); } 18% { opacity: 1; transform: scale(1.08); } 30%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hoop-flash.show { animation: none; opacity: 1; } }
+
+.hoop-end { top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 30px; border-radius: 22px; background: #0c1d2ef2; box-shadow: 0 20px 60px #0008; cursor: default; white-space: nowrap; }
+.hoop-end small { font-size: 14px; font-weight: 700; color: #bcd3e6; }
+.hoop-end strong { font-size: 58px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hoop-end em { font-size: 17px; font-weight: 800; font-style: normal; color: #bcd3e6; }
+.hoop-end em.record { color: #ffcb54; }
+.hoop-end div { display: flex; gap: 10px; margin-top: 12px; }
+.hoop-end button { min-height: 48px; padding: 0 20px; border-radius: 14px; font-size: 16px; font-weight: 800; background: #1e3c57; }
+.hoop-end .hoop-again { background: #d4ff91; color: #10263b; }
+.hoops[data-phase='done'] :is(.hoop-bar, .hoop-press, .hoop-score) { display: none; }
+
+/* Desktop: the keyboard or a click anywhere; bars round the middle of the view */
+.hoop-press { display: none; }
+.hoop-aim { left: 50%; bottom: 64px; width: 440px; transform: translateX(-50%); }
+.hoop-power { left: calc(50% + 270px); bottom: 64px; height: 300px; }
+
+/* What has nothing to do during a round */
+.hoops-on :is(.hud-prompt, .discovery-chip, .loop-chip, .mobile-drive, .mobile-interact), .hoops-on .mobile-toolbar [data-mobile-action='KeyC'] { display: none !important; }
+
+/* Phones: everything the thumb needs at the bottom, the hoop free above it */
+.touch-ui .hoop-press { display: block; background: #d4ff91; color: #10263b; font-size: 24px; font-weight: 900; border-radius: 26px; box-shadow: 0 5px 20px #0007; }
+.touch-ui .hoop-press:active { background: #b5e66a; }
+.touch-ui .hoops:not([data-phase='aim']):not([data-phase='power']) .hoop-press { opacity: .45; }
+.touch-ui .hoop-x { top: max(10px, env(safe-area-inset-top)); right: calc(var(--touch-right) + 95px); width: 40px; height: 40px; }
+.touch-ui .hoop-flash { font-size: 42px; }
+.touch-ui .hoop-press { left: var(--touch-edge); right: var(--touch-right); bottom: calc(var(--touch-bottom) + 6px); height: 92px; }
+.touch-ui .hoop-aim { left: var(--touch-edge); right: var(--touch-right); bottom: calc(var(--touch-bottom) + 118px); width: auto; transform: none; }
+.touch-ui .hoop-power { left: auto; right: var(--touch-right); bottom: calc(var(--touch-bottom) + 206px); height: min(34vh, 270px); }
+.touch-ui .hoop-score { top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: var(--touch-edge); transform: none; gap: 10px; padding: 8px 12px; }
+.touch-ui .hoop-dots { gap: 4px; }
+.touch-ui .hoop-dots i { width: 11px; height: 11px; }
+.touch-ui .hoop-count { font-size: 18px; }
+.touch-ui .hoop-best { font-size: 12px; }
+@media (max-width: 360px) { .touch-ui .hoop-dots i { width: 8px; height: 8px; } }
+@media (orientation: landscape) and (max-height: 550px) {
+  .touch-ui .hoop-press { left: auto; width: 136px; height: 136px; border-radius: 50%; bottom: calc(var(--touch-bottom) + 2px); }
+  .touch-ui .hoop-aim { left: calc(var(--touch-edge) + 90px); right: calc(var(--touch-right) + 176px); bottom: var(--touch-bottom); }
+  .touch-ui .hoop-power { right: auto; left: calc(var(--touch-edge) + 4px); bottom: var(--touch-bottom); height: min(58vh, 230px); }
+  .touch-ui .hoop-score { top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-58%); }
+  .touch-ui .hoop-flash { top: 22%; }
+  .touch-ui .hoop-end { padding: 16px 26px; }
+}

@@ -2,6 +2,7 @@ import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
 import { coreNmtWeight, sampleDemHeight } from './elevation';
+import { applySchoolGround, schoolSurfaceLift } from './schoolGround';
 import { EMBANKMENT, EMBANKMENT_CORE_DROP, EMBANKMENT_SAMPLES, embankmentGround, embankmentY, initEmbankment } from './zarzeczeEmbankment';
 import {
   CORRIDOR_HALF_WIDTH,
@@ -681,7 +682,15 @@ export const LANDMARKS: Landmark[] = [
   };
 });
 
-export const OSM_BUILDINGS: OsmBuilding[] = osmData.buildings as OsmBuilding[];
+/** Footprints OpenStreetMap has out of place, as measured on the orthophoto (keyed by their OSM centre). */
+const BUILDING_FIX: Record<string, Partial<OsmBuilding>> = {
+  // The school's annexe by ul. Staszica: OSM draws its corner across the running track
+  '-447.6,141.1': { x: -447, z: 144, w: 22.3, d: 10 },
+};
+export const OSM_BUILDINGS: OsmBuilding[] = (osmData.buildings as OsmBuilding[]).map((b) => {
+  const fix = BUILDING_FIX[`${b.x},${b.z}`];
+  return fix ? { ...b, ...fix } : b;
+});
 
 // Railway line 139 across the whole map (basinRailways.json, scripts/fetch-basin-rail.mjs); the
 // core extract (osmZarzecze.json) is a clipped piece of the same line, used only without it
@@ -1245,7 +1254,7 @@ export function getTrailNormal(x: number, z: number): { nx: number; ny: number; 
 }
 
 function pavementLift(x: number, z: number, soft: boolean): number {
-  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
+  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : schoolSurfaceLift(x, z);
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
   if (!list) return base;
   let g = NaN;
@@ -1341,6 +1350,8 @@ export function computeTerrainHeight(x: number, z: number): number {
   const pw = roadBedWeight(x, z, h);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
   h = applyRoadGrading(x, z, h);
+  // The school's sports ground in Zarzecze (court, track), a plane of its own
+  h = applySchoolGround(x, z, h);
   // The paved upstream face of Zapora w Tresnej (a plane the 5 m NMT cells only approximate)
   return applyDamUpstreamFace(x, z, h);
 }

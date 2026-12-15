@@ -1,0 +1,10 @@
+[
+ {"name":"air","vehicle":"foot","pos":[-490,127,0],"time":13,"weather":"clear","cam":[-478,102,134.1],"look":[-478,0,134],"fov":54,"ui":false},
+ {"name":"eye","pos":[-478,133,45],"time":16,"weather":"clear","cam":[-470,14.6,139],"look":[-492,13,124],"fov":62,"ui":false},
+ {"name":"desktop","pos":[-498,121,0],"time":14,"weather":"clear","ui":true,"cam":null,"eval":"(async()=>{const h=__vv.hoops;h({start:0});h({shoot:[0,0]});for(let i=0;i<200&&h().phase!=='after';i++)await __vv.frames(1);await __vv.frames(6);return h()})()"},
+ {"name":"night","pos":[-498,121,0],"time":22,"weather":"clear","ui":true,"cam":null,"eval":"(async()=>{const h=__vv.hoops;h({start:0});for(let i=0;i<200&&h().phase!=='aim';i++)await __vv.frames(1);await __vv.frames(50);return h().phase})()"},
+ {"name":"rain-miss","pos":[-498,121,0],"time":12,"weather":"storm","ui":true,"cam":null,"eval":"(async()=>{const h=__vv.hoops;h({start:0});h({shoot:[0.35,-0.25]});for(let i=0;i<200&&h().phase!=='after';i++)await __vv.frames(1);await __vv.frames(8);return h()})()"},
+ {"name":"snow","pos":[-498,121,0],"time":12,"weather":"snow","ui":true,"cam":null,"eval":"(async()=>{const h=__vv.hoops;await __vv.frames(300);h({start:0});h({shoot:[0.1,0.3]});for(let i=0;i<200&&h().phase!=='after';i++)await __vv.frames(1);await __vv.frames(20);return [h(),__vv.state().weather]})()"},
+ {"name":"map","pos":[-490,127,0],"time":12,"weather":"clear","ui":true,"cam":null,"eval":"(async()=>{__vv.map(true,4,-485,125);await __vv.frames(20)})()"},
+ {"name":"car","vehicle":"car","pos":[-499.5,118.7,90],"time":12,"weather":"clear","ui":true,"cam":null,"eval":"(async()=>{__vv.map(false);const h=__vv.hoops;h({start:0});for(let i=0;i<200&&h().phase!=='aim';i++)await __vv.frames(1);const spots=[];for(let n=0;n<5;n++){h({shoot:[0,-0.6]});spots.push(h().spot);for(let i=0;i<500&&h().shot===n;i++)await __vv.frames(1)}await __vv.frames(60);return {spots,h:h()}})()"}
+]

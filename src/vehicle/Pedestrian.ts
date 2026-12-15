@@ -10,6 +10,8 @@ export interface PedestrianAnimInput {
   turnRate: number;
   pose: PedestrianPose;
   running: boolean;
+  /** Basketball in both hands: 0 held at the chest, then down and up to 1, arms stretched after the throw. */
+  shoot?: number;
 }
 
 interface Limb {
@@ -273,6 +275,17 @@ export class Pedestrian {
 
   private readonly contactShadow: THREE.Mesh;
 
+  private readonly handAt = new THREE.Vector3();
+  /** World position of a ball held between the two hands. */
+  public handsCentre(out: THREE.Vector3): THREE.Vector3 {
+    out.set(0, 0, 0);
+    for (const arm of this.arms) {
+      arm.lower.updateWorldMatrix(true, false);
+      out.addScaledVector(this.handAt.set(0, -FOREARM - 0.09, -0.07).applyMatrix4(arm.lower.matrixWorld), 0.5);
+    }
+    return out;
+  }
+
   /** Eases a joint angle toward a target along the shortest arc. */
   private static ease(current: number, target: number, k: number): number {
     let d = target - current;
@@ -380,6 +393,24 @@ export class Pedestrian {
       bob = -Math.abs(Math.cos(p)) * mix(0.03, 0.07) * amount + (amount < 0.1 ? Math.sin(this.idleTime * 2) * 0.004 : 0);
       lean = mix(0.04, 0.2) * amount * Math.sign(speed || 1);
       spineTwist = Math.sin(p) * 0.12 * amount;
+    }
+
+    if (a.shoot !== undefined) {
+      const up = THREE.MathUtils.smoothstep(a.shoot, 0.3, 1);
+      const dip = Math.sin(Math.min(1, a.shoot / 0.75) * Math.PI) * 0.5;
+      const kShoot = 1 - Math.exp(-dt * 34);
+      for (const arm of this.arms) {
+        arm.upper.rotation.x = ease(arm.upper.rotation.x, 0.62 + 2.2 * up, kShoot);
+        arm.upper.rotation.z = ease(arm.upper.rotation.z, -arm.side * 0.16, kShoot);
+        arm.lower.rotation.x = ease(arm.lower.rotation.x, 1.25 - 1.1 * up, kShoot);
+      }
+      if (absSpeed < 0.3) {
+        for (const leg of this.legs) {
+          leg.upper.rotation.x = ease(leg.upper.rotation.x, dip, kShoot);
+          leg.lower.rotation.x = ease(leg.lower.rotation.x, -2 * dip, kShoot);
+        }
+        bob -= (THIGH + SHIN) * (1 - Math.cos(dip));
+      }
     }
 
     // Body: pitch forward into the crawl and float the hips up to the surface

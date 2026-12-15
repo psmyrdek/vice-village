@@ -762,6 +762,48 @@ export class AudioManager {
     }
   }
 
+  /** Basketball (Rzuty do kosza): a bounce, the ring, the board, the net; `tick` is a marker stopped. */
+  public playBall(kind: 'floor' | 'ring' | 'board' | 'net' | 'tick', strength: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || strength < 0.04) return;
+    const now = this.ctx.currentTime;
+    const env = this.ctx.createGain();
+    env.connect(this.masterGain);
+    if (kind === 'net') {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const band = this.ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.setValueAtTime(5200, now);
+      band.frequency.exponentialRampToValueAtTime(1900, now + 0.2);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.28, now + 0.03);
+      env.gain.exponentialRampToValueAtTime(0.0005, now + 0.24);
+      src.connect(band);
+      band.connect(env);
+      src.start(now, Math.random());
+      src.stop(now + 0.26);
+      return;
+    }
+    // Pitch (and its fall), length, loudness of each partial
+    const tones: Array<[number, number, number, number]> =
+      kind === 'floor' ? [[150, 68, 0.13, 0.4], [420, 200, 0.05, 0.12]]
+      : kind === 'ring' ? [[610, 600, 0.3, 0.1], [1470, 1450, 0.2, 0.06], [2630, 2600, 0.12, 0.03]]
+      : kind === 'board' ? [[235, 170, 0.12, 0.3], [690, 560, 0.07, 0.1]]
+      : [[880, 880, 0.05, 0.07]];
+    for (const [f0, f1, len, amp] of tones) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + len);
+      g.gain.setValueAtTime(amp * strength, now);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + len);
+      osc.connect(g);
+      g.connect(env);
+      osc.start(now);
+      osc.stop(now + len + 0.02);
+    }
+  }
+
   /** The click of a camera: two short ticks of the shutter. */
   public playShutter(gain: number, pan: number): void {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer || gain < 0.02) return;

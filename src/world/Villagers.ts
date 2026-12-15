@@ -1,5 +1,7 @@
 import { TAVERN_LAKE_SEATS, TERRACE_HOURS, TERRACE_SEATS, TERRACE_STANDS } from './tavernTerrace';
 import * as THREE from 'three';
+import { SMALL_COURT, isInSchoolGround, schoolToWorld } from './schoolGround';
+import { SCHOOL_BENCHES } from './SchoolGroundBuilder';
 import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limbSegment, loft } from '../vehicle/CharacterParts';
@@ -1106,7 +1108,7 @@ export class VillagerSystem {
     this.actGap = Math.max(0, this.actGap - dt);
     this.moverStill = Math.hypot(u.moverVX, u.moverVZ) < 0.6 ? this.moverStill + dt : 0;
     this.moverInTheWay =
-      isOnPavement(u.moverX, u.moverZ) ||
+      (isOnPavement(u.moverX, u.moverZ) && !(u.moverKind === 'foot' && isInSchoolGround(u.moverX, u.moverZ))) ||
       PEDESTRIAN_CROSSINGS.some((c) => Math.abs((u.moverX - c.x) * c.ux + (u.moverZ - c.z) * c.uz) < 3 && Math.hypot(u.moverX - c.x, u.moverZ - c.z) < c.roadWidth / 2 + 1);
     for (const v of this.villagers) this.think(v, u, dt);
     this.keepApart(dt);
@@ -1225,6 +1227,16 @@ export class VillagerSystem {
       const [x, z] = fp.toWorld(rand(-20, 20), rand(-12, 12));
       spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `pitch${k}`, from: 10, to: 19, maxRain: 0.15, night: false, taken: null, area: { halfL: fp.fieldLength / 2 - 4, halfW: fp.fieldWidth / 2 - 4 }, kindOfPerson: 'kid' });
     }
+
+    // The school's ground: kids on the small blue court (the red one is left free for a game),
+    // someone on the benches round both
+    for (const k of [-1, 1]) {
+      const [x, z] = schoolToWorld(SMALL_COURT.u + k * 4.5, SMALL_COURT.v);
+      spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `school${k}`, from: 8, to: 19, maxRain: 0.15, night: false, taken: null, world: true, area: { halfL: 3.8, halfW: 3.8 }, kindOfPerson: 'kid' });
+    }
+    SCHOOL_BENCHES.forEach((b, i) => {
+      if (i % 3 === 0) spots.push({ kind: 'sit', ...b, group: `school-bench${i}`, from: 8, to: 20, maxRain: 0.15, night: false, taken: null });
+    });
 
     // Tawerna u Jerrego: people watching the match under the roof, others looking at the lake
     const open = { from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, night: true, taken: null };

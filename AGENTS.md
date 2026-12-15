@@ -108,6 +108,10 @@ Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
 ## Odcinki (timed runs)
 - The timed runs (`RUNS` in `src/world/Runs.ts`, the Odcinki tab under Zawody) run on fixed routes in `src/world/runRoutes.json`, written by `node scripts/build-run-routes.mjs` from the road data, the Przegibek route, the pier and the lake. Re-run it after changing roads, the shoreline or the pier: a route whose polyline changes gets a new revision, and saved best times for that run only are dropped. Medal times come from autopilot drives recorded in `MEASURED` in that script; drive a changed route again (`artifacts/round-4/scripts/drive-runs.js`) and update its entry.
 
+## School ground & Rzuty do kosza
+- `src/world/schoolGround.ts` is the shape of the school's courts, track, sprint straight and playground in Zarzecze (measured on the orthophoto) and the planes `computeTerrainHeight()` levels under them; `SchoolGroundBuilder.ts` draws it. Every mover stands on it through `schoolSurfaceLift()` in `pavementLift()`.
+- `src/world/hoopShot.ts` is the round's rules and the ball's flight (no three.js), `HoopGame.ts` shows a round, `src/hud/HoopHud.ts` its bars. `npm run test:hoops` after changing spots, sweep speed, spreads or the flight. `main.ts` calls `hoops.abort()` wherever the player is taken elsewhere (`setMode`, `relocate`, the debug teleport): anything new that moves the walker must too. `__vv.hoops({ start: 0, shoot: [0, 0] })` plays by values; switch: `hoops`; `artifacts/school-court/scripts/play.js` plays with real keys and taps.
+
 ## Przegibek Corridor & Zapora w Tresnej
 - The road from Zapora w Tresnej up to Przełęcz Przegibek is part of the playable map (`src/world/przegibekCorridor.ts`), held to the same quality as everywhere else (World Consistency, rule 6).
 - `src/world/tresnaDam.ts` is the dam's shape for every system (water, colliders, trees, villagers, road beds): query it, never model the dam a second time.

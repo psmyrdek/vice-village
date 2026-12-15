@@ -23,6 +23,7 @@ import {
   getStreamedRoadsRevision,
   isPointInLake,
 } from '../world/mapData';
+import { SCHOOL, drawSchoolGroundOnMap } from '../world/schoolGround';
 import type { PlayerLocation, StreetLocator } from '../world/StreetLocator';
 import { streetNameForms } from '../world/streetNames';
 import { PlateNameFitter } from './plateNameFit';
@@ -1126,6 +1127,8 @@ export class HudManager {
       ctx.stroke();
       ctx.restore();
     }
+
+    if (near(SCHOOL.x, SCHOOL.z, 80)) drawSchoolGroundOnMap(ctx, u);
 
     // Building footprints (Zarzecze core + lazy-loaded outer basin)
     ctx.fillStyle = MAP.building;

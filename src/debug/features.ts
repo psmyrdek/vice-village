@@ -49,6 +49,7 @@ export const FEATURE_DEFS = [
   { name: 'speedLines', what: 'speed lines at high speed' },
   { name: 'match', what: 'arcade football match: simulation and players (a running match freezes, hidden)' },
   { name: 'loops', what: 'Free-route races and compass' },
+  { name: 'hoops', what: 'basketball round on the school court (HoopGame)' },
   // Outside the 3D scene
   { name: 'hud', what: 'per-frame HUD update (speedometer, clock, minimap)' },
   { name: 'audio', what: 'Web Audio: context suspended, no per-frame sound updates' },

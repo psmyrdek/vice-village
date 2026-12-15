@@ -31,6 +31,7 @@ import { freezeStatic, unfreeze } from './sceneGraph';
 import type { StreamJob, StreamScheduler } from './StreamScheduler';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import { TAVERN_FOOTPRINT, TAVERN_PATH } from './tavernTerrace';
+import { SCHOOL_MOWN } from './schoolGround';
 import { EMBANKMENT_FOOTPRINT } from './zarzeczeEmbankment';
 import { terrainData } from './terrainData';
 import { warmTexture } from './textureWarm';
@@ -360,6 +361,7 @@ function* rasteriseMasks(rect: MaskRect, src: MaskSources, out: { masks: Vegetat
   if (touches(FOOTBALL_PITCH.polygon, 4)) fillPoly(FOOTBALL_PITCH.polygon, 2);
   if (touches(TAVERN_FOOTPRINT, 2)) fillPoly(TAVERN_FOOTPRINT, 1);
   if (touches(TAVERN_PATH, 2)) fillPoly(TAVERN_PATH, 0.5);
+  for (const lawn of SCHOOL_MOWN) if (touches(lawn, 2)) fillPoly(lawn, 1.5);
   // The wał of Zarzecze: mown grass, slabs and a paved path (drawn by EmbankmentBuilder.ts)
   if (EMBANKMENT_FOOTPRINT.length >= 3 && touches(EMBANKMENT_FOOTPRINT, 6)) fillPoly(EMBANKMENT_FOOTPRINT, 6);
   const exclusion = ctx.getImageData(0, 0, res, res).data;

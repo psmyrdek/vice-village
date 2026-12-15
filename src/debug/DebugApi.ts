@@ -101,6 +101,8 @@ export interface DebugHost {
   matchGoal(): void;
   /** The arcade match (src/match): starts one, changes the running one, or ends it; its state. */
   arcadeMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null;
+  /** Rzuty do kosza on the school's court (src/world/HoopGame.ts). */
+  hoops: import('../world/HoopGame').HoopGame['debug'];
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
@@ -1033,6 +1035,13 @@ export function installDebugApi(host: DebugHost) {
     match: (cmd?: ArcadeMatchCommand) => host.arcadeMatch(cmd),
     /** A goal on the screen of the Tawerna's terrace (the people there cheer). */
     matchGoal: () => host.matchGoal(),
+    /**
+     * Rzuty do kosza (src/world/HoopGame.ts). `hoops({ start: 0..3 })` starts a round at that hoop from
+     * anywhere on foot (`true`: the hoop in reach), `{ shoot: [aim, power] }` takes the next shot with
+     * chosen values (-1..1, 0 perfect), `{ press: true }` is the button, `{ again: true }`, `{ leave: true }`.
+     * Always returns the state: phase, shot, made, results, markers, outcome, best, spot, ball.
+     */
+    hoops: (o?: Parameters<DebugHost['hoops']>[0]) => host.hoops(o),
     /** Makes the nearest villager who can take a picture of the mover, shake a fist at it or wave: their id, or null. */
     villagerReact: (act: 'photo' | 'angry' | 'wave') => host.reactVillager(act),
     /**
