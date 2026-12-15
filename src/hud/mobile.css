@@ -47,7 +47,8 @@
 .touch-ui .discovery-card { top: calc(max(10px, env(safe-area-inset-top)) + 96px); min-width: 0; width: max-content; max-width: min(320px, 84vw); padding: 9px 16px 11px; }
 .touch-ui .dcard-name { font-size: 17px; }
 .touch-ui .dcard-progress { font-size: 11px; }
-.touch-ui .map-discoveries { font-size: 11px; bottom: 62px; max-width: calc(100% - 80px); }
+.touch-ui .map-tallies { bottom: 38px; gap: 8px; }
+.touch-ui .map-discoveries, .touch-ui .map-ach { display: flex; align-items: center; height: 40px; box-sizing: border-box; padding: 0 14px; border-radius: 20px; font-size: 12px; }
 .touch-ui .hud-prompt { display: none; }
 .touch-ui .hud-toast { bottom: calc(var(--touch-bottom) + 188px); max-width: min(320px, 85vw); width: max-content; text-align: center; font-size: 11px; line-height: 1.5; padding: 10px 14px; }
 .mobile-toolbar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: var(--touch-right); display: flex; gap: 7px; }
@@ -102,6 +103,8 @@
 .touch-ui .help-card .vv-logo { font-size: 32px; }
 .touch-ui .map-modal { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 .touch-ui .map-btn { width: 44px; height: 44px; }
+/* Clear of the two 44 px zoom buttons under it */
+.touch-ui .map-locate { bottom: 127px; }
 .touch-ui .hud-welcome .vv-logo { font-size: clamp(42px, 12vw, 88px); }
 .touch-ui .hw-place { margin-top: 15px; font-size: 11px; letter-spacing: .4em; }
 @media (orientation: landscape) and (max-height: 550px) {
@@ -144,7 +147,7 @@
 .touch-ui .rp-time { font-size: 15px; }
 .touch-ui .rp-body { gap: 7px; }
 .touch-ui .rp-ladder { gap: 6px; font-size: 10px; }
-.touch-ui .map-paints { bottom: 100px; gap: 7px; max-width: calc(100% - 76px); }
+.touch-ui .map-paints { bottom: 86px; gap: 7px; max-width: calc(100% - 76px); }
 .touch-ui .map-paints::-webkit-scrollbar { display: none; }
 .touch-ui .mp-pts { flex-shrink: 0; }
 .touch-ui .mp-swatch { flex-shrink: 0; width: 34px; height: 34px; font-size: 11px; }
@@ -154,8 +157,7 @@
 }
 .touch-ui .rp-body { flex-wrap: wrap; row-gap: 2px; }
 .touch-ui .run-panel[data-state='done'] .rp-ladder { display: none; }
-/* Osiągnięcia: the map counter above the paints; the list as a sheet over the map */
-.touch-ui .map-ach { bottom: 146px; font-size: 12px; padding: 8px 14px; }
+/* Osiągnięcia: the list as a sheet over the map */
 .touch-ui .ach-card-icon { width: 32px; height: 32px; }
 .touch-ui .ach-panel { right: 8px; left: 8px; top: 64px; bottom: 8px; width: auto; }
 .touch-ui .ach-head .map-btn { width: 44px; height: 44px; }

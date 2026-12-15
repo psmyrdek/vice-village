@@ -66,7 +66,8 @@ export class AchievementsHud {
     this.panel.innerHTML = '<div class="ach-head"><span class="ach-count"></span><button class="map-btn ach-close" type="button" aria-label="Zamknij">✕</button></div><ul class="ach-list"></ul>';
     this.list = this.panel.querySelector('.ach-list') as HTMLElement;
     this.countEl = this.panel.querySelector('.ach-count') as HTMLElement;
-    mapCard.append(this.button, this.panel);
+    mapCard.querySelector('.map-tallies')!.append(this.button);
+    mapCard.append(this.panel);
     this.button.addEventListener('click', () => {
       this.setOpen(this.panel.classList.contains('hidden'));
       this.button.blur();

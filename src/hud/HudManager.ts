@@ -1332,22 +1332,32 @@ export class HudManager {
     // Landmark names beside their pins
     ctx.font = `600 ${12 * lp}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'left';
-    // Major places first; a label that would overlap one already set is left out (a shopping
-    // centre has dozens of shops mapped on one spot)
+    // Major places first, each beside its pin where there is room: to the right, the left, below
+    // or above. One with no room is left out until the map is zoomed in. The markers drawn over
+    // the sheet (vehicles, gates, discoveries) keep their places
     const labelMinor = k / lp > 0.9;
     const taken: Array<[number, number, number, number]> = [];
     const lineH = 14 * lp;
+    const keep = (x: number, z: number, r: number) => taken.push([sx(x) - r * lp, sz(z) - r * lp, sx(x) + r * lp, sz(z) + r * lp]);
+    for (const m of this.vehicleMarks) keep(m.x, m.z, 12);
+    for (const m of this.runMarks) keep(m.x, m.z, 11);
+    for (const m of this.discoveryMarks) {
+      const pin = m.landmark ? LANDMARKS.find((lm) => lm.id === m.landmark) : undefined;
+      keep(pin?.x ?? m.x, pin?.z ?? m.z, 7);
+      if (!pin) taken.push([sx(m.x) + 13 * lp, sz(m.z) - lineH / 2, sx(m.x) + 13 * lp + ctx.measureText(m.name).width, sz(m.z) + lineH / 2]);
+    }
     for (const pass of [false, true]) {
       for (const lm of LANDMARKS) {
         if (!!lm.minor !== pass || !near(lm.x, lm.z, 0)) continue;
         if (lm.minor && !labelMinor) continue;
-        const x0 = sx(lm.x) + 8 * lp;
-        const y0 = sz(lm.z) - lineH / 2;
-        const x1 = x0 + ctx.measureText(lm.name).width;
-        const y1 = y0 + lineH;
-        if (lm.minor && taken.some(([a, b, c, d]) => x0 < c && x1 > a && y0 < d && y1 > b)) continue;
-        taken.push([x0, y0, x1, y1]);
-        halo(lm.name, x0, sz(lm.z), '#3c4043');
+        const tw = ctx.measureText(lm.name).width;
+        const px = sx(lm.x);
+        const py = sz(lm.z);
+        const spots = [[px + 8 * lp, py], [px - 8 * lp - tw, py], [px - tw / 2, py + 15 * lp], [px - tw / 2, py - 15 * lp]];
+        const at = spots.find(([x, y]) => !taken.some(([a, b, c, d]) => x < c && x + tw > a && y - lineH / 2 < d && y + lineH / 2 > b));
+        if (!at) continue;
+        taken.push([at[0], at[1] - lineH / 2, at[0] + tw, at[1] + lineH / 2]);
+        halo(lm.name, at[0], at[1], '#3c4043');
       }
     }
   }
@@ -1428,7 +1438,7 @@ export class HudManager {
             <button class="map-teleport-btn primary" type="button" data-tp="confirm">Przeskocz tutaj</button>
           </div>
         </div>
-        <div class="map-discoveries"></div>
+        <div class="map-tallies"><div class="map-discoveries"></div></div>
         <div class="map-scale"><span class="map-scale-bar"></span><span class="map-scale-text"></span></div>
       </div>`;
     document.body.appendChild(modal);
