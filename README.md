@@ -127,3 +127,17 @@ local checks under the repository URL prefix, and troubleshooting.
 
 Engine recording credits are in [public/audio/skyline/CREDITS.md](public/audio/skyline/CREDITS.md).
 Mobile screenshots and verification notes are in [artifacts/mobile-ux](artifacts/mobile-ux/README.md).
+
+## Production crash reporting
+
+The official Pages deployment sends errors to the Vice Village Sentry project
+in the EU. The public browser DSN (not an API token) is configured in
+`src/crash/ErrorMonitoring.ts` and only used on `vicevillage.pl` and
+`www.vicevillage.pl`. Development and ordinary local previews do not report
+errors. For a test build, override `VITE_SENTRY_DSN` with a test project DSN
+or set it to an empty string to disable reporting on any host.
+
+Reporting covers uncaught JavaScript errors, unhandled rejections, and the
+game’s boot, frame and WebGL crashes. Reports include the deployment version;
+replay, tracing, breadcrumbs and crash screenshots are not sent. Stack traces
+point to built assets until source map upload is configured.
