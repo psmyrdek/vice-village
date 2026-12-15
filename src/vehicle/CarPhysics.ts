@@ -198,18 +198,21 @@ export class CarPhysics {
     if (this.isOnPier(x, z) || isPointInPlaza(x, z) || isOnPavement(x, z) || isOnJunctionArea(x, z, 0.65)) {
       return true;
     }
-    for (const r of ROADS) {
-      const dist = pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2);
-      if (dist <= r.width * 0.5 + 0.65) {
-        return true;
-      }
+    if (this.onSegment(x, z, ROADS)) return true;
+    for (const segments of getStreamedRoadSegments()) {
+      if (this.onSegment(x, z, segments)) return true;
     }
-    for (const segs of getStreamedRoadSegments()) {
-      for (const r of segs) {
-        if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= r.width * 0.5 + 0.65) {
-          return true;
-        }
-      }
+    return false;
+  }
+
+  private onSegment(x: number, z: number, segments: typeof ROADS): boolean {
+    for (const r of segments) {
+      const reach = r.width * 0.5 + 0.65;
+      // Reject distant segments before projection and hypot. Keep the exact
+      // distance test at the edges and around the round end caps.
+      if (x < Math.min(r.x1, r.x2) - reach || x > Math.max(r.x1, r.x2) + reach ||
+          z < Math.min(r.z1, r.z2) - reach || z > Math.max(r.z1, r.z2) + reach) continue;
+      if (pointToSegmentDistance(x, z, r.x1, r.z1, r.x2, r.z2) <= reach) return true;
     }
     return false;
   }

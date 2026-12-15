@@ -52,7 +52,7 @@ export interface RoadAreas {
   roads: NetworkRoad[];
   owners: AreaOwner[];
   /** owner indices per 100 m cell */
-  grid: Map<string, number[]>;
+  grid: Map<number, number[]>;
   regions: Array<MultiPolygon | undefined>;
   /** roads drawn as ribbons instead (bridges) */
   ribbonRoads: Set<number>;
@@ -61,6 +61,12 @@ export interface RoadAreas {
 }
 
 const GRID = 100;
+// 65,536 cells per row spans 6,553 km, well beyond the entire road network.
+// Use the same signed coordinates as before without building strings per kerb probe.
+function gridKey(gx: number, gz: number): number {
+  return gz * 65536 + gx;
+}
+const NO_OWNERS: readonly never[] = [];
 /** Longest owner cut from one ribbon piece (m), and most cross-sections in one. */
 const SUB_LEN = 30;
 const SUB_JOINTS = 14;
@@ -138,11 +144,11 @@ export function roadAreas(layout: RoadLayout, roads: NetworkRoad[], ribbonOnly: 
   }
   // Fillet patches last: they only fill the grass corner the ribbons and polygons leave
   owners.push(...patches);
-  const grid = new Map<string, number[]>();
+  const grid = new Map<number, number[]>();
   owners.forEach((o, k) => {
     for (let gx = Math.floor(o.minX / GRID); gx <= Math.floor(o.maxX / GRID); gx++) {
       for (let gz = Math.floor(o.minZ / GRID); gz <= Math.floor(o.maxZ / GRID); gz++) {
-        const key = `${gx},${gz}`;
+        const key = gridKey(gx, gz);
         const l = grid.get(key);
         if (l) l.push(k);
         else grid.set(key, [k]);
@@ -173,7 +179,7 @@ const asphaltTests = new WeakMap<RoadAreas, (x: number, z: number) => boolean>()
 export function asphaltTest(areas: RoadAreas): (x: number, z: number) => boolean {
   const hit = asphaltTests.get(areas);
   if (hit) return hit;
-  const extra = new Map<string, Array<{ ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number }>>();
+  const extra = new Map<number, Array<{ ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number }>>();
   if (areas.ribbonRoads.size > 0) {
     const pieces = ribbonPieces(areas.layout, areas.roads);
     for (const pi of areas.ribbonRoads) {
@@ -192,7 +198,7 @@ export function asphaltTest(areas: RoadAreas): (x: number, z: number) => boolean
         const e = { ring, minX, maxX, minZ, maxZ };
         for (let gx = Math.floor(minX / GRID); gx <= Math.floor(maxX / GRID); gx++) {
           for (let gz = Math.floor(minZ / GRID); gz <= Math.floor(maxZ / GRID); gz++) {
-            const key = `${gx},${gz}`;
+            const key = gridKey(gx, gz);
             const l = extra.get(key);
             if (l) l.push(e);
             else extra.set(key, [e]);
@@ -202,12 +208,12 @@ export function asphaltTest(areas: RoadAreas): (x: number, z: number) => boolean
     }
   }
   const test = (x: number, z: number): boolean => {
-    const key = `${Math.floor(x / GRID)},${Math.floor(z / GRID)}`;
-    for (const k of areas.grid.get(key) ?? []) {
+    const key = gridKey(Math.floor(x / GRID), Math.floor(z / GRID));
+    for (const k of areas.grid.get(key) ?? NO_OWNERS) {
       const o = areas.owners[k];
       if (x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && pointInRing(x, z, o.outline)) return true;
     }
-    for (const e of extra.get(key) ?? []) if (x >= e.minX && x <= e.maxX && z >= e.minZ && z <= e.maxZ && pointInRing(x, z, e.ring)) return true;
+    for (const e of extra.get(key) ?? NO_OWNERS) if (x >= e.minX && x <= e.maxX && z >= e.minZ && z <= e.maxZ && pointInRing(x, z, e.ring)) return true;
     return false;
   };
   asphaltTests.set(areas, test);
@@ -219,7 +225,7 @@ export function ownersIn(areas: RoadAreas, minX: number, minZ: number, maxX: num
   const out = new Set<number>();
   for (let gx = Math.floor(minX / GRID); gx <= Math.floor(maxX / GRID); gx++) {
     for (let gz = Math.floor(minZ / GRID); gz <= Math.floor(maxZ / GRID); gz++) {
-      for (const k of areas.grid.get(`${gx},${gz}`) ?? []) {
+      for (const k of areas.grid.get(gridKey(gx, gz)) ?? NO_OWNERS) {
         const o = areas.owners[k];
         if (o.maxX >= minX && o.minX <= maxX && o.maxZ >= minZ && o.minZ <= maxZ) out.add(k);
       }

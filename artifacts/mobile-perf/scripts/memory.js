@@ -1,0 +1,9 @@
+(async()=>{const r=__vv.renderer,gl=r.getContext(),T=__vv.THREE;await __vv.frames(30);
+ const tex=new Map(),geo=new Map();let rows=[];
+ const bpp=t=>t.type===T.HalfFloatType?8:t.type===T.FloatType?16:4;
+ const addT=(t,n)=>{if(!t||!t.isTexture||tex.has(t.source.uuid+t.uuid))return;const i=t.image;let w=i?.width??i?.[0]?.width??0,h=i?.height??0;const d=i?.depth??1;if(!w)return;const up=r.properties.get(t).__webglTexture!==undefined;tex.set(t.source.uuid+t.uuid,{n:(t.name||i.src?.split('/').pop()||n)+` ${w}x${h}${d>1?'x'+d:''}`,b:w*h*d*(t.isCompressedTexture?1:bpp(t))*(t.generateMipmaps?1.333:1),up});};
+ const addG=(g,n)=>{if(!g||geo.has(g.uuid))return;let b=0;for(const k in g.attributes){const a=g.attributes[k];b+=(a.array??a.data?.array)?.byteLength??0}if(g.index)b+=g.index.array.byteLength;geo.set(g.uuid,{n,b});};
+ __vv.scene.traverse(o=>{if(o.geometry)addG(o.geometry,(o.name||o.parent?.name||o.type)+(o.visible?'':' (hidden)'));if(o.instanceMatrix)geo.set(o.uuid,{n:'inst '+(o.name||o.parent?.name),b:o.instanceMatrix.array.byteLength});for(const m of [].concat(o.material??[])){for(const k in m)if(m[k]?.isTexture)addT(m[k],k+' '+(o.name||o.type));for(const u of Object.values(m.uniforms??{}))if(u?.value?.isTexture)addT(u.value,'u '+o.name)}
+  if(o.shadow?.map){const s=o.shadow.map;rows.push(['shadow',s.width,s.height])}});
+ const sum=m=>[...m.values()].reduce((a,x)=>a+x.b,0)/1048576;const top=(m,n)=>{const g={};for(const x of m.values()){g[x.n]??=[0,0];g[x.n][0]+=x.b/1048576;g[x.n][1]++}return Object.entries(g).sort((a,b)=>b[1][0]-a[1][0]).slice(0,n).map(([k,v])=>`${v[0].toFixed(1)} MB x${v[1]} ${k}`)};
+ return {texMB:+sum(tex).toFixed(0),texUp:+([...tex.values()].filter(x=>x.up).reduce((a,x)=>a+x.b,0)/1048576).toFixed(0),geoMB:+sum(geo).toFixed(0),info:r.info.memory,heap:+(performance.memory?.usedJSHeapSize/1048576).toFixed(0),canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight],rows,tex:top(tex,22),geo:top(geo,22)}})()

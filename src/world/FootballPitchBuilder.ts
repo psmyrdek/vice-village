@@ -1,3 +1,4 @@
+import { dustWithSnow } from './SnowCover';
 import * as THREE from 'three';
 import { ColliderBox, FOOTBALL_PITCH } from './mapData';
 
@@ -199,6 +200,7 @@ export function buildFootballPitch(): FootballPitchResult {
     roughness: 0.92,
     metalness: 0,
   });
+  dustWithSnow(turfMat, 0.6); // trodden, so the lines stay readable
   const turfGeo = new THREE.PlaneGeometry(halfL * 2, halfW * 2);
   turfGeo.rotateX(-Math.PI / 2);
   const turfMesh = new THREE.Mesh(turfGeo, turfMat);
@@ -422,6 +424,7 @@ export function buildFootballPitch(): FootballPitchResult {
     new THREE.IcosahedronGeometry(0.24, 1),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 })
   );
+  ball.name = 'pitch-ball'; // put away while a match is on
   ball.position.set(0, 0.3, 0);
   ball.castShadow = true;
   root.add(ball);

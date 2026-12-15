@@ -1,0 +1,138 @@
+// Plays whole arcade matches (src/match) in node and checks them: npm run test:match [matches]
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const dir = mkdtempSync(join(tmpdir(), 'vv-match-'));
+const outfile = join(dir, 'match.mjs');
+await build({
+  stdin: { contents: "export * from './src/match/fixture.ts'; export * from './src/match/kits.ts'; export * from './src/match/teams.ts'; export * from './src/match/MatchSim.ts';", resolveDir: process.cwd(), loader: 'ts' },
+  bundle: true, platform: 'node', format: 'esm', outfile,
+});
+const M = await import(pathToFileURL(outfile));
+rmSync(dir, { recursive: true, force: true });
+
+assert.equal(M.OPPONENTS.length, 10);
+assert.equal(new Set(M.OPPONENTS).size, 10);
+assert(!M.OPPONENTS.some((n) => n.includes('Zarzecze')), 'LKS Zarzecze plays itself');
+
+const total = Number(process.argv[2] ?? 120);
+const start = performance.now();
+const none = { x: 0, z: 0, sprint: false };
+
+/** Plays one match to the end, checking every step. `drive` steers the player's man. */
+function play(seed, { auto = true, grip = 1, snow = false, drive } = {}) {
+  const f = M.drawFixture(seed);
+  const s = f.sim;
+  s.auto = auto;
+  s.grip = grip;
+  s.snow = snow;
+  const halves = [0, 0];
+  const ends = [];
+  let still = 0, worstStill = 0, sx = 0, sz = 0, steps = 0, own = [0, 0];
+  const count = {};
+  while (s.phase !== 'full') {
+    assert(++steps < 60 * 400, `match ${seed} never ends`);
+    const before = s.ticks;
+    const half = s.half;
+    s.step(drive ? drive(s, steps) : none);
+    if (s.half === half) halves[half - 1] += s.ticks - before;
+    if (ends[s.half - 1] === undefined) ends[s.half - 1] = s.dir(0);
+    for (const t of [0, 1]) assert.equal(s.players.filter((p) => p.team === t).length, 7);
+    for (const p of s.players) {
+      assert(Number.isFinite(p.x + p.z + p.vx + p.vz + p.face), `NaN player, match ${seed}`);
+      assert(Math.abs(p.x) < 48 && Math.abs(p.z) < 30, `player off the pitch at ${p.x}, ${p.z}, match ${seed}`);
+    }
+    const b = s.ball;
+    assert(Number.isFinite(b.x + b.y + b.z + b.vx + b.vy + b.vz), `NaN ball, match ${seed}`);
+    assert(Math.abs(b.x) < 50 && Math.abs(b.z) < 32 && b.y > 0 && b.y < 30, `ball gone at ${b.x}, ${b.y}, ${b.z}, match ${seed}`);
+    if (s.phase !== 'play' || Math.hypot(b.x - sx, b.z - sz) > 1) { still = 0; sx = b.x; sz = b.z; }
+    else worstStill = Math.max(worstStill, ++still / 60);
+    if (s.owner) own[s.owner.team]++;
+    for (const e of s.events) count[e] = (count[e] ?? 0) + 1;
+    s.events.length = 0;
+  }
+  assert.deepEqual(halves, [180 * 60, 180 * 60], `halves of match ${seed}`);
+  assert.equal(ends[0], -ends[1], 'no change of ends');
+  assert(worstStill < 7, `ball stuck for ${worstStill.toFixed(1)} s, match ${seed}`);
+  return { f, score: [...s.score], shots: [...s.shots], worstStill, own, count };
+}
+
+const opponents = new Map(M.OPPONENTS.map((n) => [n, 0]));
+const goals = [], spread = {};
+const sum = { w: 0, d: 0, l: 0, shots: 0, saves: 0, tackles: 0, posts: 0, home: 0, still: 0 };
+for (let i = 0; i < total; i++) {
+  const r = play(1000 + i * 7919, i % 4 === 1 ? { grip: 0.75 } : i % 4 === 2 ? { grip: 0.62, snow: true } : {});
+  opponents.set(r.f.names[1], opponents.get(r.f.names[1]) + 1);
+  const g = r.score[0] + r.score[1];
+  goals.push(g);
+  spread[g] = (spread[g] ?? 0) + 1;
+  sum[r.score[0] > r.score[1] ? 'w' : r.score[0] < r.score[1] ? 'l' : 'd']++;
+  sum.shots += r.shots[0] + r.shots[1];
+  sum.saves += r.count.save ?? 0;
+  sum.tackles += r.count.tackle ?? 0;
+  sum.posts += r.count.post ?? 0;
+  sum.home += r.own[0] / (r.own[0] + r.own[1]);
+  sum.still = Math.max(sum.still, r.worstStill);
+}
+const mean = goals.reduce((a, b) => a + b, 0) / total;
+console.log(`${total} matches in ${Math.round(performance.now() - start)} ms: goals ${mean.toFixed(2)} a match (${Math.min(...goals)} to ${Math.max(...goals)}), home W/D/L ${sum.w}/${sum.d}/${sum.l}`);
+console.log(`per match: shots ${(sum.shots / total).toFixed(1)}, saves ${(sum.saves / total).toFixed(1)}, tackles ${(sum.tackles / total).toFixed(1)}, woodwork ${(sum.posts / total).toFixed(2)}; home possession ${((sum.home / total) * 100).toFixed(0)} %; longest still ball ${sum.still.toFixed(1)} s`);
+console.log('goals:', JSON.stringify(spread));
+console.log('opponents:', [...opponents].map(([n, c]) => `${n} ${c}`).join(', '));
+assert(mean > 2 && mean < 9, 'goals a match out of range');
+assert(Math.max(...goals) <= 20 && Object.keys(spread).length >= 5, 'no spread of goals');
+assert(sum.w > total * 0.2 && sum.l > total * 0.2, 'one side always wins');
+assert([...opponents.values()].every((c) => c > 0), 'an opponent is never drawn');
+
+// The same seed plays the same match
+const a = play(42), b = play(42);
+assert.deepEqual([a.score, a.shots, a.count], [b.score, b.shots, b.count]);
+
+// Kits, far more draws than matches
+let closest = Infinity;
+const grass = M.GROUNDS;
+for (let seed = 0; seed < 5000; seed++) {
+  const [h, w] = M.drawFixture(seed).kits;
+  const four = [h.shirt, w.shirt, h.keeper, w.keeper];
+  assert(four.every((c) => Number.isInteger(c)), `kit missing, seed ${seed}`);
+  const d = M.colourDistance(h.shirt, w.shirt);
+  closest = Math.min(closest, d);
+  assert(d >= M.MIN_TEAMS && Math.abs(M.lab(h.shirt)[0] - M.lab(w.shirt)[0]) >= M.MIN_TEAMS_LIGHTNESS, `teams alike, seed ${seed}`);
+  for (const k of [h.keeper, w.keeper]) for (const s of [h.shirt, w.shirt]) assert(M.colourDistance(k, s) >= M.MIN_KEEPER, `keeper alike, seed ${seed}`);
+  assert(M.colourDistance(h.keeper, w.keeper) >= M.MIN_KEEPER);
+  for (const c of four) for (const g of grass) assert(M.colourDistance(c, g) >= M.MIN_GROUND, `lost on the ground, seed ${seed}`);
+}
+console.log(`5000 kit draws: teams never closer than ${closest.toFixed(0)} (CIE76)`);
+
+// Someone at the controls: runs at the goal, shoots near it, passes when pressed, tackles without the ball.
+// And someone who never touches them.
+const scripted = (s, n) => {
+  const d = s.dir(0), p = s.active, o = s.owner;
+  if (n % 30 === 0) { // two decisions a second, as people make them
+    if (s.hasBall) {
+      if (Math.hypot(46 * d - p.x, p.z) < 20) s.shoot();
+      else if (s.players.some((q) => q.team === 1 && Math.hypot(q.x - p.x, q.z - p.z) < 2.2)) s.passOrTackle();
+    } else if (o && o.team === 1 && Math.hypot(o.x - p.x, o.z - p.z) < 1.9) s.passOrTackle();
+  }
+  const t = s.hasBall ? [46 * d, p.z * 0.4] : [s.ball.x, s.ball.z];
+  const l = Math.hypot(t[0] - p.x, t[1] - p.z) || 1;
+  return { x: (t[0] - p.x) / l, z: (t[1] - p.z) / l, sprint: true };
+};
+const n = Math.max(20, total / 4);
+for (const [name, drive] of [['simple player', scripted], ['nobody at the controls', () => none]]) {
+  let w = 0, d = 0, l = 0, gf = 0, ga = 0, sf = 0, sa = 0, ball = 0;
+  for (let i = 0; i < n; i++) {
+    const { score: [h, v], shots, own } = play(5 + i * 104729, { auto: false, drive });
+    sf += shots[0]; sa += shots[1]; ball += own[0] / (own[0] + own[1]);
+    if (h > v) w++; else if (h < v) l++; else d++;
+    gf += h; ga += v;
+  }
+  console.log(`${name}: W/D/L ${w}/${d}/${l}, goals ${(gf / n).toFixed(1)} : ${(ga / n).toFixed(1)}, shots ${(sf / n).toFixed(1)} : ${(sa / n).toFixed(1)}, possession ${((ball / n) * 100).toFixed(0)} %`);
+  if (name === 'simple player') assert(w > n * 0.35 && l > 0, 'the match is not beatable, or no contest');
+  else assert(l > w, 'the match wins itself');
+}
+console.log('Match checks passed.');

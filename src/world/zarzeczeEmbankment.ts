@@ -41,6 +41,14 @@ export const EMBANKMENT = {
   taper: 60,
 };
 
+/**
+ * The LiDAR ground holds the real wał too, smeared over its 5 m cells. Within this distance of
+ * the crest line (m) that copy is taken out (embankmentGround()), or it shows through this one.
+ */
+const SMEAR = 18;
+/** The terrain under the wał stays at least this far below its surface (m). */
+export const EMBANKMENT_CORE_DROP = 0.35;
+
 const STEP = 2;
 const REACH = 34; // no part of the mound lies farther than this from the crest line
 
@@ -99,6 +107,11 @@ export const EMBANKMENT_SAMPLES = {
 };
 
 const S = EMBANKMENT_SAMPLES;
+/** Ground SMEAR metres from the crest line on either side, and how much of the smear is removed. */
+const groundWater = new Float32Array(N);
+const groundLand = new Float32Array(N);
+const removal = new Float32Array(N);
+let ready = false;
 let minX = Infinity;
 let maxX = -Infinity;
 let minZ = Infinity;
@@ -207,6 +220,23 @@ export function embankmentY(x: number, z: number): number {
   return embankmentProfile(locCrestY, locOffset);
 }
 
+/**
+ * The ground at (x, z), given the terrain model's height `h` there, without the model's own copy
+ * of the wał: no higher than this wał's core or the straight line between the ground either side.
+ */
+export function embankmentGround(x: number, z: number, h: number): number {
+  if (!ready || !locate(x, z) || Math.abs(locOffset) >= SMEAR) return h;
+  const at = locArc / STEP;
+  const i = Math.min(N - 2, Math.floor(at));
+  const t = at - i;
+  const mix = (a: Float32Array): number => a[i] + (a[i + 1] - a[i]) * t;
+  const across = (locOffset + SMEAR) / (2 * SMEAR);
+  const land = mix(groundLand);
+  const flat = land + (mix(groundWater) - land) * across;
+  const top = Math.max(flat, embankmentProfile(locCrestY, locOffset) - EMBANKMENT_CORE_DROP);
+  return h > top ? h + (top - h) * mix(removal) : h;
+}
+
 /** True on the paved crest path. */
 export function isOnEmbankmentPath(x: number, z: number): boolean {
   return locate(x, z) && Math.abs(locOffset) <= EMBANKMENT.pathHalf && locArc > 0;
@@ -261,13 +291,23 @@ export function initEmbankment(ground: (x: number, z: number) => number): void {
     S.crestY[i] = baseSmooth[i] - 0.5 + (crest[i] - (baseSmooth[i] - 0.5)) * t;
   }
 
+  for (let i = 0; i < N; i++) {
+    groundWater[i] = ground(S.x[i] + S.nx[i] * SMEAR, S.z[i] + S.nz[i] * SMEAR);
+    groundLand[i] = ground(S.x[i] - S.nx[i] * SMEAR, S.z[i] - S.nz[i] * SMEAR);
+    // Nothing is taken out at the two ends, where this wał itself sinks into the ground
+    const u = Math.min(1, Math.min(i * STEP, total - i * STEP) / (E.taper / 2));
+    removal[i] = u * u * (3 - 2 * u);
+  }
+  ready = true;
+
   // Where each slope runs into the ground
   const toe = (i: number, sign: number): number => {
-    if (S.crestY[i] <= ground(S.x[i], S.z[i])) return 0;
+    const bare = (x: number, z: number): number => embankmentGround(x, z, ground(x, z));
+    if (S.crestY[i] <= bare(S.x[i], S.z[i])) return 0;
     for (let a = E.halfCrest; a <= REACH - 2; a += 0.5) {
       const px = S.x[i] + S.nx[i] * a * sign;
       const pz = S.z[i] + S.nz[i] * a * sign;
-      if (embankmentProfile(S.crestY[i], a * sign) <= ground(px, pz)) return a;
+      if (embankmentProfile(S.crestY[i], a * sign) <= bare(px, pz)) return a;
     }
     return REACH - 2;
   };

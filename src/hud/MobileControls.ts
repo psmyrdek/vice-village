@@ -4,12 +4,15 @@ import type { HudVehicleMode } from './HudManager';
 /** Pointer-owned controls: releasing one thumb never releases the other thumb. */
 export class MobileControls {
   public onAction?: (code: string) => void;
+  /** Where the menu's way back leads now (its button says so). */
+  public homeLabel?: () => string;
   private readonly root = document.getElementById('mobile-controls')!;
   private readonly menu = document.getElementById('mobile-menu')!;
   private readonly primary = document.getElementById('mobile-throttle')!;
   private readonly secondary = document.getElementById('mobile-brake')!;
   private readonly auxiliary = document.getElementById('mobile-aux')!;
   private readonly interact = document.getElementById('mobile-interact') as HTMLButtonElement;
+  private readonly home = document.querySelector<HTMLElement>('#mobile-menu [data-mobile-action="Backspace"]')!;
   private readonly more = document.getElementById('mobile-more')!;
   private readonly media = matchMedia('(pointer: coarse), (max-width: 700px)');
   private readonly held = new Map<number, string>();
@@ -19,6 +22,7 @@ export class MobileControls {
   private swimming = false;
   private blocked = false;
   private jumping = false;
+  private seated = false;
   private pedalFill = 0;
   private interactionLabel = '';
 
@@ -61,6 +65,7 @@ export class MobileControls {
     this.more.addEventListener('click', () => {
       this.reset();
       const open = this.menu.hidden;
+      if (open && this.homeLabel) this.home.textContent = this.homeLabel();
       this.menu.hidden = !open;
       this.more.setAttribute('aria-expanded', String(open));
       if (open) document.getElementById('mobile-menu-close')!.focus();
@@ -127,9 +132,17 @@ export class MobileControls {
     if (on) this.reset();
   }
 
+  /** The player sits: only the button to get up is offered, no pedals or steering. */
+  public setSeated(on: boolean): void {
+    if (on === this.seated) return;
+    this.seated = on;
+    this.root.classList.toggle('seated', on);
+    if (on) this.reset();
+  }
+
   /** What the touch layer offers now, for the debug API. */
   public get offered(): { jumping: boolean; drive: boolean; interact: string | null } {
-    return { jumping: this.jumping, drive: this.enabled && !this.jumping, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };
+    return { jumping: this.jumping, drive: this.enabled && !this.jumping && !this.seated, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };
   }
 
   /**

@@ -64,6 +64,9 @@ export interface DebugInput {
   pitch?: number;
 }
 
+/** `false` ends the match; see `__vv.match()`. */
+export type ArcadeMatchCommand = false | { opponent?: number; seed?: number; half?: 1 | 2; clock?: number; score?: [number, number]; auto?: boolean };
+
 /** What the game lets the debug API touch (built by ViceVillageGame.createDebugHost()). */
 export interface DebugHost {
   THREE: typeof THREE_NS;
@@ -78,8 +81,8 @@ export interface DebugHost {
   skipIntro(): void;
   isStreaming(): boolean;
   getQuality(): { tier: string; pixelRatio: number };
-  /** NPC cars; `wheelGap`: worst tyre-to-ground gap in m (+ floating, - sunk) against getWheelSurfaceY, what the player's car stands on. */
-  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number }>;
+  /** NPC cars; `way`: where each will be 30, 45 and 60 m on (x, z, heading in degrees); `wheelGap`: worst tyre-to-ground gap in m (+ floating, - sunk) against getWheelSurfaceY, what the player's car stands on. */
+  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number; way: Array<[number, number, number]> }>;
   /** NPC traffic (src/world/TrafficSystem.ts): count, desired, fleet cap, ring radius, cars per km, cars by area, junction waits. */
   getTrafficStats(): import('../world/TrafficSystem').TrafficStats;
   /** Lake life places beyond the Halny club (LakeLife.ts): position, boats, buoys, pedalos, shown now, on the lower lake. */
@@ -88,12 +91,19 @@ export interface DebugHost {
   getVillagers(x: number, z: number, r: number): {
     count: number;
     desired: number;
-    near: Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number }>;
+    near: Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number; act: string | null; buddy: number | null }>;
     /** Removals since boot by reason (far, hidden, door, jump) and, of those removed while in front of the camera and drawn, how many were in the picture (inViewNear < 30 m, inViewMid < 80 m, inViewFar) or off to its side (outOfFrame: more than 63° off the view direction). */
     removed: Readonly<Record<string, number>>;
   };
   /** Drops every villager; a fresh crowd is spawned round the mover on the next frame. */
   clearVillagers(): void;
+  /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
+  matchGoal(): void;
+  /** The arcade match (src/match): starts one, changes the running one, or ends it; its state. */
+  arcadeMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null;
+  /** Rzuty do kosza on the school's court (src/world/HoopGame.ts). */
+  hoops: import('../world/HoopGame').HoopGame['debug'];
+  reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   /** The turbo trainer (src/trainer/): pretend readings, the exit picked, and what it and the guide are doing. */
@@ -1007,6 +1017,7 @@ export function installDebugApi(host: DebugHost) {
      * active mover): `{ count, desired, removed, near: [{ id, kind, mode, pos, d, umbrella, spot, street, pavement, water, leaving, group }] }`,
      * nearest first (`leaving`: going home because fewer are wanted; `group`: chat group members present;
      * `removed`: removals by reason, and how many were drawn in front of the camera when they went). `villagers('clear')` drops them all (they respawn round the mover).
+     * `act`: the gesture they are making (photo, angry, wave, thanks, nod); `buddy`: who they walk or talk with.
      */
     villagers: (x?: number | 'clear', z?: number, r = 150) => {
       if (x === 'clear') {
@@ -1016,6 +1027,25 @@ export function installDebugApi(host: DebugHost) {
       const s = host.getState();
       return host.getVillagers(x ?? s.position.x, z ?? s.position.z, r);
     },
+    /**
+     * The arcade match on the football pitch (src/match): its state (score, clock, phase, ball,
+     * players), or null. `match({ opponent: 0..9, seed, half, clock, score: [h, a] })` starts one
+     * at once, wherever the player was (clock: seconds played in the half); `match({ clock: 170 })`
+     * on a running match moves its clock; `auto: true` lets both teams play by themselves;
+     * `match(false)` ends it. Keyboard events drive it as a player does.
+     */
+    match: (cmd?: ArcadeMatchCommand) => host.arcadeMatch(cmd),
+    /** A goal on the screen of the Tawerna's terrace (the people there cheer). */
+    matchGoal: () => host.matchGoal(),
+    /**
+     * Rzuty do kosza (src/world/HoopGame.ts). `hoops({ start: 0..3 })` starts a round at that hoop from
+     * anywhere on foot (`true`: the hoop in reach), `{ shoot: [aim, power] }` takes the next shot with
+     * chosen values (-1..1, 0 perfect), `{ press: true }` is the button, `{ again: true }`, `{ leave: true }`.
+     * Always returns the state: phase, shot, made, results, markers, outcome, best, spot, ball.
+     */
+    hoops: (o?: Parameters<DebugHost['hoops']>[0]) => host.hoops(o),
+    /** Makes the nearest villager who can take a picture of the mover, shake a fist at it or wave: their id, or null. */
+    villagerReact: (act: 'photo' | 'angry' | 'wave') => host.reactVillager(act),
     /**
      * Odkrycia (src/world/Discoveries.ts): found / total / ids / waiting, as in `state().discoveries`.
      * `discoveries(true)` forgets them all first. A `pos` jump is a debug relocation: it clears `waiting`

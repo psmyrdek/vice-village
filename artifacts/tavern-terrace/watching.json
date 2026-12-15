@@ -1,0 +1,14 @@
+[
+ {
+  "vehicle": "foot",
+  "pos": [
+   474.6,
+   17.5,
+   193
+  ],
+  "time": 15,
+  "weather": "clear",
+  "name": "watching",
+  "eval": "(async () => {\n  const w = (u, v) => [477.3 + u*Math.cos(.227) + v*Math.sin(.227), 31 - u*Math.sin(.227) + v*Math.cos(.227)];\n  const key = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };\n  const log = [];\n  const prompt = () => __vv.state().touch?.interact ?? document.querySelector('#interaction-prompt, .prompt, #prompt')?.textContent;\n  __vv.autopilot({ points: [w(0.1,-12), w(0.1,-9), w(0,-6), w(0,-3.4), w(0,-0.2)] });\n  for (let i = 0; i < 80; i++) { await __vv.frames(6); const p = __vv.state().pos; if (i%8==0) log.push(p.map((n)=>+n.toFixed(2))); const t = w(0,-0.5); if (Math.hypot(p[0]-t[0], p[2]-t[1]) < 0.5) break; }\n  __vv.autopilot(null); await __vv.frames(30);\n  log.push(['at', __vv.state().pos, prompt()]);\n  key('KeyF'); await __vv.frames(70);\n  log.push(['sat', __vv.state().pos, prompt(), __vv.camera.fov.toFixed(1), __vv.camera.position.toArray().map(n=>+n.toFixed(2))]);\n  return log;\n})()\n"
+ }
+]

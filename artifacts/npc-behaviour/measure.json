@@ -1,0 +1,62 @@
+[
+ {
+  "name": "zywiec",
+  "vehicle": "foot",
+  "pos": [
+   2025,
+   2975,
+   0
+  ],
+  "time": 16,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "zarzecze",
+  "vehicle": "foot",
+  "pos": [
+   -337,
+   -240,
+   0
+  ],
+  "time": 16,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "miedzybrodzie",
+  "vehicle": "foot",
+  "pos": [
+   1300,
+   -7600,
+   90
+  ],
+  "time": 16,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "zarzecze-storm-night",
+  "vehicle": "foot",
+  "pos": [
+   -337,
+   -240,
+   0
+  ],
+  "time": 21.5,
+  "weather": "storm",
+  "ui": false
+ },
+ {
+  "name": "zarzecze-snow",
+  "vehicle": "foot",
+  "pos": [
+   -337,
+   -240,
+   0
+  ],
+  "time": 10,
+  "weather": "snow",
+  "ui": false
+ }
+]

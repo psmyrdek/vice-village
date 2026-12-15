@@ -1,4 +1,7 @@
+import { TAVERN_LAKE_SEATS, TERRACE_HOURS, TERRACE_SEATS, TERRACE_STANDS } from './tavernTerrace';
 import * as THREE from 'three';
+import { SMALL_COURT, isInSchoolGround, schoolToWorld } from './schoolGround';
+import { SCHOOL_BENCHES } from './SchoolGroundBuilder';
 import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limbSegment, loft } from '../vehicle/CharacterParts';
@@ -55,6 +58,12 @@ import { LifePlace, hasLampSource, isBusStopSeat, lampsNear, lifePlacesRevision,
  * for traffic before crossing (and NPC traffic stops for them, see TrafficSystem.update), and
  * are solid for every mover (getColliders()).
  *
+ * With each other: some walk in pairs side by side, people meeting head on both keep to the
+ * right, nod, and now and then stop for a chat; a chat group listens to whoever is talking. With
+ * the player: they look at who comes close, greet someone on foot, thank a driver who lets them
+ * cross, shout after one who made them jump, turn round at a horn or a crash. Beside the
+ * player's standing car some take a picture of it and some wave their fist at it (react()).
+ *
  * Drawing: the procedural body of the player's walker (CharacterParts) baked into one geometry
  * per body part, one InstancedMesh per part with per-instance colours, so the whole crowd is
  * ~16 draw calls whatever its size. Each villager's joints are animated on the CPU (the same
@@ -78,8 +87,13 @@ type Mode =
   | 'fish' // angler on the pier
   | 'wander' // kids on the pitch
   | 'return' // walking back to their spot after stepping aside
+  | 'escort' // walking beside the one they are out with
+  | 'meet' // stopped on the pavement to talk to someone they ran into
   | 'home' // off the street to a front door (going in), or off the pier to the shore
   | 'dodge'; // jumping out of a vehicle's way
+
+/** A short gesture at something: standing still (photo, angry), or in passing. */
+type Gesture = 'photo' | 'angry' | 'wave' | 'thanks' | 'nod' | 'cheer';
 
 type Kind = 'adult' | 'elder' | 'kid' | 'hiker' | 'angler';
 
@@ -207,6 +221,32 @@ interface Villager {
   mates: Villager[] | null;
   /** Removed from the world (mates still hold the reference). */
   gone: boolean;
+  /** What they make of a car standing beside them: takes pictures, gets cross, or takes no notice. */
+  likes: 'photo' | 'angry' | 'none';
+  act: Gesture | null;
+  /** Seconds into the gesture, and how long it lasts. */
+  actTime: number;
+  actLength: number;
+  /** The gesture is at the player's standing car (it ends when the car drives off). */
+  atCar: boolean;
+  /** Jumped out of the player's way and will let them know. */
+  furious: boolean;
+  /** The picture has been taken. */
+  shot: boolean;
+  /** Seconds until they may take notice of the player's car again, and of the player on foot. */
+  noticeIn: number;
+  greetIn: number;
+  /** Looking at (gazeX, gazeZ) for this many more seconds, after `gazeDelay`. */
+  gaze: number;
+  gazeDelay: number;
+  gazeX: number;
+  gazeZ: number;
+  /** The one they walk beside ('escort') or who walks beside them. */
+  buddy: Villager | null;
+  /** Who they have stopped to talk to ('meet'). */
+  partner: Villager | null;
+  /** Seconds until they take notice of a passer-by again. */
+  meetIn: number;
 }
 
 /** cos of the half-angle beyond which someone is out of the picture (wider than any view's half-width). */
@@ -252,6 +292,7 @@ const HAIRS = [0x2b1a10, 0x3b2414, 0x5a3a1e, 0x8a6a3a, 0xb8955a, 0x161210, 0x6e4
 const GREY_HAIRS = [0x9ca3af, 0xc7c9cc, 0xe5e7eb, 0x8a8f96];
 const SHOES = [0xf1f5f9, 0x1f2937, 0x5b3a22, 0x6b7280, 0x111827];
 const UMBRELLAS = [0x111827, 0x1e3a8a, 0x991b1b, 0x166534, 0x6d28d9, 0xca8a04, 0x0e7490];
+const CAMERA_BODY = new THREE.Color(0xb9bec6);
 const BAGS = [0xd6d3d1, 0x92400e, 0x1f2937, 0xdc2626, 0x15803d];
 
 function makeLook(kind: Kind): Look {
@@ -349,13 +390,13 @@ const tintOf = (m: THREE.Material): number => (m === DARK ? 0.16 : m === TRIM ? 
 type PartId =
   | 'hips' | 'skirt' | 'torso' | 'head' | 'hair' | 'hat'
   | 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shin' | 'shoe'
-  | 'bag' | 'backpack' | 'umbrella' | 'rod';
+  | 'bag' | 'backpack' | 'umbrella' | 'rod' | 'camera';
 
-const PART_IDS: PartId[] = ['hips', 'skirt', 'torso', 'head', 'hair', 'hat', 'upperArm', 'forearm', 'hand', 'thigh', 'shin', 'shoe', 'bag', 'backpack', 'umbrella', 'rod'];
+const PART_IDS: PartId[] = ['hips', 'skirt', 'torso', 'head', 'hair', 'hat', 'upperArm', 'forearm', 'hand', 'thigh', 'shin', 'shoe', 'bag', 'backpack', 'umbrella', 'rod', 'camera'];
 /** Parts drawn twice per villager (left and right). */
 const PAIRED = new Set<PartId>(['upperArm', 'forearm', 'hand', 'thigh', 'shin', 'shoe']);
 /** Small parts that cast no shadow (too small to see in a shadow map's texels). */
-const SMALL = new Set<PartId>(['hand', 'shoe', 'hair', 'hat', 'bag', 'rod']);
+const SMALL = new Set<PartId>(['hand', 'shoe', 'hair', 'hat', 'bag', 'rod', 'camera']);
 
 function buildPartGeometries(): Record<PartId, THREE.BufferGeometry> {
   const g = (fn: (grp: THREE.Group) => void): THREE.Group => {
@@ -585,7 +626,19 @@ function buildPartGeometries(): Record<PartId, THREE.BufferGeometry> {
   // Fishing rod: origin at the grip, along +Y
   const rod = single(new THREE.CylinderGeometry(0.006, 0.016, 2.9, 5), 0.2, new THREE.Vector3(0, 1.3, 0));
 
-  return { hips: single(hips), skirt: single(skirt), torso, head, hair, hat, upperArm, forearm, hand: handGeo, thigh, shin, shoe, bag, backpack, umbrella, rod };
+  // Compact camera: origin at its middle, lens toward -Z
+  const camera = bake(
+    g((grp) => {
+      add(grp, new THREE.BoxGeometry(0.125, 0.078, 0.036), DARK);
+      add(grp, new THREE.BoxGeometry(0.127, 0.022, 0.038), WHITE, 0, 0.034, 0);
+      const lens = add(grp, new THREE.CylinderGeometry(0.029, 0.031, 0.045, 12), DARK, 0, -0.006, -0.038);
+      lens.rotation.x = Math.PI / 2;
+      add(grp, new THREE.BoxGeometry(0.026, 0.012, 0.004), WHITE, 0.04, 0.034, -0.021);
+    }),
+    tintOf
+  );
+
+  return { hips: single(hips), skirt: single(skirt), torso, head, hair, hat, upperArm, forearm, hand: handGeo, thigh, shin, shoe, bag, backpack, umbrella, rod, camera };
 }
 
 // ---------------------------------------------------------------- walk network
@@ -783,6 +836,26 @@ function onRailway(x: number, z: number): boolean {
   return false;
 }
 
+/** Round white glare of a camera flash. */
+function flashTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.2, 'rgba(255,255,255,0.75)');
+  g.addColorStop(0.5, 'rgba(220,232,255,0.18)');
+  g.addColorStop(1, 'rgba(220,232,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A place to watch the football pitch from. */
+const isStand = (s: Spot): boolean => s.group.startsWith('bleachers') || s.group.startsWith('touchline');
+
 export class VillagerSystem {
   public readonly group = new THREE.Group();
 
@@ -805,7 +878,7 @@ export class VillagerSystem {
   private frame = 0;
   private readonly colliders: ColliderBox[] = [];
   private readonly colliderPool: ColliderBox[] = [];
-  private readonly walkerPoints: Array<{ x: number; z: number }> = [];
+  private readonly walkerPoints: Villager[] = [];
   /** People waiting at the kerb to cross or crossing (drivers yield to them at a zebra). */
   private readonly crosserPoints: Array<{ x: number; z: number }> = [];
   /** Houses around the mover (from the building colliders), binned for "how built-up is it here". */
@@ -837,7 +910,18 @@ export class VillagerSystem {
   private readonly s3 = new THREE.Vector3();
   private readonly tgt = new Float32Array(J_COUNT);
   private readonly rodDir = new THREE.Vector3();
+  private readonly camHand = new THREE.Vector3();
   private sunY = 1;
+  private clock = 0;
+  /** Seconds the player's vehicle has stood still. */
+  private moverStill = 0;
+  /** It stands where people walk (a pavement, a zebra). */
+  private moverInTheWay = false;
+  /** Seconds before the next person reacts to the standing car (never everybody at once). */
+  private actGap = 0;
+  private readonly flashes: Array<{ sprite: THREE.Sprite; left: number }> = [];
+  /** A villager's camera goes off at (x, z). */
+  public onShutter?: (x: number, z: number) => void;
   private readonly counts = new Map<PartId, number>();
 
   constructor() {
@@ -863,7 +947,20 @@ export class VillagerSystem {
     }
     // The meshes themselves never move: only their instance buffers change
     freezeStatic(this.group);
+    // Camera flashes (added after the freeze: these do move)
+    const flashMat = new THREE.SpriteMaterial({ map: flashTexture(), color: 0xf2f6ff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    for (let k = 0; k < 2; k++) {
+      const sprite = new THREE.Sprite(flashMat);
+      sprite.visible = false;
+      this.group.add(sprite);
+      this.flashes.push({ sprite, left: 0 });
+    }
   }
+
+  /** An arcade match is on: nobody else on the pitch. */
+  private matchOn = false;
+  /** Kids sent off the pitch for it, and their places. */
+  private readonly benched: Array<{ v: Villager; from: Spot; to: Spot }> = [];
 
   /** How many villagers exist now, and how many the time of day and weather call for. */
   public get count(): number {
@@ -889,7 +986,7 @@ export class VillagerSystem {
   }
 
   /** Villagers' positions for NPC traffic (cars stop for anyone in their path). */
-  public getWalkers(): ReadonlyArray<{ x: number; z: number }> {
+  public getWalkers(): ReadonlyArray<{ x: number; z: number; heading: number; speed: number }> {
     return this.walkerPoints;
   }
 
@@ -904,7 +1001,7 @@ export class VillagerSystem {
   }
 
   /** Debug: villagers within `r` m of (x, z), nearest first. */
-  public debugList(x: number, z: number, r: number): Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number }> {
+  public debugList(x: number, z: number, r: number): Array<{ id: number; kind: string; mode: string; pos: [number, number, number]; d: number; umbrella: boolean; spot: string | null; street: boolean; pavement: boolean; water: boolean; leaving: boolean; group: number; act: string | null; buddy: number | null }> {
     const round = (n: number): number => Math.round(n * 100) / 100;
     return this.villagers
       .map((v) => ({
@@ -919,6 +1016,8 @@ export class VillagerSystem {
         pavement: isOnPavement(v.x, v.z),
         water: isPointInLake(v.x, v.z) && !isOnHalnyPier(v.x, v.z),
         leaving: v.leaving,
+        act: v.act,
+        buddy: v.buddy?.id ?? v.partner?.id ?? null,
         group: v.mates ? v.mates.filter((m) => !m.gone).length : 0,
       }))
       .filter((e) => e.d <= r)
@@ -938,7 +1037,10 @@ export class VillagerSystem {
 
     // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
     const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
-    if (jumped) this.dropAll();
+    if (jumped) {
+      this.dropAll();
+      this.moverStill = 0;
+    }
     this.lastMoverX = u.moverX;
     this.lastMoverZ = u.moverZ;
 
@@ -1002,7 +1104,18 @@ export class VillagerSystem {
       }
     }
 
+    this.clock += dt;
+    this.actGap = Math.max(0, this.actGap - dt);
+    this.moverStill = Math.hypot(u.moverVX, u.moverVZ) < 0.6 ? this.moverStill + dt : 0;
+    this.moverInTheWay =
+      (isOnPavement(u.moverX, u.moverZ) && !(u.moverKind === 'foot' && isInSchoolGround(u.moverX, u.moverZ))) ||
+      PEDESTRIAN_CROSSINGS.some((c) => Math.abs((u.moverX - c.x) * c.ux + (u.moverZ - c.z) * c.uz) < 3 && Math.hypot(u.moverX - c.x, u.moverZ - c.z) < c.roadWidth / 2 + 1);
     for (const v of this.villagers) this.think(v, u, dt);
+    this.keepApart(dt);
+    for (const f of this.flashes) {
+      f.left -= dt;
+      f.sprite.visible = f.left > 0;
+    }
 
     this.collectOutputs(u);
     this.draw(u, dt);
@@ -1012,6 +1125,13 @@ export class VillagerSystem {
     const v = this.villagers[i];
     if (v.spot) v.spot.taken = null;
     v.gone = true;
+    // The one they were out with goes in at the same door, or walks on alone
+    const b = v.buddy;
+    if (b) {
+      v.buddy = null;
+      b.buddy = null;
+      if (b.mode === 'escort' && !b.gone) this.walkAlone(b, why === 'door' ? v : null);
+    }
     this.villagers.splice(i, 1);
     this.removed[why]++;
     // Debug tally: was it drawn in front of the camera when it went (a door is a believable place)?
@@ -1107,6 +1227,28 @@ export class VillagerSystem {
       const [x, z] = fp.toWorld(rand(-20, 20), rand(-12, 12));
       spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `pitch${k}`, from: 10, to: 19, maxRain: 0.15, night: false, taken: null, area: { halfL: fp.fieldLength / 2 - 4, halfW: fp.fieldWidth / 2 - 4 }, kindOfPerson: 'kid' });
     }
+
+    // The school's ground: kids on the small blue court (the red one is left free for a game),
+    // someone on the benches round both
+    for (const k of [-1, 1]) {
+      const [x, z] = schoolToWorld(SMALL_COURT.u + k * 4.5, SMALL_COURT.v);
+      spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `school${k}`, from: 8, to: 19, maxRain: 0.15, night: false, taken: null, world: true, area: { halfL: 3.8, halfW: 3.8 }, kindOfPerson: 'kid' });
+    }
+    SCHOOL_BENCHES.forEach((b, i) => {
+      if (i % 3 === 0) spots.push({ kind: 'sit', ...b, group: `school-bench${i}`, from: 8, to: 20, maxRain: 0.15, night: false, taken: null });
+    });
+
+    // Tawerna u Jerrego: people watching the match under the roof, others looking at the lake
+    const open = { from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, night: true, taken: null };
+    TERRACE_SEATS.forEach((s, i) => {
+      spots.push({ ...s, ...open, kind: 'sit', group: `terrace${i}`, maxRain: 1 });
+    });
+    TERRACE_STANDS.forEach((s, i) => {
+      spots.push({ ...s, ...open, kind: 'stand', y: NaN, group: `terrace-stand${i}`, maxRain: 1 });
+    });
+    TAVERN_LAKE_SEATS.forEach((s, i) => {
+      spots.push({ ...s, ...open, kind: 'sit', group: `tavern-lake${i}`, to: 21, maxRain: 0.15 });
+    });
 
     // Halny pier: anglers at the edges, someone looking out over the lake
     // Only where there is open water beside the deck (part of the pier lies on the bank)
@@ -1296,6 +1438,11 @@ export class VillagerSystem {
 
   private spotOpen(s: Spot, u: VillagerUpdate, sunY: number): boolean {
     if (u.rain > s.maxRain) return false;
+    if (this.matchOn) {
+      if (s.group.startsWith('pitch')) return false;
+      // Under the floodlights people stay to watch into the evening
+      if (isStand(s)) return u.hour >= s.from && u.hour < 22.5;
+    }
     const h = u.hour;
     if (h < s.from || h >= s.to) return false;
     if (sunY < 0.02 && !s.night) return false;
@@ -1479,6 +1626,20 @@ export class VillagerSystem {
     v.heading = Math.atan2(-seg.ux * dir, -seg.uz * dir);
     v.crossCooldown = rand(8, 60);
     this.villagers.push(v);
+
+    // Some are out together: a couple, friends, a child with a grown-up
+    if (this.villagers.length >= this.desired || Math.random() > (kind === 'kid' ? 0.7 : 0.22)) return;
+    const bx = x - seg.uz * side * 0.62;
+    const bz = z + seg.ux * side * 0.62;
+    if (this.solidAt(bx, bz, 0.3) || isPointInLake(bx, bz)) return;
+    const other: Kind = kind === 'kid' ? 'adult' : kind === 'adult' && Math.random() < 0.2 ? 'kid' : kind;
+    const b = this.makeVillager(other, bx, bz);
+    b.mode = 'escort';
+    b.heading = v.heading;
+    b.buddy = v;
+    v.buddy = b;
+    v.look.pace = Math.min(v.look.pace, b.look.pace);
+    this.villagers.push(b);
   }
 
   private trySpawnAtSpot(u: VillagerUpdate, sunY: number, minR: number): void {
@@ -1578,6 +1739,26 @@ export class VillagerSystem {
       stuck: 0,
       mates: null,
       gone: false,
+      likes: kind === 'angler' || kind === 'kid' ? 'none' : (() => {
+        const r = Math.random();
+        const cross = kind === 'elder' ? 0.42 : 0.24;
+        return r < cross ? 'angry' : r < cross + 0.36 ? 'photo' : 'none';
+      })(),
+      act: null,
+      actTime: 0,
+      actLength: 0,
+      atCar: false,
+      furious: false,
+      shot: false,
+      noticeIn: rand(1, 9),
+      greetIn: rand(0, 6),
+      gaze: 0,
+      gazeDelay: 0,
+      gazeX: 0,
+      gazeZ: 0,
+      buddy: null,
+      partner: null,
+      meetIn: rand(5, 30),
     };
   }
 
@@ -1608,13 +1789,21 @@ export class VillagerSystem {
   private think(v: Villager, u: VillagerUpdate, dt: number): void {
     v.idle += dt;
     v.startle = Math.max(0, v.startle - dt * 0.9);
-    // An umbrella goes up when it rains and comes down when it stops (not under the shelter)
-    const sheltered = v.spot !== null && v.spot.group.startsWith('bus');
+    // An umbrella goes up when it rains and comes down when it stops (not under a shelter or the Tawerna's roof)
+    const sheltered = v.spot !== null && (v.spot.group.startsWith('bus') || v.spot.group.startsWith('terrace'));
     v.umbrella = v.look.carriesUmbrella && u.rain > 0.2 && !sheltered && v.mode !== 'fish' && v.mode !== 'wander' && v.mode !== 'dodge';
 
     if (v.mode !== 'dodge' && v.mode !== 'sit') this.checkDodge(v, u);
+    this.notice(v, u, dt);
+    if (this.perform(v, u, dt)) return; // stopped for a picture, or to shake a fist
 
     switch (v.mode) {
+      case 'escort':
+        this.escortStep(v, dt);
+        break;
+      case 'meet':
+        this.meetStep(v, dt);
+        break;
       case 'walk':
         this.walk(v, u, dt);
         break;
@@ -1622,7 +1811,7 @@ export class VillagerSystem {
         this.waitToCross(v, u, dt);
         break;
       case 'cross':
-        this.crossStep(v, dt);
+        this.crossStep(v, u, dt);
         break;
       case 'dodge':
         this.dodgeStep(v, dt);
@@ -1664,10 +1853,358 @@ export class VillagerSystem {
         v.timer -= dt;
         if (v.timer <= 0) {
           v.timer = rand(2, 6);
-          v.headTarget = v.mode === 'chat' ? rand(-0.5, 0.5) : rand(-0.7, 0.7);
-          v.gesture = v.mode === 'chat' && Math.random() < 0.5 ? rand(1.5, 3.5) : 0;
+          v.headTarget = rand(-0.7, 0.7);
         }
-        v.gesture = Math.max(0, v.gesture - dt);
+        if (v.mode === 'chat' && v.mates) this.talk(v, v.mates);
+        else v.gesture = 0;
+    }
+  }
+
+  // ------------------------------------------------------------ with the player and each other
+
+  /** Angle (relative to where they face, left +) of a point. */
+  private bearing(v: Villager, x: number, z: number): number {
+    let a = Math.atan2(-(x - v.x), -(z - v.z)) - v.heading;
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  /** No house between them and (x, z). */
+  private sees(v: Villager, x: number, z: number): boolean {
+    const d = Math.hypot(x - v.x, z - v.z);
+    for (let t = 1; t < d - 1; t += 1) {
+      const px = v.x + ((x - v.x) * t) / d;
+      const pz = v.z + ((z - v.z) * t) / d;
+      for (const b of this.boxGrid.get(this.boxKey(px, pz)) ?? []) {
+        if (b.topY !== undefined && px > b.minX && px < b.maxX && pz > b.minZ && pz < b.maxZ) return false;
+      }
+    }
+    return true;
+  }
+
+  private lookAt(v: Villager, x: number, z: number, seconds: number, delay = 0): void {
+    v.gazeX = x;
+    v.gazeZ = z;
+    v.gaze = Math.max(v.gaze, seconds);
+    v.gazeDelay = delay;
+  }
+
+  /** Something loud at (x, z), a horn or a crash: heads turn. */
+  public hear(x: number, z: number, radius: number): void {
+    for (const v of this.villagers) {
+      const d = Math.hypot(v.x - x, v.z - z);
+      if (d < radius && v.mode !== 'cross' && v.mode !== 'dodge' && Math.random() < 1.15 - d / radius) this.lookAt(v, x, z, rand(1.5, 3.5), rand(0.1, 0.5));
+    }
+  }
+
+  private gesture(v: Villager, act: Gesture, seconds: number, atCar = false): void {
+    v.act = act;
+    v.actTime = 0;
+    v.actLength = seconds;
+    v.atCar = atCar;
+    v.shot = false;
+  }
+
+  /** Can this one stop for a moment and turn round (not mid-street, not on the way in, hands free)? */
+  private canStop(v: Villager): boolean {
+    return v.mode === 'walk' || v.mode === 'escort' || v.mode === 'meet' || v.mode === 'chat' || v.mode === 'stand' || v.mode === 'sit' || v.mode === 'wander';
+  }
+
+  /** Debug: the nearest one who can does this gesture at the mover now. */
+  public react(act: 'photo' | 'angry' | 'wave', x: number, z: number): number | null {
+    let best: Villager | null = null;
+    for (const v of this.villagers) {
+      if (!this.canStop(v) || v.mode === 'sit' || v.act || (act === 'photo' && v.umbrella)) continue;
+      if (!best || Math.hypot(v.x - x, v.z - z) < Math.hypot(best.x - x, best.z - z)) best = v;
+    }
+    if (best) this.gesture(best, act, act === 'wave' ? 2 : 4, act !== 'wave');
+    return best?.id ?? null;
+  }
+
+  /**
+   * An arcade match begins or ends on the pitch, behind a veil: the kids kicking about there
+   * watch from beside it (or go home), and have the pitch back afterwards.
+   */
+  public setMatch(on: boolean): void {
+    if (on === this.matchOn) return;
+    this.matchOn = on;
+    const move = (v: Villager, to: Spot): void => {
+      if (v.spot) v.spot.taken = null;
+      v.spot = to;
+      to.taken = v;
+      v.mode = to.kind;
+      v.x = v.tx = to.x;
+      v.z = v.tz = to.z;
+      v.y = Number.isFinite(to.y) ? to.y : this.ground(to.x, to.z, false, v.y);
+      v.heading = to.heading;
+      v.timer = rand(2, 5);
+      v.speed = v.stuck = 0;
+    };
+    if (on) {
+      const free = (this.spots ?? []).filter((s) => isStand(s) && !s.taken);
+      for (let i = this.villagers.length - 1; i >= 0; i--) {
+        const v = this.villagers[i];
+        if (!v.spot?.group.startsWith('pitch')) continue;
+        const from = v.spot;
+        const to = free.pop();
+        if (!to) {
+          from.taken = null;
+          v.spot = null;
+          v.gone = true;
+          this.villagers.splice(i, 1);
+          continue;
+        }
+        this.benched.push({ v, from, to });
+        move(v, to);
+      }
+    } else {
+      for (const { v, from, to } of this.benched) if (v.spot === to && !v.gone && !from.taken) move(v, from);
+      this.benched.length = 0;
+    }
+  }
+
+  /** A goal: most of those watching throw their arms up (on the Tawerna's terrace, or beside the pitch). */
+  public cheer(place: 'terrace' | 'pitch' = 'terrace', share = 0.75): void {
+    for (const v of this.villagers) {
+      if (!v.spot || !(place === 'pitch' ? isStand(v.spot) : v.spot.group.startsWith('terrace'))) continue;
+      if (v.act || v.umbrella || Math.random() > share) continue;
+      if (v.mode === 'sit' || v.mode === 'stand') this.gesture(v, 'cheer', 1.8 + Math.random() * 1.4);
+    }
+  }
+
+  /** What they make of the player near them. */
+  private notice(v: Villager, u: VillagerUpdate, dt: number): void {
+    v.noticeIn -= dt;
+    v.greetIn -= dt;
+    v.meetIn -= dt;
+    if (v.gazeDelay > 0) v.gazeDelay -= dt;
+    else v.gaze = Math.max(0, v.gaze - dt);
+    if (v.act || v.mode === 'dodge' || u.masked) return;
+    const d = Math.hypot(u.moverX - v.x, u.moverZ - v.z);
+    if (d > 16) return;
+
+    if (u.moverKind === 'foot') {
+      // Someone on foot: a look, and often a greeting, from those they come face to face with
+      if (d > 5.5 || v.greetIn > 0 || Math.abs(this.bearing(v, u.moverX, u.moverZ)) > 1.4 || !this.sees(v, u.moverX, u.moverZ)) return;
+      v.greetIn = rand(25, 60);
+      this.lookAt(v, u.moverX, u.moverZ, rand(1.2, 2.6));
+      const r = Math.random();
+      if (v.mode === 'cross' || v.mode === 'waitCross') return;
+      if (v.look.kind === 'kid' ? r < 0.6 : r < 0.18) this.gesture(v, 'wave', 1.5);
+      else if (r < 0.65) this.gesture(v, 'nod', 0.9);
+      return;
+    }
+    if (u.moverKind !== 'car' || v.noticeIn > 0) return;
+    // The player's car standing beside them
+    if (this.moverStill < 2) return;
+    v.noticeIn = rand(3, 8);
+    if (!this.canStop(v) || !this.sees(v, u.moverX, u.moverZ)) return;
+    if (v.mode === 'sit' && Math.abs(this.bearing(v, u.moverX, u.moverZ)) > 0.9) return;
+    if (Math.random() < 0.6) this.lookAt(v, u.moverX, u.moverZ, rand(1.5, 4));
+    if (this.actGap > 0 || d > 13) return;
+    const likes = this.moverInTheWay && v.likes === 'none' && v.look.kind !== 'kid' ? 'angry' : v.likes;
+    if (likes === 'none') {
+      if (v.look.kind === 'kid' && Math.random() < 0.4) this.gesture(v, 'wave', 2, true);
+      return;
+    }
+    if (Math.random() > (likes === 'angry' && this.moverInTheWay ? 0.8 : 0.45)) return;
+    // Both hands for the camera: not under an umbrella
+    if (likes === 'photo' && (v.umbrella || d < 1.6)) return;
+    this.gesture(v, likes, likes === 'photo' ? rand(3.2, 5) : rand(2.4, 3.8), true);
+    v.noticeIn = rand(20, 55);
+    this.actGap = rand(1.2, 4.5);
+  }
+
+  /** Plays the gesture. True while it holds them where they are (the rest of their behaviour waits). */
+  private perform(v: Villager, u: VillagerUpdate, dt: number): boolean {
+    if (!v.act) return false;
+    v.actTime += dt;
+    const left = v.atCar && this.moverStill === 0; // the car drives off
+    if (v.actTime > v.actLength || left || v.mode === 'dodge' || (v.act === 'photo' && v.umbrella) || u.moverKind === 'boat') {
+      v.act = null;
+      return false;
+    }
+    if (v.act !== 'cheer') this.lookAt(v, u.moverX, u.moverZ, 0.2);
+    if (v.act !== 'photo' && v.act !== 'angry') return false;
+    if (!this.canStop(v)) {
+      v.act = null;
+      return false;
+    }
+    // Stand and turn to it
+    v.speed = Math.max(0, v.speed - dt * 5);
+    if (v.mode !== 'sit') {
+      v.heading = this.turnToward(v.heading, v.heading + this.bearing(v, u.moverX, u.moverZ), dt * 5);
+      v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 12);
+    }
+    if (v.act === 'photo' && !v.shot && v.actTime > Math.min(2, v.actLength * 0.55)) {
+      v.shot = true;
+      const k = this.flashes[0].left > 0 ? 1 : 0;
+      // The flash fires in poor light; in sunlight there is only the click
+      if (this.sunY < 0.25 || u.rain > 0.3) {
+        const f = this.flashes[k];
+        f.left = 0.11;
+        f.sprite.position.set(v.x - Math.sin(v.heading) * 0.56 * v.look.w, v.y + 1.62 * v.look.h, v.z - Math.cos(v.heading) * 0.56 * v.look.w);
+        f.sprite.scale.setScalar(0.7);
+      }
+      this.onShutter?.(v.x, v.z);
+    }
+    return true;
+  }
+
+  /** Who has the floor in a conversation: it passes round every few seconds. The others watch them. */
+  private talk(v: Villager, group: readonly Villager[]): void {
+    const here = group.filter((m) => !m.gone);
+    if (here.length < 2) return;
+    const turn = Math.floor(this.clock / 4.2 + here[0].id * 0.37) % here.length;
+    const speaker = here[turn];
+    const facing = speaker === v ? here[(turn + 1 + (Math.floor(v.idle / 2) % Math.max(1, here.length - 1))) % here.length] : speaker;
+    v.headTarget = facing === v ? 0 : THREE.MathUtils.clamp(this.bearing(v, facing.x, facing.z), -0.9, 0.9);
+    v.gesture = speaker === v ? 1 : 0;
+  }
+
+  /** Walking beside the other one: on the side away from the road, behind them where it is narrow. */
+  private escortStep(v: Villager, dt: number): void {
+    const lead = v.buddy;
+    if (!lead || lead.gone) {
+      v.buddy = null;
+      this.walkAlone(v, null);
+      return;
+    }
+    const fx = -Math.sin(lead.heading);
+    const fz = -Math.cos(lead.heading);
+    const seg = lead.seg;
+    // Outward: away from the centreline of the street they walk along
+    let side = 1;
+    if (seg) side = (lead.x - seg.x1) * -seg.uz + (lead.z - seg.z1) * seg.ux >= 0 ? 1 : -1;
+    const nx = seg ? -seg.uz * side : -fz;
+    const nz = seg ? seg.ux * side : fx;
+    let tx = lead.x + nx * 0.62;
+    let tz = lead.z + nz * 0.62;
+    if (this.solidAt(tx, tz, 0.28) || isPointInLake(tx, tz) || getBridgeDeckHeight(lead.x, lead.z, lead.y) !== null) {
+      tx = lead.x - fx * 0.85;
+      tz = lead.z - fz * 0.85;
+    }
+    const d = Math.hypot(tx - v.x, tz - v.z);
+    const keep = lead.speed > 0.1 ? lead.speed : 0;
+    const want = d < 0.06 ? keep : Math.min(3.2, keep + (d > 0.25 || keep > 0 ? d * 1.6 : 0));
+    v.speed += (want - v.speed) * Math.min(1, dt * 6);
+    if (d > 0.05 && v.speed > 0.02) {
+      const step = Math.min(d, v.speed * dt);
+      this.stepBy(v, ((tx - v.x) / d) * step, ((tz - v.z) / d) * step, dt);
+    }
+    // Face the way they go; standing, half toward each other
+    const standing = lead.speed < 0.1 && d < 0.5;
+    const face = standing ? v.heading + this.bearing(v, lead.x, lead.z) * 0.6 : d > 1.2 ? Math.atan2(-(tx - v.x), -(tz - v.z)) : lead.heading;
+    v.heading = this.turnToward(v.heading, face, dt * (standing ? 1.5 : 7));
+    v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 14);
+    this.chatWalking(v, lead);
+    if (v.stuck > 4 || d > 14) {
+      // Cut off from each other: each goes their own way
+      v.stuck = 0;
+      lead.buddy = null;
+      v.buddy = null;
+      this.walkAlone(v, null);
+    }
+  }
+
+  /** A pair out together glance at each other as they talk. */
+  private chatWalking(v: Villager, o: Villager): void {
+    const turn = Math.floor(this.clock / 3.1 + v.id * 0.21 + o.id * 0.21) % 4;
+    const a = turn < 2 ? v : o;
+    const b = a === v ? o : v;
+    a.headTarget = turn % 2 === 0 ? THREE.MathUtils.clamp(this.bearing(a, b.x, b.z), -1, 1) : 0;
+    b.headTarget = 0;
+  }
+
+  /** On without the other one: in at the door they went in at, else along the street. */
+  private walkAlone(v: Villager, after: Villager | null): void {
+    v.stuck = 0;
+    if (after?.door) {
+      v.mode = 'home';
+      v.door = after.door;
+      v.tx = after.tx;
+      v.tz = after.tz;
+      return;
+    }
+    if (this.rejoinStreet(v)) return;
+    v.mode = 'stand';
+    v.timer = rand(20, 60);
+  }
+
+  /** Two people who know each other come face to face: a nod, or they stop to talk. */
+  private checkMeeting(v: Villager, u: VillagerUpdate): void {
+    if (v.meetIn > 0 || v.leaving || v.buddy || v.act) return;
+    for (const o of this.villagers) {
+      if (o === v || o.mode !== 'walk' || o.seg !== v.seg || o.dir === v.dir || o.meetIn > 0) continue;
+      const d = Math.hypot(o.x - v.x, o.z - v.z);
+      if (d > 2.4 || Math.abs(this.bearing(v, o.x, o.z)) > 1) continue;
+      v.meetIn = rand(20, 60);
+      o.meetIn = rand(20, 60);
+      const r = Math.random();
+      const seg = v.seg!;
+      const offRoad = (p: Villager): boolean => Math.abs((p.x - seg.x1) * -seg.uz + (p.z - seg.z1) * seg.ux) > seg.halfW + 0.2;
+      if (r < 0.3 && !o.leaving && !o.buddy && !o.act && u.rain < 0.2 && offRoad(v) && offRoad(o) && v.look.kind !== 'kid' && o.look.kind !== 'kid') {
+        const t = rand(9, 24);
+        for (const [a, b] of [[v, o], [o, v]]) {
+          a.mode = 'meet';
+          a.partner = b;
+          a.timer = t;
+        }
+      } else if (r < 0.75) {
+        for (const [a, b] of [[v, o], [o, v]]) {
+          this.lookAt(a, b.x, b.z, 1.1);
+          if (!a.act) this.gesture(a, 'nod', 0.9);
+        }
+      }
+      return;
+    }
+  }
+
+  private meetStep(v: Villager, dt: number): void {
+    const o = v.partner;
+    v.timer -= dt;
+    if (!o || o.gone || o.partner !== v || o.mode !== 'meet' || v.timer <= 0 || v.leaving) {
+      v.partner = null;
+      v.mode = 'walk';
+      v.gesture = 0;
+      v.headTarget = 0;
+      v.waitTime = 0;
+      v.avoidTimer = 0;
+      return;
+    }
+    // Up to talking distance, then stand
+    const d = Math.hypot(o.x - v.x, o.z - v.z);
+    v.speed = d > 1.15 ? 0.6 : 0;
+    if (v.speed > 0) this.stepBy(v, ((o.x - v.x) / d) * v.speed * dt, ((o.z - v.z) / d) * v.speed * dt, dt);
+    v.heading = this.turnToward(v.heading, v.heading + this.bearing(v, o.x, o.z), dt * 5);
+    v.y += (this.ground(v.x, v.z, false, v.y) - v.y) * Math.min(1, dt * 12);
+    this.talk(v, v.id < o.id ? [v, o] : [o, v]);
+  }
+
+  /** Nobody stands inside anybody else: those on the move give each other room. */
+  private keepApart(dt: number): void {
+    const moves = (v: Villager): boolean => (v.mode === 'walk' || v.mode === 'cross' || v.mode === 'escort' || v.mode === 'wander' || v.mode === 'return' || v.mode === 'home') && !v.gone;
+    for (let i = 0; i < this.villagers.length; i++) {
+      const a = this.villagers[i];
+      if (a.mode === 'sit') continue;
+      for (let j = i + 1; j < this.villagers.length; j++) {
+        const b = this.villagers[j];
+        if (b.mode === 'sit') continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.48) continue;
+        const ma = moves(a);
+        const mb = moves(b);
+        if (!ma && !mb) continue;
+        // Exactly on one spot: part along a direction of their own
+        const ux = d > 0.01 ? dx / d : Math.cos(a.id);
+        const uz = d > 0.01 ? dz / d : Math.sin(a.id);
+        const push = Math.min(0.48 - d, 1.6 * dt) / (ma && mb ? 2 : 1);
+        if (ma) this.stepBy(a, -ux * push, -uz * push, 0);
+        if (mb) this.stepBy(b, ux * push, uz * push, 0);
+      }
     }
   }
 
@@ -1836,7 +2373,12 @@ export class VillagerSystem {
     if (v.avoidTimer <= 0) {
       v.avoidTimer = 0.2;
       this.planDetour(v, seg, base, u);
+      this.checkMeeting(v, u);
+      if ((v.mode as Mode) === 'meet') return;
     }
+    // Out together: wait for the other one when they stop for something or fall behind
+    const b = v.buddy;
+    const waits = b !== null && !b.gone && ((b.act === 'photo' || b.act === 'angry') || Math.hypot(b.x - v.x, b.z - v.z) > 2.6);
     // Barriers down at the level crossing: wait at them (anyone already between walks on out)
     let atGate = false;
     for (const g of u.gates) {
@@ -1846,7 +2388,7 @@ export class VillagerSystem {
       if (Math.hypot(nx - g.x, nz - g.z) < d) atGate = true;
     }
     const hurry = u.rain > 0.2 && !v.umbrella ? 1.55 : 1;
-    const want = v.blocked || atGate ? 0 : v.look.pace * hurry;
+    const want = v.blocked || atGate || waits ? 0 : v.look.pace * hurry;
     v.speed += (want - v.speed) * Math.min(1, dt * 4);
     if (v.blocked && !atGate) {
       v.waitTime += dt;
@@ -1989,6 +2531,7 @@ export class VillagerSystem {
     const oz = seg.z1 + seg.uz * cs;
     const body = 0.32;
     const intervals: Array<[number, number]> = [];
+    let oncoming = false;
     const addCircle = (x: number, z: number, r: number): void => {
       const a = (x - v.x) * fx + (z - v.z) * fz;
       if (a < -0.4 - r || a > 4.5 + r) return;
@@ -1997,10 +2540,11 @@ export class VillagerSystem {
     };
     for (const c of u.circles) addCircle(c.x, c.z, c.r);
     for (const o of this.villagers) {
-      if (o === v || Math.abs(o.x - v.x) > 6 || Math.abs(o.z - v.z) > 6) continue;
+      if (o === v || o === v.buddy || Math.abs(o.x - v.x) > 6 || Math.abs(o.z - v.z) > 6) continue;
       // Someone walking the same way at the same pace is not in the way
       if (o.mode === 'walk' && o.seg === seg && o.dir === v.dir && (o.x - v.x) * fx + (o.z - v.z) * fz > 1.2) continue;
       addCircle(o.x, o.z, 0.22);
+      if (o.speed > 0.2 && -Math.sin(o.heading) * fx - Math.cos(o.heading) * fz < -0.5) oncoming = true;
     }
     for (const car of u.cars) {
       if (Math.abs(car.x - v.x) > 9 || Math.abs(car.z - v.z) > 9) continue;
@@ -2071,7 +2615,9 @@ export class VillagerSystem {
     // Candidate lines: just outside each blocked interval, nearest to the usual one first
     const cands: number[] = [];
     for (const [a, b] of intervals) cands.push(a - 0.05, b + 0.05);
-    cands.sort((p, q) => Math.abs(p - base) - Math.abs(q - base));
+    // Someone coming the other way: both keep to their right, so neither mirrors the other
+    const cost = (l: number): number => Math.abs(l - base) + (oncoming && (l - base) * v.dir < 0 ? 0.7 : 0);
+    cands.sort((p, q) => cost(p) - cost(q));
     const sign = Math.sign(base) || 1;
     for (const l of cands) {
       if (Math.abs(l - base) > 2.6 || !free(l)) continue;
@@ -2086,27 +2632,54 @@ export class VillagerSystem {
     v.blocked = true;
   }
 
-  /** Is the street clear to cross at the villager's position (no NPC car or player vehicle coming)? */
-  private roadClear(v: Villager, u: VillagerUpdate): boolean {
+  /**
+   * The vehicle (NPC car or the player's) that matters most to someone crossing here: seconds
+   * until it reaches the line they cross on (0: standing on it; Infinity: none coming), and
+   * where on that line it will pass (offset from the centreline). One that stands short of the
+   * line, or is slowing to a stop before it, lets them go.
+   */
+  private nextVehicle(v: Villager, u: VillagerUpdate, latFrom = -Infinity, latTo = Infinity): { time: number; lat: number; half: number; speed: number } {
     const seg = v.seg!;
-    const coming = (x: number, z: number, fx: number, fz: number, speed: number, halfLen: number): boolean => {
+    const out = { time: Infinity, lat: 0, half: 1, speed: 0 };
+    const vLat = (v.x - seg.x1) * -seg.uz + (v.z - seg.z1) * seg.ux;
+    const check = (x: number, z: number, fx: number, fz: number, speed: number, halfLen: number, halfWidth: number): void => {
       const dx = v.x - x;
       const dz = v.z - z;
-      const d = Math.hypot(dx, dz);
-      if (d < 6 + halfLen) return true;
-      if (d > 48) return false;
-      const lateral = Math.abs(dx * -seg.uz + dz * seg.ux);
-      if (lateral > seg.halfW + 6) return false; // not on this street
-      return speed > 0.4 && (dx * fx + dz * fz) / d > 0.5;
+      if (dx * dx + dz * dz > 70 * 70) return;
+      const dir = fx * seg.ux + fz * seg.uz;
+      // Distance along the street to the line they cross on
+      const s = dx * seg.ux + dz * seg.uz;
+      const along = dir >= 0 ? s : -s;
+      const lat = vLat - (dx * -seg.uz + dz * seg.ux);
+      if (Math.abs(lat) > seg.halfW + 5) return; // not on this street
+      const reach = halfLen * Math.max(0.5, Math.abs(dir)) + 0.6;
+      if (along < -reach) return; // gone past
+      const at = lat + (Math.abs(dir) > 0.3 ? ((fx * -seg.uz + fz * seg.ux) / Math.abs(dir)) * Math.max(0, along) : 0);
+      if (at < latFrom - halfWidth || at > latTo + halfWidth) return;
+      let time: number;
+      if (along <= reach) time = 0;
+      else if (speed < 0.5 || Math.abs(dir) < 0.3) return;
+      else time = (along - reach) / speed;
+      if (time < out.time) {
+        out.time = time;
+        out.lat = at;
+        out.half = halfWidth;
+        out.speed = speed;
+      }
     };
-    for (const c of u.cars) {
-      if (coming(c.x, c.z, -Math.sin(c.heading), -Math.cos(c.heading), c.currentSpeed, c.halfLength)) return false;
-    }
+    for (const c of u.cars) check(c.x, c.z, -Math.sin(c.heading), -Math.cos(c.heading), c.currentSpeed, c.halfLength, c.halfWidth);
     if (u.moverKind !== 'foot' && u.moverKind !== 'boat') {
       const sp = Math.hypot(u.moverVX, u.moverVZ);
-      if (coming(u.moverX, u.moverZ, sp > 0.01 ? u.moverVX / sp : 0, sp > 0.01 ? u.moverVZ / sp : 0, sp, 2.2)) return false;
+      // Standing: its heading does not matter much, its place does
+      check(u.moverX, u.moverZ, sp > 0.3 ? u.moverVX / sp : seg.ux, sp > 0.3 ? u.moverVZ / sp : seg.uz, sp, u.moverKind === 'car' ? 2.2 : 0.9, u.moverHalfWidth);
     }
-    return true;
+    return out;
+  }
+
+  /** Is there time to walk across (a gap in the traffic, or everyone has stopped for them)? */
+  private roadClear(v: Villager, u: VillagerUpdate): boolean {
+    const t = this.nextVehicle(v, u).time;
+    return t > (v.seg!.halfW * 2 + 1.5) / Math.max(v.look.pace * 1.2, 1.35) + 0.8;
   }
 
   private waitToCross(v: Villager, u: VillagerUpdate, dt: number): void {
@@ -2122,6 +2695,10 @@ export class VillagerSystem {
     if (this.roadClear(v, u)) {
       v.mode = 'cross';
       v.headTarget = 0;
+      v.waitTime = 0;
+      // The player has stopped to let them over: a hand raised in thanks
+      const d = Math.hypot(u.moverX - v.x, u.moverZ - v.z);
+      if (u.moverKind !== 'foot' && u.moverKind !== 'boat' && d < 18 && this.moverStill > 0 && this.moverStill < 15 && Math.random() < 0.8) this.gesture(v, 'thanks', 1.8);
       return;
     }
     if (v.waitTime > 12) {
@@ -2131,14 +2708,30 @@ export class VillagerSystem {
     }
   }
 
-  private crossStep(v: Villager, dt: number): void {
+  private crossStep(v: Villager, u: VillagerUpdate, dt: number): void {
     const seg = v.seg!;
     const cs = THREE.MathUtils.clamp(v.s, 0, seg.len);
     const ox = seg.x1 + seg.ux * cs;
     const oz = seg.z1 + seg.uz * cs;
     const lat = (v.x - ox) * -seg.uz + (v.z - oz) * seg.ux;
-    const speed = Math.max(v.look.pace * 1.2, 1.35);
-    v.speed = speed;
+    let speed = Math.max(v.look.pace * 1.2, 1.35);
+    // Someone comes after all: stop short of their lane, or run if already in it
+    const sgn = Math.sign(v.crossTo - lat) || 1;
+    const c = this.nextVehicle(v, u, sgn > 0 ? lat - 0.3 : -Infinity, sgn > 0 ? Infinity : lat + 0.3);
+    if (c.time < 2.2 && (c.speed > 2 || c.time === 0)) {
+      const ahead = (c.lat - lat) * sgn - c.half;
+      if (ahead > 0.35 && ahead < speed * (c.time + 0.6) + 0.5) speed = 0;
+      else if (ahead <= 0.35 && c.time > 0) speed = 3.4;
+    }
+    v.waitTime = speed === 0 ? v.waitTime + dt : 0;
+    if (v.waitTime > 8 && Math.abs(lat) > seg.halfW - 0.6) {
+      // Nobody lets them over: back to the kerb they came from
+      v.mode = 'walk';
+      v.crossCooldown = rand(20, 50);
+      return;
+    }
+    v.speed += (speed - v.speed) * Math.min(1, dt * 8);
+    speed = v.speed;
     if (v.stuck > 1.2) {
       // Something solid in the way across: back to their own side
       v.stuck = 0;
@@ -2169,9 +2762,10 @@ export class VillagerSystem {
    * flinches.
    */
   private checkDodge(v: Villager, u: VillagerUpdate): void {
-    if (u.moverKind === 'foot' || u.moverKind === 'boat') return;
+    if (u.moverKind === 'boat') return;
     const sp = Math.hypot(u.moverVX, u.moverVZ);
-    if (sp < 2) return;
+    // A runner is stepped aside for; someone walking is walked round
+    if (sp < (u.moverKind === 'foot' ? 2.6 : 2)) return;
     const px = v.x - u.moverX;
     const pz = v.z - u.moverZ;
     const dist = Math.hypot(px, pz);
@@ -2181,9 +2775,9 @@ export class VillagerSystem {
     const cx = px - u.moverVX * t;
     const cz = pz - u.moverVZ * t;
     const miss = Math.hypot(cx, cz);
-    const reach = u.moverHalfWidth + 0.9;
+    const reach = u.moverKind === 'foot' ? 0.6 : u.moverHalfWidth + 0.9;
     if (miss > reach + 0.6) return;
-    if (miss < 2.4) v.startle = 1;
+    if (miss < 2.4 && u.moverKind !== 'foot') v.startle = 1;
     if (miss > reach) return;
     // Away from the vehicle's line, the shorter way first
     const vx = u.moverVX / sp;
@@ -2205,12 +2799,14 @@ export class VillagerSystem {
       tz = v.z - nz * other;
       if (!ok(tx, tz)) return; // nowhere to go: they stand and flinch
     }
-    if (v.mode !== 'return') v.resume = v.mode === 'waitCross' || v.mode === 'cross' ? 'walk' : v.mode;
+    if (v.mode !== 'return') v.resume = v.mode === 'waitCross' || v.mode === 'cross' || v.mode === 'meet' ? 'walk' : v.mode;
     v.mode = 'dodge';
     v.tx = tx;
     v.tz = tz;
     v.timer = 0.9;
-    v.startle = 1;
+    v.act = null;
+    v.startle = u.moverKind === 'foot' ? 0.25 : 1;
+    v.furious = u.moverKind !== 'foot' && v.look.kind !== 'kid' && Math.random() < (v.likes === 'angry' ? 0.95 : 0.55);
   }
 
   private dodgeStep(v: Villager, dt: number): void {
@@ -2227,6 +2823,10 @@ export class VillagerSystem {
     if (v.timer > 0 && d > 0.05) return;
     v.stuck = 0;
     v.speed = 0;
+    if (v.furious) {
+      v.furious = false;
+      this.gesture(v, 'angry', rand(2, 3.4));
+    }
     if (v.resume === 'walk' && v.seg) {
       // Back to the street from wherever the jump landed
       const seg = v.seg;
@@ -2413,7 +3013,7 @@ export class VillagerSystem {
     let n = 0;
     for (const v of this.villagers) {
       this.walkerPoints.push(v);
-      if (v.mode === 'waitCross' || v.mode === 'cross') this.crosserPoints.push(v);
+      if (v.mode === 'waitCross' || v.mode === 'cross' || (v.mode === 'escort' && v.buddy && (v.buddy.mode === 'cross' || v.buddy.mode === 'waitCross'))) this.crosserPoints.push(v);
       // Seated people are inside the bench's own collider already
       if (v.mode === 'sit') continue;
       if (Math.abs(v.x - u.moverX) > 90 || Math.abs(v.z - u.moverZ) > 90) continue;
@@ -2480,7 +3080,7 @@ export class VillagerSystem {
       }
       t[J_BOB] = Math.sin(v.idle * 2) * 0.004;
       if (v.mode === 'waitCross') t[J_HEAD_Y] = v.headTarget;
-      if (v.mode === 'chat' && v.gesture > 0) {
+      if ((v.mode === 'chat' || v.mode === 'meet') && v.gesture > 0) {
         // Talking with one hand
         t[J_SH_X + 1] = 0.35 + Math.sin(v.idle * 2.6) * 0.18;
         t[J_EL + 1] = 1.05 + Math.sin(v.idle * 3.4) * 0.25;
@@ -2499,7 +3099,7 @@ export class VillagerSystem {
       t[J_LEAN] += 0.12;
       t[J_HEAD_X] += 0.18;
     }
-    if (v.mode !== 'waitCross') t[J_HEAD_Y] = v.headTarget * (walking ? 0.3 : 1);
+    if (v.mode !== 'waitCross') t[J_HEAD_Y] = v.headTarget * (walking ? (v.buddy ? 0.8 : 0.3) : 1);
     t[J_LEAN] += v.look.stoop;
     t[J_HEAD_X] += -v.look.stoop * 0.6;
     // A bag in the left hand damps that arm's swing
@@ -2513,6 +3113,15 @@ export class VillagerSystem {
       t[J_SH_Z + 1] = 0.05;
       t[J_EL + 1] = 1.25;
     }
+    // Where they look: something that caught their eye comes before the rest
+    if (v.gaze > 0 && v.gazeDelay <= 0) {
+      const a = this.bearing(v, v.gazeX, v.gazeZ);
+      if (Math.abs(a) < 2.2) {
+        t[J_HEAD_Y] = THREE.MathUtils.clamp(a, -1.1, 1.1);
+        if (Math.abs(a) > 0.9 && sp < 0.1) t[J_TWIST] += (Math.abs(a) - 0.9) * Math.sign(a) * 0.5;
+      }
+    }
+    if (v.act) this.poseGesture(v, t);
     // Startled: hands up, leaning away
     if (v.startle > 0) {
       const k = v.startle;
@@ -2525,6 +3134,54 @@ export class VillagerSystem {
     }
     const k = snap ? 1 : 1 - Math.exp(-dt * 12);
     for (let i = 0; i < J_COUNT; i++) v.j[i] += (t[i] - v.j[i]) * k;
+  }
+
+  private poseGesture(v: Villager, t: Float32Array): void {
+    // The free hand: the right one unless it holds an umbrella
+    const s = v.umbrella ? 0 : 1;
+    const out = s === 0 ? -1 : 1;
+    switch (v.act) {
+      case 'photo':
+        // Camera up to the eyes in both hands, then down again
+        if (v.actTime < v.actLength - 0.5) {
+          for (let k = 0; k < 2; k++) {
+            t[J_SH_X + k] = 1.48;
+            t[J_SH_Z + k] = (k === 0 ? 1 : -1) * 0.34;
+            t[J_EL + k] = 1.2;
+          }
+          t[J_HEAD_X] = 0.05;
+          t[J_LEAN] = v.mode === 'sit' ? t[J_LEAN] : 0.03;
+        }
+        break;
+      case 'angry':
+        // A fist shaken at them, the body behind it
+        t[J_SH_X + s] = 2.15 + Math.sin(v.actTime * 11) * 0.42;
+        t[J_SH_Z + s] = out * 0.22;
+        t[J_EL + s] = 0.95 + Math.sin(v.actTime * 11 + 0.7) * 0.4;
+        t[J_LEAN] += 0.1 + Math.sin(v.actTime * 5.5) * 0.04;
+        t[J_HEAD_Y] += Math.sin(v.actTime * 6) * 0.16;
+        break;
+      case 'wave':
+        t[J_SH_X + s] = 2.5;
+        t[J_SH_Z + s] = out * (0.3 + Math.sin(v.actTime * 9) * 0.32);
+        t[J_EL + s] = 0.35;
+        break;
+      case 'cheer':
+        for (let k = 0; k < 2; k++) {
+          t[J_SH_X + k] = 2.75 + Math.sin(v.actTime * 10 + k) * 0.18;
+          t[J_SH_Z + k] = (k === 0 ? -1 : 1) * 0.3;
+          t[J_EL + k] = 0.3;
+        }
+        break;
+      case 'thanks':
+        t[J_SH_X + s] = 1.35;
+        t[J_SH_Z + s] = out * 0.25;
+        t[J_EL + s] = 1.35;
+        break;
+      case 'nod':
+        t[J_HEAD_X] -= Math.sin(Math.min(1, v.actTime / 0.7) * Math.PI) * 0.34;
+        break;
+    }
   }
 
   /** parent × T(x, y, z) × R(rx, ry, rz) into `out`. */
@@ -2601,7 +3258,28 @@ export class VillagerSystem {
       this.joint(this.mB, this.mA, 0, -UPPER_ARM, 0, j[J_EL + s], 0, 0);
       this.put('forearm', this.mB, L.top);
       this.put('hand', this.mB, L.skin);
-      if (s === 0 && L.bag && !sitting) this.put('bag', this.mB, L.bag);
+      if (v.act === 'photo') {
+        // Held level between the two hands
+        this.s3.set(0, -FOREARM - 0.1, 0).applyMatrix4(this.mB);
+        if (s === 0) this.camHand.copy(this.s3);
+        else if (v.actTime > 0.35) {
+          this.camHand.add(this.s3).multiplyScalar(0.5);
+          this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, v.heading);
+          this.s3.set(1, 1, 1);
+          this.mA.compose(this.camHand, this.q, this.s3);
+          this.put('camera', this.mA, CAMERA_BODY);
+        }
+      }
+      if (s === 0 && L.bag && !sitting) {
+        if (v.act === 'photo') {
+          // Both hands are needed: the bag stands on the ground beside them
+          this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, v.heading);
+          this.v3.set(v.x - Math.cos(v.heading) * 0.34, v.y + FOREARM + 0.41, v.z + Math.sin(v.heading) * 0.34);
+          this.s3.set(1, 1, 1);
+          this.mA.compose(this.v3, this.q, this.s3);
+          this.put('bag', this.mA, L.bag);
+        } else this.put('bag', this.mB, L.bag);
+      }
       if (s === 1 && (v.umbrella || v.mode === 'fish')) {
         // The grip is in the right hand; the umbrella stands upright, the rod points out over the water
         this.v3.set(0, -FOREARM - 0.08, 0).applyMatrix4(this.mB);

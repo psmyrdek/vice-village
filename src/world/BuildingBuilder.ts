@@ -347,11 +347,12 @@ function createSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = subText ? '900 50px "Arial Black", Impact, sans-serif' : '900 58px "Arial Black", Impact, sans-serif';
-  ctx.fillText(mainText, 256, subText ? 52 : 66);
+  // A long name is drawn narrower, never past the board's edges
+  ctx.fillText(mainText, 256, subText ? 52 : 66, 476);
 
   if (subText) {
     ctx.font = '700 24px Arial, sans-serif';
-    ctx.fillText(subText, 256, 94);
+    ctx.fillText(subText, 256, 94, 476);
   }
 
   return finalizeTexture(canvas, true);

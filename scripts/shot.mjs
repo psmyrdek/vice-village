@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 // The deployed game (GitHub Pages, built from main on every push)
-const LIVE_URL = 'https://psmyrdek.github.io/vice-village/';
+const LIVE_URL = 'https://vicevillage.pl/';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const HELP = `Usage: node scripts/shot.mjs [out.png | out-dir/] [options]
@@ -35,9 +35,7 @@ Scene (all optional; what is not given stays as the game has it):
                         maximum); auto lets the mobile tier's frame-rate governor move it
   --features <spec>     feature switches (src/debug/features.ts), e.g. traffic=0,shadows=0 or
                         all=0,traffic=1 or -grass,-trees; all=1 turns everything back on.
-                        Names: traffic skyTraffic lakeLife train grass trees buildings chunks
-                        farTerrain skyline shadows shadowNear shadowFar lampLights ibl mood
-                        mirrors rain clouds tyreSmoke mud waterFx speedLines hud audio
+                        Names: FEATURE_DEFS in src/debug/features.ts, or __vv.features() live
 
 Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]
@@ -61,6 +59,7 @@ Capture:
   --strict              exit nonzero on any reported page problem
   --live                shoot the deployed game (main on GitHub Pages) instead of the local code:
                         the quick way to a "before" frame, with no checkout and no build
+  --alloc <ms>          what the running game allocates for this long: MB a second, top functions
   --url <url>           use a server that already runs instead of starting one
   --swiftshader         software WebGL instead of the GPU
   --profile <ms>        after the scene, record a JS CPU profile for <ms> and print where the
@@ -109,6 +108,7 @@ function parseArgs(argv) {
     else if (a === '--strict') opts.strict = true;
     else if (a === '--state') opts.state = true;
     else if (a === '--url') opts.url = next();
+    else if (a === '--alloc') opts.alloc = Number(next());
     else if (a === '--live') opts.url = LIVE_URL;
     else if (a === '--swiftshader') opts.swiftshader = true;
     else if (a === '--profile') opts.profile = Number(next());
@@ -162,6 +162,25 @@ function sceneQuery(scene) {
 }
 
 /** Top functions of a CDP CPU profile by self time, as "ms  share  function (file:line)". */
+function summariseAlloc(profile, ms) {
+  const by = new Map();
+  let total = 0;
+  const walk = (node, path) => {
+    const f = node.callFrame;
+    const name = `${f.functionName || '(anonymous)'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
+    const here = [name, ...path].slice(0, 3);
+    if (node.selfSize) {
+      const key = here.join(' < ');
+      by.set(key, (by.get(key) ?? 0) + node.selfSize);
+      total += node.selfSize;
+    }
+    for (const c of node.children) walk(c, here);
+  };
+  walk(profile.head, []);
+  const rate = (b) => Math.round((b / 1048576 / (ms / 1000)) * 100) / 100;
+  return { mbPerSecond: rate(total), top: [...by].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, b]) => `${rate(b)} MB/s ${k}`) };
+}
+
 function summariseProfile(profile, top = 30) {
   const self = new Map();
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
@@ -236,7 +255,7 @@ export async function openShot(opts = {}) {
       );
     }
 
-    const cdp = opts.cpu || opts.profile ? await page.createCDPSession() : null;
+    const cdp = opts.cpu || opts.profile || opts.alloc ? await page.createCDPSession() : null;
     if (opts.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.cpu });
 
     const problems = [];
@@ -331,6 +350,14 @@ async function main() {
           mkdirSync(dirname(file), { recursive: true });
           writeFileSync(file, JSON.stringify(profile));
         }
+      }
+      if (opts.alloc) {
+        // What the running game allocates (garbage included), by function
+        await cdp.send('HeapProfiler.enable');
+        await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+        await new Promise((r) => setTimeout(r, opts.alloc));
+        const { profile } = await cdp.send('HeapProfiler.stopSampling');
+        result.alloc = summariseAlloc(profile, opts.alloc);
       }
       if (opts.wait) {
         await new Promise((r) => setTimeout(r, opts.wait));

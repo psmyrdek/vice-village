@@ -2,7 +2,8 @@ import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
 import { coreNmtWeight, sampleDemHeight } from './elevation';
-import { EMBANKMENT, EMBANKMENT_SAMPLES, embankmentY, initEmbankment } from './zarzeczeEmbankment';
+import { applySchoolGround, schoolSurfaceLift } from './schoolGround';
+import { EMBANKMENT, EMBANKMENT_CORE_DROP, EMBANKMENT_SAMPLES, embankmentGround, embankmentY, initEmbankment } from './zarzeczeEmbankment';
 import {
   CORRIDOR_HALF_WIDTH,
   LOWER_LAKE_LEVEL,
@@ -645,8 +646,8 @@ export const VENUES = {
   lakeHotel: { id: 'way-198142437', name: 'Hotel Wypoczynek', short: 'Wypoczynek', sign: 'HOTEL WYPOCZYNEK' },
   hillHotel: { id: 'way-101854042', name: 'Panorama Podbeskidzia', short: 'Panorama Podbeskidzia', sign: 'PANORAMA PODBESKIDZIA' },
   danceHall: { id: 'way-198143300', name: 'Szałas', short: 'Szałas', sign: 'SZAŁAS' },
-  lakeBar: { id: 'node-5485080783', name: 'Tawerna', short: 'Tawerna', sign: 'TAWERNA' },
-  fishFry: { id: 'node-5485080784', name: 'Smażalnia', short: 'Smażalnia', sign: 'SMAŻALNIA' },
+  fishFry: { id: 'node-5485080783', name: 'Smażalnia', short: 'Smażalnia', sign: 'SMAŻALNIA' },
+  tavern: { id: 'node-5485080784', name: 'Tawerna u Jerrego', short: 'Tawerna u Jerrego', sign: 'TAWERNA u JERREGO' },
   cemetery: { id: 'way-381328878', name: 'Cmentarz', short: 'Cmentarz', sign: 'CMENTARZ' },
 } as const;
 
@@ -681,7 +682,15 @@ export const LANDMARKS: Landmark[] = [
   };
 });
 
-export const OSM_BUILDINGS: OsmBuilding[] = osmData.buildings as OsmBuilding[];
+/** Footprints OpenStreetMap has out of place, as measured on the orthophoto (keyed by their OSM centre). */
+const BUILDING_FIX: Record<string, Partial<OsmBuilding>> = {
+  // The school's annexe by ul. Staszica: OSM draws its corner across the running track
+  '-447.6,141.1': { x: -447, z: 144, w: 22.3, d: 10 },
+};
+export const OSM_BUILDINGS: OsmBuilding[] = (osmData.buildings as OsmBuilding[]).map((b) => {
+  const fix = BUILDING_FIX[`${b.x},${b.z}`];
+  return fix ? { ...b, ...fix } : b;
+});
 
 // Railway line 139 across the whole map (basinRailways.json, scripts/fetch-basin-rail.mjs); the
 // core extract (osmZarzecze.json) is a clipped piece of the same line, used only without it
@@ -1245,7 +1254,7 @@ export function getTrailNormal(x: number, z: number): { nx: number; ny: number; 
 }
 
 function pavementLift(x: number, z: number, soft: boolean): number {
-  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : 0;
+  const base = isPointInPlaza(x, z) ? ROAD_SURFACE_LIFT.secondary - 0.008 : schoolSurfaceLift(x, z);
   const list = raisedStrips.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`);
   if (!list) return base;
   let g = NaN;
@@ -1341,6 +1350,8 @@ export function computeTerrainHeight(x: number, z: number): number {
   const pw = roadBedWeight(x, z, h);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
   h = applyRoadGrading(x, z, h);
+  // The school's sports ground in Zarzecze (court, track), a plane of its own
+  h = applySchoolGround(x, z, h);
   // The paved upstream face of Zapora w Tresnej (a plane the 5 m NMT cells only approximate)
   return applyDamUpstreamFace(x, z, h);
 }
@@ -1486,7 +1497,9 @@ const T_STRIDE = TERRAIN_SEGMENTS + 1;
 const terrainLattice = new Float32Array(T_STRIDE * T_STRIDE);
 for (let iz = 0; iz < T_STRIDE; iz++) {
   for (let ix = 0; ix < T_STRIDE; ix++) {
-    terrainLattice[iz * T_STRIDE + ix] = computeTerrainHeight(-T_HALF + ix * T_CELL, -T_HALF + iz * T_CELL);
+    const x = -T_HALF + ix * T_CELL;
+    const z = -T_HALF + iz * T_CELL;
+    terrainLattice[iz * T_STRIDE + ix] = embankmentGround(x, z, computeTerrainHeight(x, z));
   }
 }
 
@@ -1501,9 +1514,6 @@ export function getTerrainHeight(x: number, z: number): number {
   const e = embankmentY(x, z);
   return e > h ? e : h;
 }
-
-/** How far the terrain mesh stays under the wał's own mesh, so the two never z-fight. */
-const EMBANKMENT_CORE_DROP = 0.35;
 
 /**
  * Height for the vertices of the high-detail terrain mesh: the ground, bulged up under the wał

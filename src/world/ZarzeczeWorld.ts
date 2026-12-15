@@ -25,6 +25,7 @@ import {
   pointToSegmentDistance,
   signedLakeDistance,
   registerJunctionLayout,
+  FOOTBALL_PITCH,
 } from './mapData';
 import { SpeedBump, ZARZECZE_CENTRUM_SHELTER, buildRoadNetwork } from './RoadBuilder';
 import {
@@ -42,7 +43,10 @@ import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
 import { TRAIL_LIPS } from './mtbTrails';
 import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
+import { type TavernTerrace, TERRACE_HOURS, buildTavernTerrace, isNearTavern, isTavernBuilding } from './tavernTerrace';
 import { isNearEmbankment } from './zarzeczeEmbankment';
+import { isInSchoolGround } from './schoolGround';
+import { type SchoolGround, buildSchoolGround } from './SchoolGroundBuilder';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
 import { StreamScheduler } from './StreamScheduler';
@@ -73,6 +77,10 @@ interface Sailboat {
 const LAMP_LIGHTS = QUALITY.name === 'mobile' ? 4 : 10;
 /** Lamps farther than this are never lit (their light would not reach the player's view). */
 const LAMP_LIGHT_REACH = 125;
+/** A pooled light's colour, reach and decay on a street lamp, and on a floodlight mast. */
+const LAMP_LIGHT = { color: 0xffcf7a, distance: 36, decay: 1.6 };
+const FLOODLIGHT = { color: 0xeaf1ff, distance: 130, decay: 1.2 };
+const FLOODLIGHT_GAIN = 4;
 
 export class ZarzeczeWorld {
   // Sky/sun palette (read-only; update() mixes them into one scratch color per frame)
@@ -92,6 +100,14 @@ export class ZarzeczeWorld {
   private lakeWaveUniform: { value: number } | null = null;
   private sailboats: Sailboat[] = [];
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
+  private terrace: TavernTerrace | null = null;
+  private terraceClock = 0;
+  /** The school's courts and track (the basketball round swings its nets). */
+  public schoolGround: SchoolGround | null = null;
+  /** The football match on the marina's screen. */
+  public get matchScreen(): TavernTerrace['screen'] | null {
+    return this.terrace?.screen ?? null;
+  }
   private streetLampBulbMats: THREE.MeshStandardMaterial[] = [];
   /** Street-lamp PointLights (daytime: `.visible = false`, see update()). */
   readonly streetPointLights: THREE.PointLight[] = [];
@@ -182,6 +198,14 @@ export class ZarzeczeWorld {
     this.group.add(pitch.group);
     this.colliders.push(...pitch.colliders);
     this.windowMaterials.push(...pitch.lightMaterials);
+    // The Tawerna's terrace: tables and a screen with a football match
+    this.terrace = buildTavernTerrace();
+    this.group.add(this.terrace.group);
+    this.colliders.push(...this.terrace.colliders);
+    this.windowMaterials.push(...this.terrace.lightMaterials);
+    this.schoolGround = buildSchoolGround();
+    this.group.add(this.schoolGround.group);
+    this.colliders.push(...this.schoolGround.colliders);
     onProgress?.(0.84);
     await yieldFrame();
 
@@ -265,12 +289,7 @@ export class ZarzeczeWorld {
     this.trails.collect(x, z, pad, out);
     this.forest.collect(x, z, pad, out);
     this.rail.collect(x, z, pad, out);
-    const streamed = this.streamer.getStreamedColliders(x, z);
-    for (const c of streamed) {
-      if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
-        out.push(c);
-      }
-    }
+    this.streamer.getStreamedColliders(x, z, out, pad);
     return out;
   }
 
@@ -576,7 +595,7 @@ export class ZarzeczeWorld {
   }
 
   private buildBuildings(): void {
-    const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS, ROADS, LANDMARKS);
+    const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS.filter((b) => !isTavernBuilding(b)), ROADS, LANDMARKS);
     this.group.add(buildingsResult.group);
     this.streamer.registerStaticBatches(buildingsResult.group);
     this.colliders.push(...buildingsResult.colliders);
@@ -597,7 +616,7 @@ export class ZarzeczeWorld {
     this.group.add(islandStandIns());
     this.streetLampBulbMats.push(...furnitureGlowMaterials());
     for (let i = 0; i < LAMP_LIGHTS; i++) {
-      const pl = new THREE.PointLight(0xffcf7a, 0, 36, 1.6);
+      const pl = new THREE.PointLight(LAMP_LIGHT.color, 0, LAMP_LIGHT.distance, LAMP_LIGHT.decay);
       this.group.add(pl);
       this.streetPointLights.push(pl);
     }
@@ -677,6 +696,8 @@ export class ZarzeczeWorld {
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
+      if (isNearTavern(x, z, 0.8)) continue;
+      if (isInSchoolGround(x, z, 1)) continue;
       // Junction corners (core and streamed) reach past both roads' edges with their fillets
       if (isOnAnyJunction(x, z, 3)) continue;
       const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
@@ -751,6 +772,7 @@ export class ZarzeczeWorld {
       signedLakeDistance(x, z) > -3 ||
       getBridgeDeckHeight(x, z) !== null ||
       isPointInFootballPitch(x, z, 2) ||
+      isInSchoolGround(x, z, 1) ||
       solids.some((c) => x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6)
     );
     const built = buildStreetSigns(spots);
@@ -813,6 +835,14 @@ export class ZarzeczeWorld {
     // 1. Animate Jezioro Żywieckie ripples (vertex shader; game clock so it stays in
     // lockstep with the CPU lakeWaveAt the boats and swimmers stand on)
     if (this.lakeWaveUniform) this.lakeWaveUniform.value = elapsedTime;
+
+    // The match on the Tawerna's terrace
+    this.terrace?.screen.update(
+      Math.min(0.1, Math.max(0, elapsedTime - this.terraceClock)),
+      view,
+      timeOfDayHours >= TERRACE_HOURS[0] && timeOfDayHours < TERRACE_HOURS[1]
+    );
+    this.terraceClock = elapsedTime;
 
     // 2. Bobbing sailboats
     for (const b of this.sailboats) {
@@ -903,6 +933,14 @@ export class ZarzeczeWorld {
    * Spare lights stay visible at intensity 0 (the light count, and so the shaders, never change).
    */
   private placeLampLights(carPos: THREE.Vector3, intensity: number): void {
+    if (this.floodlights) {
+      this.streetPointLights.forEach((pl, i) => {
+        const spot = this.floodlights![i];
+        if (spot) pl.position.copy(spot);
+        pl.intensity = spot ? intensity * FLOODLIGHT_GAIN : 0;
+      });
+      return;
+    }
     const near = getLampSpotsNear(carPos.x, carPos.z, LAMP_LIGHT_REACH + 30, this.lampNear);
     const dist = this.lampDist;
     const order = this.lampOrder;
@@ -926,6 +964,31 @@ export class ZarzeczeWorld {
       pl.position.copy(spot);
       pl.intensity = intensity * (1 - THREE.MathUtils.smoothstep(dist[order[i]], cut * 0.7, cut));
     }
+  }
+
+  private floodlights: THREE.Vector3[] | null = null;
+
+  /**
+   * An arcade match: after dark the pooled lamp lights shine from the pitch's four masts instead
+   * of the street's lamps (the same number of lights, so no shader changes), and the ball lying
+   * on the centre spot is put away.
+   */
+  public setMatch(on: boolean): void {
+    const fp = FOOTBALL_PITCH;
+    this.floodlights = on
+      ? [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([sx, sz]) => {
+          const [x, z] = fp.toWorld(sx * (fp.halfL - 2.5), sz * (fp.halfW - 2.5));
+          return new THREE.Vector3(x, fp.padY + 14, z);
+        })
+      : null;
+    const l = on ? FLOODLIGHT : LAMP_LIGHT;
+    for (const pl of this.streetPointLights) {
+      pl.color.setHex(l.color);
+      pl.distance = l.distance;
+      pl.decay = l.decay;
+    }
+    const ball = this.group.getObjectByName('pitch-ball');
+    if (ball) ball.visible = !on;
   }
 
   /** Parts the debug feature switches reach into (src/debug/gameFeatures.ts). */

@@ -27,6 +27,7 @@ import type { TireSmoke } from '../vehicle/TireSmoke';
 import type { MudSpray } from '../vehicle/MudSpray';
 import type { WaterFx } from '../vehicle/WaterFx';
 import type { SpeedLinesFx } from '../hud/SpeedLinesFx';
+import type { ArcadeMatch } from '../match/ArcadeMatch';
 import type { HudManager } from '../hud/HudManager';
 import type { AudioManager } from '../audio/AudioManager';
 import { FEATURES, type FeatureName, onFeature } from './features';
@@ -52,6 +53,7 @@ export interface GameFeatureTargets {
   mudSpray: MudSpray;
   waterFx: WaterFx;
   speedLines: SpeedLinesFx;
+  match: ArcadeMatch;
   hud: HudManager;
   audio: AudioManager;
   /** Movers, timed only (no switch): `{ car: carPhysics, foot: walker, ... }`. */
@@ -114,6 +116,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   // ---- actors
   hook(t.traffic, 'update', { section: 'traffic', feature: 'traffic' });
   hook(t.traffic, 'getDynamicColliders', { feature: 'traffic', off: () => NONE });
+  hook(t.traffic, 'getCarPoses', { feature: 'traffic', off: () => NONE });
   hook(t.traffic, 'debugCars', { feature: 'traffic', off: () => [] });
   toggleVisible('traffic', () => [t.traffic.group]);
 
@@ -126,6 +129,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.villagers, 'update', { section: 'villagers', feature: 'villagers' });
   hook(t.villagers, 'getColliders', { feature: 'villagers', off: () => NONE });
   hook(t.villagers, 'getWalkers', { feature: 'villagers', off: () => NONE });
+  hook(t.villagers, 'getCrossers', { feature: 'villagers', off: () => NONE });
   toggleVisible('villagers', () => [t.villagers.group]);
 
   hook(t.crossing, 'update', { section: 'train', feature: 'train' });
@@ -133,6 +137,9 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.crossing, 'getTrafficGates', { feature: 'train', off: () => NONE });
   hook(t.crossing, 'getTrainSound', { feature: 'train', off: () => null });
   toggleVisible('train', () => [t.crossing.group]);
+
+  hook(t.match, 'update', { section: 'match', feature: 'match' });
+  onFeature('match', (on) => t.match.setDrawn(on));
 
   // ---- scenery
   hook(t.vegetation, 'update', { section: 'grass', feature: 'grass' });

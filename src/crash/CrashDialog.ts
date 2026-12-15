@@ -1,3 +1,5 @@
+import { recordGameCrash } from './ErrorMonitoring';
+
 /**
  * What the player sees when the game cannot go on: a dialog that says so, saves a picture
  * of the last frame with the error written on it, and restarts the game. Without it a
@@ -70,6 +72,7 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
   console.error(`[crash:${kind}]`, error);
   if (crashed) return;
   crashed = true;
+  recordGameCrash(kind, error);
 
   // Take the picture first: after this task the drawing buffer is cleared
   let frameUrl: string | null = null;

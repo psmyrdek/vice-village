@@ -21,6 +21,11 @@ import { QUALITY } from '../quality';
  *
  * `runFor(ms)` runs the queue at a large budget (the loading screen, and the view masked
  * during a map jump: see Relocation in main.ts).
+ *
+ * Terrain heights stay on the main thread (not measured against a worker): a worker would
+ * have to load the elevation, river, shoreline and road-bed data again and keep runtime
+ * registrations (streamed roads, raised strips) in step, and sliced, a tile costs at most a
+ * few ms a frame.
  */
 
 export type JobStep = Generator<unknown, void, unknown>;

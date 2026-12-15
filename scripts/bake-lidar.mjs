@@ -527,7 +527,10 @@ async function bakeGround(r, footprints) {
       const wood = ramp(sample(cover, row, col), 0.4, 0.7);
       const field = ramp(sample(soilCover, row, col), 0.45, 0.75) * (1 - wood);
       const bu = ramp(sample(builtCover, row, col), 0.08, 0.35);
-      lc[o] = Math.round(field * 255);
+      // The school's running track and court are the colour of bare soil on the photo
+      const sx = ((col + 0.5) / LC_RES - 0.5) * 2 * TERRAIN_HALF + 490;
+      const sz = ((row + 0.5) / LC_RES - 0.5) * 2 * TERRAIN_HALF - 127;
+      lc[o] = Math.hypot(sx, sz) < 42 ? 0 : Math.round(field * 255);
       lc[o + 1] = Math.round(wood * 255);
       lc[o + 2] = Math.round(bu * 255);
     }
