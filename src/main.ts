@@ -9,7 +9,7 @@ import { CarPhysics, CarState } from './vehicle/CarPhysics';
 import { Bicycle } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
-import { TrafficSystem } from './world/TrafficSystem';
+import { TrafficSystem, type TrafficPlayer } from './world/TrafficSystem';
 import { VillagerObstacle, VillagerSystem } from './world/Villagers';
 import { SkyTrafficSystem } from './world/SkyTrafficSystem';
 import {
@@ -222,6 +222,9 @@ class ViceVillageGame {
   private traffic!: TrafficSystem;
   /** People on foot around the player (src/world/Villagers.ts). */
   private villagers!: VillagerSystem;
+  /** How hard the player hit something in the last frame. */
+  private lastImpact = 0;
+  private readonly trafficPlayerScratch: TrafficPlayer = { kind: 'car', x: 0, y: 0, z: 0, heading: 0, vx: 0, vz: 0, halfLength: 2.2, halfWidth: 0.92, impact: 0 };
   private readonly villagerCircles: VillagerObstacle[] = Array.from({ length: 6 }, () => ({ x: 0, z: 0, r: 0 }));
   private readonly villagerCircleList: VillagerObstacle[] = [];
   private readonly villagerViewDir = new THREE.Vector3();
@@ -470,6 +473,12 @@ class ViceVillageGame {
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
       const pan = dist > 0.5 ? ((dx * right.x + dz * right.z) / dist) * 0.8 : 0;
       this.audio.playCarHorn(1 / (1 + (dist / 14) ** 2), pan, pitch, long);
+      this.villagers.hear(x, z, long ? 32 : 20);
+    };
+
+    this.villagers.onShutter = (x, z) => {
+      const { gain, pan } = this.soundAt(x, z, 8);
+      this.audio.playShutter(gain, pan);
     };
 
     this.crossing = new LevelCrossingTrain();
@@ -1080,6 +1089,10 @@ class ViceVillageGame {
         removed: this.villagers.debugRemoved(),
       }),
       clearVillagers: () => this.villagers.clear(),
+      reactVillager: (act) => {
+        const { x, z } = this.getActiveState().position;
+        return this.villagers.react(act, x, z);
+      },
       pinPixelRatio: (ratio: number | true | null) => {
         const next = this.governor.pin(ratio);
         if (next !== this.renderer.getPixelRatio()) {
@@ -2716,6 +2729,26 @@ class ViceVillageGame {
     }
   }
 
+  /** The player as NPC drivers see them: null on and in the water, and while a jump holds them. */
+  private trafficPlayer(): TrafficPlayer | null {
+    const s = this.getActiveState();
+    if (this.activeVehicle === 'boat' || s.inWater) return null;
+    const p = this.trafficPlayerScratch;
+    const car = this.activeVehicle === 'car';
+    const foot = this.activeVehicle === 'foot';
+    p.kind = car ? 'car' : foot ? 'foot' : 'bike';
+    p.x = s.position.x;
+    p.y = s.position.y;
+    p.z = s.position.z;
+    p.heading = s.heading;
+    p.vx = s.vx;
+    p.vz = s.vz;
+    p.halfLength = car ? 2.2 : foot ? 0.25 : 0.9;
+    p.halfWidth = car ? 0.92 : foot ? 0.3 : 0.35;
+    p.impact = this.lastImpact;
+    return p;
+  }
+
   /**
    * Villagers: they need the active mover (to step out of its way), every vehicle the player
    * has left standing (to walk round it), the player on foot, the NPC cars and the static solids.
@@ -2910,7 +2943,7 @@ class ViceVillageGame {
         grip: this.weather.gripFactor,
         // Drivers give way at a zebra to anyone on it or waiting to cross
         crossers: this.villagers.getCrossers(),
-        playerOnFoot: this.activeVehicle === 'foot',
+        player: this.trafficPlayer(),
       }
     );
     // Aircraft lights follow the sun only: a searchlight in daytime rain would look wrong
@@ -3074,7 +3107,9 @@ class ViceVillageGame {
     }
     this.wasInWater = (this.activeVehicle === 'car' || this.isOnBike()) && s.inWater;
 
+    this.lastImpact = impact;
     if (impact > 0.05) {
+      if (impact > 0.15 && this.activeVehicle !== 'boat') this.villagers.hear(s.position.x, s.position.z, 18 + impact * 30);
       if (impact > 0.3) this.camKick = Math.max(this.camKick, Math.min(1, impact));
       this.audio.playCrash(impact);
     }

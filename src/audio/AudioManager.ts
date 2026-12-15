@@ -686,6 +686,31 @@ export class AudioManager {
     src.stop(now + len + 0.05);
   }
 
+  /** The click of a camera: two short ticks of the shutter. */
+  public playShutter(gain: number, pan: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || gain < 0.02) return;
+    const now = this.ctx.currentTime;
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    panner.connect(this.masterGain);
+    for (const [at, freq] of [[0, 4200], [0.075, 2900]]) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const band = this.ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = freq;
+      band.Q.value = 2.2;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.3 * Math.min(1, gain), now + at);
+      env.gain.exponentialRampToValueAtTime(0.0005, now + at + 0.035);
+      src.connect(band);
+      band.connect(env);
+      env.connect(panner);
+      src.start(now + at, Math.random());
+      src.stop(now + at + 0.05);
+    }
+  }
+
   public playCrash(intensity: number): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;

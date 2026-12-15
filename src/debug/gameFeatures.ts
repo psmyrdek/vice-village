@@ -114,6 +114,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   // ---- actors
   hook(t.traffic, 'update', { section: 'traffic', feature: 'traffic' });
   hook(t.traffic, 'getDynamicColliders', { feature: 'traffic', off: () => NONE });
+  hook(t.traffic, 'getCarPoses', { feature: 'traffic', off: () => NONE });
   hook(t.traffic, 'debugCars', { feature: 'traffic', off: () => [] });
   toggleVisible('traffic', () => [t.traffic.group]);
 
@@ -126,6 +127,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.villagers, 'update', { section: 'villagers', feature: 'villagers' });
   hook(t.villagers, 'getColliders', { feature: 'villagers', off: () => NONE });
   hook(t.villagers, 'getWalkers', { feature: 'villagers', off: () => NONE });
+  hook(t.villagers, 'getCrossers', { feature: 'villagers', off: () => NONE });
   toggleVisible('villagers', () => [t.villagers.group]);
 
   hook(t.crossing, 'update', { section: 'train', feature: 'train' });
