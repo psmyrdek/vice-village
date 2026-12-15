@@ -42,7 +42,7 @@ import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
 import { TRAIL_LIPS } from './mtbTrails';
 import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
-import { type MarinaTerrace, TERRACE_HOURS, buildMarinaTerrace, isOnMarinaTerrace } from './marinaTerrace';
+import { type TavernTerrace, TERRACE_HOURS, buildTavernTerrace, isNearTavern, isTavernBuilding } from './tavernTerrace';
 import { isNearEmbankment } from './zarzeczeEmbankment';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
@@ -93,10 +93,10 @@ export class ZarzeczeWorld {
   private lakeWaveUniform: { value: number } | null = null;
   private sailboats: Sailboat[] = [];
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
-  private terrace: MarinaTerrace | null = null;
+  private terrace: TavernTerrace | null = null;
   private terraceClock = 0;
   /** The football match on the marina's screen. */
-  public get matchScreen(): MarinaTerrace['screen'] | null {
+  public get matchScreen(): TavernTerrace['screen'] | null {
     return this.terrace?.screen ?? null;
   }
   private streetLampBulbMats: THREE.MeshStandardMaterial[] = [];
@@ -189,8 +189,8 @@ export class ZarzeczeWorld {
     this.group.add(pitch.group);
     this.colliders.push(...pitch.colliders);
     this.windowMaterials.push(...pitch.lightMaterials);
-    // The marina's terrace: tables and a screen with a football match
-    this.terrace = buildMarinaTerrace();
+    // The Tawerna's terrace: tables and a screen with a football match
+    this.terrace = buildTavernTerrace();
     this.group.add(this.terrace.group);
     this.colliders.push(...this.terrace.colliders);
     this.windowMaterials.push(...this.terrace.lightMaterials);
@@ -588,7 +588,7 @@ export class ZarzeczeWorld {
   }
 
   private buildBuildings(): void {
-    const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS, ROADS, LANDMARKS);
+    const buildingsResult = buildZarzeczeBuildings(OSM_BUILDINGS.filter((b) => !isTavernBuilding(b)), ROADS, LANDMARKS);
     this.group.add(buildingsResult.group);
     this.streamer.registerStaticBatches(buildingsResult.group);
     this.colliders.push(...buildingsResult.colliders);
@@ -689,7 +689,7 @@ export class ZarzeczeWorld {
       if (lakeDist > -8) continue;
       if (isNearEmbankment(x, z, 2.5)) continue;
       if (isPointInFootballPitch(x, z, 6)) continue;
-      if (isOnMarinaTerrace(x, z, 4)) continue;
+      if (isNearTavern(x, z, 0.8)) continue;
       // Junction corners (core and streamed) reach past both roads' edges with their fillets
       if (isOnAnyJunction(x, z, 3)) continue;
       const cellKey = `${Math.floor(x / GRID_CELL)},${Math.floor(z / GRID_CELL)}`;
@@ -827,7 +827,7 @@ export class ZarzeczeWorld {
     // lockstep with the CPU lakeWaveAt the boats and swimmers stand on)
     if (this.lakeWaveUniform) this.lakeWaveUniform.value = elapsedTime;
 
-    // The match on the marina's terrace
+    // The match on the Tawerna's terrace
     this.terrace?.screen.update(
       Math.min(0.1, Math.max(0, elapsedTime - this.terraceClock)),
       view,

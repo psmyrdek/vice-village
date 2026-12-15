@@ -1018,7 +1018,7 @@ export function installDebugApi(host: DebugHost) {
       const s = host.getState();
       return host.getVillagers(x ?? s.position.x, z ?? s.position.z, r);
     },
-    /** A goal on the screen of the marina's terrace (the people there cheer). */
+    /** A goal on the screen of the Tawerna's terrace (the people there cheer). */
     matchGoal: () => host.matchGoal(),
     /** Makes the nearest villager who can take a picture of the mover, shake a fist at it or wave: their id, or null. */
     villagerReact: (act: 'photo' | 'angry' | 'wave') => host.reactVillager(act),

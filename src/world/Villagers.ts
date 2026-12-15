@@ -1,4 +1,4 @@
-import { TERRACE_HOURS, TERRACE_SEATS, TERRACE_STANDS } from './marinaTerrace';
+import { TAVERN_LAKE_SEATS, TERRACE_HOURS, TERRACE_SEATS, TERRACE_STANDS } from './tavernTerrace';
 import * as THREE from 'three';
 import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1218,13 +1218,16 @@ export class VillagerSystem {
       spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `pitch${k}`, from: 10, to: 19, maxRain: 0.15, night: false, taken: null, area: { halfL: fp.fieldLength / 2 - 4, halfW: fp.fieldWidth / 2 - 4 }, kindOfPerson: 'kid' });
     }
 
-    // The marina's terrace: people watching the match, at the tables and standing behind them
+    // Tawerna u Jerrego: people watching the match under the roof, others looking at the lake
+    const open = { from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, night: true, taken: null };
     TERRACE_SEATS.forEach((s, i) => {
-      // Not every place is taken
-      if (i % 4 !== 3) spots.push({ kind: 'sit', x: s.x, z: s.z, y: s.y, heading: 0, group: `terrace${i}`, from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, maxRain: 0.15, night: true, taken: null });
+      spots.push({ ...s, ...open, kind: 'sit', group: `terrace${i}`, maxRain: 1 });
     });
     TERRACE_STANDS.forEach((s, i) => {
-      spots.push({ kind: 'stand', x: s.x, z: s.z, y: NaN, heading: 0, group: `terrace-stand${i}`, from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, maxRain: 0.15, night: true, taken: null });
+      spots.push({ ...s, ...open, kind: 'stand', y: NaN, group: `terrace-stand${i}`, maxRain: 1 });
+    });
+    TAVERN_LAKE_SEATS.forEach((s, i) => {
+      spots.push({ ...s, ...open, kind: 'sit', group: `tavern-lake${i}`, to: 21, maxRain: 0.15 });
     });
 
     // Halny pier: anglers at the edges, someone looking out over the lake
@@ -1761,8 +1764,8 @@ export class VillagerSystem {
   private think(v: Villager, u: VillagerUpdate, dt: number): void {
     v.idle += dt;
     v.startle = Math.max(0, v.startle - dt * 0.9);
-    // An umbrella goes up when it rains and comes down when it stops (not under the shelter)
-    const sheltered = v.spot !== null && v.spot.group.startsWith('bus');
+    // An umbrella goes up when it rains and comes down when it stops (not under a shelter or the Tawerna's roof)
+    const sheltered = v.spot !== null && (v.spot.group.startsWith('bus') || v.spot.group.startsWith('terrace'));
     v.umbrella = v.look.carriesUmbrella && u.rain > 0.2 && !sheltered && v.mode !== 'fish' && v.mode !== 'wander' && v.mode !== 'dodge';
 
     if (v.mode !== 'dodge' && v.mode !== 'sit') this.checkDodge(v, u);
@@ -1894,7 +1897,7 @@ export class VillagerSystem {
     return best?.id ?? null;
   }
 
-  /** A goal on the marina's screen: most of those watching throw their arms up. */
+  /** A goal on the Tawerna's screen: most of those watching throw their arms up. */
   public cheer(): void {
     for (const v of this.villagers) {
       if (!v.spot?.group.startsWith('terrace') || v.act || v.umbrella || Math.random() < 0.25) continue;

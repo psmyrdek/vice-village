@@ -645,8 +645,8 @@ export const VENUES = {
   lakeHotel: { id: 'way-198142437', name: 'Hotel Wypoczynek', short: 'Wypoczynek', sign: 'HOTEL WYPOCZYNEK' },
   hillHotel: { id: 'way-101854042', name: 'Panorama Podbeskidzia', short: 'Panorama Podbeskidzia', sign: 'PANORAMA PODBESKIDZIA' },
   danceHall: { id: 'way-198143300', name: 'Szałas', short: 'Szałas', sign: 'SZAŁAS' },
-  lakeBar: { id: 'node-5485080783', name: 'Tawerna', short: 'Tawerna', sign: 'TAWERNA' },
-  fishFry: { id: 'node-5485080784', name: 'Smażalnia', short: 'Smażalnia', sign: 'SMAŻALNIA' },
+  fishFry: { id: 'node-5485080783', name: 'Smażalnia', short: 'Smażalnia', sign: 'SMAŻALNIA' },
+  tavern: { id: 'node-5485080784', name: 'Tawerna u Jerrego', short: 'Tawerna u Jerrego', sign: 'TAWERNA u JERREGO' },
   cemetery: { id: 'way-381328878', name: 'Cmentarz', short: 'Cmentarz', sign: 'CMENTARZ' },
 } as const;
 

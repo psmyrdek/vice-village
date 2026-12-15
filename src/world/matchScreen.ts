@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
 /**
- * A football match in very few pixels, on a canvas texture: two teams of eleven, a ball that is
- * passed, shot and saved, a camera that follows it, the score and the clock. It is played only
- * while someone is near enough to see it, a few frames a second like any cheap screen.
+ * Poland v France from Euro 2024 in very few pixels, on a canvas texture: two teams of eleven, a
+ * ball that is passed, shot and saved, a camera that follows it, the score and the clock. The
+ * play is simulated, the goals are the real ones: two penalties, 1:1. It is played only while
+ * someone is near enough to see it, a few frames a second like any cheap screen.
  */
 const W = 128;
 const H = 72;
@@ -16,14 +17,25 @@ const RANGE = 170;
 /** Match minutes per real second: 90 minutes in six. */
 const PACE = 0.25;
 
-const HOME = '#f4f4f4';
-const AWAY = '#d3282f';
+/** Shirts, shorts and the colour of the name on the scoreboard. */
+const KIT = [
+  { name: 'POL', shirt: '#f4f4f4', shorts: '#d3282f', label: '#f4f4f4' },
+  { name: 'FRA', shirt: '#2547b8', shorts: '#f4f4f4', label: '#8fb0ff' },
+] as const;
+/** Goals of 25 June 2024, by full minutes played: 56' France, 79' Poland, both from the spot. */
+const PENALTIES: ReadonlyArray<{ minute: number; team: 0 | 1 }> = [
+  { minute: 55, team: 1 },
+  { minute: 78, team: 0 },
+];
+/** The screen is first seen with the second half starting (it was 0:0 at half-time). */
+const FIRST_MINUTE = 45;
+const SPOT = 19;
 /** 3 x 5 pixel glyphs, a row per three bits. */
 const GLYPH: Record<string, number> = {
   '0': 0b111101101101111, '1': 0b010110010010111, '2': 0b111001111100111, '3': 0b111001111001111, '4': 0b101101111001001,
   '5': 0b111100111001111, '6': 0b111100111101111, '7': 0b111001001001001, '8': 0b111101111101111, '9': 0b111101111001111,
   ':': 0b000010000010000, "'": 0b010010000000000, '!': 0b010010010000010,
-  Z: 0b111001010100111, A: 0b111101111101101, R: 0b110101110101101, T: 0b111010010010010, E: 0b111100111100111,
+  P: 0b111101111100100, F: 0b111100111100100, U: 0b101101101101111, A: 0b111101111101101, R: 0b110101110101101, E: 0b111100111100111,
   G: 0b111100101101111, O: 0b111101101101111, L: 0b100100100100111,
 };
 /** 4-4-2 as fractions of the pitch, attacking towards +x. */
@@ -51,7 +63,9 @@ export class MatchScreen {
   private target: Player | null = null;
   private shot = false;
   private hold = 1;
-  private minute = 0;
+  private minute = FIRST_MINUTE;
+  /** A penalty being taken: seconds to the kick (then until the ball is in). */
+  private penalty: { team: 0 | 1; t: number } | null = null;
   private pause = 0;
   private camera = PW / 2;
   private carry = 0;
@@ -125,8 +139,20 @@ export class MatchScreen {
       }
       return;
     }
+    // The clock on the board stands still for a penalty
+    if (this.penalty) {
+      this.takePenalty(this.penalty, dt);
+      return;
+    }
+    const before = this.minute;
     this.minute += PACE * dt;
     const b = this.ball;
+    const due = PENALTIES.find((p) => before < p.minute && this.minute >= p.minute);
+    if (due) {
+      this.penalty = { team: due.team, t: 4.5 };
+      this.holder = this.target = null;
+      this.shot = false;
+    }
 
     // Everyone keeps their place; the nearest of the other side goes for the ball
     let chaser: Player | null = null;
@@ -174,13 +200,10 @@ export class MatchScreen {
     if (this.shot && (b.x < 1 || b.x > PW - 1)) {
       const right = b.x > PW / 2;
       const keeper = this.players[right ? 11 : 0];
-      const inside = Math.abs(b.y - PH / 2) < 7;
-      if (inside && Math.abs(b.y - keeper.y) > 2.6) {
-        this.goal(right ? 0 : 1);
-      } else {
-        this.holder = keeper;
-        this.hold = 1.4;
-      }
+      // Saved or wide: the only goals of this match are the two penalties
+      if (Math.abs(b.y - PH / 2) < 7) keeper.y = b.y;
+      this.holder = keeper;
+      this.hold = 1.4;
       this.shot = false;
       return;
     }
@@ -206,11 +229,46 @@ export class MatchScreen {
     if (this.minute >= 90) this.pause = 8;
   }
 
+  /** Everyone out of the box, the taker on the spot, the keeper the wrong way. */
+  private takePenalty(p: { team: 0 | 1; t: number }, dt: number): void {
+    const dir = p.team === 0 ? 1 : -1;
+    const line = p.team === 0 ? PW : 0;
+    const taker = this.players[p.team * 11 + 9];
+    const keeper = this.players[(1 - p.team) * 11];
+    const b = this.ball;
+    p.t -= dt;
+    const kicked = p.t <= 0;
+    this.players.forEach((q, i) => {
+      let tx = line - dir * (34 + (i % 4) * 4);
+      let ty = 8 + ((i * 17) % 41);
+      if (q === taker) [tx, ty] = [line - dir * (kicked ? SPOT : SPOT + 5), PH / 2];
+      else if (q === keeper) [tx, ty] = [line - dir, PH / 2 + (kicked ? 5 : 0)];
+      else if (q.n === 0) [tx, ty] = this.home(q);
+      const d = Math.hypot(tx - q.x, ty - q.y);
+      const v = Math.min(d, 20 * dt);
+      if (d > 0.2) {
+        q.x += ((tx - q.x) / d) * v;
+        q.y += ((ty - q.y) / d) * v;
+      }
+    });
+    if (!kicked) {
+      b.x = line - dir * SPOT;
+      b.y = PH / 2;
+      return;
+    }
+    b.x += dir * 48 * dt;
+    b.y -= 11 * dt;
+    if ((b.x - line) * dir >= 0) {
+      this.penalty = null;
+      this.goal(p.team);
+    }
+  }
+
   /** A goal for this side (also the debug API's matchGoal()). */
   public goal(team: 0 | 1): void {
     this.score[team]++;
     this.ball.x = team === 0 ? PW : 0;
-    this.holder = null;
+    this.holder = this.penalty = null;
     this.pause = 3.5;
     this.onGoal?.();
   }
@@ -291,9 +349,9 @@ export class MatchScreen {
       const y = TOP + Math.round(p.y);
       c.fillStyle = '#1f6a2a';
       c.fillRect(x - 1, y + 1, 3, 1);
-      c.fillStyle = p.n === 0 ? '#f2c230' : p.team === 0 ? HOME : AWAY;
+      c.fillStyle = p.n === 0 ? '#f2c230' : KIT[p.team].shirt;
       c.fillRect(x - 1, y - 2, 2, 2);
-      c.fillStyle = p.team === 0 ? '#1d3f8f' : '#f4f4f4';
+      c.fillStyle = KIT[p.team].shorts;
       c.fillRect(x - 1, y, 2, 1);
       c.fillStyle = '#e0ac84';
       c.fillRect(x - 1, y - 3, 2, 1);
@@ -303,10 +361,11 @@ export class MatchScreen {
     // Score and clock
     c.fillStyle = '#0c1420';
     c.fillRect(2, 2, 69, 9);
-    this.text('ZAR', 4, 4, HOME);
+    this.text(KIT[0].name, 4, 4, KIT[0].label);
     this.text(`${this.score[0]}:${this.score[1]}`, 18, 4, '#ffd84a');
-    this.text('TRE', 34, 4, '#ff7a7f');
+    this.text(KIT[1].name, 34, 4, KIT[1].label);
     this.text(`${Math.min(90, Math.floor(this.minute) + 1)}'`, 54, 4, '#ffffff');
+    this.text('EURO', W - 18, 2, '#ffffff');
     if (this.pause > 0 && this.minute < 90 && Math.floor(this.pause * 4) % 2 === 0) this.text('GOL!', W / 2 - 24, 30, '#ffd84a', 3);
     this.texture.needsUpdate = true;
   }

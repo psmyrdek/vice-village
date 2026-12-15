@@ -19,6 +19,7 @@ export class MobileControls {
   private swimming = false;
   private blocked = false;
   private jumping = false;
+  private seated = false;
   private pedalFill = 0;
   private interactionLabel = '';
 
@@ -127,9 +128,17 @@ export class MobileControls {
     if (on) this.reset();
   }
 
+  /** The player sits: only the button to get up is offered, no pedals or steering. */
+  public setSeated(on: boolean): void {
+    if (on === this.seated) return;
+    this.seated = on;
+    this.root.classList.toggle('seated', on);
+    if (on) this.reset();
+  }
+
   /** What the touch layer offers now, for the debug API. */
   public get offered(): { jumping: boolean; drive: boolean; interact: string | null } {
-    return { jumping: this.jumping, drive: this.enabled && !this.jumping, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };
+    return { jumping: this.jumping, drive: this.enabled && !this.jumping && !this.seated, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };
   }
 
   /**

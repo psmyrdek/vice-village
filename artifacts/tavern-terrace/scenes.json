@@ -1,0 +1,122 @@
+[
+ {
+  "vehicle": "foot",
+  "ui": false,
+  "weather": "clear",
+  "pos": [
+   470,
+   10,
+   200
+  ],
+  "eval": "(async () => {\n  // Runs the scene until people have come to the tavern\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    if (__vv.villagers(477, 31, 13).near.filter((v) => v.spot && /^(terrace|tavern)/.test(v.spot)).length >= 8) break;\n  }\n  return __vv.villagers(477, 31, 13).near.map((v) => [v.mode, v.spot]);\n})()",
+  "name": "air",
+  "time": 15,
+  "cam": [
+   505,
+   22,
+   52
+  ],
+  "look": [
+   478,
+   3,
+   31
+  ],
+  "fov": 50
+ },
+ {
+  "vehicle": "foot",
+  "ui": false,
+  "weather": "clear",
+  "pos": [
+   470,
+   10,
+   200
+  ],
+  "eval": "(async () => {\n  // Runs the scene until people have come to the tavern\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    if (__vv.villagers(477, 31, 13).near.filter((v) => v.spot && /^(terrace|tavern)/.test(v.spot)).length >= 8) break;\n  }\n  return __vv.villagers(477, 31, 13).near.map((v) => [v.mode, v.spot]);\n})()",
+  "name": "gate",
+  "time": 15,
+  "cam": [
+   473.5,
+   5,
+   15.5
+  ],
+  "look": [
+   476.5,
+   4.8,
+   28
+  ],
+  "fov": 60
+ },
+ {
+  "vehicle": "foot",
+  "ui": false,
+  "weather": "clear",
+  "pos": [
+   470,
+   10,
+   200
+  ],
+  "eval": "(async () => {\n  // Runs the scene until people have come to the tavern\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    if (__vv.villagers(477, 31, 13).near.filter((v) => v.spot && /^(terrace|tavern)/.test(v.spot)).length >= 8) break;\n  }\n  return __vv.villagers(477, 31, 13).near.map((v) => [v.mode, v.spot]);\n})()",
+  "name": "hall",
+  "time": 15,
+  "cam": [
+   476,
+   5.2,
+   25.5
+  ],
+  "look": [
+   478.6,
+   4.8,
+   37
+  ],
+  "fov": 65
+ },
+ {
+  "vehicle": "foot",
+  "ui": false,
+  "weather": "clear",
+  "pos": [
+   470,
+   10,
+   200
+  ],
+  "eval": "(async () => {\n  // Runs the scene until people have come to the tavern\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    if (__vv.villagers(477, 31, 13).near.filter((v) => v.spot && /^(terrace|tavern)/.test(v.spot)).length >= 8) break;\n  }\n  return __vv.villagers(477, 31, 13).near.map((v) => [v.mode, v.spot]);\n})()",
+  "name": "night",
+  "time": 21.5,
+  "cam": [
+   493,
+   6,
+   44
+  ],
+  "look": [
+   479,
+   4,
+   32
+  ],
+  "fov": 55
+ },
+ {
+  "vehicle": "foot",
+  "ui": false,
+  "weather": "storm",
+  "pos": [
+   470,
+   10,
+   200
+  ],
+  "eval": "(async () => {\n  // Runs the scene until people have come to the tavern\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    if (__vv.villagers(477, 31, 13).near.filter((v) => v.spot && /^(terrace|tavern)/.test(v.spot)).length >= 8) break;\n  }\n  return __vv.villagers(477, 31, 13).near.map((v) => [v.mode, v.spot]);\n})()",
+  "name": "rain",
+  "time": 15,
+  "cam": [
+   493,
+   6,
+   44
+  ],
+  "look": [
+   479,
+   4,
+   32
+  ],
+  "fov": 55
+ }
+]

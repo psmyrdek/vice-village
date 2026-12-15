@@ -30,7 +30,7 @@ import { loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
 import { freezeStatic, unfreeze } from './sceneGraph';
 import type { StreamJob, StreamScheduler } from './StreamScheduler';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
-import { TERRACE } from './marinaTerrace';
+import { TAVERN_FOOTPRINT, TAVERN_PATH } from './tavernTerrace';
 import { EMBANKMENT_FOOTPRINT } from './zarzeczeEmbankment';
 import { terrainData } from './terrainData';
 import { warmTexture } from './textureWarm';
@@ -358,8 +358,8 @@ function* rasteriseMasks(rect: MaskRect, src: MaskSources, out: { masks: Vegetat
   if (touches(DINO_OSP_PLAZA.polygon, 4)) fillPoly(DINO_OSP_PLAZA.polygon, 2);
   // Keep tall meadow grass & bushes off the mowed football pitch
   if (touches(FOOTBALL_PITCH.polygon, 4)) fillPoly(FOOTBALL_PITCH.polygon, 2);
-  const deck: Array<[number, number]> = [[TERRACE.minX, TERRACE.minZ], [TERRACE.maxX, TERRACE.minZ], [TERRACE.maxX, TERRACE.maxZ], [TERRACE.minX, TERRACE.maxZ]];
-  if (touches(deck, 2)) fillPoly(deck, 1);
+  if (touches(TAVERN_FOOTPRINT, 2)) fillPoly(TAVERN_FOOTPRINT, 1);
+  if (touches(TAVERN_PATH, 2)) fillPoly(TAVERN_PATH, 0.5);
   // The wał of Zarzecze: mown grass, slabs and a paved path (drawn by EmbankmentBuilder.ts)
   if (EMBANKMENT_FOOTPRINT.length >= 3 && touches(EMBANKMENT_FOOTPRINT, 6)) fillPoly(EMBANKMENT_FOOTPRINT, 6);
   const exclusion = ctx.getImageData(0, 0, res, res).data;
