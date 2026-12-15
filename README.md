@@ -155,3 +155,18 @@ Reporting covers uncaught JavaScript errors, unhandled rejections, and the
 game’s boot, frame and WebGL crashes. Reports include the deployment version;
 replay, tracing, breadcrumbs and crash screenshots are not sent. Stack traces
 point to built assets until source map upload is configured.
+
+When WebGL is lost during play the game flushes progress and pauses. The
+restart button remains available if the browser never restores the context,
+if graphics initialization fails, or if the loss happened during startup.
+Once the context returns and the tab is visible, the same game rebuilds its
+reflections, redraws shadows and resumes. Graphics reports include startup
+or play, quality tier, tab visibility and whether the buffers were resized in
+the preceding two seconds. These fields describe circumstances only.
+
+If the game stylesheet fails to preload, the entry script checks version.json
+again. Only a different release triggers automatic navigation. The vvRetry
+query flag blocks further attempts until the game module loads successfully.
+
+Run `npm run test:graphics` and `npm run test:preload` with Chrome available
+to check these paths. See [recovery captures](artifacts/recovery/README.md).

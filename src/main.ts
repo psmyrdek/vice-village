@@ -7,7 +7,7 @@ import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
 import { CarPhysics, CarState } from './vehicle/CarPhysics';
-import { Bicycle } from './vehicle/Bicycle';
+import { Bicycle, restoreBikeReflections } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
 import { TERRACE_HOURS, TERRACE_PLAYER_SEATS, TERRACE_SCREEN, tavernToWorld, terraceSeatNear } from './world/tavernTerrace';
@@ -77,7 +77,7 @@ import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
 import { TrainerHud } from './hud/TrainerHud';
 import { findRideSpot } from './world/rideNetwork';
-import { setTextureUploader, warmScene } from './world/textureWarm';
+import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -425,6 +425,7 @@ class ViceVillageGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     root.appendChild(this.renderer.domElement);
+    this.installCrashHandler();
     this.look = new CameraLook(this.renderer.domElement, () =>
       this.started && !this.introCinema && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.relocation && !this.footActions.current());
 
@@ -636,7 +637,6 @@ class ViceVillageGame {
     this.mood = new MoodFilter(this.renderer, this.scene, this.camera);
 
     this.bindEvents();
-    this.installCrashHandler();
     onProgress(0.52, 'Wczytywanie terenu…');
     await nextFrame();
 
@@ -1115,7 +1115,7 @@ class ViceVillageGame {
         if (paused === !!overrides.paused) return;
         overrides.paused = paused;
         if (paused) cancelAnimationFrame(this.animationFrame);
-        else this.animationFrame = requestAnimationFrame(this.animate);
+        else if (!hasCrashed()) this.animationFrame = requestAnimationFrame(this.animate);
       },
       weather: this.weather,
       isStarted: () => this.started,
@@ -1145,10 +1145,7 @@ class ViceVillageGame {
       },
       pinPixelRatio: (ratio: number | true | null) => {
         const next = this.governor.pin(ratio);
-        if (next !== this.renderer.getPixelRatio()) {
-          this.renderer.setPixelRatio(next);
-          this.mood.setSize(window.innerWidth, window.innerHeight, next);
-        }
+        if (next !== this.renderer.getPixelRatio()) this.resizePending = true;
       },
       getVehicle: () => this.activeVehicle,
       trainer: {
@@ -1442,11 +1439,7 @@ class ViceVillageGame {
 
     window.addEventListener('resize', () => {
       clearInputs();
-      this.camera.aspect = window.innerWidth / window.innerHeight;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.mood.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
-      this.redrawHeld = true;
+      this.resizePending = true;
     });
 
     // Unlock Web Audio on the player's first interaction (browsers block autoplay before a gesture)
@@ -3339,9 +3332,57 @@ class ViceVillageGame {
     }
   };
 
+  private resizePending = false;
+  private lastResize = -Infinity;
+
+  // Coalesce rotation and browser chrome changes. Never allocate a zero-sized
+  // drawing buffer, or resize the HDR targets while the tab is hidden.
+  private resizeGraphics(): void {
+    const { innerWidth: w, innerHeight: h } = window;
+    if (!w || !h || document.hidden || this.renderer.getContext().isContextLost()) return;
+    this.resizePending = false;
+    const ratio = this.governor.pixelRatio;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (size.x === w && size.y === h && this.renderer.getPixelRatio() === ratio) return;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setDrawingBufferSize(w, h, ratio);
+    this.renderer.domElement.style.width = w + 'px';
+    this.renderer.domElement.style.height = h + 'px';
+    this.mood.setSize(w, h, ratio);
+    this.lastResize = performance.now();
+    this.redrawHeld = true;
+  }
+
   /** What the crash dialog needs from the game (see src/crash/CrashDialog.ts). */
   private installCrashHandler(): void {
+    let resumeAudio: (() => void) | undefined;
     installCrashHandler(this.renderer.domElement, {
+      graphicsState: () => ({
+        phase: this.ready ? 'play' : 'boot',
+        tier: QUALITY.name,
+        recentlyResized: performance.now() - this.lastResize < 2000,
+      }),
+      restoreGraphics: () => {
+        // Three recreates GL internals before this listener. Scene data and the
+        // live game survive, but the GPU-generated reflection maps have no image.
+        this.renderer.setRenderTarget(null);
+        invalidateTextureUploads();
+        this.resizeGraphics();
+        restoreBikeReflections(this.renderer, this.roadBikeModel, this.mtbBikeModel);
+        this.envIbl.restore();
+        this.scene.traverse(node => {
+          if (node instanceof THREE.DirectionalLight) node.shadow.needsUpdate = true;
+        });
+        this.redrawHeld = true;
+        this.frame(0);
+        if (this.renderer.getContext().isContextLost()) throw new Error('Graphics unavailable after restore');
+        this.clock.getDelta();
+        this.lastFrameAt = performance.now();
+        this.failedFrames = 0;
+        resumeAudio?.();
+        if (!this.debug?.paused) this.animationFrame = requestAnimationFrame(this.animate);
+      },
       // Draw once more and read the canvas in the same task, before the buffer is cleared
       captureFrame: () => {
         this.mood.render();
@@ -3357,10 +3398,12 @@ class ViceVillageGame {
           `${QUALITY.name} @${this.renderer.getPixelRatio()}x • ${window.innerWidth}×${window.innerHeight}`,
         ];
       },
-      onCrash: () => {
+      onCrash: (kind) => {
+        cancelAnimationFrame(this.animationFrame);
         this.keys.clear();
-        this.mobile.reset();
-        this.audio.silence();
+        this.mobile?.reset();
+        resumeAudio = this.audio?.silence();
+        if (kind === 'graphics' && this.ready) progress.flush();
       },
     });
   }
@@ -3376,10 +3419,8 @@ class ViceVillageGame {
       this.started && !this.world.isStreaming && document.visibilityState === 'visible'
     );
     this.lastFrameAt = frameAt;
-    if (nextRatio !== null) {
-      this.renderer.setPixelRatio(nextRatio);
-      this.mood.setSize(window.innerWidth, window.innerHeight, nextRatio);
-    }
+    if (nextRatio !== null) this.resizePending = true;
+    if (this.resizePending) this.resizeGraphics();
 
     const realDt = forcedDt ?? Math.min(0.05, this.clock.getDelta());
     const dt = forcedDt ?? this.debug?.driveDt ?? realDt;

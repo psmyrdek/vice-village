@@ -15,7 +15,9 @@ export interface CrashContext {
   /** A few lines of game state for the picture (where, in what, when). Nothing about the player. */
   describe?: () => string[];
   /** Called once, when the dialog opens: stop sound, release inputs. */
-  onCrash?: () => void;
+  onCrash?: (kind: CrashKind) => void;
+  graphicsState?: () => { phase: 'boot' | 'play'; tier: string; recentlyResized: boolean };
+  restoreGraphics?: () => void;
 }
 
 export type CrashKind = 'frame' | 'boot' | 'graphics';
@@ -23,7 +25,7 @@ export type CrashKind = 'frame' | 'boot' | 'graphics';
 const TEXT: Record<CrashKind, string> = {
   frame: 'Gra się zatrzymała przez błąd.',
   boot: 'Gry nie udało się uruchomić.',
-  graphics: 'System zatrzymał grafikę gry (zwykle gdy brakuje pamięci).',
+  graphics: 'Przeglądarka przerwała wyświetlanie gry.',
 };
 
 const STYLE = `
@@ -42,6 +44,7 @@ const STYLE = `
 
 let context: CrashContext = {};
 let crashed = false;
+let dismissGraphics: (() => void) | undefined;
 
 /** True once a crash has been reported: the frame loop stops asking for frames. */
 export function hasCrashed(): boolean {
@@ -53,18 +56,36 @@ const errorText = (error: unknown): string => {
   return typeof error === 'string' ? error : JSON.stringify(error) ?? String(error);
 };
 
-/**
- * Hooks the failures only the browser reports. A lost WebGL context is a crash for the
- * player (the canvas goes blank and three.js does not rebuild this scene), so it opens the
- * dialog. Errors outside the frame loop (a radio stream that will not play, a handler that
- * throws on one key press) do not stop the game: they are logged and the game carries on.
- */
+/** Three registers its own restoration listener first and rebuilds the renderer. */
 export function installCrashHandler(canvas: HTMLCanvasElement, ctx: CrashContext): void {
   context = ctx;
+  let restored = false;
   canvas.addEventListener('webglcontextlost', (event) => {
+    restored = false;
     event.preventDefault();
     reportCrash('graphics', new Error('WebGL context lost'));
   });
+
+  // Do not allocate GPU resources in a background tab.
+  const resume = () => {
+    if (!restored || document.hidden || !dismissGraphics || !ctx.restoreGraphics) return;
+    restored = false;
+    try {
+      ctx.restoreGraphics();
+      dismissGraphics();
+      crashed = false;
+    } catch (error) {
+      // The original dialog and manual restart must still work.
+      console.error('[graphics:restore]', error);
+      recordGameCrash('graphics', error);
+    }
+    dismissGraphics = undefined;
+  };
+  canvas.addEventListener('webglcontextrestored', () => {
+    restored = !!dismissGraphics;
+    resume();
+  });
+  document.addEventListener('visibilitychange', resume);
 }
 
 /** Opens the crash dialog (once; later reports are logged only). */
@@ -72,7 +93,13 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
   console.error(`[crash:${kind}]`, error);
   if (crashed) return;
   crashed = true;
-  recordGameCrash(kind, error);
+  const graphics = kind === 'graphics' ? context.graphicsState?.() : undefined;
+  recordGameCrash(kind, error, graphics && {
+    graphics_phase: graphics.phase,
+    graphics_tier: graphics.tier,
+    graphics_hidden: String(document.hidden),
+    graphics_recent_resize: String(graphics.recentlyResized),
+  });
 
   // Take the picture first: after this task the drawing buffer is cleared
   let frameUrl: string | null = null;
@@ -88,7 +115,7 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
     lines = [];
   }
   try {
-    context.onCrash?.();
+    context.onCrash?.(kind);
   } catch (err) {
     console.error(err);
   }
@@ -131,6 +158,14 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
   root.append(card);
   document.body.append(root);
   restartBtn.focus();
+  if (graphics?.phase === 'play' && context.restoreGraphics) {
+    title.textContent = 'Przerwa w wyświetlaniu gry';
+    text.textContent = 'Gra wznowi się po przywróceniu grafiki. Jeśli to nie nastąpi, uruchom ją ponownie.';
+    dismissGraphics = () => {
+      root.remove();
+      style.remove();
+    };
+  }
 
   restartBtn.addEventListener('click', () => location.reload());
   shotBtn.addEventListener('click', () => {

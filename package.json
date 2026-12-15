@@ -15,7 +15,9 @@
     "test:match": "node scripts/check-match.mjs",
     "test:hoops": "node scripts/check-hoops.mjs",
     "test:shore": "node scripts/check-shore.mjs",
-    "test:sky": "node scripts/check-sky-traffic.mjs"
+    "test:sky": "node scripts/check-sky-traffic.mjs",
+    "test:preload": "node scripts/check-preload.mjs",
+    "test:graphics": "node scripts/check-graphics.mjs"
   },
   "dependencies": {
     "@sentry/browser": "11.27.0",

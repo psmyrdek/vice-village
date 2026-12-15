@@ -75,6 +75,20 @@ function getBikeEnvMap(renderer?: THREE.WebGLRenderer): THREE.Texture | null {
   return sharedBikeEnvMap;
 }
 
+/** Both bikes use the same GPU-baked reflection, including when parked. */
+export function restoreBikeReflections(renderer: THREE.WebGLRenderer, ...bikes: Bicycle[]): void {
+  const old = sharedBikeEnvMap;
+  if (!old) return;
+  sharedBikeEnvMap = null;
+  const fresh = getBikeEnvMap(renderer);
+  for (const bike of bikes) bike.root.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+      if (mat.envMap === old) mat.envMap = fresh;
+    }
+  });
+}
+
 function getCarbonTexture(): THREE.CanvasTexture {
   if (sharedCarbonTex) return sharedCarbonTex;
   const canvas = document.createElement('canvas');

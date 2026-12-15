@@ -76,7 +76,7 @@ const PALETTES: Record<EnvPreset, SkyPalette> = {
 export class EnvironmentIBL {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
-  private readonly maps: Partial<Record<EnvPreset, THREE.Texture>> = {};
+  private maps: Partial<Record<EnvPreset, THREE.Texture>> = {};
   private pmrem: THREE.PMREMGenerator | null = null;
   private activePreset: EnvPreset = 'day';
 
@@ -87,6 +87,14 @@ export class EnvironmentIBL {
     // so mobile startup does not pay 4x PMREM cubemap passes upfront.
     this.scene.environment = this.getMap('day');
     this.scene.environmentIntensity = 0.85;
+  }
+
+  // PMREM textures contain GPU-only pixels. Let inactive presets bake on demand again.
+  public restore(): void {
+    this.maps = {};
+    this.pmrem?.dispose();
+    this.pmrem = null;
+    this.scene.environment = this.getMap(this.activePreset);
   }
 
   private getMap(preset: EnvPreset): THREE.Texture {

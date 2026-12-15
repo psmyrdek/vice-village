@@ -53,12 +53,12 @@ export function startErrorMonitoring(): void {
   }
 }
 
-export function recordGameCrash(kind: CrashKind, error: unknown): void {
+export function recordGameCrash(kind: CrashKind, error: unknown, graphics?: Record<string, string>): void {
   if (!enabled) return;
   try {
     // Don't serialize arbitrary thrown objects (they could contain game or user data).
     captureException(error instanceof Error ? error : new Error('Non-Error value thrown'), {
-      tags: { crash_kind: kind },
+      tags: { ...graphics, crash_kind: kind },
     });
   } catch {
     // The local crash dialog still works if monitoring fails.
