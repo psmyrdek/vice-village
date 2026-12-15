@@ -899,9 +899,16 @@ export class AudioManager {
   }
 
   /** Everything quiet, at once: the game has stopped (crash dialog), so nothing drives the sound any more. */
-  public silence(): void {
-    this.radioSession?.audio?.pause();
+  public silence(): () => void {
+    const radio = this.radioSession?.audio;
+    const playing = radio && !radio.paused;
+    const running = this.ctx?.state === 'running';
+    radio?.pause();
     void this.ctx?.suspend().catch(() => undefined);
+    return () => {
+      if (running) void this.ctx?.resume().catch(() => undefined);
+      if (playing && this.radioSession?.audio === radio) void radio.play().catch(() => undefined);
+    };
   }
 
   public adjustRadioVolume(delta: number): number {
