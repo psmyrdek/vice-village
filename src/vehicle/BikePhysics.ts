@@ -33,6 +33,8 @@ export interface BikeInput extends CarInput {
   sprint?: boolean;
   /** Rider weight shift: +1 leans back (wheelie), -1 leans over the bars (stoppie). */
   pitch?: number;
+  /** Turbo trainer: what the rider really puts out (W per kg of rider and bike), in place of the game's own power. */
+  power?: number;
 }
 
 interface BikeTuning {
@@ -390,7 +392,7 @@ export class BikePhysics {
     // Naturally balances against rolling resistance + aero v² drag + slope gravity (9.81 * grade):
     // climbs organically slow the bike down, flats hold cruise/sprint pace, descents accelerate
     // smoothly up to top-gear spin-out (and faster under gravity alone).
-    const power = isSprinting ? t.sprintPower : t.cruisePower;
+    const power = input.power ?? (isSprinting ? t.sprintPower : t.cruisePower);
 
     let braking = false;
     let brakeHeld = false;
@@ -401,7 +403,9 @@ export class BikePhysics {
           braking = true;
         } else if (vFwd < t.spinOutSpeed) {
           const cadenceFade = 1 - THREE.MathUtils.smoothstep(vFwd, t.spinOutSpeed * 0.85, t.spinOutSpeed);
-          const pedalAccel = Math.min(t.maxLaunchAccel, power / Math.max(vFwd, 0.75)) * cadenceFade;
+          // A real rider grinds up a steep ramp slower than the game's own ever does
+          const slowest = input.power === undefined ? 0.75 : 0.25;
+          const pedalAccel = Math.min(t.maxLaunchAccel, power / Math.max(vFwd, slowest)) * cadenceFade;
           vFwd += input.throttle * pedalAccel * dt;
         }
       }
@@ -488,6 +492,8 @@ export class BikePhysics {
 
     // Real gravity along the slope: fights climbs and accelerates descents naturally
     if (!brakeHeld) vFwd -= 9.81 * grade * dt;
+    // On a trainer nobody has a foot down or a hand on the brake: out of power on a climb the bike stands
+    if (input.power !== undefined && vFwd < 0) vFwd = 0;
 
     // Road bike on dug dirt singletrack still gets slowed by rough ground
     if (trail === 'dirt' && Number.isFinite(t.trailMaxSpeed)) {

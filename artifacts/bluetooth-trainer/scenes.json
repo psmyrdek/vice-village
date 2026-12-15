@@ -1,0 +1,12 @@
+[
+  { "name": "panel", "pos": [-380, 690], "snap": true, "vehicle": "car", "time": 14, "weather": "clear",
+    "eval": "(async()=>{window.__kickr.cancel=true;document.querySelector('.trainer-btn').click();await new Promise(r=>setTimeout(r,600));return __vv.trainer().state})()" },
+  { "name": "junction-core", "pos": [-60, -20], "snap": true, "vehicle": "roadbike", "time": 14, "weather": "clear",
+    "eval": "(async()=>{const u=async(f,ms)=>{const t=performance.now();while(!f()){if(performance.now()-t>ms)return false;await new Promise(r=>setTimeout(r,60))}return true};document.querySelector('.trainer-close').click();__vv.trainer({watts:230,cadence:90});const ok=await u(()=>__vv.trainer().choice?.dist<32,60000);const before=__vv.trainer().choice;window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));await __vv.frames(3);return {ok,before,after:__vv.trainer()}})()" },
+  { "name": "roundabout-zywiec", "pos": [2270, 1556], "snap": true, "vehicle": "roadbike", "time": 17, "weather": "clear",
+    "eval": "(async()=>{const u=async(f,ms)=>{const t=performance.now();while(!f()){if(performance.now()-t>ms)return false;await new Promise(r=>setTimeout(r,60))}return true};__vv.trainer({watts:260,cadence:92});const ok=await u(()=>__vv.trainer().choice?.dist<40,60000);return {ok,t:__vv.trainer()}})()" },
+  { "name": "climb-przegibek", "pos": [-2252, -8347.1, 65.29], "vehicle": "roadbike", "time": 11, "weather": "clear",
+    "eval": "(async()=>{__vv.trainer({watts:280,cadence:72});await new Promise(r=>setTimeout(r,9000));return __vv.trainer()})()" },
+  { "name": "trailhead-mtb", "pos": [-3286, -8215, -90], "vehicle": "mtb", "time": 11, "weather": "clear",
+    "eval": "(async()=>{__vv.trainer({watts:0,cadence:0});__vv.rollingStart(0);await new Promise(r=>setTimeout(r,1500));return __vv.trainer()})()" }
+]

@@ -2192,7 +2192,9 @@ export class Bicycle {
     frontCompression = 0,
     rearCompression = 0,
     isSprinting = false,
-    pitch = 0
+    pitch = 0,
+    /** The rider's real crank rpm (turbo trainer); without it the legs follow the speed. */
+    cadence?: number
   ): void {
     // Pivot front fork, handlebars, wheel & LED headlight with steering
     this.steerPivot.rotation.y = steerAngle;
@@ -2210,9 +2212,9 @@ export class Bicycle {
     }
 
     // Spin crankset when moving forward (freewheel coasts when reversing or stopped)
-    if (speed > 0.25) {
+    if (cadence !== undefined ? cadence > 0 : speed > 0.25) {
       const cadenceScale = isSprinting ? 0.88 : 0.72;
-      const cadenceRate = Math.min(13.0, 2.4 + speed * cadenceScale);
+      const cadenceRate = cadence !== undefined ? (cadence * Math.PI) / 30 : Math.min(13.0, 2.4 + speed * cadenceScale);
       this.crankAngle -= cadenceRate * dt;
       this.crankGroup.rotation.x = this.crankAngle;
       this.leftPedal.rotation.x = -this.crankAngle;

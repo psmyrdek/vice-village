@@ -11,6 +11,7 @@
     "frames": "node scripts/frames.mjs",
     "test:physics": "node scripts/check-physics.mjs",
     "test:vehicles": "node scripts/check-vehicles.mjs",
+    "test:trainer": "node scripts/check-trainer.mjs",
     "test:match": "node scripts/check-match.mjs",
     "test:hoops": "node scripts/check-hoops.mjs",
     "test:shore": "node scripts/check-shore.mjs",

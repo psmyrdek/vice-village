@@ -106,6 +106,8 @@ export interface DebugHost {
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
+  /** The turbo trainer (src/trainer/): pretend readings, the exit picked, and what it and the guide are doing. */
+  trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; choose(index: number): void; state(): Record<string, unknown> };
   getState(): CarState;
   isAirborne(): boolean;
   step(dt: number, draw: boolean): void;
@@ -1199,6 +1201,19 @@ export function installDebugApi(host: DebugHost) {
     },
     /** Solid boxes the movers collide with within `radius` m (default 10) of (x, z): `{ minX, maxX, minZ, maxZ, label }`. */
     colliders: (x: number, z: number, radius = 10) => host.getColliders(num(x, 'x'), num(z, 'z'), num(radius, 'radius')),
+    /**
+     * The turbo trainer without the trainer: `trainer({ watts: 200, cadence: 90 })` pairs one that
+     * is not there and keeps pedalling at that (pairing puts the player on a bike on the nearest
+     * road, as the real one does), `trainer({ choose: 0 })` picks an exit of the junction ahead
+     * (left to right), `trainer(null)` takes it away. Returns its state: watts, cadence, slope
+     * sent, the guide (`offLine`: metres from its line) and the exits on offer.
+     */
+    trainer: (arg?: { watts?: number; cadence?: number | null; choose?: number } | null) => {
+      if (arg === null) host.trainer.simulate(null);
+      else if (arg?.watts !== undefined) host.trainer.simulate({ watts: num(arg.watts, 'watts'), cadence: arg.cadence === undefined ? 90 : arg.cadence });
+      if (arg?.choose !== undefined) host.trainer.choose(num(arg.choose, 'choose'));
+      return host.trainer.state();
+    },
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
     pilot: () => pilotStatus(),
     runRoute: (id: string, step = 5) => host.getRunRoute(id, Math.max(0.5, num(step, 'step'))),
