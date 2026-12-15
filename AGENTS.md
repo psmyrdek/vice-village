@@ -44,10 +44,6 @@ Worked examples of what this rule exists to prevent:
 - *Getting out of the car* left the parked car out of the traffic's world, so NPC cars drove through it. Correct: every vehicle the player is not in is passed to traffic as an obstacle and stays in the collider lists.
 - *Kostka pavements* were added as raised meshes but the walker's height query did not know about them, so the player's feet sank into the pavers. Correct: the builder registers the raised strip (`registerRaisedStrip()`) and the movers read it (`getRaisedSurfaceLift()`: the walker, the bikes and the car all do, and car and bikes count the pavers as a hard surface).
 
-## Commands
-- `npm run dev` — start Vite dev server
-- `npm run build` — typecheck (`tsc`) and build production bundle (`vite build`)
-
 ## Debugging & Screenshots (use this, do not write your own harness)
 
 `window.__vv` (`src/debug/DebugApi.ts`) puts the game in a known state and reads it back; `npm run shot` (`scripts/shot.mjs`, `--help` lists every option) drives it in headless Chrome and prints the state, page errors and a URL that reopens the view. Do not write a new puppeteer script, add a `?something` debug parameter, or poke private game fields from the console: if the API lacks something, add it to `DebugApi.ts` (and `createDebugHost()` in `src/main.ts`) so the next agent has it too.
