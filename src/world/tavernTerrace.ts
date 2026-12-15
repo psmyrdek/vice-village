@@ -71,10 +71,11 @@ export const TERRACE_Y = (() => {
   return y + 0.14;
 })();
 
-const SCREEN = { u: 0, v: 5.4, w: 3.2, h: 1.8, bottom: 1.32 };
+/** Over the way in from the gate, high enough to walk under. */
+const SCREEN = { u: -0.4, v: -5.45, w: 2.4, h: 1.35, bottom: 2 };
 const BENCH = { w: 2.1, h: 0.46, off: 0.74 };
 /** Tables under the roof, in front of the screen. */
-const TABLES: ReadonlyArray<readonly [number, number]> = [1.9, -0.9, -3.7].flatMap((v) => [[-1.6, v], [1.6, v]] as const);
+const TABLES: ReadonlyArray<readonly [number, number]> = [-1.6, 1.2, 4].flatMap((v) => [[-1.6, v], [1.6, v]] as const);
 /** Tables out on the terrace, along the lake. */
 const LAKE_TABLES: ReadonlyArray<readonly [number, number]> = [[6.1, 2.6], [5, 7.2], [1.2, 8.8]];
 
@@ -85,7 +86,7 @@ export interface TavernPlace {
   z: number;
   heading: number;
 }
-const TO_SCREEN = Math.PI + TURN;
+const TO_SCREEN = TURN;
 const TO_LAKE = TURN - Math.PI / 2;
 const place = (u: number, v: number, heading: number, y = TERRACE_Y): TavernPlace => {
   const [x, z] = tavernToWorld(u, v);
@@ -93,10 +94,10 @@ const place = (u: number, v: number, heading: number, y = TERRACE_Y): TavernPlac
 };
 const SEAT_Y = TERRACE_Y + BENCH.h;
 /** Those watching the match. */
-export const TERRACE_SEATS = TABLES.flatMap(([u, v]) => [-0.72, 0.72].map((d) => place(u + d, v - BENCH.off, TO_SCREEN, SEAT_Y)));
-export const TERRACE_STANDS = [place(-2.5, -5.3, TO_SCREEN), place(2.45, -5.4, TO_SCREEN)];
+export const TERRACE_SEATS = TABLES.flatMap(([u, v]) => [-0.72, 0.72].map((d) => place(u + d, v + BENCH.off, TO_SCREEN, SEAT_Y)));
+export const TERRACE_STANDS = [place(-2.5, 5.45, TO_SCREEN), place(2.45, 5.5, TO_SCREEN)];
 /** The middle of each bench facing the screen: nobody else sits there. */
-export const TERRACE_PLAYER_SEATS = TABLES.map(([u, v]) => ({ u, v: v - BENCH.off, ...place(u, v - BENCH.off, TO_SCREEN, SEAT_Y) }));
+export const TERRACE_PLAYER_SEATS = TABLES.map(([u, v]) => ({ u, v: v + BENCH.off, ...place(u, v + BENCH.off, TO_SCREEN, SEAT_Y) }));
 /** Those looking out over the lake. */
 export const TAVERN_LAKE_SEATS = LAKE_TABLES.flatMap(([u, v]) => [-0.5, 0.45].map((d) => place(u - BENCH.off, v + d, TO_LAKE, SEAT_Y)));
 /** The screen's picture: its centre and size. */
@@ -366,14 +367,10 @@ export function buildTavernTerrace(): TavernTerrace {
     }
   }
 
-  // --- The screen, hung from the roof's frame at the far end
+  // --- The screen, hung from the roof's frame over the way in
   const sy = TERRACE_SCREEN.y;
-  box(dark, SCREEN.u, sy, SCREEN.v + 0.07, SCREEN.w + 0.16, SCREEN.h + 0.16, 0.1);
-  for (const s of [-1.2, 1.2]) beam(dark, [SCREEN.u + s, sy + SCREEN.h / 2, SCREEN.v + 0.07], [SCREEN.u + s, eave + 0.35, SCREEN.v + 0.07], 0.06);
-  for (const s of [-1, 1]) {
-    box(dark, SCREEN.u + s * (SCREEN.w / 2 + 0.14), (Y + sy) / 2, SCREEN.v + 0.07, 0.1, sy - Y, 0.1);
-    solid(SCREEN.u + s * (SCREEN.w / 2 + 0.14) - 0.08, SCREEN.u + s * (SCREEN.w / 2 + 0.14) + 0.08, SCREEN.v, SCREEN.v + 0.15);
-  }
+  box(dark, SCREEN.u, sy, SCREEN.v - 0.07, SCREEN.w + 0.16, SCREEN.h + 0.16, 0.1);
+  for (const s of [-0.8, 0.8]) beam(dark, [SCREEN.u + s, sy, SCREEN.v - 0.1], [SCREEN.u + s, eave + 0.3, SCREEN.v - 0.1], 0.06);
 
   const add = (name: string, parts: Parts, mat: THREE.MeshStandardMaterial, opts: { snow?: boolean; shadow?: boolean } = {}): void => {
     const flat = parts.map((p) => (p.index ? p.toNonIndexed() : p));
@@ -412,7 +409,6 @@ export function buildTavernTerrace(): TavernTerrace {
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map: screen.texture }));
   panel.name = 'match-screen';
   panel.position.set(SCREEN.u, sy, SCREEN.v);
-  panel.rotation.y = Math.PI;
   group.add(panel);
 
   return { group, colliders, lightMaterials: [bulbMat], screen };

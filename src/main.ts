@@ -1732,11 +1732,11 @@ class ViceVillageGame {
     // The picture takes most of the view. In a tall window that needs more room than the bench
     // has: the camera goes back along the same line and up, over those standing behind
     const need = Math.max(scr.h / 0.6, scr.w / 0.84 / this.camera.aspect);
-    const near = scr.v - s.v - 0.3;
+    const near = s.v - scr.v - 0.3;
     const back = Math.max(near, need / 2 / Math.tan(THREE.MathUtils.degToRad(31)));
     const away = THREE.MathUtils.smoothstep(back - near, 0, 3);
     const [lx, lz] = tavernToWorld(scr.u, scr.v);
-    const [ex, ez] = tavernToWorld(THREE.MathUtils.lerp(s.u, scr.u, 0.35 + 0.65 * away), scr.v - back);
+    const [ex, ez] = tavernToWorld(THREE.MathUtils.lerp(s.u, scr.u, 0.35 + 0.65 * away), scr.v + back);
     this.watchLook.set(lx, scr.y - 0.1, lz);
     this.watchEye.set(ex, s.y + 0.95 + 0.6 * away, ez);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(need / 2 / back));
