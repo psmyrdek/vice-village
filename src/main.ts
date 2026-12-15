@@ -10,6 +10,7 @@ import { CarPhysics, CarState } from './vehicle/CarPhysics';
 import { Bicycle } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
+import { TERRACE_HOURS, TERRACE_PLAYER_SEATS, TERRACE_SCREEN, tavernToWorld, terraceSeatNear } from './world/tavernTerrace';
 import { TrafficSystem, type TrafficPlayer } from './world/TrafficSystem';
 import { VillagerObstacle, VillagerSystem } from './world/Villagers';
 import { SkyTrafficSystem } from './world/SkyTrafficSystem';
@@ -77,7 +78,7 @@ type VehicleMode = 'foot' | 'car' | 'roadbike' | 'mtb' | 'boat';
 type BikeMode = 'roadbike' | 'mtb';
 
 /** Something the player can get into with F while on foot. */
-type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' } | { kind: 'match' };
+type Interaction = { kind: 'car' } | { kind: 'bike'; bike: BikeMode } | { kind: 'boat' } | { kind: 'watch' } | { kind: 'match' };
 
 type RelocationKind = 'match' | 'race' | 'jump' | 'trails' | 'reset' | 'resume';
 
@@ -1531,6 +1532,7 @@ class ViceVillageGame {
     // A run is timed on one mover: getting out of it (or into another) ends the run
     if (this.runs.currentPhase === 'running' && this.runs.currentSite?.run.mover !== mode) this.runs.abort('exit');
     this.keys.clear();
+    this.watching = null;
     this.mobile.setMode(mode);
     this.speedLines.reset();
     this.activeVehicle = mode;
@@ -1595,6 +1597,7 @@ class ViceVillageGame {
   private static readonly MTB_TARGET: Interaction = { kind: 'bike', bike: 'mtb' };
   private static readonly BOAT_TARGET: Interaction = { kind: 'boat' };
   private static readonly MATCH_TARGET: Interaction = { kind: 'match' };
+  private static readonly WATCH_TARGET: Interaction = { kind: 'watch' };
   private readonly interaction = { target: ViceVillageGame.CAR_TARGET, label: '' };
 
   /** Distance from the walker to a body axis of half-length `half`, minus its half-width. */
@@ -1610,6 +1613,11 @@ class ViceVillageGame {
   private findInteraction(): { target: Interaction; label: string } | null {
     const p = this.walker.state.position;
     const out = this.interaction;
+    if (this.watching) {
+      out.target = ViceVillageGame.WATCH_TARGET;
+      out.label = 'F: Wstań';
+      return out;
+    }
     let bestD = Infinity;
     const dCar = this.distToAxis(this.carPhysics.state, 1.25, 0.95);
     if (dCar < 1.3) {
@@ -1632,6 +1640,15 @@ class ViceVillageGame {
       out.target = ViceVillageGame.BOAT_TARGET;
       out.label = 'F: wsiądź do łodzi';
     }
+    // A bench on the Tawerna's terrace, while the match is on
+    if (this.timeOfDayHours >= TERRACE_HOURS[0] && this.timeOfDayHours < TERRACE_HOURS[1]) {
+      const bench = terraceSeatNear(p.x, p.z, 0.9);
+      if (bench && bench.d < bestD) {
+        bestD = bench.d;
+        out.target = ViceVillageGame.WATCH_TARGET;
+        out.label = 'F: Oglądaj';
+      }
+    }
     if (bestD === Infinity && FEATURES.match) {
       const fp = FOOTBALL_PITCH;
       const [lx, lz] = this.match.toPitch(p.x, p.z);
@@ -1642,6 +1659,55 @@ class ViceVillageGame {
       }
     }
     return bestD < Infinity ? out : null;
+  }
+
+  /**
+   * The player sits on a bench of the Tawerna's terrace and watches the match. Only the figure
+   * and the camera go to the bench: the walker stays where it stood beside the table, so getting
+   * up (F, or any step) and everything that moves the player away start from a free spot.
+   */
+  private watching: { seat: number; x: number; z: number } | null = null;
+  /** 0: the usual camera, 1: the view of the screen from the bench. */
+  private watchView = 0;
+  private watchSeat = 0;
+  private readonly watchEye = new THREE.Vector3();
+  private readonly watchLook = new THREE.Vector3();
+  private readonly watchQuat = new THREE.Quaternion();
+
+  private sitDown(): void {
+    const p = this.walker.state.position;
+    const bench = terraceSeatNear(p.x, p.z, 1);
+    if (!bench) return;
+    this.walker.reset(p.x, p.z, this.walker.state.heading, this.clock.elapsedTime, p.y);
+    this.watching = { seat: bench.seat, x: p.x, z: p.z };
+    this.watchSeat = bench.seat;
+  }
+
+  /** Eases the camera between its usual place and the bench (after the usual camera and lens are set). */
+  private applyWatchView(dt: number): void {
+    // A jump has its own camera; the bench's view must not come back after it
+    if (this.relocation || (!this.watching && this.activeVehicle !== 'foot')) this.watchView = 0;
+    this.watchView = THREE.MathUtils.clamp(this.watchView + (this.watching ? dt : -dt) / 0.7, 0, 1);
+    if (this.watchView <= 0) return;
+    const k = THREE.MathUtils.smootherstep(this.watchView, 0, 1);
+    const s = TERRACE_PLAYER_SEATS[this.watchSeat];
+    const scr = TERRACE_SCREEN;
+    // The picture takes most of the view. In a tall window that needs more room than the bench
+    // has: the camera goes back along the same line and up, over those standing behind
+    const need = Math.max(scr.h / 0.6, scr.w / 0.84 / this.camera.aspect);
+    const near = scr.v - s.v - 0.3;
+    const back = Math.max(near, need / 2 / Math.tan(THREE.MathUtils.degToRad(31)));
+    const away = THREE.MathUtils.smoothstep(back - near, 0, 3);
+    const [lx, lz] = tavernToWorld(scr.u, scr.v);
+    const [ex, ez] = tavernToWorld(THREE.MathUtils.lerp(s.u, scr.u, 0.35 + 0.65 * away), scr.v - back);
+    this.watchLook.set(lx, scr.y - 0.1, lz);
+    this.watchEye.set(ex, s.y + 0.95 + 0.6 * away, ez);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(need / 2 / back));
+    this.lookQuat(this.watchEye, this.watchLook, this.watchQuat);
+    this.camera.position.lerp(this.watchEye, k);
+    this.camera.quaternion.slerp(this.watchQuat, k);
+    this.camera.fov = THREE.MathUtils.lerp(this.camFov, fov, k);
+    this.camera.updateProjectionMatrix();
   }
 
   /** F: get into whatever is in reach, or out of the current vehicle. */
@@ -1655,6 +1721,9 @@ class ViceVillageGame {
       const target = found.target;
       if (target.kind === 'match') {
         this.startMatch();
+      } else if (target.kind === 'watch') {
+        if (this.watching) this.watching = null;
+        else this.sitDown();
       } else if (target.kind === 'car') {
         this.setMode('car');
       } else if (target.kind === 'bike') {
@@ -2148,6 +2217,7 @@ class ViceVillageGame {
     settle?: (r: Relocation) => void;
   }): void {
     this.startBrake = null;
+    this.watching = null;
     this.loopRace.start(null);
     this.keys.clear();
     this.mobile.setJumping(true);
@@ -2917,6 +2987,19 @@ class ViceVillageGame {
     }
 
     const w = this.walker;
+    if (this.watching) {
+      const { seat, x, z } = this.watching;
+      const p = w.state.position;
+      // Any step gets the player up; so does being put somewhere else
+      if (input.throttle || input.brake || input.steer || Math.hypot(p.x - x, p.z - z) > 0.05) this.watching = null;
+      else {
+        const s = TERRACE_PLAYER_SEATS[seat];
+        this.pedestrian.root.position.set(s.x, s.y - 0.96, s.z);
+        this.pedestrian.root.rotation.y = s.heading;
+        this.pedestrian.update(dt, { speed: 0, turnRate: 0, pose: 'sit', running: false });
+        return;
+      }
+    }
     w.update(dt, input, colliders, c, t, this.walkerBoxes);
     const ws = w.state;
     this.pedestrian.root.position.copy(ws.position);
@@ -3358,6 +3441,7 @@ class ViceVillageGame {
     // held mover reads as stopped, but nobody gets in or out of it until the jump ends
     const jumping = this.relocation !== null;
     this.mobile.setJumping(jumping);
+    this.mobile.setSeated(this.watching !== null);
     const interactionPrompt = jumping || this.match.active ? null
       : this.activeVehicle === 'foot' ? this.findInteraction()?.label ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
@@ -3488,6 +3572,7 @@ class ViceVillageGame {
     } else {
       this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
+      this.applyWatchView(dt);
     }
     const debugCam = this.debug?.camera;
     if (debugCam) {
