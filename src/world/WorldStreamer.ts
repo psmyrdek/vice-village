@@ -71,6 +71,7 @@ interface TerrainTile {
   cz: number;
   lod: 'high' | 'mid' | 'far';
   mesh: THREE.Mesh;
+  bounds: THREE.Box3;
 }
 
 interface StaticBatch {
@@ -172,6 +173,9 @@ export class WorldStreamer {
   private readonly contentGroup = new THREE.Group();
 
   private readonly terrainMat: THREE.MeshStandardMaterial;
+  // PlaneGeometry builds several temporary JS arrays. Cache one rotated grid
+  // per resolution and copy its typed buffers so each tile can be disposed independently.
+  private readonly grids = new Map<Lod, THREE.PlaneGeometry>();
   private readonly terrainTiles = new Map<string, TerrainTile>();
   private readonly tileJobs = new Map<string, TileJobInfo>();
   private readonly loadedChunks = new Map<string, LoadedChunk>();
@@ -257,6 +261,8 @@ export class WorldStreamer {
 
   private readonly view = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
+  private readonly clippedTiles: THREE.BufferGeometry[] = [];
+  private readonly band = new THREE.Box3();
   private readonly culled: THREE.Object3D[] = [];
 
   // Use each actual view, including mirrors and fixed debug cameras. The
@@ -264,6 +270,17 @@ export class WorldStreamer {
   public cullBatches(camera: THREE.Camera, fog: THREE.Fog | THREE.FogExp2 | null): void {
     if (!FEATURES.chunkCull) return;
     this.view.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // Tiles receive shadows but never cast them. Their actual bounds are much
+    // flatter than the default spheres. Test before shortening the view for fog.
+    for (const { mesh, bounds, lod } of this.terrainTiles.values()) {
+      if (!mesh.visible) continue;
+      if (!this.view.intersectsBox(bounds)) {
+        mesh.visible = false;
+        this.culled.push(mesh);
+      } else if (lod === 'high') {
+        this.clipRows(mesh.geometry, bounds);
+      }
+    }
     // Fog is linear in eye depth, not radial distance. Keep a margin past
     // full coverage for silhouettes, and keep terrain and relief throughout.
     if (fog instanceof THREE.Fog && camera instanceof THREE.PerspectiveCamera) {
@@ -274,6 +291,34 @@ export class WorldStreamer {
     for (const chunk of this.loadedChunks.values()) this.testBatches(chunk.batches, x, z);
   }
 
+  // Plane indices run north to south. Trim only complete 40 m bands at
+  // either end, keeping the full tile height envelope and a seam margin.
+  // One contiguous draw preserves triangle order and costs no extra calls.
+  private clipRows(geo: THREE.BufferGeometry, bounds: THREE.Box3): void {
+    const rows = 8;
+    const bands = SEGS.high / rows;
+    const depth = CHUNK_SIZE / bands;
+    const indices = rows * SEGS.high * 6;
+    const band = this.band.copy(bounds);
+    let first = 0, end = bands;
+    while (first < end) {
+      band.min.z = bounds.min.z + depth * first;
+      band.max.z = bounds.max.z - depth * (bands - first - 1);
+      if (this.view.intersectsBox(band)) break;
+      first++;
+    }
+    while (end > first + 1) {
+      band.min.z = bounds.min.z + depth * (end - 1);
+      band.max.z = bounds.max.z - depth * (bands - end);
+      if (this.view.intersectsBox(band)) break;
+      end--;
+    }
+    if (first || end < bands) {
+      geo.setDrawRange(first * indices, (end - first) * indices);
+      this.clippedTiles.push(geo);
+    }
+  }
+
   private testBatches(batches: StaticBatch[], x: number, z: number): void {
     for (const {node, box} of batches) {
       if (!node.visible || this.view.intersectsBox(box)) continue;
@@ -281,7 +326,7 @@ export class WorldStreamer {
       // target, 185 m on each side. Its corners fit in a 400 m ball.
       const dx = Math.max(box.min.x - x, 0, x - box.max.x);
       const dz = Math.max(box.min.z - z, 0, z - box.max.z);
-      if (dx * dx + dz * dz < 420 * 420) continue;
+      if ((node.castShadow || node.children.length) && dx * dx + dz * dz < 420 * 420) continue;
       node.visible = false;
       this.culled.push(node);
     }
@@ -290,18 +335,21 @@ export class WorldStreamer {
   public restoreBatches(): void {
     for (const node of this.culled) node.visible = true;
     this.culled.length = 0;
+    for (const geo of this.clippedTiles) geo.setDrawRange(0, Infinity);
+    this.clippedTiles.length = 0;
   }
 
   /** Returns colliders from currently loaded outer-basin chunks near (x, z). */
-  public getStreamedColliders(x: number, z: number): ColliderBox[] {
+  public getStreamedColliders(x: number, z: number, out: ColliderBox[] = [], pad = Infinity): ColliderBox[] {
     const cx = Math.floor(x / CHUNK_SIZE);
     const cz = Math.floor(z / CHUNK_SIZE);
-    const out: ColliderBox[] = [];
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         const ch = this.loadedChunks.get(`${cx + dx}_${cz + dz}`);
         if (ch && ch.colliders.length > 0) {
-          for (const c of ch.colliders) out.push(c);
+          for (const c of ch.colliders) {
+            if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) out.push(c);
+          }
         }
       }
     }
@@ -520,7 +568,8 @@ export class WorldStreamer {
     }
     freezeStatic(mesh);
     this.terrainGroup.add(mesh);
-    this.terrainTiles.set(key, { cx, cz, lod, mesh });
+    const bounds = mesh.geometry.boundingBox!.clone().translate(mesh.position).expandByScalar(0.01);
+    this.terrainTiles.set(key, { cx, cz, lod, mesh, bounds });
     if (this.distToRect(cx * CHUNK_SIZE, cz * CHUNK_SIZE, (cx + 1) * CHUNK_SIZE, (cz + 1) * CHUNK_SIZE) < this.fogReach) this.appearStats.tilesInFog++;
     this.onTileLod?.(cx, cz, lod);
   }
@@ -544,15 +593,20 @@ export class WorldStreamer {
     const x0 = cx * CHUNK_SIZE;
     const z0 = cz * CHUNK_SIZE;
 
-    const geo = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, segs, segs);
-    geo.rotateX(-Math.PI / 2);
+    let grid = this.grids.get(lod);
+    if (!grid) {
+      grid = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, segs, segs);
+      grid.rotateX(-Math.PI / 2);
+      this.grids.set(lod, grid);
+    }
+    const geo = new THREE.BufferGeometry().copy(grid);
     holder.geo = geo;
     yield;
 
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const p = pos.array as Float32Array;
     const count = pos.count;
-    const heights = new Float32Array(count);
+    let minY = Infinity, maxY = -Infinity;
     const half = CHUNK_SIZE * 0.5;
     const worldCenterX = x0 + half;
     const worldCenterZ = z0 + half;
@@ -564,8 +618,9 @@ export class WorldStreamer {
         const wz = p[i * 3 + 2] + worldCenterZ;
         // Coarse tiles keep the river channels below the water (see coarseTerrainHeight)
         const h = lod === 'high' ? getTerrainMeshHeight(wx, wz) : coarseTerrainHeight(wx, wz, step);
-        heights[i] = h;
         p[i * 3 + 1] = h;
+        minY = Math.min(minY, h);
+        maxY = Math.max(maxY, h);
       }
       if (lod === 'high' || iz % 8 === 7) yield;
     }
@@ -576,7 +631,7 @@ export class WorldStreamer {
       for (let i = iz * row, end = i + row; i < end; i++) {
         const wx = p[i * 3] + worldCenterX;
         const wz = p[i * 3 + 2] + worldCenterZ;
-        const y = heights[i];
+        const y = p[i * 3 + 1];
 
         const lakeDist = signedLakeDistance(wx, wz);
         // Around Zapora w Tresnej the LiDAR ground has the real shore: paved dam face, rocks and
@@ -591,8 +646,8 @@ export class WorldStreamer {
         const xr = ix < segs ? i + 1 : i;
         const zu = iz > 0 ? i - row : i;
         const zd = iz < segs ? i + row : i;
-        const sx = (heights[xr] - heights[xl]) / (step * Math.max(1, xr - xl));
-        const sz = (heights[zd] - heights[zu]) / (step * Math.max(1, (zd - zu) / row));
+        const sx = (p[xr * 3 + 1] - p[xl * 3 + 1]) / (step * Math.max(1, xr - xl));
+        const sz = (p[zd * 3 + 1] - p[zu * 3 + 1]) / (step * Math.max(1, (zd - zu) / row));
         const slope = Math.hypot(sx, sz);
         const dark = Math.max(
           THREE.MathUtils.smoothstep(y, 30, 55) * 0.6,
@@ -648,6 +703,7 @@ export class WorldStreamer {
     normalizeRow(segs);
     normal.needsUpdate = true;
     pos.needsUpdate = true;
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(-half, minY, -half), new THREE.Vector3(half, maxY, half));
     geo.computeBoundingSphere();
 
     const mesh = new THREE.Mesh(geo, this.terrainMat);

@@ -453,7 +453,7 @@ interface GrassLayer {
 // ring, and the meadow plants (seed stalks and wildflowers) only in the inner rings
 // (`plants`), where they can be told apart; farther out a flower is a dot of a few pixels.
 // Desktop: ~32 000 tufts of 18 triangles plus ~22 600 plant sets of 10 (was ~35 700 tufts of
-// 43, everything in every ring: 4.6 M vertices a frame, now 2.4 M). The mobile tier does not
+// 43, everything in every ring: 4.6 M vertices a frame, now ~1.6 M unique vertices). The mobile tier does not
 // spend tufts behind the camera: its rings are smaller and centred GRASS_AHEAD of their
 // radius in front of it, so grass reaches as far ahead as on desktop. Which tuft grows where
 // is hashed from the world cell, so turning the camera moves the ring over the meadow, never
@@ -489,7 +489,9 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
   const kind: number[] = [];
   const rnd = mulberry32(4242);
 
-  // 9 arching 2-segment grass blades
+  const indices: number[] = [];
+  // A blade shares its upward normal, kind and wind inputs at the two seams.
+  // Keep the triangle winding and reuse those vertices in the post-transform cache.
   const blades = parts.blades;
   // Fewer blades than the tier's tuft once had (9 desktop, 6 mobile): each a little wider,
   // so the meadow stays as full
@@ -523,12 +525,12 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
     const mR = [x1 + px * hw1, hMid, z1 + pz * hw1];
     const tip = [x2, h, z2];
 
-    pos.push(...bL, ...bR, ...mR);
-    pos.push(...bL, ...mR, ...mL);
-    // Upper tapered arching tip (1 triangle)
-    pos.push(...mL, ...mR, ...tip);
-    kind.push(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const v = kind.length;
+    pos.push(...bL, ...bR, ...mR, ...mL, ...tip);
+    kind.push(0, 0, 0, 0, 0);
+    indices.push(v, v+1, v+2, v, v+2, v+3, v+3, v+2, v+4);
   }
+  const firstPlant = kind.length;
 
   // 2 tall slender meadow seed-head stalks (shown on taller tussocks)
   for (let s = 0; s < parts.stalks; s++) {
@@ -586,6 +588,10 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
   }
 
   const geo = new THREE.InstancedBufferGeometry();
+  if (indices.length) {
+    for (let i = firstPlant; i < kind.length; i++) indices.push(i);
+    geo.setIndex(indices);
+  }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const normals = new Float32Array(pos.length);
   for (let i = 0; i < normals.length; i += 3) normals[i + 1] = 1;
@@ -682,17 +688,16 @@ vGrassColor = vec3(0.0);
   float built = m.b;
   float isField = step(h2.x * 0.6 + 0.2, m.a);
 
-  // World-space organic meadow patches (tall lush tussocks vs shorter turf vs dry golden patches)
-  float macro = vvNoise2(wp * 0.045);
-  float clump = vvNoise2(wp * 0.22 + 19.3);
-  float flowerPatch = smoothstep(0.42, 0.78, vvNoise2(wp * 0.11 + 53.7));
-  float flowerSpecies = vvNoise2(wp * 0.065 + 107.1);
-
   float density = mix(mix(0.96, 0.62, built), 0.44, wood);
   density = mix(density, 0.9, isField);
   float keep = step(0.5, m.r) * step(h.z, density) * inside * step(0.02, fade);
 
   if (keep > 0.5) {
+    // World-space organic meadow patches (tall lush tussocks vs shorter turf vs dry golden patches)
+    float macro = vvNoise2(wp * 0.045);
+    float clump = vvNoise2(wp * 0.22 + 19.3);
+    float flowerPatch = smoothstep(0.42, 0.78, vvNoise2(wp * 0.11 + 53.7));
+    float flowerSpecies = vvNoise2(wp * 0.065 + 107.1);
     float heightK = mix(mix(1.0, 0.65, built), 0.82, wood);
     heightK = mix(heightK, 0.78, isField);
     float patchH = 0.62 + 0.78 * clump + 0.22 * macro;
