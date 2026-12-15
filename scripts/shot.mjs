@@ -35,9 +35,7 @@ Scene (all optional; what is not given stays as the game has it):
                         maximum); auto lets the mobile tier's frame-rate governor move it
   --features <spec>     feature switches (src/debug/features.ts), e.g. traffic=0,shadows=0 or
                         all=0,traffic=1 or -grass,-trees; all=1 turns everything back on.
-                        Names: traffic skyTraffic lakeLife train grass trees buildings chunks
-                        farTerrain skyline shadows shadowNear shadowFar lampLights ibl mood
-                        mirrors rain clouds tyreSmoke mud waterFx speedLines hud audio
+                        Names: FEATURE_DEFS in src/debug/features.ts, or __vv.features() live
 
 Capture:
   --scenes <file.json>  several shots in one page load: [{ "name": "after-aerial", ...scene }]

@@ -50,40 +50,21 @@ Worked examples of what this rule exists to prevent:
 
 ## Debugging & Screenshots (use this, do not write your own harness)
 
-One system covers "put the game in a known state, look at it, read its state": the debug API `window.__vv` (`src/debug/DebugApi.ts`, every method is documented there) and the capture script `scripts/shot.mjs` that drives it in headless Chrome. Do not write a new puppeteer script, add a `?something` debug parameter, or poke private game fields from the console. If a task needs something the API lacks, add it to `DebugApi.ts` (and `createDebugHost()` in `src/main.ts`) so the next agent has it too.
+`window.__vv` (`src/debug/DebugApi.ts`) puts the game in a known state and reads it back; `npm run shot` (`scripts/shot.mjs`, `--help` lists every option) drives it in headless Chrome and prints the state, page errors and a URL that reopens the view. Do not write a new puppeteer script, add a `?something` debug parameter, or poke private game fields from the console: if the API lacks something, add it to `DebugApi.ts` (and `createDebugHost()` in `src/main.ts`) so the next agent has it too.
 
-- **Capture**: `npm run shot -- <out.png> [scene] [capture options]`. It starts its own Vite server (no need for `npm run dev`), waits until the game is ready, applies the scene, waits for the world to finish streaming, saves the PNG and prints the game state as JSON, page errors and a URL that reopens the same view in a browser. `npm run shot -- --help` lists every option.
-  ```bash
-  npm run shot -- artifacts/<task>/after-road.png --pos -418,700 --snap --time 15.3 --no-ui
-  npm run shot -- artifacts/<task>/after-aerial.png --pos -418,700 --cam -300,78,900 --look -418,1,750 --no-ui
-  npm run shot -- artifacts/<task>/after-portrait.png --mobile --vehicle mtb --weather storm --time 21
-  npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json   # several shots, one page load
-  npm run shot -- --state --vehicle boat --pos 900,200 --eval "!!__vv.scene.getObjectByName('football-pitch')"
-  ```
-- **Scene fields** (CLI flags, `scenes.json` keys, URL parameters and `__vv.apply({...})` all take the same ones, listed by `--help`): `pos` (`x,z[,headingDeg]`, 0 = north / -Z, 90 = west), `snap`, `vehicle`, `time`, `weather`, `cam` + `look` + `fov`, `ui`, `overlay`, `intro`, `features`.
-- **By hand**: the same scene as URL parameters on the dev server, e.g. `/?pos=455,300,90&vehicle=mtb&time=21&weather=storm`; **F3** toggles a read-out. In the console: `await __vv.apply({...})`, `__vv.state()`, `__vv.ground(x, z)`, `__vv.scene` / `__vv.camera` / `__vv.renderer` / `__vv.THREE`. A production build has `__vv` only with `?debug`.
-- **Scripted play**: a `scenes.json` entry may carry `"eval": "<js>"`, and `--eval @file.js` reads a long script. `__vv.autopilot()` drives the active mover along a route with the real controls and physics; the checks (`colliders`, `treeCheck`, `villagers`, `nanCheck`, `roadCheck`, `roadSteps`, `map`, `mapJump`, ...) are documented in `DebugApi.ts`. Ready-made scripts: `artifacts/round-4/scripts/`.
-- **Where each subsystem is explained** (the file header says how it works and holds its numbers; the `__vv` call reads it live):
-
-  | Topic | Code | Debug |
-  |---|---|---|
-  | Performance | `src/quality.ts` (tiers: `mobile` for phones and tablets) | `--profile`, `--cpu`, `--uncapped`, `--wait`, `--mobile`, `--tier`, `--pixel-ratio auto`; `state().render`, `state().quality` |
-  | Feature switches | `src/debug/features.ts` (`FEATURE_DEFS`), `src/debug/gameFeatures.ts` | `--features traffic=0,shadows=0`, `__vv.features()`, `state().features` |
-  | Hitches | `src/debug/hitches.ts` | `__vv.hitches()`, `--hitches`, `.vv-debug/hitches/latest.json`; findings: `artifacts/feature-switches/README.md` |
-  | Streaming | `src/world/StreamScheduler.ts` | `__vv.stream()`, `__vv.tileCost()` |
-  | Jumps | `relocate()` in `src/main.ts` | `__vv.jump()`, `__vv.isJumping()`; `artifacts/phone-jumps/`, `artifacts/smart-streaming/` |
-  | Texture and shader warm-up | `src/world/textureWarm.ts`, `prewarmLightShaderVariants()` in `src/main.ts` | hitch `texture` / `shader-compile` events |
-  | Crashes | `src/crash/CrashDialog.ts` | `__vv.crash()`, `__vv.crash('graphics')` |
-  | Scene-graph matrices | `src/world/sceneGraph.ts` | `__vv.frozen()` |
+```bash
+npm run shot -- artifacts/<task>/after-road.png --pos -418,700 --snap --time 15.3 --weather clear --no-ui
+npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json --mobile
+```
 
 - **What must always hold**:
-  - Feature switches are debug tools, never a quality tier. A new system with a real per-frame or draw cost gets a switch (`FEATURE_DEFS`, hooked in `bindGameFeatures()`).
-  - Tiers change how much is drawn, never what exists or how it behaves: anything that affects game rules does not belong in a tier. A desktop GPU hides phone costs: compare triangles and draw calls.
-  - New lazily built scenery is a StreamScheduler job (`scheduler.add({...})`), never a synchronous build on first sight. Anything that starts hidden (a LOD level, a culled object, streamed content) must be warm before play: its materials have hidden stand-ins so `prewarmLightShaderVariants()` compiles them, its textures go up in its job (`warmTextures(group)` / `warmTexture(tex)`). Otherwise the first time it is drawn is a frozen frame on a phone.
-  - Static scenery is frozen with `freezeStatic()`; anything new that moves inside the world group goes on its `moving` list. `__vv.frozen().drift` must be empty.
-  - `__vv.nanCheck()` must return `{ pixels: 0, badNormals: 0 }`: one NaN pixel is enough for the bloom to smear a black block over the screen (`artifacts/dam-black-rect/`).
-  - No tree may float: `__vv.treeCheck(0, 0, 1700)` (`artifacts/tree-crowns/`).
-  - An error outside the frame loop is logged and the game carries on: do not wrap game code in `try/catch` to hide it. After changing the frame loop or the renderer, check the crash dialog with `__vv.crash()`.
+  - Feature switches (`src/debug/features.ts`) are debug tools, never a quality tier. A new system with a real per-frame or draw cost gets one.
+  - Quality tiers (`src/quality.ts`) change how much is drawn, never what exists or how it behaves. A desktop GPU hides phone costs: compare triangles and draw calls, not fps.
+  - New lazily built scenery is a StreamScheduler job, never a synchronous build on first sight. Anything that starts hidden must be warm before play (shaders through `prewarmLightShaderVariants()`, textures through `src/world/textureWarm.ts`), or its first draw is a frozen frame on a phone.
+  - Static scenery is frozen (`src/world/sceneGraph.ts`): `__vv.frozen().drift` must be empty.
+  - `__vv.nanCheck()` must return `{ pixels: 0, badNormals: 0 }`; one NaN pixel lets the bloom smear a black block over the screen.
+  - No tree may float: `__vv.treeCheck(0, 0, 1700)`.
+  - Do not wrap game code in `try/catch` to hide errors; after changing the frame loop or the renderer, check the crash dialog with `__vv.crash()`.
 - **Rules for captures**: the world streams around the mover, not the camera, so set `pos` near what a fixed `cam` looks at. Pin `time` and `weather` in every comparison shot, and take before and after with the same scene, `--viewport` and `--dpr` (keep them in a `scenes.json` next to the images). Take the "before" shots first, at the start of the task before changing any code, with the `scenes.json` you will reuse for "after"; or take them at any time from the deployed game with `--live` (GitHub Pages, built from `main`). No second checkout or git juggling either way. NPC traffic and aircraft are not frozen, so they differ between runs. Use `state()` and `--eval` for assertions (`--state` writes them next to the PNG) instead of judging by eye alone, and treat anything listed under "problem(s) reported by the page" as a finding.
 
 ## Pull Requests
@@ -108,7 +89,7 @@ One system covers "put the game in a known state, look at it, read its state": t
 - High-detail Zarzecze core (`TERRAIN_SIZE`): `2400 × 2400` m (`[-1200, 1200]`), `TERRAIN_SEGMENTS: 480` (**5 m cell size**), with chunked streaming (`CHUNK_SIZE = 800 m`) across the wider lake basin.
 
 ## Chunked Streaming, Lake Basin & Rivers Architecture
-- **`src/world/WorldStreamer.ts`**: divides the basin into `800 m × 800 m` tiles whose terrain detail falls with distance from the mover (levels in the file). Outer-basin roads, lakeside buildings and bridges are lazy-loaded from `public/chunks/c_{cx}_{cz}.json` and disposed when the player moves away. Every build is a sliced StreamScheduler job (see Debugging).
+- **`src/world/WorldStreamer.ts`**: divides the basin into `800 m × 800 m` tiles whose terrain detail falls with distance from the mover (levels in the file). Outer-basin roads, lakeside buildings and bridges are lazy-loaded from `public/chunks/c_{cx}_{cz}.json` and disposed when the player moves away. Every build is a sliced job on the StreamScheduler (`src/world/StreamScheduler.ts`).
 - **`src/world/roadNetwork.ts`**: one asphalt builder for the core (`RoadBuilder.ts`) and every streamed chunk. The streamed roads are laid out once as a single network (`basinRoadNetwork()`, from `basinRoadIndex.json`, so junctions between ways stored in different chunks exist). Junction polygons are registered with `registerJunctionArea()`; `isOnJunctionArea()` (movers' on-road tests, villagers, trees) and `clearanceAt()` (sign posts) read them. Re-run `node scripts/build-road-index.mjs` after changing chunk roads.
 - **`src/world/StreetFurniture.ts`**: kerbs and kostka pavements, street lamps, crossings, bus stops, town signs, speed bumps, delineators and guardrails, one rule set for the core (`ZarzeczeWorld.buildStreetFurniture()`) and every chunk (`WorldStreamer.buildChunkScene`). Heights and levels follow a Polish street (file header). Data: `node scripts/fetch-basin-furniture.mjs` writes `src/world/streetPlan.json`, `src/world/coreFurniture.json` and `public/chunks/f_{cx}_{cz}.json`; re-run it after `fetch-osm.mjs` / `fetch-basin-osm.mjs` (road shapes are its keys; the Overpass answer is cached in `data-raw/furniture/`, `--refresh` fetches again). Whatever a build registers (raised strips per owner with `registerRaisedStrip(..., owner)` / `unregisterRaisedStrips()`, pole and shelter colliders, guardrails in `BRIDGE_BARRIERS`, crossings in `PEDESTRIAN_CROSSINGS`, speed bumps, lamp spots) goes live with its chunk and is released with it. `isOnPavement()` is the hard-surface test; other systems read `getLampSpotsNear()`, `getLampSpots()` and `getBusStops()`. `node scripts/road-check.mjs` checks kerbs and pavements over the whole map.
 - **`src/world/RiverAndBridgeBuilder.ts`**: the rivers (carved into the terrain via `riverCarveDepth()` in `mapData.ts`), road and railway bridges (drivable deck via `getBridgeDeckHeight()`) and the body of Zapora w Tresnej.
