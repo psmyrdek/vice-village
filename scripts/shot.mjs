@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 // The deployed game (GitHub Pages, built from main on every push)
-const LIVE_URL = 'https://psmyrdek.github.io/vice-village/';
+const LIVE_URL = 'https://vicevillage.pl/';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const HELP = `Usage: node scripts/shot.mjs [out.png | out-dir/] [options]

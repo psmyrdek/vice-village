@@ -116,7 +116,7 @@ can vary between pictures. Compare the numerical state for repeatability.
 
 ## Play online
 
-[Open the game on GitHub Pages](https://psmyrdek.github.io/vice-village/).
+[Play at vicevillage.pl](https://vicevillage.pl/).
 
 The [Pages workflow](.github/workflows/pages.yml) builds and deploys on pushes to
 `main` and `master`, and can also be started manually. The repository currently
