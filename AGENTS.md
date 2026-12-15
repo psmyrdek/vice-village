@@ -90,13 +90,10 @@ npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json --mobile
 - **`src/world/RiverAndBridgeBuilder.ts`**: the rivers (carved into the terrain via `riverCarveDepth()` in `mapData.ts`), road and railway bridges (drivable deck via `getBridgeDeckHeight()`) and the body of Zapora w Tresnej.
 - **Ground**: `src/world/elevation.ts` blends the core's 5 m NMT (`public/terrain/coreNmt.json`) into the 25 m relief lattice (`public/terrain/reliefElevation.json`, `scripts/bake-relief.mjs`) and puts the dam's 5 m grid (`tresnaNmt.ts`) on top. Named places and village boundaries: `src/world/lakeBasinMeta.json` (`scripts/fetch-basin-osm.mjs`).
 
-## Przegibek Corridor (Zapora w Tresnej → Przełęcz Przegibek)
-- The real OSM route from the dam crest north along the Soła and Jezioro Międzybrodzkie, then up the hairpins to the pass. It ends at the pass; the descent to Bielsko-Biała is not built. Outside the basin rectangle only this road, the villages' side streets near it and the buildings next to either are streamed (limits in `scripts/fetch-basin-osm.mjs`, step 6b).
-- **Pipeline** (run in this order): `node scripts/fetch-basin-osm.mjs` (writes `lakeBasinMeta.json → przegibek { route, summit, lowerLakePolygon }`, the Soła below the dam and the corridor chunks), then `node scripts/bake-relief.mjs` (rewrites `src/world/przegibekElevation.json`, the route's height profile indexed by arc length along `przegibek.route`: re-run it whenever the route changes). `fetch-basin-elevation.mjs` is superseded and refuses to run without `--legacy`.
-- **Road bed** (`src/world/przegibekCorridor.ts`): `computeTerrainHeight()` grades the terrain around the route to the profile; the profile gets its final constraints at load (`initRoadBedProfile`). Draped roads, cars, trees and houses all follow it automatically.
-- **Zapora w Tresnej**: `src/world/tresnaNmt.ts` is the 5 m NMT around the dam (`public/terrain/tresnaDamNmt.json`, `node scripts/bake-tresna-dam.mjs`); it already holds the real cuttings and banks, so the road beds there only level the carriageway (`damNmtWeight()`, `spillwayOpenWeight()`). `src/world/tresnaDam.ts` is the dam's shape for everyone: the upstream face, the dry crest for `isPointInLake()`, the chute, the guard rails in `BRIDGE_BARRIERS`, and `isOnDamStructure()` (no trees, no villagers on the faces or in the chute).
-- **Water**: the Jezioro Żywieckie plane in `buildLakeAndMarina()` is trimmed at the dam (`damLineZ`); `PrzegibekScenery.ts` adds Jezioro Międzybrodzkie's water surface and the summit turnaround.
-- Streamed terrain tiles cover `TERRAIN_TILE_BOUNDS`, so the mountains around the corridor exist; content chunks exist only where there is data.
+## Przegibek Corridor & Zapora w Tresnej
+- The road from Zapora w Tresnej up to Przełęcz Przegibek is part of the playable map (`src/world/przegibekCorridor.ts`), held to the same quality as everywhere else (World Consistency, rule 6).
+- Its height profile is baked along the route: after `node scripts/fetch-basin-osm.mjs` changes the route, re-run `node scripts/bake-relief.mjs`.
+- `src/world/tresnaDam.ts` is the dam's shape for every system (water, colliders, trees, villagers, road beds): query it, never model the dam a second time.
 
 ## Real relief, horizon and forest
 - **Pipeline**: `node scripts/fetch-relief.mjs` (into `data-raw/relief/`, gitignored; slow, skips what is on disk), then `node scripts/bake-basin-trees.mjs`, then `node scripts/bake-relief.mjs`. Then drive the changed Odcinki again (Odcinki (timed runs)).
