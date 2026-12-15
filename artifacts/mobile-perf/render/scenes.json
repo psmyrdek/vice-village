@@ -1,0 +1,7 @@
+[
+  {"name":"core","pos":[-35,205,180],"snap":true,"time":13,"weather":"clear"},
+  {"name":"outer","pos":[3900,600,90],"snap":true,"time":21,"weather":"lightRain"},
+  {"name":"town","pos":[2500,2800,0],"snap":true,"time":14,"weather":"clear"},
+  {"name":"dam","pos":[2468,-2984,90],"snap":true,"time":15,"weather":"clear"},
+  {"name":"pass","pos":[-3200,-8100,120],"snap":true,"time":12,"weather":"snow"}
+]

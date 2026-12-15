@@ -289,12 +289,7 @@ export class ZarzeczeWorld {
     this.trails.collect(x, z, pad, out);
     this.forest.collect(x, z, pad, out);
     this.rail.collect(x, z, pad, out);
-    const streamed = this.streamer.getStreamedColliders(x, z);
-    for (const c of streamed) {
-      if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
-        out.push(c);
-      }
-    }
+    this.streamer.getStreamedColliders(x, z, out, pad);
     return out;
   }
 
