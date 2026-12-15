@@ -492,6 +492,8 @@ class ViceVillageGame {
       this.audio.playShutter(gain, pan);
     };
 
+    if (this.world.matchScreen) this.world.matchScreen.onGoal = () => this.villagers.cheer();
+
     this.crossing = new LevelCrossingTrain();
     this.scene.add(this.crossing.group);
     this.crossing.onBell = (x, z) => {
@@ -1100,6 +1102,7 @@ class ViceVillageGame {
         removed: this.villagers.debugRemoved(),
       }),
       clearVillagers: () => this.villagers.clear(),
+      matchGoal: () => this.world.matchScreen?.goal(0),
       reactVillager: (act) => {
         const { x, z } = this.getActiveState().position;
         return this.villagers.react(act, x, z);

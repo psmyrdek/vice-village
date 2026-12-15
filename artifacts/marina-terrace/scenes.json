@@ -1,0 +1,122 @@
+[
+ {
+  "vehicle": "foot",
+  "weather": "clear",
+  "ui": false,
+  "eval": "// Runs the scene until people have come to the terrace, then reports who is there\n(async () => {\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    const on = __vv.villagers(424, -108, 14).near.filter((v) => v.spot && v.spot.startsWith('terrace'));\n    if (on.length >= 7) break;\n  }\n  return __vv.villagers(424, -108, 14).near.map((v) => [v.mode, v.spot, v.pos.map((n) => +n.toFixed(2)), v.act]);\n})()\n",
+  "name": "day",
+  "pos": [
+   414,
+   -101,
+   270
+  ],
+  "time": 15,
+  "cam": [
+   424,
+   7.2,
+   -93
+  ],
+  "look": [
+   424,
+   5.6,
+   -112
+  ],
+  "fov": 60
+ },
+ {
+  "vehicle": "foot",
+  "weather": "clear",
+  "ui": false,
+  "eval": "// Runs the scene until people have come to the terrace, then reports who is there\n(async () => {\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    const on = __vv.villagers(424, -108, 14).near.filter((v) => v.spot && v.spot.startsWith('terrace'));\n    if (on.length >= 7) break;\n  }\n  return __vv.villagers(424, -108, 14).near.map((v) => [v.mode, v.spot, v.pos.map((n) => +n.toFixed(2)), v.act]);\n})()\n",
+  "name": "night",
+  "pos": [
+   414,
+   -101,
+   270
+  ],
+  "time": 21.5,
+  "cam": [
+   429,
+   6.8,
+   -100.5
+  ],
+  "look": [
+   421.5,
+   5.6,
+   -113
+  ],
+  "fov": 62
+ },
+ {
+  "vehicle": "foot",
+  "weather": "clear",
+  "ui": false,
+  "eval": "// Runs the scene until people have come to the terrace, then reports who is there\n(async () => {\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    const on = __vv.villagers(424, -108, 14).near.filter((v) => v.spot && v.spot.startsWith('terrace'));\n    if (on.length >= 7) break;\n  }\n  return __vv.villagers(424, -108, 14).near.map((v) => [v.mode, v.spot, v.pos.map((n) => +n.toFixed(2)), v.act]);\n})()\n",
+  "name": "air",
+  "pos": [
+   414,
+   -101,
+   270
+  ],
+  "time": 15,
+  "cam": [
+   455,
+   22,
+   -78
+  ],
+  "look": [
+   422,
+   3,
+   -112
+  ],
+  "fov": 50
+ },
+ {
+  "vehicle": "foot",
+  "weather": "clear",
+  "ui": false,
+  "eval": "// Runs the scene until people have come to the terrace, then reports who is there\n(async () => {\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    const on = __vv.villagers(424, -108, 14).near.filter((v) => v.spot && v.spot.startsWith('terrace'));\n    if (on.length >= 7) break;\n  }\n  return __vv.villagers(424, -108, 14).near.map((v) => [v.mode, v.spot, v.pos.map((n) => +n.toFixed(2)), v.act]);\n})()\n",
+  "name": "screen",
+  "pos": [
+   424,
+   -103,
+   0
+  ],
+  "time": 15,
+  "cam": [
+   424,
+   7.6,
+   -108
+  ],
+  "look": [
+   424,
+   7.5,
+   -115
+  ],
+  "fov": 40
+ },
+ {
+  "vehicle": "foot",
+  "weather": "storm",
+  "ui": false,
+  "eval": "// Runs the scene until people have come to the terrace, then reports who is there\n(async () => {\n  for (let i = 0; i < 25; i++) {\n    await __vv.frames(30);\n    const on = __vv.villagers(424, -108, 14).near.filter((v) => v.spot && v.spot.startsWith('terrace'));\n    if (on.length >= 7) break;\n  }\n  return __vv.villagers(424, -108, 14).near.map((v) => [v.mode, v.spot, v.pos.map((n) => +n.toFixed(2)), v.act]);\n})()\n",
+  "name": "rain",
+  "pos": [
+   414,
+   -101,
+   270
+  ],
+  "time": 15,
+  "cam": [
+   429,
+   6.8,
+   -97
+  ],
+  "look": [
+   421.5,
+   5.6,
+   -113
+  ],
+  "fov": 62
+ }
+]

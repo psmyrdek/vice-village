@@ -95,6 +95,7 @@ export interface DebugHost {
   /** Drops every villager; a fresh crowd is spawned round the mover on the next frame. */
   clearVillagers(): void;
   /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
+  matchGoal(): void;
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
@@ -1017,6 +1018,8 @@ export function installDebugApi(host: DebugHost) {
       const s = host.getState();
       return host.getVillagers(x ?? s.position.x, z ?? s.position.z, r);
     },
+    /** A goal on the screen of the marina's terrace (the people there cheer). */
+    matchGoal: () => host.matchGoal(),
     /** Makes the nearest villager who can take a picture of the mover, shake a fist at it or wave: their id, or null. */
     villagerReact: (act: 'photo' | 'angry' | 'wave') => host.reactVillager(act),
     /**

@@ -1,3 +1,4 @@
+import { TERRACE_HOURS, TERRACE_SEATS, TERRACE_STANDS } from './marinaTerrace';
 import * as THREE from 'three';
 import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -90,7 +91,7 @@ type Mode =
   | 'dodge'; // jumping out of a vehicle's way
 
 /** A short gesture at something: standing still (photo, angry), or in passing. */
-type Gesture = 'photo' | 'angry' | 'wave' | 'thanks' | 'nod';
+type Gesture = 'photo' | 'angry' | 'wave' | 'thanks' | 'nod' | 'cheer';
 
 type Kind = 'adult' | 'elder' | 'kid' | 'hiker' | 'angler';
 
@@ -1217,6 +1218,15 @@ export class VillagerSystem {
       spots.push({ kind: 'wander', x, z, y: NaN, heading: 0, group: `pitch${k}`, from: 10, to: 19, maxRain: 0.15, night: false, taken: null, area: { halfL: fp.fieldLength / 2 - 4, halfW: fp.fieldWidth / 2 - 4 }, kindOfPerson: 'kid' });
     }
 
+    // The marina's terrace: people watching the match, at the tables and standing behind them
+    TERRACE_SEATS.forEach((s, i) => {
+      // Not every place is taken
+      if (i % 4 !== 3) spots.push({ kind: 'sit', x: s.x, z: s.z, y: s.y, heading: 0, group: `terrace${i}`, from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, maxRain: 0.15, night: true, taken: null });
+    });
+    TERRACE_STANDS.forEach((s, i) => {
+      spots.push({ kind: 'stand', x: s.x, z: s.z, y: NaN, heading: 0, group: `terrace-stand${i}`, from: TERRACE_HOURS[0], to: TERRACE_HOURS[1] - 0.5, maxRain: 0.15, night: true, taken: null });
+    });
+
     // Halny pier: anglers at the edges, someone looking out over the lake
     // Only where there is open water beside the deck (part of the pier lies on the bank)
     const p = HALNY_PIER;
@@ -1884,6 +1894,14 @@ export class VillagerSystem {
     return best?.id ?? null;
   }
 
+  /** A goal on the marina's screen: most of those watching throw their arms up. */
+  public cheer(): void {
+    for (const v of this.villagers) {
+      if (!v.spot?.group.startsWith('terrace') || v.act || v.umbrella || Math.random() < 0.25) continue;
+      if (v.mode === 'sit' || v.mode === 'stand') this.gesture(v, 'cheer', 1.8 + Math.random() * 1.4);
+    }
+  }
+
   /** What they make of the player near them. */
   private notice(v: Villager, u: VillagerUpdate, dt: number): void {
     v.noticeIn -= dt;
@@ -1936,7 +1954,7 @@ export class VillagerSystem {
       v.act = null;
       return false;
     }
-    this.lookAt(v, u.moverX, u.moverZ, 0.2);
+    if (v.act !== 'cheer') this.lookAt(v, u.moverX, u.moverZ, 0.2);
     if (v.act !== 'photo' && v.act !== 'angry') return false;
     if (!this.canStop(v)) {
       v.act = null;
@@ -3076,6 +3094,13 @@ export class VillagerSystem {
         t[J_SH_X + s] = 2.5;
         t[J_SH_Z + s] = out * (0.3 + Math.sin(v.actTime * 9) * 0.32);
         t[J_EL + s] = 0.35;
+        break;
+      case 'cheer':
+        for (let k = 0; k < 2; k++) {
+          t[J_SH_X + k] = 2.75 + Math.sin(v.actTime * 10 + k) * 0.18;
+          t[J_SH_Z + k] = (k === 0 ? -1 : 1) * 0.3;
+          t[J_EL + k] = 0.3;
+        }
         break;
       case 'thanks':
         t[J_SH_X + s] = 1.35;

@@ -77,6 +77,8 @@ Each file's header explains how it works and holds its numbers.
 - Streaming: `src/world/WorldStreamer.ts` (800 m terrain tiles and outer-basin chunks from `public/chunks/`), `src/world/StreamScheduler.ts` (every lazy build is a sliced job), `src/world/ForestStreamer.ts` (trees outside the core).
 - Ground: `src/world/terrainData.ts` (ground data from `public/terrain/`), `src/world/elevation.ts` (how the 5 m and 25 m NMT grids blend), `src/world/roadGrading.ts` (road beds), `src/world/basinLandcover.ts` (field / woodland / built-up map).
 - Roads and streets: `src/world/roadNetwork.ts` (one asphalt builder for the core and every chunk), `src/world/StreetFurniture.ts` (kerbs, pavements, lamps, crossings, stops, signs), `src/world/RiverAndBridgeBuilder.ts` (rivers, bridges, the dam body).
+- Shore of Zarzecze: the wał (`zarzeczeEmbankment.ts`, drawn by `EmbankmentBuilder.ts`) replaces the LiDAR ground's own smeared copy of it (`embankmentGround()`); run `npm run test:shore` after changing the core's ground, the wał or roads by the lake. The marina's terrace is `marinaTerrace.ts`, the match on its screen `matchScreen.ts` (`__vv.matchGoal()` scores).
+- Vehicles on the maps: every vehicle the player can get into is one entry in `drivables` (`src/main.ts`).
 - Buildings and trees: `src/world/BuildingBuilder.ts` (footprints with LiDAR heights, archetypes), `src/world/TreeBuilder.ts`.
 - Sky and distance: `src/world/heightFog.ts`, `src/world/DistantRelief.ts` (the real horizon).
 
