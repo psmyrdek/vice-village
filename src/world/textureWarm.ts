@@ -16,7 +16,12 @@ import * as THREE from 'three';
 
 let uploader: ((tex: THREE.Texture) => void) | null = null;
 let onGpu: (tex: THREE.Texture) => boolean = () => false;
-const warmed = new WeakSet<THREE.Texture>();
+let warmed = new WeakSet<THREE.Texture>();
+
+/** CPU images survive context loss, but the next warm sweep needs to check them again. */
+export function invalidateTextureUploads(): void {
+  warmed = new WeakSet<THREE.Texture>();
+}
 
 /** What the sweeps did (for the debug API). */
 export const textureWarmStats = {
