@@ -68,6 +68,10 @@ import { AchievementsHud } from './hud/AchievementsHud';
 import { progress } from './save/ProgressStore';
 import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
 import { isInTrailArea } from './world/mtbTrails';
+import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
+import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
+import { TrainerHud } from './hud/TrainerHud';
+import { findRideSpot } from './world/rideNetwork';
 import { setTextureUploader, warmScene } from './world/textureWarm';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
@@ -303,6 +307,11 @@ class ViceVillageGame {
 
   private keys = new Set<string>();
   private readonly mobile = new MobileControls();
+  // Turbo trainer (desktop): its power drives the bike, the guide steers it
+  private readonly trainer = new BluetoothTrainer();
+  private readonly rideGuide = new RideGuide();
+  private trainerHud!: TrainerHud;
+  private trainerGrade = 0;
   private started = false;
   private crossing!: LevelCrossingTrain;
   private ready = false;
@@ -547,6 +556,7 @@ class ViceVillageGame {
     };
     this.bindDiscoveries();
     this.bindRuns();
+    this.bindTrainer();
     this.bindAchievements();
     progress.onBeforeFlush = () => this.saveSession(false);
 
@@ -1088,6 +1098,18 @@ class ViceVillageGame {
         }
       },
       getVehicle: () => this.activeVehicle,
+      trainer: {
+        simulate: (reading) => this.trainer.simulate(reading),
+        choose: (i) => this.rideGuide.choose(i, this.bikePhysics.state.forwardSpeed),
+        state: () => {
+          const choice = this.onTrainer ? this.rideGuide.choice(this.bikePhysics.state.forwardSpeed) : null;
+          return {
+            state: this.trainer.state, name: this.trainer.name, error: this.trainer.error, controllable: this.trainer.controllable,
+            watts: this.trainer.power, cadence: this.trainer.cadence, grade: this.trainerGrade, riding: this.onTrainer, guide: this.rideGuide.debug,
+            choice: choice && { dist: choice.dist, chosen: choice.chosen, exits: choice.exits.map((e) => ({ name: e.name, angleDeg: Math.round((e.angle * 180) / Math.PI) })) },
+          };
+        },
+      },
       getState: () => this.getActiveState(),
       isAirborne: () => this.isOnBike() && this.bikePhysics.airborne,
       step: (dt, draw) => this.frame(dt, draw),
@@ -1402,6 +1424,10 @@ class ViceVillageGame {
   private performAction(code: string): void {
     if (!this.started) return;
     this.audio.init();
+    if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen) {
+      const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
+      if (step !== 0) this.rideGuide.shift(step, this.bikePhysics.state.forwardSpeed);
+    }
     if (code === 'KeyM') { this.hud.toggleMap(); return; }
     if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
     if (code === 'KeyR') {
@@ -1734,6 +1760,95 @@ class ViceVillageGame {
 
   private startBrake: RunSite | null = null;
 
+  /** The bike under the player is ridden on the turbo trainer. */
+  private get onTrainer(): boolean {
+    return this.trainer.paired && this.isOnBike() && !this.mobile.isEnabled;
+  }
+
+  private bindTrainer(): void {
+    this.trainerHud = new TrainerHud(this.trainer);
+    this.trainer.onChange = () => this.trainerHud.refresh();
+    this.trainer.onConnected = () => {
+      this.trainerHud.setOpen(false);
+      this.startTrainerRide();
+    };
+    this.trainer.onLost = () => this.hud.showToast('Trener rozłączony');
+    this.trainerHud.onChoose = (i) => this.rideGuide.choose(i, this.bikePhysics.state.forwardSpeed);
+  }
+
+  /** A trainer has just been paired: onto a bike, on the nearest road, ready to pedal. */
+  private startTrainerRide(): void {
+    if (!this.started || this.mobile.isEnabled) return;
+    if (this.introCinema) this.endIntro(false);
+    const from = this.getActiveState();
+    const mode: BikeMode = this.activeVehicle === 'mtb' ? 'mtb' : 'roadbike';
+    this.rideGuide.reset();
+    if (this.isOnBike() && !this.relocation && findRideSpot(from.position.x, from.position.z, from.heading, mode === 'mtb', RIDE_REACH)) return;
+    // Out of the car the bike stands a few metres ahead of it, not inside it
+    const ahead = this.activeVehicle === 'car' ? 7 : 0;
+    this.runs.noteJump('jump');
+    this.runsHud.clearHold();
+    this.jumpToRidePath(from.position.x - Math.sin(from.heading) * ahead, from.position.z - Math.cos(from.heading) * ahead, from.heading, mode);
+  }
+
+  /** Puts the player on `mode` on the path nearest to (x, z), behind the veil. */
+  private jumpToRidePath(x: number, z: number, heading: number, mode: BikeMode): void {
+    const spot = findRideSpot(x, z, heading, mode === 'mtb');
+    if (!spot) return;
+    this.discoveries.noteJump();
+    this.achievements.noteRelocate();
+    this.haltActiveMover();
+    this.relocate({
+      kind: 'reset', destX: spot.x, destZ: spot.z, destHeading: spot.heading,
+      destY: getRoadSurfaceHeight(spot.x, spot.z, deckLevelAt(spot.x, spot.z, -Math.sin(spot.heading), -Math.cos(spot.heading))),
+      arrive: (r) => {
+        this.switchMover(mode);
+        this.placeActiveMover(r.destX, r.destZ, r.destHeading);
+      },
+    });
+  }
+
+  /**
+   * Controls of a bike on the trainer: the rider's watts, steering and braking by the guide. Off
+   * the roads and trails the rider steers with A / D. S brakes everywhere.
+   */
+  private readTrainerInput(dt: number): BikeInput {
+    const { state, grade } = this.bikePhysics;
+    const phase = this.runs.currentPhase;
+    const run = (phase === 'armed' || phase === 'running') && this.runs.currentSite?.run.mover === this.activeVehicle ? this.runs.currentSite.run : null;
+    this.rideGuide.followRun(run?.route ?? null);
+    const ride = this.rideGuide.update(dt, state, this.activeVehicle === 'mtb', this.weather.gripFactor, this.allCollidersScratch, this.crossing.getTrafficGates());
+    // The slope the trainer is asked for: eased, so a kerb or a bump is not a wall
+    this.trainerGrade += (grade - this.trainerGrade) * Math.min(1, dt * 1.5);
+    this.trainer.setGrade(this.trainerGrade);
+    const typing = this.hud.inputBlocked || this.trainerHud.isOpen;
+    const held = !typing && this.keys.has('KeyS');
+    const brake = Math.max(held ? 1 : 0, ride?.brake ?? 0);
+    const watts = this.trainer.power;
+    const steer = ride ? ride.steer : typing ? 0
+      : (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) - (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0);
+    return {
+      throttle: watts > 0 && brake === 0 && (ride?.drive ?? true) ? 1 : 0,
+      brake, steer, handbrake: false, sprint: false,
+      power: watts / (RIDER_KG + (this.activeVehicle === 'mtb' ? 14 : 8)),
+    };
+  }
+
+  /** Into `mode` from whatever the player is in, at once (behind the veil); the old one stays where it is. */
+  private switchMover(mode: VehicleMode): void {
+    const old = this.activeVehicle;
+    if (old === mode) return;
+    if (old === 'roadbike' || old === 'mtb') this.placeParkedBike(old, false);
+    if (old === 'boat') this.scene.add(this.pedestrian.root);
+    if (mode === 'boat') {
+      this.boatModel.seatAnchor.add(this.pedestrian.root);
+      this.pedestrian.root.position.set(0, -0.86, 0);
+      this.pedestrian.root.rotation.set(0, 0, 0);
+    }
+    if (mode === 'roadbike' || mode === 'mtb') this.bikeParts(mode).model.setRiderVisible(true);
+    this.setMode(mode);
+  }
+
   /** Change transport behind the veil so the departure scene still has its rider. */
   private launchRun(site: RunSite): void {
     this.hud.setMapView(false);
@@ -1745,19 +1860,7 @@ class ViceVillageGame {
     this.relocate({
       kind: 'race', destX: site.gx, destZ: site.gz, destHeading: site.gh, destY: site.gy,
       arrive: r => {
-        const old = this.activeVehicle;
-        const mode = site.run.mover;
-        if (old !== mode) {
-          if (old === 'roadbike' || old === 'mtb') this.placeParkedBike(old, false);
-          if (old === 'boat') this.scene.add(this.pedestrian.root);
-          if (mode === 'boat') {
-            this.boatModel.seatAnchor.add(this.pedestrian.root);
-            this.pedestrian.root.position.set(0, -0.86, 0);
-            this.pedestrian.root.rotation.set(0, 0, 0);
-          }
-          if (mode === 'roadbike' || mode === 'mtb') this.bikeParts(mode).model.setRiderVisible(true);
-          this.setMode(mode);
-        }
+        this.switchMover(site.run.mover);
         this.placeActiveMover(r.destX, r.destZ, r.destHeading);
         this.startBrake = site;
       },
@@ -2134,8 +2237,14 @@ class ViceVillageGame {
       }
     }
     this.camCollision.reset();
-    this.discoveries.noteJump();
     this.runs.noteJump('reset');
+    if (this.onTrainer) {
+      // Home to the rack's street, not into the rack: a rider on the trainer has no hands to steer out of it
+      const slot = this.bikeSlots[this.activeVehicle === 'roadbike' ? 0 : 1] ?? { ...this.spawnPose };
+      this.jumpToRidePath(slot.x, slot.z, slot.heading, this.activeVehicle as BikeMode);
+      return;
+    }
+    this.discoveries.noteJump();
     this.achievements.noteRelocate();
     const mover = this.activeVehicle;
     let x: number;
@@ -2194,7 +2303,9 @@ class ViceVillageGame {
   }
 
   private readInput(dt: number): BikeInput {
-    const blocked = !this.started || this.hud.inputBlocked || this.mobile.menuOpen || this.relocation !== null;
+    const trainer = this.onTrainer;
+    // On the trainer the ride goes on behind the map or the help: the legs do not stop
+    const blocked = !this.started || this.relocation !== null || (!trainer && (this.hud.inputBlocked || this.trainerHud.isOpen || this.mobile.menuOpen));
     const touch = this.mobile.readInput(dt, blocked);
     if (this.startBrake?.run.mover === this.activeVehicle) {
       return { throttle: 0, brake: this.isOnBike() ? 1 : 0, steer: 0, handbrake: this.activeVehicle === 'car', sprint: false };
@@ -2205,6 +2316,7 @@ class ViceVillageGame {
     // The debug autopilot (DebugApi.autopilot) drives with the same controls
     const pilot = this.debug?.input?.(dt);
     if (pilot) return pilot;
+    if (trainer) return this.readTrainerInput(dt);
 
     // WSAD drives everything. The arrows double as driving keys except on a bike, where
     // up / down shift the rider's weight instead: down leans back (wheelie), up leans
@@ -3012,7 +3124,9 @@ class ViceVillageGame {
         this.bikePhysics.frontCompression,
         this.bikePhysics.rearCompression,
         this.bikePhysics.isSprinting,
-        this.bikePhysics.pitchAngle
+        this.bikePhysics.pitchAngle,
+        // The rider's own cadence; a trainer that does not report one still tells pedalling from coasting
+        this.onTrainer ? this.trainer.cadence ?? (this.trainer.power > 0 ? undefined : 0) : undefined
       );
     }
 
@@ -3196,6 +3310,13 @@ class ViceVillageGame {
       let hudTarget: HudDiscoveryTarget | null = null;
       if (this.loopRace.route || this.play.visible) {
         this.play.update(s.position.x, s.position.z, this.camHeading, live && FEATURES.loops && this.runs.currentPhase === 'idle');
+      }
+      const onTrainer = this.onTrainer;
+      this.trainerHud.update(onTrainer, onTrainer && live ? this.rideGuide.choice(s.forwardSpeed) : null);
+      if (!onTrainer) {
+        this.rideGuide.reset();
+        this.trainer.setGrade(0);
+        this.trainerGrade = 0;
       }
       this.hud.setLoopTarget(this.loopRace.target);
       if (target) {

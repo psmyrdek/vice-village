@@ -20,6 +20,20 @@ npm run preview
 
 Run the accelerated day/night sky-traffic checks with `npm run test:sky`.
 
+## Turbo trainer
+
+Desktop only, in a browser with Web Bluetooth (Chrome or Edge; not Safari or
+Firefox), over HTTPS or on localhost. **Trener** (top right) opens the browser's
+device list. Once a Wahoo trainer is paired the player is put on a bike on the
+nearest road: real watts drive it, it keeps to the middle of the road or trail,
+and before a junction the exits appear as buttons (click, or A / D). The trainer
+gets the slope of the road. S brakes, F gets off. Close other apps that hold the
+trainer first (Wahoo, Zwift).
+
+`npm run test:trainer` checks the Bluetooth messages byte by byte and rides about
+80 km of the map on the real bike solver, failing if a bike strays more than
+1.5 m from the middle, gets lost, stands still or ends up in the water.
+
 ## Vehicle checks
 
 `npm run test:physics` runs the 24 driving scenarios with the real car and

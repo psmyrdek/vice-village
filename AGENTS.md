@@ -87,6 +87,12 @@ One system covers "put the game in a known state, look at it, read its state": t
 ## Odcinki routes
 - The five timed segments (`src/world/Runs.ts`) run on fixed routes in `src/world/runRoutes.json`, written by `node scripts/build-run-routes.mjs` from the road data, the Przegibek route, the pier and the lake. Re-run it after changing roads, the shoreline or the pier: a route whose polyline changes gets a new revision, and saved best times for that segment only are dropped. Medal times come from autopilot drives recorded in `MEASURED` in that script; drive a changed route again (`artifacts/round-4/scripts/drive-runs.js`) and update its entry.
 
+## Turbo trainer (desktop only)
+- `src/trainer/protocol.ts` is the Bluetooth messages as bytes (FTMS, Cycling Power, Wahoo's own control), `BluetoothTrainer.ts` the link: pairing on a click, live watts and cadence, the slope sent back, a dropped link restored. `src/hud/TrainerHud.ts` is the button, the panel, the bike computer's watts and the exit buttons; hidden and off under `.touch-ui`.
+- While a trainer is paired and the player is on a bike (`onTrainer` in `main.ts`), `readTrainerInput()` replaces the keyboard: the rider's watts go into `BikeInput.power` (W/kg, in place of the game's own) and `RideGuide` (`src/vehicle/RideGuide.ts`) steers and brakes. The bike stays on `BikePhysics`. Off every path the rider steers with A / D.
+- `src/world/rideNetwork.ts` is what the guide follows: the traffic graph's roads cut to the playable area, plus the MTB trails (MTB only, downhill), joined to the roads. A rondo counts as one junction. A new kind of rideable path goes in there.
+- `npm run test:trainer` after changing any of these, roads or trails. In the browser `__vv.trainer({ watts: 220, cadence: 90 })` pedals without a trainer, `__vv.trainer({ choose: 0 })` picks an exit, `__vv.trainer(null)` ends it. `artifacts/bluetooth-trainer/scripts/` has a fake KICKR behind `navigator.bluetooth` for the real pairing path.
+
 ## Coordinate System
 - Origin `(0, 0)` is fixed at `lat: 49.719238, lon: 19.175363` (stored in `src/world/osmZarzecze.json` → `origin`). **Never change the origin** when expanding the map, or hand-placed landmarks/piers/assets will shift.
 - `+X` = east (toward Jezioro Żywieckie), `+Z` = south (toward Żywiec / Pietrzykowice), `+Y` = metres above lake water level (341.3 m ASL in the GUGiK NMT, EVRF2007; every lattice is stored relative to it).
