@@ -148,17 +148,19 @@ export class WalkerPhysics {
     }
     // Kerbs and kostka pavements stand proud of the terrain; asphalt has its own small lift
     const raised = getRaisedSurfaceLift(x, z);
-    return ground + Math.max(raised, this.onPavement(x, z) ? ROAD_SURFACE_LIFT.secondary : 0);
+    return ground + Math.max(raised, this.onPavement(x, z, t) ? ROAD_SURFACE_LIFT.secondary : 0);
   }
 
   private pavMemoX = NaN;
   private pavMemoZ = NaN;
   private pavMemoVal = false;
+  private pavMemoT = -Infinity;
 
-  private onPavement(x: number, z: number): boolean {
+  private onPavement(x: number, z: number, t: number): boolean {
     // surfaceHeightAt is probed at the same point for both feet and several times per
-    // frame; memoize the road scan by position.
-    if (x === this.pavMemoX && z === this.pavMemoZ) return this.pavMemoVal;
+    // frame; memoize the road scan by position, for a moment only: the road under a walker who
+    // has just been put down here and stands still may not have streamed in yet
+    if (x === this.pavMemoX && z === this.pavMemoZ && Math.abs(t - this.pavMemoT) < 0.5) return this.pavMemoVal;
     let res = false;
     if (isPointInPlaza(x, z) || isOnJunctionArea(x, z)) res = true;
     if (!res) {
@@ -177,6 +179,7 @@ export class WalkerPhysics {
     this.pavMemoX = x;
     this.pavMemoZ = z;
     this.pavMemoVal = res;
+    this.pavMemoT = t;
     return res;
   }
 

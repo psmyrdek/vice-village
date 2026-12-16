@@ -35,6 +35,7 @@ import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
 import { FEATURE_DEFS, FEATURES, applyFeatureSpec, featureString } from './features';
 import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from './gameFeatures';
 import { textureWarmStats } from '../world/textureWarm';
+import { groundContacts, przegibekStretch } from './groundContact';
 import { HitchRecorder, type HitchContext, hitchEvent, installTextureUploadTracker } from './hitches';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
@@ -62,6 +63,8 @@ export interface DebugInput {
   handbrake: boolean;
   sprint: boolean;
   pitch?: number;
+  /** Bikes: hold this speed (m/s) whatever the slope. */
+  cruise?: number;
 }
 
 /** `false` ends the match; see `__vv.match()`. */
@@ -110,6 +113,10 @@ export interface DebugHost {
   trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; heart(bpm: number | null): void; choose(index: number): void; state(): Record<string, unknown> };
   getState(): CarState;
   isAirborne(): boolean;
+  /** Where the tyres (front first) or the feet of the active mover touch, as drawn. */
+  getContacts(): THREE_NS.Vector3[];
+  /** Models of the player and of the vehicles, which no ground check may hit. */
+  getMoverRoots(): THREE_NS.Object3D[];
   step(dt: number, draw: boolean): void;
   resetVisuals(): void;
   getWalkerPose(): string;
@@ -377,6 +384,8 @@ export function installDebugApi(host: DebugHost) {
     vehicle: string;
     /** Scales how far ahead on the line it steers at (below 1: cuts corners less). */
     lookScale: number;
+    /** A bike holds its speed whatever the slope. */
+    cruise: boolean;
     /** Getting free of something it ran into: seconds of backing off left, then a detour. */
     backOff: number;
     detourUntil: number;
@@ -456,6 +465,7 @@ export function installDebugApi(host: DebugHost) {
       steer,
       handbrake: false,
       sprint: p.sprint,
+      ...(p.cruise ? { cruise: p.done ? 0 : vT } : {}),
     };
   };
 
@@ -872,6 +882,25 @@ export function installDebugApi(host: DebugHost) {
       rollingStart(host.getState(), speed);
     },
     ride: () => rideSample(host.getState(), host.isAirborne()),
+    /**
+     * With the game paused (`pause(true)`): runs `ticks` fixed ticks with the controls in force (the
+     * autopilot's), draws the last one and returns it as a JPEG when `image` is set. Frame by frame
+     * recordings come from this; streaming goes on between calls as in play.
+     */
+    advance: (ticks: number, hz = 30, image = false): string | null => {
+      for (let i = 1; i <= ticks; i++) host.step(1 / hz, i === ticks);
+      return image ? host.renderer.domElement.toDataURL('image/jpeg', 0.9) : null;
+    },
+    /** Where tyres or feet are against the ground that is drawn (not the height queries). */
+    contacts: () => groundContacts(host),
+    /** Points of the Przegibek road every 2 m: `[x, z, heading in degrees]`. */
+    przegibek: (from = 0, to = Infinity) => {
+      const pts = przegibekStretch(from, to);
+      return pts.map((p, i) => {
+        const [a, b] = i < pts.length - 1 ? [p, pts[i + 1]] : [pts[i - 1], p];
+        return [p[0], p[1], (Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) * 180) / Math.PI];
+      });
+    },
     settle,
     /**
      * Feature switches (src/debug/features.ts). `features()` lists them with their state;
@@ -1246,9 +1275,12 @@ export function installDebugApi(host: DebugHost) {
      * and physics: steers at a point ahead on the line, brakes for the bends it sees coming
      * (`lat`: lateral grip it trusts, m/s², or `latScale` times the mover's default), holds Shift on a bike or on foot (`sprint`, default on);
      * `lookScale` (default 1) shortens or lengthens how far ahead it aims (below 1 it cuts tight village corners less).
+     * `cruise` (bikes): the speed is held whatever the slope, so a climb is ridden as fast as the flat;
+     * steering, ground following and drawing stay the real ones. `road: 'przegibek'` is the road from
+     * Zapora w Tresnej to the pass, from metre `from` to metre `to` of it (the climb starts near 5500).
      * `autopilot(null)` hands the controls back. Returns `{ on, s, length, done, stuck }`; poll it.
      */
-    autopilot: (opts: { run?: string; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
+    autopilot: (opts: { run?: string; road?: 'przegibek'; from?: number; to?: number; cruise?: boolean; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
       if (!opts) {
         pilot = null;
         host.overrides.input = null;
@@ -1260,10 +1292,12 @@ export function installDebugApi(host: DebugHost) {
         const r = host.getRunRoute(opts.run, 2);
         if (!r) throw new Error(`no run ${opts.run}`);
         pts = r.points.map((p) => [p[0], p[2]]);
+      } else if (opts.road === 'przegibek') {
+        pts = przegibekStretch(opts.from ?? 0, opts.to ?? Infinity);
       } else if (opts.points && opts.points.length > 1) {
         pts = opts.points;
       } else {
-        throw new Error('autopilot needs { run } or { points }');
+        throw new Error('autopilot needs { run }, { road } or { points }');
       }
       const xs = pts.map((p) => p[0]);
       const zs = pts.map((p) => p[1]);
@@ -1274,7 +1308,7 @@ export function installDebugApi(host: DebugHost) {
       const [lat, maxKmh] = defaults[vehicle] ?? [5, 100];
       pilot = {
         xs, zs, cum, length: cum[cum.length - 1], s: 0, stuckFor: 0, done: false,
-        lat: (opts.lat ?? lat) * (opts.latScale ?? 1), vmax: (opts.maxKmh ?? maxKmh) / 3.6, sprint: opts.sprint ?? true, offset: opts.offset ?? 0, vehicle, lookScale: opts.lookScale ?? 1,
+        lat: (opts.lat ?? lat) * (opts.latScale ?? 1), vmax: (opts.maxKmh ?? maxKmh) / 3.6, sprint: opts.sprint ?? true, offset: opts.offset ?? 0, vehicle, lookScale: opts.lookScale ?? 1, cruise: opts.cruise ?? false,
         backOff: 0, detourUntil: -1, detour: 0, unsticks: 0,
       };
       host.overrides.input = pilotInput;

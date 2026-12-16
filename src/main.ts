@@ -1168,6 +1168,13 @@ class ViceVillageGame {
       },
       getState: () => this.getActiveState(),
       isAirborne: () => this.isOnBike() && this.bikePhysics.airborne,
+      getContacts: () => {
+        if (this.isOnBike()) return this.getActiveBikeModel().tyreContacts();
+        if (this.activeVehicle !== 'car') return [this.getActiveState().position.clone()];
+        this.carModel.root.updateWorldMatrix(true, false);
+        return [[-0.8, -1.32], [0.8, -1.32], [-0.8, 1.32], [0.8, 1.32]].map(([x, z]) => this.carModel.root.localToWorld(new THREE.Vector3(x, 0, z)));
+      },
+      getMoverRoots: () => [this.carModel.root, this.roadBikeModel.root, this.mtbBikeModel.root, this.pedestrian.root, this.boatModel.root],
       step: (dt, draw) => this.frame(dt, draw),
       resetVisuals: () => (this.isOnBike() ? this.getActiveBikeModel() : this.carModel).resetVisuals(),
       getWalkerPose: () => this.walker.pose,

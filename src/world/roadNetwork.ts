@@ -1431,6 +1431,21 @@ export function nodeOfArm(layout: RoadLayout): Map<RoadArm, RoadNode> {
   return m;
 }
 
+/**
+ * Direction of segment `i`. Two vertices of one way closer than the node snap (0.5 m) end up on the
+ * same spot, and the segment between them has none: it takes its nearest neighbour's. (Left at
+ * zero, the cross-section there had no width and the carriageway ran to a point.)
+ */
+function segmentDirection(line: ReadonlyArray<readonly [number, number]>, cum: readonly number[], i: number): [number, number] {
+  for (let d = 0; d < line.length; d++) {
+    for (const k of d === 0 ? [i] : [i - d, i + d]) {
+      const l = k >= 0 && k < line.length - 1 ? cum[k + 1] - cum[k] : 0;
+      if (l > 1e-3) return [(line[k + 1][0] - line[k][0]) / l, (line[k + 1][1] - line[k][1]) / l];
+    }
+  }
+  return [0, 0];
+}
+
 /** Every way's ribbon pieces (index = road), computed once per layout. */
 export function ribbonPieces(layout: RoadLayout, roads: NetworkRoad[]): RibbonPiece[][] {
   const cached = piecesCache.get(layout);
@@ -1461,10 +1476,7 @@ export function ribbonPieces(layout: RoadLayout, roads: NetworkRoad[]): RibbonPi
 
     const cum = [0];
     for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-    const unit = (i: number): [number, number] => {
-      const l = cum[i + 1] - cum[i] || 1;
-      return [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l];
-    };
+    const unit = (i: number) => segmentDirection(line, cum, i);
 
     // Pieces split at interior junction nodes
     const breaks = [0];
@@ -1740,10 +1752,7 @@ function lanePieces(
 ): RibbonPiece[] {
   const lane = road.lane!;
   const hw = road.width / 2;
-  const unit = (i: number): [number, number] => {
-    const l = cum[i + 1] - cum[i] || 1;
-    return [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l];
-  };
+  const unit = (i: number) => segmentDirection(line, cum, i);
   // Sample positions: the ends, the vertices, every 2 m and the nose within a taper
   const ss: number[] = [sA, sB];
   for (let k = a0 + 1; k < a1; k++) ss.push(cum[k]);

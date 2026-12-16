@@ -135,10 +135,10 @@ export class FiatBrava {
     ctx.save();
     ctx.scale(1, 2);
     const grad = ctx.createRadialGradient(128, 128, 32, 128, 128, 122);
-    grad.addColorStop(0.0, 'rgba(6, 10, 18, 0.72)');
-    grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.45)');
-    grad.addColorStop(0.82, 'rgba(6, 10, 18, 0.14)');
-    grad.addColorStop(1.0, 'rgba(6, 10, 18, 0.0)');
+    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+    grad.addColorStop(0.82, 'rgba(0, 0, 0, 0.14)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
     ctx.restore();

@@ -25,8 +25,8 @@ export interface RoundaboutBuild {
   ringRoadIds: Set<string>;
 }
 
-/** Ring ribbons lie this much above the arm ribbons (which are 0.04 m above the road lift). */
-const RING_EXTRA_LIFT = 0.05;
+/** Ring ribbons lie this much above the arm ribbons, which run in under them (tyres stand on the arms' height). */
+const RING_EXTRA_LIFT = 0.012;
 const KERB_HEIGHT = 0.15;
 const KERB_WIDTH = 0.35;
 
@@ -263,8 +263,8 @@ export function buildRoundabouts(
     if (islandR < 3) continue;
     for (const p of pieces) ringRoadIds.add(p.id);
 
-    // Carriageway: one closed ribbon, a few cm above the arms that run in under it
-    const roadLift = ROAD_SURFACE_LIFT.main + 0.04 + RING_EXTRA_LIFT;
+    // Carriageway: one closed ribbon, a centimetre above the arms that run in under it
+    const roadLift = ROAD_SURFACE_LIFT.main + RING_EXTRA_LIFT;
     const cols = Math.max(3, Math.ceil(width / 2.5) + 1);
     const ringGeo = closedRibbon(pts, c, -width / 2, width / 2, cols, () => roadLift, 1 / 22);
     // The shared asphalt shader reads its markings from `roadMark` (see roadNetwork.ts): a

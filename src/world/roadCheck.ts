@@ -69,7 +69,7 @@ export interface RoadCheckReport {
   places: Record<string, RoadDefect[]>;
 }
 
-const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main + 0.04; // as WorldStreamer.ts
+const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main; // as WorldStreamer.ts
 
 interface Net {
   name: 'core' | 'basin';

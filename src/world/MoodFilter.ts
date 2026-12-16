@@ -272,6 +272,13 @@ export class MoodFilter {
     for (const mip of [renderTargetBright, ...renderTargetsHorizontal, ...renderTargetsVertical]) {
       mip.depthBuffer = false;
     }
+    // three cuts each mip's Gaussian off at one sigma, where it still has 60 % of its peak: run
+    // across and then down, that is a box, and every lamp at night wore a square halo. A sigma
+    // of 0.42 of the kernel fades to nearly nothing at its edge, for the same samples.
+    for (const { uniforms } of this.bloomPass.separableBlurMaterials) {
+      const n = uniforms.gaussianCoefficients.value.length;
+      uniforms.gaussianCoefficients.value = Array.from({ length: n }, (_, i) => Math.exp((-0.5 * i * i) / (0.42 * n) ** 2));
+    }
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
