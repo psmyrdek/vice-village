@@ -53,7 +53,7 @@
 .hoop-power { left: calc(50% + 270px); bottom: 64px; height: 300px; }
 
 /* What has nothing to do during a round */
-.hoops-on :is(.hud-prompt, .discovery-chip, .loop-chip, .mobile-drive, .mobile-interact), .hoops-on .mobile-toolbar [data-mobile-action='KeyC'] { display: none !important; }
+.hoops-on :is(.trainer-btn, .hud-prompt, .discovery-chip, .loop-chip, .mobile-drive, .mobile-interact), .hoops-on .mobile-toolbar [data-mobile-action='KeyC'] { display: none !important; }
 
 /* Phones: everything the thumb needs at the bottom, the hoop free above it */
 .touch-ui .hoop-press { display: block; background: #d4ff91; color: #10263b; font-size: 24px; font-weight: 900; border-radius: 26px; box-shadow: 0 5px 20px #0007; }

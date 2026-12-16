@@ -476,7 +476,8 @@ export function buildSchoolGround(): SchoolGround {
     for (let i = 0; i < 15; i++) box(gu, y + 2.04, -1.4 + i * 0.2, 0.08, 0.08, 0.2, i % 2 ? WHITE : BLUE);
     box(gu + s, y + 0.03, 0, 0.05, 0.05, 3.1, STEEL);
     solid(gu + s, 0, 0.06, 1.55, 'Bramka');
-    const back = new THREE.PlaneGeometry(3.08, Math.hypot(2, 1)).rotateX(-Math.atan2(1, 2)).rotateY((-s * Math.PI) / 2).translate(gu + s * 0.5, y + 1, 0);
+    // From the bar down and out to the rear tube, along the struts
+    const back = new THREE.PlaneGeometry(3.08, Math.hypot(2, 1)).rotateX(Math.atan2(1, 2)).rotateY((-s * Math.PI) / 2).translate(gu + s * 0.5, y + 1, 0);
     const buv = back.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < buv.count; i++) buv.setXY(i, buv.getX(i) * 25, buv.getY(i) * 18);
     nets.push(back);

@@ -1,7 +1,7 @@
 /* The arcade match. Only the board, the panel and the touch controls of the match are on screen
    while it runs; no backdrop-filter (see mobile.css). */
 .match-on .hud-top-left, .match-on #hud-discovery, .match-on #radio-banner, .match-on .radar-wrap,
-.match-on .hud-bottom-right, .match-on #hud-prompt, .match-on .run-panel, .match-on .discovery-card, .match-on .loop-chip, .match-on .play-panel, .match-on .play-open,
+.match-on .hud-bottom-right, .match-on .trainer-btn, .match-on #hud-prompt, .match-on .run-panel, .match-on .discovery-card, .match-on .loop-chip, .match-on .play-panel, .match-on .play-open,
 .match-on .mobile-drive, .match-on #mobile-interact, .match-on .mobile-toolbar [data-mobile-action='KeyC'] { display: none !important; }
 .match-hud { position: absolute; inset: 0; pointer-events: none; font-family: inherit; color: #f4f8ff; }
 .match-hud [hidden], .match-hud[hidden] { display: none !important; }
