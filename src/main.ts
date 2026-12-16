@@ -75,6 +75,7 @@ import { HoopGame } from './world/HoopGame';
 import { isInTrailArea } from './world/mtbTrails';
 import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
+import { HeartRateMonitor } from './trainer/HeartRateMonitor';
 import { RideRecorder } from './trainer/RideRecorder';
 import { TrainerHud } from './hud/TrainerHud';
 import { findRideSpot } from './world/rideNetwork';
@@ -328,6 +329,7 @@ class ViceVillageGame {
   private readonly mobile = new MobileControls();
   // Turbo trainer (desktop): its power drives the bike, the guide steers it
   private readonly trainer = new BluetoothTrainer();
+  private readonly heart = new HeartRateMonitor();
   private readonly rideGuide = new RideGuide();
   private trainerHud!: TrainerHud;
   private rideRecorder!: RideRecorder;
@@ -1153,13 +1155,14 @@ class ViceVillageGame {
       getVehicle: () => this.activeVehicle,
       trainer: {
         simulate: (reading) => this.trainer.simulate(reading),
+        heart: (bpm) => this.heart.simulate(bpm),
         choose: (i) => this.rideGuide.choose(i, this.bikePhysics.state.forwardSpeed),
         state: () => {
           const choice = this.onTrainer ? this.rideGuide.choice(this.bikePhysics.state.forwardSpeed) : null;
           return {
             state: this.trainer.state, name: this.trainer.name, error: this.trainer.error, controllable: this.trainer.controllable,
-            watts: this.trainer.power, cadence: this.trainer.cadence, grade: this.trainerGrade, riding: this.onTrainer, guide: this.rideGuide.debug, rides: this.rideRecorder.rides,
-            choice: choice && { dist: choice.dist, chosen: choice.chosen, exits: choice.exits.map((e) => ({ name: e.name, angleDeg: Math.round((e.angle * 180) / Math.PI) })) },
+            watts: this.trainer.power, cadence: this.trainer.cadence, hr: this.heart.bpm, heart: this.heart.state, grade: this.trainerGrade, riding: this.onTrainer, guide: this.rideGuide.debug, rides: this.rideRecorder.rides,
+            choice: choice && { dist: choice.dist, locked: choice.locked, chosen: choice.chosen, exits: choice.exits.map((e) => ({ name: e.name, angleDeg: Math.round((e.angle * 180) / Math.PI) })) },
           };
         },
       },
@@ -1930,15 +1933,16 @@ class ViceVillageGame {
     this.rideRecorder = new RideRecorder(() => {
       if (!this.onTrainer || this.relocation) return null;
       const { x, y, z } = this.bikePhysics.state.position;
-      return { x, y, z, watts: this.trainer.power, cadence: this.trainer.cadence };
+      return { x, y, z, watts: this.trainer.power, cadence: this.trainer.cadence, hr: this.heart.bpm };
     });
-    this.trainerHud = new TrainerHud(this.trainer, this.rideRecorder);
+    this.trainerHud = new TrainerHud(this.trainer, this.heart, this.rideRecorder);
     this.rideRecorder.onChange = () => this.trainerHud.refreshRides();
     this.rideRecorder.onUnsaved = () => this.hud.showToast('Jazda nie zapisuje się w przeglądarce', 6000);
     this.trainerHud.onFileFailed = () => this.hud.showToast('Nie udało się pobrać jazdy');
-    this.trainer.onChange = () => this.trainerHud.refresh();
+    this.trainer.onChange = this.heart.onChange = () => this.trainerHud.refresh();
     this.trainer.onConnected = () => {
-      this.trainerHud.setOpen(false);
+      // Open a moment longer for a rider who has the heart rate still to pair
+      if (this.heart.paired) this.trainerHud.setOpen(false);
       this.startTrainerRide();
     };
     this.trainer.onLost = () => this.hud.showToast('Trener rozłączony');

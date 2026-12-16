@@ -39,6 +39,8 @@ assert.deepEqual(protocol.parseIndoorBikeData(view(0, 0, 0, 0)), { watts: null, 
   assert.equal(p.parse(msg(0, 1, 1024), 2500).cadence, 80);
   assert.equal(p.parse(msg(0, 1, 1024), 4500).cadence, 0);
 }
+// Heart rate: 8 bit, 16 bit, off the skin, on the skin, nothing measured yet
+assert.deepEqual([[0, 142], [1, 142, 0], [4, 142], [6, 142], [0, 0]].map((b) => protocol.parseHeartRate(view(...b))), [142, 142, null, 142, null]);
 assert.deepEqual([...protocol.ftmsGrade(0.055)], [0x11, 0, 0, 0x26, 0x02, 40, 51]);
 assert.deepEqual([...protocol.ftmsGrade(-0.1)], [0x11, 0, 0, 0x18, 0xfc, 40, 51]);
 assert.deepEqual([...protocol.wahooUnlock()], [0x20, 0xee, 0xfc]);
@@ -48,9 +50,9 @@ assert.deepEqual([...protocol.wahooSimMode(75)], [0x43, 0x4c, 0x1d, 40, 0, 0xfe,
 // ---- the ride as a FIT file, read back by its own definitions
 {
   const t0 = 1765900000;
-  const at = (s, dist, watts, cadence) => ({ t: t0 + s, lat: 49.72, lon: 19.17, alt: 350.4, dist, speed: 8, watts, cadence });
+  const at = (s, dist, watts, cadence, hr) => ({ t: t0 + s, lat: 49.72, lon: 19.17, alt: 350.4, dist, speed: 8, watts, cadence, hr });
   // Three seconds, a minute's stop, two more
-  const bytes = encodeFit([at(0, 0, 100, 80), at(1, 8, 200, 90), at(2, 16, 300, null), at(62, 16, 100, 0), at(63, 24, 200, 100)], 60);
+  const bytes = encodeFit([at(0, 0, 100, 80), at(1, 8, 200, 90, 140), at(2, 16, 300, null, 151),  at(62, 16, 100, 0), at(63, 24, 200, 100)], 60);
   const crc = (list) => list.reduce((c, b) => { c ^= b; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xa001 : c >> 1; return c; }, 0);
   assert.equal(crc([...bytes.slice(0, 14)]), 0);
   assert.equal(crc([...bytes]), 0);
@@ -76,6 +78,8 @@ assert.deepEqual([...protocol.wahooSimMode(75)], [0x43, 0x4c, 0x1d, 40, 0, 0xfe,
   }
   const of = (g) => got.filter((m) => m.global === g);
   assert.deepEqual(of(20).map((m) => [m[5], m[7], m[4]]), [[0, 100, 80], [800, 200, 90], [1600, 300, 255], [1600, 100, 0], [2400, 200, 100]]);
+  assert.deepEqual(of(20).map((m) => m[3]), [255, 140, 151, 255, 255]);
+  assert.deepEqual([of(18)[0][16], of(18)[0][17], of(19)[0][15], of(19)[0][16]], [146, 151, 146, 151]);
   assert(Math.abs(of(20)[0][0] * 180 / 2 ** 31 - 49.72) < 1e-6);
   assert.deepEqual(of(21).map((m) => [m[253] + 631065600 - t0, m[1]]), [[0, 0], [2, 4], [62, 0], [63, 4]]);
   const [session] = of(18);
@@ -118,13 +122,13 @@ function ride(vehicle, start, forward, seconds, watts, hz = 30) {
     const c = guide.update(1 / hz, s, mtb, 1, [], []);
     if (!c) { r.lost++; break; }
     const choice = guide.choice(s.forwardSpeed);
-    if (choice && choice.exits !== seen) {
+    if (choice && !choice.locked && choice.exits !== seen) {
       seen = choice.exits;
       r.choices++;
       const want = Math.floor(random() * seen.length);
       guide.choose(want, s.forwardSpeed);
       const now = guide.choice(s.forwardSpeed);
-      assert(!now || now.chosen === want, 'The exit picked did not take');
+      assert(!now || now.exits !== choice.exits || now.chosen === want, 'The exit picked did not take');
     }
     const x = s.position.x, z = s.position.z;
     bike.update(1 / hz, { throttle: c.drive && c.brake === 0 ? 1 : 0, brake: c.brake, steer: c.steer, handbrake: false, power: watts / mass[vehicle] }, [], []);

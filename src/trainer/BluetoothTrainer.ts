@@ -16,35 +16,10 @@ import {
   wahooSimMode,
   wahooUnlock,
 } from './protocol';
-
-// The parts of Web Bluetooth used here (TypeScript's DOM library has none of it)
-interface Characteristic extends EventTarget {
-  readonly value?: DataView;
-  startNotifications(): Promise<unknown>;
-  writeValueWithResponse(value: Uint8Array<ArrayBuffer>): Promise<void>;
-}
-interface Service {
-  getCharacteristic(id: number | string): Promise<Characteristic>;
-}
-interface Server {
-  readonly connected: boolean;
-  connect(): Promise<Server>;
-  disconnect(): void;
-  getPrimaryService(id: number): Promise<Service>;
-}
-interface Device extends EventTarget {
-  readonly name?: string;
-  readonly gatt?: Server;
-}
-interface Bluetooth {
-  getAvailability?(): Promise<boolean>;
-  requestDevice(options: { filters: Array<{ services?: number[]; namePrefix?: string }>; optionalServices: number[] }): Promise<Device>;
-}
-
-const bluetooth = (): Bluetooth | undefined => (navigator as unknown as { bluetooth?: Bluetooth }).bluetooth;
+import { type Characteristic, type Device, bluetooth, wait } from './webBluetooth';
 
 /** `lost`: the link dropped and is being made again. */
-export type TrainerState = 'idle' | 'choosing' | 'connecting' | 'connected' | 'lost';
+export type LinkState = 'idle' | 'choosing' | 'connecting' | 'connected' | 'lost';
 
 /** Rider's weight the physics and the trainer's simulation assume (kg). */
 export const RIDER_KG = 75;
@@ -53,11 +28,9 @@ const STALE_MS = 3000;
 const GRADE_EVERY_MS = 700;
 const RETRIES_MS = [500, 2000, 4000, 8000];
 
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** The turbo trainer: pairing, live power and cadence, and the road's slope sent back to it. */
 export class BluetoothTrainer {
-  public state: TrainerState = 'idle';
+  public state: LinkState = 'idle';
   public name = '';
   /** What went wrong the last time, for the pairing panel. */
   public error = '';
@@ -201,7 +174,7 @@ export class BluetoothTrainer {
     this.onConnected?.();
   }
 
-  private set(state: TrainerState, error = ''): void {
+  private set(state: LinkState, error = ''): void {
     this.state = state;
     this.error = error;
     this.onChange?.();

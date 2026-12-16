@@ -1,5 +1,6 @@
 /**
- * The two Bluetooth profiles a Wahoo trainer speaks, as bytes: the standard Fitness Machine
+ * The Bluetooth messages as bytes. Heart Rate is the standard profile of straps and watches. A
+ * Wahoo trainer speaks one of two: the standard Fitness Machine
  * Service (KICKR models with current firmware) and, on older ones, the Cycling Power Service with
  * Wahoo's own control characteristic in it. No browser API here, so node can check it.
  */
@@ -9,6 +10,8 @@ export const INDOOR_BIKE_DATA = 0x2ad2;
 export const FITNESS_MACHINE_CONTROL = 0x2ad9;
 export const CYCLING_POWER = 0x1818;
 export const CYCLING_POWER_MEASUREMENT = 0x2a63;
+export const HEART_RATE = 0x180d;
+export const HEART_RATE_MEASUREMENT = 0x2a37;
 export const WAHOO_CONTROL = 'a026e005-0a7d-4ab3-97fa-f1500f9feb8b';
 
 export interface TrainerReading {
@@ -33,6 +36,14 @@ export function parseIndoorBikeData(v: DataView): TrainerReading {
   if (flags & 32) at += 2; // resistance level
   if (flags & 64 && v.byteLength >= at + 2) out.watts = v.getInt16(at, true);
   return out;
+}
+
+/** Heart Rate Measurement (0x2A37): bpm, or null while the sensor is off the skin. */
+export function parseHeartRate(v: DataView): number | null {
+  const flags = v.getUint8(0);
+  if ((flags & 6) === 4) return null; // it can tell skin contact, and there is none
+  const bpm = flags & 1 ? v.getUint16(1, true) : v.getUint8(1);
+  return bpm > 0 && bpm < 255 ? bpm : null;
 }
 
 /** Cycling Power Measurement (0x2A63); cadence comes from two crank counts in a row. */

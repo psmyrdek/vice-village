@@ -110,7 +110,7 @@ export interface DebugHost {
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
   /** The turbo trainer (src/trainer/): pretend readings, the exit picked, and what it and the guide are doing. */
-  trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; choose(index: number): void; state(): Record<string, unknown> };
+  trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; heart(bpm: number | null): void; choose(index: number): void; state(): Record<string, unknown> };
   getState(): CarState;
   isAirborne(): boolean;
   /** Where the tyres (front first) or the feet of the active mover touch, as drawn. */
@@ -1234,12 +1234,17 @@ export function installDebugApi(host: DebugHost) {
      * The turbo trainer without the trainer: `trainer({ watts: 200, cadence: 90 })` pairs one that
      * is not there and keeps pedalling at that (pairing puts the player on a bike on the nearest
      * road, as the real one does), `trainer({ choose: 0 })` picks an exit of the junction ahead
-     * (left to right), `trainer(null)` takes it away. Returns its state: watts, cadence, slope
+     * (left to right), `trainer({ hr: 142 })` puts a heart rate sensor on the rider,
+     * `trainer(null)` takes both away. Returns its state: watts, cadence, slope
      * sent, the guide (`offLine`: metres from its line) and the exits on offer.
      */
-    trainer: (arg?: { watts?: number; cadence?: number | null; choose?: number } | null) => {
-      if (arg === null) host.trainer.simulate(null);
-      else if (arg?.watts !== undefined) host.trainer.simulate({ watts: num(arg.watts, 'watts'), cadence: arg.cadence === undefined ? 90 : arg.cadence });
+    trainer: (arg?: { watts?: number; cadence?: number | null; hr?: number | null; choose?: number } | null) => {
+      if (arg === null) {
+        host.trainer.simulate(null);
+        host.trainer.heart(null);
+      }
+      if (arg?.watts !== undefined) host.trainer.simulate({ watts: num(arg.watts, 'watts'), cadence: arg.cadence === undefined ? 90 : arg.cadence });
+      if (arg?.hr !== undefined) host.trainer.heart(arg.hr === null ? null : num(arg.hr, 'hr'));
       if (arg?.choose !== undefined) host.trainer.choose(num(arg.choose, 'choose'));
       return host.trainer.state();
     },
