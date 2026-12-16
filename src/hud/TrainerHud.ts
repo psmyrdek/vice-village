@@ -1,5 +1,6 @@
 import type { RideChoice } from '../vehicle/RideGuide';
 import { BluetoothTrainer } from '../trainer/BluetoothTrainer';
+import type { HeartRateMonitor } from '../trainer/HeartRateMonitor';
 import type { RideInfo, RideRecorder } from '../trainer/RideRecorder';
 import { moverIconSvg } from './moverIcons';
 import './trainer.css';
@@ -30,7 +31,7 @@ const side = (angle: number): string => (angle > 0.5 ? 'Lewo' : angle < -0.5 ? '
 
 /**
  * The turbo trainer on screen (desktop only): the button and pairing panel, watts and cadence on
- * the bike computer, the exits of the junction ahead, and the recorded rides to download.
+ * the bike computer (with the heart rate when a sensor is paired), the exits of the junction ahead, and the recorded rides to download.
  */
 export class TrainerHud {
   public onChoose?: (index: number) => void;
@@ -41,27 +42,35 @@ export class TrainerHud {
   private readonly status = el('p', 'trainer-status');
   private readonly live = el('div', 'trainer-live');
   private readonly action = el('button');
+  private readonly heartStatus = el('p', 'trainer-status');
+  private readonly heartAction = el('button');
   private readonly ridesButton = el('button', 'help-btn trainer-btn rides-btn', 'Jazdy');
   private readonly ridesBox = el('div', 'trainer-rides');
   private readonly ridesList = el('ul');
   private readonly data = el('div', 'trainer-data');
   private readonly turns = el('div', 'trainer-turns');
-  private readonly readings: Array<{ watts: HTMLElement; rpm: HTMLElement }> = [];
+  private readonly readings: Array<{ watts: HTMLElement; rpm: HTMLElement; bpm: HTMLElement }> = [];
   private shownExits: RideChoice['exits'] | null = null;
   private shownChosen = -1;
   private lastWatts = -1;
   private lastRpm: number | null = -1;
+  private lastBpm: number | null = -1;
 
-  constructor(private readonly trainer: BluetoothTrainer, private readonly rides: RideRecorder) {
-    this.button.type = this.action.type = this.ridesButton.type = 'button';
+  constructor(private readonly trainer: BluetoothTrainer, private readonly heart: HeartRateMonitor, private readonly rides: RideRecorder) {
+    this.button.type = this.action.type = this.heartAction.type = this.ridesButton.type = 'button';
     this.button.innerHTML = `${moverIconSvg('roadbike')}<span>Trener</span>`;
     document.querySelector('.hud-top-right')!.append(this.button, this.ridesButton);
 
+    const device = (label: string, status: HTMLElement, action: HTMLElement): HTMLElement => {
+      const row = el('div', 'trainer-device');
+      row.append(el('b', '', label), status, action);
+      return row;
+    };
     const card = el('div', 'help-card trainer-card');
     const close = el('button', 'trainer-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Zamknij');
-    card.append(close, el('h3', '', 'TRENER'), this.status, this.live, this.action, this.ridesBox);
+    card.append(close, el('h3', '', 'TRENER'), device('Trenażer', this.status, this.action), device('Tętno', this.heartStatus, this.heartAction), this.live, this.ridesBox);
     const strava = el('a', '', 'Strava ↗');
     strava.href = 'https://www.strava.com/upload/select';
     strava.target = '_blank';
@@ -82,7 +91,6 @@ export class TrainerHud {
     this.button.addEventListener('click', () => {
       this.button.blur(); // keep Space / Enter for riding, not for pressing the button again
       this.setOpen(true);
-      if (trainer.state === 'idle') void trainer.pair();
     });
     this.ridesButton.addEventListener('click', () => {
       this.ridesButton.blur();
@@ -93,6 +101,10 @@ export class TrainerHud {
         trainer.disconnect();
         rides.finish();
       } else void trainer.pair();
+    });
+    this.heartAction.addEventListener('click', () => {
+      if (heart.paired) heart.disconnect();
+      else void heart.pair();
     });
     close.addEventListener('click', () => this.setOpen(false));
     this.modal.addEventListener('click', (e) => {
@@ -110,27 +122,35 @@ export class TrainerHud {
 
   public setOpen(open: boolean): void {
     this.modal.classList.toggle('hidden', !open);
+    if (!open && (this.heart.state === 'choosing' || this.heart.state === 'connecting')) this.heart.disconnect();
     if (!open && (this.trainer.state === 'choosing' || this.trainer.state === 'connecting')) this.trainer.disconnect();
     this.refresh();
   }
 
   /** The panel and the button follow the trainer's state. */
   public refresh(): void {
-    const { state, name, error, paired } = this.trainer;
-    this.button.dataset.state = state;
+    this.button.dataset.state = this.trainer.state;
     const supported = BluetoothTrainer.supported;
-    const text = !supported ? 'Bluetooth działa w Chrome i Edge'
-      : state === 'choosing' ? 'Szukam…'
-      : state === 'connecting' ? `Łączę: ${name}`
-      : state === 'lost' ? `Wznawiam: ${name}`
-      : state === 'connected' ? name
-      : error;
-    this.status.textContent = text;
-    this.status.classList.toggle('bad', state === 'idle' && text !== '');
-    this.live.hidden = !paired;
-    this.action.hidden = !supported || state === 'choosing' || state === 'connecting';
-    this.action.textContent = paired ? 'ROZŁĄCZ' : 'PARUJ';
-    this.action.classList.toggle('quiet', paired);
+    const picking = [this.trainer, this.heart].some((d) => d.state === 'choosing' || d.state === 'connecting');
+    const show = ({ state, name, error, paired }: BluetoothTrainer | HeartRateMonitor, status: HTMLElement, action: HTMLElement): void => {
+      const text = !supported ? 'Bluetooth działa w Chrome i Edge'
+        : state === 'choosing' ? 'Szukam…'
+        : state === 'connecting' ? `Łączę: ${name}`
+        : state === 'lost' ? `Wznawiam: ${name}`
+        : state === 'connected' ? name
+        : error;
+      status.textContent = text;
+      status.classList.toggle('bad', state === 'idle' && text !== '');
+      // The browser shows one device list at a time
+      action.hidden = !supported || picking;
+      action.textContent = paired ? 'ROZŁĄCZ' : 'PARUJ';
+      action.classList.toggle('quiet', paired);
+    };
+    show(this.trainer, this.status, this.action);
+    show(this.heart, this.heartStatus, this.heartAction);
+    this.live.hidden = !this.trainer.paired && !this.heart.paired;
+    for (const r of this.readings) r.bpm.parentElement!.hidden = !this.heart.paired;
+    for (const cell of [this.readings[0].watts, this.readings[0].rpm]) cell.parentElement!.hidden = !this.trainer.paired;
     this.refreshRides();
   }
 
@@ -187,6 +207,10 @@ export class TrainerHud {
       this.lastWatts = watts;
       this.lastRpm = rpm;
     }
+    if (this.heart.paired && this.heart.bpm !== this.lastBpm) {
+      this.lastBpm = this.heart.bpm;
+      for (const r of this.readings) r.bpm.textContent = this.lastBpm === null ? '–' : String(this.lastBpm);
+    }
     const exits = riding && choice ? choice.exits : null;
     if (exits !== this.shownExits) {
       this.shownExits = exits;
@@ -204,6 +228,7 @@ export class TrainerHud {
         return b;
       }));
     }
+    this.turns.classList.toggle('locked', choice !== null && choice.locked);
     if (choice && exits && choice.chosen !== this.shownChosen) {
       this.shownChosen = choice.chosen;
       [...this.turns.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === choice.chosen)));
@@ -218,6 +243,6 @@ export class TrainerHud {
       into.append(box);
       return value;
     };
-    this.readings.push({ watts: cell('W'), rpm: cell('RPM') });
+    this.readings.push({ watts: cell('W'), rpm: cell('RPM'), bpm: cell('BPM') });
   }
 }
