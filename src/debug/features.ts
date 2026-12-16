@@ -18,6 +18,7 @@ import type * as THREE from 'three';
 export const FEATURE_DEFS = [
   // Actors
   { name: 'traffic', what: 'NPC cars: simulation, drawing, their colliders and honks' },
+  { name: 'cyclists', what: 'cyclists among the NPC traffic (needs traffic)' },
   { name: 'skyTraffic', what: 'aircraft and gulls over the basin' },
   { name: 'lakeLife', what: 'sailboats, swimmers and buoys on the lake, and their boat obstacles' },
   { name: 'villagers', what: 'villagers on foot: simulation, drawing, their colliders, and NPC cars stopping for them' },

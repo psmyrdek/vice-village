@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { TRAFFIC_CAR_SPECS, TrafficCarSpec, TrafficCarTemplate, buildTrafficCarTemplate } from './TrafficCarModels';
+import { FEATURES } from '../debug/features';
+import { CyclistModel } from './CyclistModel';
+import { DAM_CREST_LINE } from './tresnaDam';
 import { freezeStatic, skipMatricesWhileHidden } from './sceneGraph';
 import {
   ColliderBox,
@@ -21,6 +24,7 @@ import {
   cellKey,
   isEdgeLive,
   laneOf,
+  laneOffset,
   refreshLive,
   trafficGraph,
 } from './trafficNetwork';
@@ -69,7 +73,23 @@ interface CarPath {
   stuckEnd: boolean;
 }
 
+/** What a cyclist has that a car does not. */
+interface Rider {
+  model: CyclistModel;
+  /** Speed on the flat (m/s), and what the slope makes of it now. */
+  flat: number;
+  slope: number;
+  slopeIn: number;
+  lastHeading: number;
+  turn: number;
+  /** Line kept to the right of the car's lane (m). */
+  keep: number;
+  lamps: THREE.Sprite[];
+}
+
+/** A vehicle in the traffic: a car, or a cyclist when `rider` is set. */
 interface TrafficCar {
+  rider: Rider | null;
   id: string;
   label: string;
   spec: TrafficCarSpec;
@@ -95,7 +115,7 @@ interface TrafficCar {
   isBraking: boolean;
   root: THREE.Group;
   modelHolder: THREE.Group;
-  nightGlowMesh: THREE.Mesh;
+  nightGlowMesh: THREE.Mesh | null;
   /** Headlight glare sprites, shown only while the driver flashes the player. */
   flashSprites: THREE.Sprite[];
   /** Seconds this car has been held up by the player. */
@@ -288,7 +308,9 @@ interface SpawnPiece {
 }
 
 export interface TrafficStats {
+  /** Cars, without the cyclists. */
   count: number;
+  cyclists: { count: number; desired: number };
   desired: number;
   cap: number;
   ringRadius: number;
@@ -409,6 +431,13 @@ const RING_MAX = 700;
 /** Nearer than this a car never appears (even out of sight: it could be turned to at once). */
 const SPAWN_MIN = 45;
 const SPAWN_GAP = 18;
+/** Cyclists: few, most of them on the climb to Przegibek and round the dam. */
+const RIDERS = QUALITY.name === 'mobile' ? 3 : 5;
+const RIDER_HALF_LENGTH = 0.9;
+const RIDER_HALF_WIDTH = 0.3;
+/** Kept from the edge of the asphalt (m). */
+const RIDER_EDGE = 1;
+const DAM_REACH = 1100;
 const LOOK_AHEAD = 70;
 
 /**
@@ -428,6 +457,9 @@ const LOOK_AHEAD = 70;
  *   parked vehicles (drives round them when there is room) and at closed level crossings, honks
  *   and flashes at a player who blocks it, lamps and headlight pools after dark. Every car is a
  *   solid box for the movers (getDynamicColliders()).
+ * - Now and then a cyclist (CyclistModel.ts, `rider`): in the same lanes by the same rules, but near
+ *   the right-hand edge, at a speed the slope allows; cars overtake with a metre to spare when the
+ *   other lane is clear. Few, most on the climb to Przegibek and round the dam (ridersWanted()).
  * - The fleet is a fixed pool built at load (so its shaders are compiled with the rest): a phone
  *   has a smaller pool and ring, the density on the roads near the player is the same.
  */
@@ -435,8 +467,13 @@ export class TrafficSystem {
   public readonly group = new THREE.Group();
 
   private readonly pool: TrafficCar[] = [];
-  /** Active cars (the ones driving). */
+  private readonly riderPool: TrafficCar[] = [];
+  /** Everyone driving: the cars, and the cyclists among them. */
   private readonly cars: TrafficCar[] = [];
+  private riders = 0;
+  private desiredRiders = 0;
+  /** Seconds until the next cyclist may turn up. */
+  private riderWait = 0;
   private readonly templates = new Map<string, TrafficCarTemplate>();
   private readonly paintMats = new Map<number, THREE.MeshStandardMaterial>();
   private readonly trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
@@ -527,7 +564,13 @@ export class TrafficSystem {
       this.pool.push(car);
       this.group.add(car.root);
     }
-    for (let p = 0; p < FLEET * COLLIDER_PARTS; p++) this.colliderPool.push({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, label: 'Traffic' });
+    for (let k = 0; k < RIDERS; k++) {
+      const rider = this.createRider(k);
+      rider.root.visible = false;
+      this.riderPool.push(rider);
+      this.group.add(rider.root);
+    }
+    for (let p = 0; p < (FLEET + RIDERS) * COLLIDER_PARTS; p++) this.colliderPool.push({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, label: 'Traffic' });
   }
 
   private createLampMaterial(): THREE.MeshStandardMaterial {
@@ -635,6 +678,7 @@ export class TrafficSystem {
     const brakeSprites = [-1, 1].map((side) => lampSprite(this.brakeMat, side * (lampX - 0.06), spec.noseY - 0.04, tail, 0.6));
 
     return {
+      rider: null,
       id,
       label: spec.label,
       spec,
@@ -682,6 +726,36 @@ export class TrafficSystem {
       courtesyTime: 0,
       blinkers,
       brakeSprites,
+    };
+  }
+
+  /** A cyclist: a car's record with a bike's body (no lamps but two small lights, no horn). */
+  private createRider(k: number): TrafficCar {
+    const root = new THREE.Group();
+    skipMatricesWhileHidden(root);
+    const model = new CyclistModel(k, this.trimMat);
+    root.add(model.holder);
+    const lamps = ([[this.flashGlareMat, 0.86, -0.62, 0.34], [this.brakeMat, 0.82, 0.42, 0.3]] as const).map(([mat, y, z, size]) => {
+      const s = new THREE.Sprite(mat);
+      s.scale.setScalar(size);
+      s.position.set(0, y, z);
+      s.visible = false;
+      root.add(s);
+      return s;
+    });
+    const spec: TrafficCarSpec = { ...TRAFFIC_CAR_SPECS[0], id: 'cyclist', label: 'Rowerzysta', length: 1.7, width: 0.5, height: 1.6 };
+    return {
+      rider: { model, flat: 7.5, slope: 0, slopeIn: 0, lastHeading: NaN, turn: 0, keep: 0, lamps },
+      id: `cyclist_${k}`, label: spec.label, spec, paintColor: 0, active: false,
+      path: { xs: [], zs: [], cum: [], lim: [], passes: [], edge: null, fwd: true, stuckEnd: false },
+      distance: 0, cruiseSpeed: 7, currentSpeed: 0, heading: 0, x: 0, z: 0,
+      halfWidth: RIDER_HALF_WIDTH, halfLength: RIDER_HALF_LENGTH, axleHalf: 0.5,
+      wheelFrontZ: -0.52, wheelRearZ: 0.5, wheelX: 0, normal: new THREE.Vector3(0, 1, 0),
+      isBraking: false, root, modelHolder: model.holder, nightGlowMesh: null, flashSprites: [],
+      blockedTime: 0, nextProtest: Infinity, flashLeft: 0, hornPitch: 1, sideOffset: 0, sideVel: 0,
+      shadowCasters: model.meshes, lodLevel: -1, admitted: null, next: null, toStop: Infinity,
+      waitTime: 0, stillTime: 0, temper: makeTemper(), accel: 0, reversing: false, shock: 0, fright: 0,
+      courtesyAt: null, courtesyTime: 0, blinkers: [[], []], brakeSprites: [],
     };
   }
 
@@ -738,6 +812,7 @@ export class TrafficSystem {
     let waiting = 0;
     let maxWait = 0;
     for (const c of this.cars) {
+      if (c.rider) continue;
       const inBasin = c.x >= WORLD_BOUNDS.minX && c.x <= WORLD_BOUNDS.maxX && c.z >= WORLD_BOUNDS.minZ && c.z <= WORLD_BOUNDS.maxZ;
       if (isBelowDam(c.x, c.z)) byArea.belowDam++;
       else if (!inBasin) byArea.corridor++;
@@ -747,11 +822,12 @@ export class TrafficSystem {
       maxWait = Math.max(maxWait, c.waitTime);
     }
     return {
-      count: this.cars.length,
+      count: this.cars.length - this.riders,
+      cyclists: { count: this.riders, desired: this.desiredRiders },
       desired: Math.round(this.desired * 10) / 10,
       cap: FLEET,
       ringRadius: Math.round(this.ringRadius),
-      perKm: this.liveKm > 0 ? Math.round((this.cars.length / this.liveKm) * 100) / 100 : 0,
+      perKm: this.liveKm > 0 ? Math.round(((this.cars.length - this.riders) / this.liveKm) * 100) / 100 : 0,
       liveKm: Math.round(this.liveKm * 10) / 10,
       byArea,
       waiting,
@@ -789,6 +865,7 @@ export class TrafficSystem {
 
   private updateDetail(car: TrafficCar, viewPos: THREE.Vector3, cullDistance: number): void {
     const dist = Math.hypot(car.x - viewPos.x, car.z - viewPos.z);
+    car.rider?.model.setDistance(dist);
     const slack = (level: number): number => (car.lodLevel >= level ? -3 : 3);
     const level = dist > cullDistance + slack(3) ? 3 : dist > QUALITY.trafficShadowDistance + slack(2) ? 2 : 0;
     if (level === car.lodLevel) return;
@@ -864,7 +941,7 @@ export class TrafficSystem {
       const turn = dot > 0.82 ? 0 : dot < -0.85 ? 2 : cross > 0 ? 1 : -1;
       const far = end.atA ? end.edge.b : end.edge.a;
       let w = Math.pow(end.edge.density, 0.7) * (turn === 0 ? 2.6 : turn === 1 ? 1.2 : turn === -1 ? 1 : 0.05);
-      if (far.ends.length === 1) w *= 0.25;
+      if (far.ends.length === 1) w *= car.rider ? 0.001 : 0.25; // a cyclist is out for a ride, not going home
       total += w;
       cands.push({ edge: end.edge, fwd: end.atA, lane, turn, w });
     }
@@ -1027,8 +1104,9 @@ export class TrafficSystem {
     this.piecesWeight = total;
   }
 
-  private trySpawn(moverX: number, moverZ: number, free: boolean): boolean {
-    if (!this.pool.length || this.piecesWeight <= 0) return false;
+  private trySpawn(moverX: number, moverZ: number, free: boolean, cyclist = false): boolean {
+    const pool = cyclist ? this.riderPool : this.pool;
+    if (!pool.length || this.piecesWeight <= 0) return false;
     // A weighted road piece, a spot on it, a direction
     const r = Math.random() * this.piecesWeight;
     let lo = 0;
@@ -1040,6 +1118,7 @@ export class TrafficSystem {
     }
     const piece = this.pieces[lo];
     const e = piece.edge;
+    if (cyclist && (e.a.ends.length === 1 || e.b.ends.length === 1)) return false;
     const fwd = e.oneWay ? true : Math.random() < 0.5;
     const s = piece.s0 + Math.random() * (piece.s1 - piece.s0);
     const lane = laneOf(e, fwd);
@@ -1060,12 +1139,12 @@ export class TrafficSystem {
     for (const g of this.closedGates) if (Math.hypot(g.x - x, g.z - z) < g.half + 8) return false;
     for (const o of this.cars) if (Math.abs(o.x - x) < SPAWN_GAP && Math.abs(o.z - z) < SPAWN_GAP && Math.hypot(o.x - x, o.z - z) < SPAWN_GAP) return false;
 
-    const car = this.pool.splice(Math.floor(Math.random() * this.pool.length), 1)[0];
+    const car = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     this.resetPath(car);
     const p = car.path;
     this.appendLane(p, lane, Math.max(0, sl - 10));
     if (p.xs.length < 2) {
-      this.pool.push(car);
+      pool.push(car);
       return false;
     }
     p.edge = e;
@@ -1075,13 +1154,21 @@ export class TrafficSystem {
     car.active = true;
     car.temper = makeTemper();
     car.cruiseSpeed = (9.2 + Math.random() * 1.6) * car.temper.pace * (e.rank >= 3 ? 1.25 : e.rank >= 2 ? 1.05 : 0.95);
+    if (car.rider) {
+      car.rider.flat = 7 + Math.random() * 2;
+      car.rider.slopeIn = 0;
+      car.rider.lastHeading = NaN;
+      car.rider.turn = 0;
+      this.updateFootprint(car);
+      this.ride(car, car.rider, 1);
+    }
     car.currentSpeed = Math.min(car.cruiseSpeed, pathSpeedLimit(p, car.distance)) * 0.8;
     car.admitted = null;
     car.next = null;
     car.toStop = Infinity;
     car.waitTime = 0;
     car.stillTime = 0;
-    car.sideOffset = 0;
+    car.sideOffset = car.rider?.keep ?? 0;
     car.sideVel = 0;
     car.accel = 0;
     car.reversing = false;
@@ -1096,6 +1183,7 @@ export class TrafficSystem {
     this.maintainPath(car);
     this.placeBody(car, 1, true);
     this.cars.push(car);
+    if (car.rider) this.riders++;
     this.stats.spawned++;
     return true;
   }
@@ -1123,8 +1211,11 @@ export class TrafficSystem {
     car.next = null;
     for (const sprite of car.flashSprites) sprite.visible = false;
     this.setSignals(car, false, false, false);
-    car.nightGlowMesh.visible = false;
-    this.pool.push(car);
+    if (car.nightGlowMesh) car.nightGlowMesh.visible = false;
+    if (car.rider) {
+      this.riders--;
+      this.riderPool.push(car);
+    } else this.pool.push(car);
     this.stats.recycled++;
   }
 
@@ -1137,6 +1228,7 @@ export class TrafficSystem {
       // A new place: the old street's cars are far away now; the new one is filled at once
       while (this.cars.length) this.recycle(this.cars.length - 1);
       this.cutWindow = 1.5;
+      this.riderWait = 0;
       this.ringTimer = 0;
     }
     this.cutWindow = Math.max(0, this.cutWindow - dt);
@@ -1146,27 +1238,73 @@ export class TrafficSystem {
     if (this.ringTimer <= 0) {
       this.ringTimer = 1;
       this.surveyRing(moverX, moverZ, hourlyTraffic(ctx.hour));
+      this.desiredRiders = this.ridersWanted(moverX, moverZ, ctx);
     }
 
+    this.riderWait -= dt;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0 && !free) return;
     this.spawnTimer = 0.25;
 
     // Recycle: far behind, stuck where nobody sees, or more than the hour calls for
-    let surplus = this.cars.length - Math.round(this.desired) - 2;
+    let surplus = this.cars.length - this.riders - Math.round(this.desired) - 2;
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i];
       const d = Math.hypot(c.x - moverX, c.z - moverZ);
       const seen = this.inView(c.x, c.z, this.carLevel(c));
       if (seen && !free) continue;
+      if (c.rider) {
+        // One who has ridden off leaves the road empty for a while
+        if (d > Math.max(350, this.ringRadius + 80) || (c.path.stuckEnd && c.currentSpeed < 0.5) || c.stillTime > 40 || (this.riders > this.desiredRiders && d > 150)) {
+          this.recycle(i);
+          this.riderWait = Math.max(this.riderWait, 15 + Math.random() * 45);
+        }
+        continue;
+      }
       if (d > this.ringRadius + 80 || (c.path.stuckEnd && c.currentSpeed < 0.5) || c.stillTime > 40 || (surplus > 0 && d > 150)) {
         if (surplus > 0 && d <= this.ringRadius + 80) surplus--;
         this.recycle(i);
       }
     }
-    const missing = Math.round(this.desired) - this.cars.length;
+    const missing = Math.round(this.desired) - (this.cars.length - this.riders);
     let attempts = free ? Math.min(60, missing * 4) : Math.min(6, missing * 2);
-    while (attempts-- > 0 && this.cars.length < Math.round(this.desired) && this.pool.length) this.trySpawn(moverX, moverZ, free);
+    while (attempts-- > 0 && this.cars.length - this.riders < Math.round(this.desired) && this.pool.length) this.trySpawn(moverX, moverZ, free);
+    for (let k = free ? 8 : 2; k > 0 && this.riderWait <= 0 && this.riders < this.desiredRiders; k--) {
+      if (this.trySpawn(moverX, moverZ, free, true) && !free) this.riderWait = 10 + Math.random() * 25;
+    }
+  }
+
+  /**
+   * How many cyclists are about: a few on the road to Przegibek and round the dam, one somewhere
+   * else now and then; by day, and hardly anyone on a wet road.
+   */
+  private ridersWanted(x: number, z: number, ctx: TrafficContext): number {
+    if (!FEATURES.cyclists || ctx.hour < 6 || ctx.hour > 21 || ctx.grip < 0.8) return 0;
+    const inBasin = x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ;
+    const dam = DAM_CREST_LINE[DAM_CREST_LINE.length >> 1];
+    const popular = !inBasin || isBelowDam(x, z) || Math.hypot(x - dam[0], z - dam[1]) < DAM_REACH;
+    return popular ? Math.min(RIDERS, 4) : 1;
+  }
+
+  /** A cyclist's speed on this slope, the line they keep at the right-hand edge, and the bike's lean and pedals. */
+  private ride(car: TrafficCar, r: Rider, dt: number): void {
+    r.slopeIn -= dt;
+    if (r.slopeIn <= 0) {
+      r.slopeIn = 0.4;
+      const fx = -Math.sin(car.heading) * 5;
+      const fz = -Math.cos(car.heading) * 5;
+      const level = this.carLevel(car);
+      r.slope = (getWheelSurfaceY(car.x + fx, car.z + fz, true, level) - getWheelSurfaceY(car.x - fx, car.z - fz, true, level)) / 10;
+      // About the same watts uphill; off the pedals downhill
+      car.cruiseSpeed = r.slope > 0 ? Math.max(2.8, r.flat / (1 + r.slope * 17)) : Math.min(12.5, r.flat - r.slope * 70);
+      const edge = car.path.passes.find((m) => m.dStop > car.distance)?.inEdge ?? car.path.edge;
+      if (edge) r.keep = THREE.MathUtils.clamp(edge.width / 2 - laneOffset(edge) - RIDER_EDGE, 0, 2.2);
+    }
+    const turn = Number.isNaN(r.lastHeading) ? 0 : wrapAngle(car.heading - r.lastHeading) / dt;
+    r.lastHeading = car.heading;
+    r.turn += (turn - r.turn) * Math.min(1, dt * 5);
+    if (car.root.visible) r.model.update(dt, car.currentSpeed, r.turn, r.slope);
+    for (const s of r.lamps) s.visible = this.lampsLit;
   }
 
   // ------------------------------------------------------------------ junctions
@@ -1423,7 +1561,8 @@ export class TrafficSystem {
         if (a < follow) follow = a;
         if (gap < 10 && a < 0) obstacleAhead = true;
       };
-      let sideTarget = 0;
+      const keep = car.rider?.keep ?? 0;
+      let sideTarget = keep;
       // Moving over the centre line or holding there
       let overtaking = false;
       let backUp = false;
@@ -1431,7 +1570,7 @@ export class TrafficSystem {
       // 2. The player: followed like anyone else, braked for when they cut in or come head on
       const seen = this.meetPlayer(car, heed);
       playerAhead = seen.blocking;
-      if (seen.evade) sideTarget = PASS_MAX_RIGHT;
+      if (seen.evade) sideTarget = Math.max(keep, PASS_MAX_RIGHT);
 
       // 2b. People on foot: stop for anyone in the lane or about to walk into it
       for (const w of walkers) {
@@ -1543,7 +1682,9 @@ export class TrafficSystem {
         const sin = Math.sqrt(Math.max(0, 1 - cos * cos));
         // A car held at its own stop line pokes its nose out a little: it is not in the way
         const held = Math.abs(cos) < 0.8 && o.next !== null && o.admitted !== o.next;
-        const reach = held ? 2.2 : car.halfWidth + o.halfWidth * Math.abs(cos) + o.halfLength * sin + 0.12;
+        // A cyclist going our way is followed until there is room to pass with the metre to spare
+        const air = o.rider && !car.rider && cos > 0.5 ? PASS_GAP_RIDER - 0.15 : 0.12;
+        const reach = held ? 2.2 : car.halfWidth + o.halfWidth * Math.abs(cos) + o.halfLength * sin + air;
         const off = Math.abs(side - car.sideOffset);
         if (ahead < 0.5 || off > reach) continue;
         if (Math.abs(cos) < 0.9 && Math.abs(this.heightOf(o) - this.heightOf(car)) > 2.5) continue; // a road over or under ours
@@ -1565,7 +1706,7 @@ export class TrafficSystem {
 
       // 4. Pedals: comfortable most of the time, hard only when it has to be, never in an instant
       let wantAccel = Math.min(cruiseAccel(car.currentSpeed, targetSpeed, car.temper), follow);
-      wantAccel = Math.max(-maxBrake, wantAccel);
+      wantAccel = Math.max(car.rider ? -Math.min(4, maxBrake) : -maxBrake, car.rider ? Math.min(0.9, wantAccel) : wantAccel);
       const ease = wantAccel < car.accel ? (wantAccel < -5 ? 45 : 22) : car.accel < 0 ? 18 : 5;
       car.accel += THREE.MathUtils.clamp(wantAccel - car.accel, -ease * safeDt, ease * safeDt);
       // Standing, or touching the player: the car does not creep
@@ -1582,7 +1723,7 @@ export class TrafficSystem {
       if (seen.danger && car.fright <= 0) {
         car.fright = 6;
         car.flashLeft = FLASH_BURST;
-        if (!this.night || seen.headOn) this.honk(car.x, car.z, car.hornPitch, seen.headOn);
+        if (!car.rider && (!this.night || seen.headOn)) this.honk(car.x, car.z, car.hornPitch, seen.headOn);
       }
 
       // 4b. Ease sideways toward the passing line; a standing car cannot move sideways
@@ -1608,10 +1749,11 @@ export class TrafficSystem {
       // 6. Where it is; drawn only if it can be seen
       this.updateFootprint(car);
       this.updateDetail(car, viewPos, cullDistance);
+      if (car.rider) this.ride(car, car.rider, safeDt);
       if (car.root.visible) this.placeBody(car, safeDt, false);
 
       // 7. Held up by the player for no reason: wait a moment (some longer than others), then protest
-      if (playerAhead && !waitingAtGate && !atZebra && !heldAtJunction && !this.playerExcused && car.currentSpeed < 1.5) {
+      if (!car.rider && playerAhead && !waitingAtGate && !atZebra && !heldAtJunction && !this.playerExcused && car.currentSpeed < 1.5) {
         car.blockedTime += safeDt;
         car.nextProtest -= safeDt;
         if (car.nextProtest <= 0) {
@@ -1636,6 +1778,7 @@ export class TrafficSystem {
       const flashing = car.flashLeft > 0 && flashOn(car.flashLeft);
       for (const sprite of car.flashSprites) sprite.visible = flashing;
 
+      if (!car.nightGlowMesh) continue;
       const glowMat = car.nightGlowMesh.material as THREE.MeshBasicMaterial;
       const glowOn = isNight || flashing;
       glowMat.opacity = flashing ? (isNight ? 1.0 : 0.55) : isNight ? GLOW_OPACITY : 0.0;
@@ -1691,7 +1834,7 @@ export class TrafficSystem {
         }
       }
       if (hit) {
-        if (hit.shock <= 0) this.honk(hit.x, hit.z, hit.hornPitch, true);
+        if (hit.shock <= 0 && !hit.rider) this.honk(hit.x, hit.z, hit.hornPitch, true);
         hit.shock = Math.max(hit.shock, 3.5 + p.impact * 5);
         hit.fright = 6;
       }
@@ -1768,7 +1911,9 @@ export class TrafficSystem {
       list.push({ x: w.x, z: w.z, heading: h, vx: -Math.sin(h) * v, vz: -Math.cos(h) * v, halfLength: 0.3, halfWidth: 0.3, clearance: PASS_GAP_WALKER, still: false });
     }
     for (const o of this.cars) {
-      if (o.shock > 1 && o.currentSpeed < 0.1) list.push({ x: o.x, z: o.z, heading: o.heading, vx: 0, vz: 0, halfLength: o.halfLength, halfWidth: o.halfWidth, clearance: PASS_GAP, still: true });
+      if (o.rider && o.currentSpeed > 0.6) {
+        list.push({ x: o.x, z: o.z, heading: o.heading, vx: -Math.sin(o.heading) * o.currentSpeed, vz: -Math.cos(o.heading) * o.currentSpeed, halfLength: o.halfLength, halfWidth: o.halfWidth, clearance: PASS_GAP_RIDER, still: false });
+      } else if (o.shock > 1 && o.currentSpeed < 0.1) list.push({ x: o.x, z: o.z, heading: o.heading, vx: 0, vz: 0, halfLength: o.halfLength, halfWidth: o.halfWidth, clearance: PASS_GAP, still: true });
     }
   }
 
@@ -1791,7 +1936,9 @@ export class TrafficSystem {
       if (Math.abs(side) >= car.halfWidth + q.halfWidth + q.clearance) continue;
       const along = q.vx * dx + q.vz * dz;
       // Crossing the road or coming at us: braked for, not gone round
-      if (!this.goesRound(car, q.still, along, q.vx * -dz + q.vz * dx)) continue;
+      // (Someone already beside us is cleared first, whatever speed they pick up)
+      const beside = car.sideOffset < -0.3 && ahead < car.halfLength + q.halfLength + 1.5 && along > 0;
+      if (!beside && !this.goesRound(car, q.still, along, q.vx * -dz + q.vz * dx)) continue;
       best = { q, ahead, side, along };
     }
     return best;
@@ -1887,7 +2034,7 @@ export class TrafficSystem {
     const yRL = at(ar, -w);
     const yRR = at(ar, w);
     const pitch = ((yFL + yFR) - (yRL + yRR)) / 2 / (af - ar); // rise per metre forward
-    const roll = ((yFR + yRR) - (yFL + yRL)) / 2 / (2 * w); // rise per metre right
+    const roll = w > 0 ? ((yFR + yRR) - (yFL + yRL)) / 2 / (2 * w) : 0; // rise per metre right (two wheels: none)
     const y0 = (yRL + yRR) / 2 - pitch * ar;
     // The plane cannot touch a twisted four (a kerb under one tyre): lift it to the highest
     let lift = 0;
@@ -1926,6 +2073,7 @@ export class TrafficSystem {
 
   private fitGlowToGround(car: TrafficCar): void {
     const glow = car.nightGlowMesh;
+    if (!glow) return;
     const reach = -glow.position.z;
     const fwdX = -Math.sin(car.heading);
     const fwdZ = -Math.cos(car.heading);

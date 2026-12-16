@@ -10,6 +10,15 @@ export interface BikeLights {
   tailLightMat: THREE.MeshStandardMaterial;
 }
 
+/** Direction of the thigh (angle in the bike's y-z plane) that puts the foot on its pedal, knee forward. */
+export function kneeAngle(hipY: number, hipZ: number, footY: number, footZ: number, thigh: number, shin: number): number {
+  const dy = footY - hipY;
+  const dz = footZ - hipZ;
+  const dist = THREE.MathUtils.clamp(Math.hypot(dy, dz), 0.15, thigh + shin - 0.01);
+  const cos = THREE.MathUtils.clamp((thigh * thigh + dist * dist - shin * shin) / (2 * thigh * dist), -1, 1);
+  return Math.atan2(dy, dz) - Math.acos(cos);
+}
+
 interface CyclistLeg {
   hipPos: THREE.Vector3;
   thighGroup: THREE.Group;
@@ -230,6 +239,30 @@ export class Bicycle {
     // The lowest point of a leaning wheel: down its own plane
     const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(0, 0, this.bodyGroup.rotation.z)).applyQuaternion(this.root.quaternion);
     return [this.frontWheel, this.rearWheel].map((w) => w.getWorldPosition(new THREE.Vector3()).addScaledVector(up, -this.wheelRadius));
+  }
+
+  /** The parts of the bike and its rider, posed at rest, for the cyclists in the traffic (CyclistModel.ts). */
+  public bakeSource() {
+    // The right foot forward and down a little: a fair angle between shin and shoe for the whole turn
+    this.crankAngle = 0.9;
+    this.crankGroup.rotation.x = this.crankAngle;
+    this.leftPedal.rotation.x = this.rightPedal.rotation.x = -this.crankAngle;
+    this.updateCyclistLegs(0);
+    this.standOnWheels(0);
+    this.root.updateMatrixWorld(true);
+    return {
+      body: this.bodyGroup,
+      rider: [this.cyclistPelvisGroup, ...this.arms.flatMap((a) => [a.upperGroup, a.forearmGroup, a.handMesh])] as THREE.Object3D[],
+      frontWheel: this.frontWheel,
+      rearWheel: this.rearWheel,
+      crank: this.crankGroup,
+      legs: this.legs.map((l) => ({ thigh: l.thighGroup, shin: l.shinGroup, foot: l.footMesh, pedal: l.sideX > 0 ? this.rightPedal : this.leftPedal, hip: l.hipPos, side: l.sideX, phase: l.phaseOffset })),
+      bb: this.bbPos,
+      crankRadius: this.crankRadius,
+      thighLen: this.thighLen,
+      shinLen: this.shinLen,
+      wheelRadius: this.wheelRadius,
+    };
   }
 
   private readonly axleF = new THREE.Vector3();
@@ -2039,20 +2072,9 @@ export class Bicycle {
       const footY = this.bbPos.y + Math.cos(a) * this.crankRadius + 0.025;
       const footZ = this.bbPos.z + Math.sin(a) * this.crankRadius;
 
-      const dy = footY - hipY;
-      const dz = footZ - hipZ;
-      const dist = THREE.MathUtils.clamp(Math.hypot(dy, dz), 0.15, L1 + L2 - 0.01);
-
-      const cosAlpha = THREE.MathUtils.clamp(
-        (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist),
-        -1,
-        1
-      );
-      const alpha = Math.acos(cosAlpha);
-      const baseAngle = Math.atan2(dy, dz);
-      const kneeAngle = baseAngle - alpha;
-      const kneeZ = hipZ + Math.cos(kneeAngle) * L1;
-      const kneeY = hipY + Math.sin(kneeAngle) * L1;
+      const knee = kneeAngle(hipY, hipZ, footY, footZ, L1, L2);
+      const kneeZ = hipZ + Math.cos(knee) * L1;
+      const kneeY = hipY + Math.sin(knee) * L1;
 
       this.tmpDir.set(0, kneeY - hipY, kneeZ - hipZ).normalize();
       leg.thighGroup.quaternion.setFromUnitVectors(this.downVec, this.tmpDir);
