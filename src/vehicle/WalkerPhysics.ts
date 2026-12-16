@@ -83,6 +83,7 @@ export class WalkerPhysics {
     inWater: false,
     isOnRoad: false,
     suspensionBounce: 0,
+    bodySag: 0,
     groundNormal: new THREE.Vector3(0, 1, 0),
   };
 
@@ -261,6 +262,13 @@ export class WalkerPhysics {
     const dy = surfY - s.position.y;
     const rate = dy < -0.6 ? 6 : this.pose === 'swim' ? 8 : 20;
     s.position.y += dy * Math.min(1, dt * rate);
+    // Feet are never in the ground they walk on: a step up is taken at once (the view eases after
+    // it, bodySag), only wading in or climbing out of deep water is gradual
+    s.bodySag = 0;
+    if (this.pose !== 'swim' && wasDry && dy > 0) {
+      s.bodySag = surfY - s.position.y;
+      s.position.y = surfY;
+    }
 
     const moved = Math.hypot(s.position.x - prevX, s.position.z - prevZ) / Math.max(dt, 1e-4);
     s.vx = (s.position.x - prevX) / Math.max(dt, 1e-4);

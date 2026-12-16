@@ -77,6 +77,25 @@ for (const vehicle of vehicles) {
   const issues = jumps.filter(r => r.vehicle === vehicle);
   if (issues.length) console.log(vehicle, issues.length, 'launches, worst', Math.max(...issues.map(r => r.peakCm)), 'cm');
 }
+
+// No tyre is ever in the ground (src/vehicle/groundHold.ts): roads, verges, kerbs, meadows and
+// banks all over the map, at town and at top speed, steering.
+const SUNK = 0.002;
+let deepest = { sunk: -Infinity };
+let ticks = 0;
+for (const vehicle of vehicles) {
+  for (const [x, z] of [[-418, 700], [167, 2], [-1669, -7836], [-1541, -7704], [-2296, -8564], [2195, -2285], [2270, 1556], [2809, -4587], [-600, 2333], [4020, -1081]]) {
+    for (const heading of [0, 60, 120, 180, 240, 300]) for (const [speed, steer] of [[20, 0.3], [50, 0], [vehicle === 'car' ? 150 : 70, -0.1]]) for (const hz of [30, 60]) {
+      const params = new URLSearchParams({ vehicle, pos: [x, z, heading], speed, steer, hz, tick: hz * 4, throttle: 1 });
+      for (const s of simulate(world, parseScenario(params)).samples) {
+        ticks++;
+        if (s.sunk > deepest.sunk) deepest = { vehicle, start: [x, z, heading], speed, hz, x: s.x, z: s.z, sunk: s.sunk };
+      }
+    }
+  }
+}
+console.log(`${ticks} ticks over 1080 rough drives: deepest tyre ${(deepest.sunk * 100).toFixed(2)} cm in the ground.`);
+if (deepest.sunk > SUNK) console.error('FAIL a tyre is in the ground', JSON.stringify(deepest));
 mkdirSync('.vv-debug', { recursive: true });
 writeFileSync('.vv-debug/physics.json', JSON.stringify({ drives, suite }, null, 2) + '\n');
-if (failures.length || invalid || jumps.length) process.exitCode = 1;
+if (failures.length || invalid || jumps.length || deepest.sunk > SUNK) process.exitCode = 1;

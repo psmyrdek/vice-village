@@ -6,7 +6,7 @@ import { FEATURES } from './debug/features';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
-import { CarPhysics, CarState } from './vehicle/CarPhysics';
+import { CAR_CONTACTS, CarPhysics, CarState } from './vehicle/CarPhysics';
 import { Bicycle, restoreBikeReflections } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
@@ -1173,7 +1173,7 @@ class ViceVillageGame {
         if (this.isOnBike()) return this.getActiveBikeModel().tyreContacts();
         if (this.activeVehicle !== 'car') return [this.getActiveState().position.clone()];
         this.carModel.root.updateWorldMatrix(true, false);
-        return [[-0.8, -1.32], [0.8, -1.32], [-0.8, 1.32], [0.8, 1.32]].map(([x, z]) => this.carModel.root.localToWorld(new THREE.Vector3(x, 0, z)));
+        return CAR_CONTACTS.map(([ahead, right]) => this.carModel.root.localToWorld(new THREE.Vector3(right, 0, -ahead)));
       },
       getMoverRoots: () => [this.carModel.root, this.roadBikeModel.root, this.mtbBikeModel.root, this.pedestrian.root, this.boatModel.root],
       step: (dt, draw) => this.frame(dt, draw),
@@ -1616,9 +1616,7 @@ class ViceVillageGame {
     model.setRiderVisible(false);
     model.root.position.copy(bs.position);
     this.setSlopeAlignedRotation(model.root, bs.groundNormal, bs.heading);
-    model.bodyGroup.position.y = 0;
-    model.bodyGroup.position.z = 0;
-    model.bodyGroup.rotation.set(0, 0, upright ? 0 : -0.13);
+    model.park(upright ? 0 : -0.13);
   }
 
   /** World (x, z) of a point `lateral` m to the right and `forward` m ahead of a pose. */
@@ -1900,8 +1898,9 @@ class ViceVillageGame {
     // Nobody on the pedals: the rear tyres stop spinning and the body settles on its springs
     // (the car's physics is not stepped while it stands empty, so nothing else would end these)
     this.carPhysics.burnout = 0;
-    carState.position.y -= carState.suspensionBounce;
+    carState.position.y -= Math.max(0, carState.suspensionBounce);
     carState.suspensionBounce = 0;
+    carState.bodySag = 0;
     this.carModel.root.position.y = carState.position.y;
     this.carModel.bodyGroup.position.y = 0;
   }
@@ -3109,7 +3108,9 @@ class ViceVillageGame {
     }
     const camX = s.position.x - fwdX * back + rightX * this.camRight;
     const camZ = s.position.z - fwdZ * back + rightZ * this.camRight;
-    let camY = s.position.y + height + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
+    // Eased: a kerb lifts the wheels at once, the view follows with the body
+    const eyeY = s.position.y - s.bodySag;
+    let camY = eyeY + height + (this.camBack < 0 ? fwdSlope * -this.camBack : 0);
 
     // Never let exterior chase cameras dip into a hillside behind the vehicle
     if (this.camBack > 1.5) {
@@ -3150,7 +3151,7 @@ class ViceVillageGame {
     this.camera.position.set(finalX, finalY, finalZ);
     this.camera.lookAt(
       s.position.x + fwdX * ahead + rightX * this.camLookRight,
-      s.position.y + this.camLookY + fwdSlope * ahead,
+      eyeY + this.camLookY + fwdSlope * ahead,
       s.position.z + fwdZ * ahead + rightZ * this.camLookRight
     );
     if (onBoard) this.turnHead(yaw, pitch);
@@ -3577,7 +3578,7 @@ class ViceVillageGame {
       const cs = this.carPhysics.state;
       this.carModel.root.position.copy(cs.position);
       this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
-      this.carModel.bodyGroup.position.y = cs.suspensionBounce * 0.35;
+      this.carModel.bodyGroup.position.y = cs.suspensionBounce * 0.35 - Math.min(0.07, cs.bodySag);
       this.carModel.updateVisuals(
         dt,
         cs.forwardSpeed,
@@ -3608,7 +3609,6 @@ class ViceVillageGame {
       const bikeModel = this.getActiveBikeModel();
       bikeModel.root.position.copy(bs.position);
       this.setSlopeAlignedRotation(bikeModel.root, bs.groundNormal, bs.heading);
-      bikeModel.bodyGroup.position.y = bs.suspensionBounce * 0.28;
       bikeModel.updateVisuals(
         dt,
         bs.forwardSpeed,

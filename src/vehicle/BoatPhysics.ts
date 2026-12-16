@@ -40,6 +40,7 @@ export class BoatPhysics {
     inWater: true,
     isOnRoad: false,
     suspensionBounce: 0,
+    bodySag: 0,
     groundNormal: new THREE.Vector3(0, 1, 0),
   };
 
