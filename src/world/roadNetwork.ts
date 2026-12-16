@@ -611,6 +611,67 @@ function wantedSetback(arm: RoadArm): number {
 }
 
 /**
+ * A curve in place of the corner at `q`, from the metres before it that the corner's mitre would
+ * keep anyway (maxSetback in layoutNodes: the junction loses no room) to up to `ahead` metres past
+ * it along the way. `h`: half the road's width. `end`: the vertex after q. Null: hardly a bend, or no room.
+ */
+function roundedBend(
+  line: ReadonlyArray<readonly [number, number]>,
+  node: { x: number; z: number },
+  q: [number, number],
+  end: number,
+  dir: 1 | -1,
+  h: number,
+  ahead: number
+): { pts: Array<[number, number]>; end: number } | null {
+  if (ahead < 1) return null;
+  let [x, z] = q;
+  let left = ahead;
+  let j = end;
+  for (;;) {
+    const l = Math.hypot(line[j][0] - x, line[j][1] - z);
+    if (l > left) {
+      x += ((line[j][0] - x) * left) / l;
+      z += ((line[j][1] - z) * left) / l;
+      break;
+    }
+    if (j + dir < 0 || j + dir >= line.length) return null;
+    left -= l;
+    [x, z] = line[j];
+    j += dir;
+  }
+  const inLen = Math.hypot(q[0] - node.x, q[1] - node.z);
+  const ux = (q[0] - node.x) / inLen;
+  const uz = (q[1] - node.z) / inLen;
+  const outLen = Math.hypot(x - q[0], z - q[1]);
+  if (outLen < 0.8 || (ux * (x - q[0]) + uz * (z - q[1])) / outLen > 0.995) return null;
+  const nextLen = Math.hypot(line[end][0] - q[0], line[end][1] - q[1]);
+  const cos = nextLen > 0.05 ? (ux * (line[end][0] - q[0]) + uz * (line[end][1] - q[1])) / nextLen : 1;
+  const back = Math.min(inLen * 0.4, h * Math.min(2, Math.sqrt(Math.max(0, (1 - cos) / (1 + cos)))) * 0.75 - 0.4);
+  if (back < 0.3) return null;
+  // Leaves along the arm, arrives along the way: both handles long, so the turn is spread over the
+  // whole curve and the road's outer edge has no corner left
+  const ax = q[0] - ux * back;
+  const az = q[1] - uz * back;
+  const chord = Math.hypot(x - ax, z - az);
+  const toLen = Math.hypot(line[j][0] - x, line[j][1] - z);
+  const vx = toLen > 0.05 ? (line[j][0] - x) / toLen : (x - q[0]) / outLen;
+  const vz = toLen > 0.05 ? (line[j][1] - z) / toLen : (z - q[1]) / outLen;
+  const bx = ax + ux * chord * 0.45;
+  const bz = az + uz * chord * 0.45;
+  const cx = x - vx * chord * 0.35;
+  const cz = z - vz * chord * 0.35;
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const o = 1 - t;
+    const [a, b, c, d] = [o * o * o, 3 * o * o * t, 3 * o * t * t, t * t * t];
+    pts.push([a * ax + b * bx + c * cx + d * x, a * az + b * bz + c * cz + d * z]);
+  }
+  return { pts, end: j };
+}
+
+/**
  * OSM ways often bend a few metres from a junction, and smoothing those bends leaves short
  * segments at the node: too short to trim the way back to where its corner fillets begin.
  * Where the way runs nearly straight anyway (within 0.5 m), its first metres become one
@@ -619,7 +680,7 @@ function wantedSetback(arm: RoadArm): number {
 function straightenApproaches(pts: Array<Array<[number, number]>>, nodes: RoadNode[]): boolean {
   const nodeVerts = new Set<string>();
   for (const node of nodes) for (const a of node.arms) nodeVerts.add(`${a.pi}:${a.vi}`);
-  const edits: Array<{ pi: number; lo: number; hi: number; q: [number, number] }> = [];
+  const edits: Array<{ pi: number; lo: number; hi: number; q: Array<[number, number]> }> = [];
   for (const node of nodes) {
     if (node.kind !== 'junction') continue;
     for (const arm of node.arms) {
@@ -670,7 +731,12 @@ function straightenApproaches(pts: Array<Array<[number, number]>>, nodes: RoadNo
           if (pointToSegmentDistance(line[k][0], line[k][1], node.x, node.z, q[0], q[1]) > tol) ok = false;
         }
         if (ok) {
-          edits.push({ pi: arm.pi, lo, hi, q });
+          // The bend the straightening leaves at its far end is rounded, beyond the metres the
+          // junction needs, as far as the next node's half of the way allows
+          const round = target === goal ? roundedBend(line, node, q, end, arm.dir, arm.h, Math.min(8, limit - target)) : null;
+          if (round) {
+            edits.push({ pi: arm.pi, lo: Math.min(arm.vi, round.end), hi: Math.max(arm.vi, round.end), q: arm.dir === 1 ? round.pts : round.pts.reverse() });
+          } else edits.push({ pi: arm.pi, lo, hi, q: [q] });
           break;
         }
       }
@@ -678,7 +744,7 @@ function straightenApproaches(pts: Array<Array<[number, number]>>, nodes: RoadNo
   }
   if (edits.length === 0) return false;
   edits.sort((a, b) => a.pi - b.pi || b.lo - a.lo);
-  for (const e of edits) pts[e.pi].splice(e.lo + 1, e.hi - e.lo - 1, e.q);
+  for (const e of edits) pts[e.pi].splice(e.lo + 1, e.hi - e.lo - 1, ...e.q);
   return true;
 }
 
@@ -1247,6 +1313,9 @@ function junctionBoundary(node: RoadNode): Array<[number, number]> {
 type Ground = (x: number, z: number) => number;
 
 /** World-space triangles with the attributes the asphalt shader reads. */
+/** Index entries / seam vertices toGeometrySteps handles between two yields. */
+const GEOMETRY_SLICE = 6000;
+
 export class SurfaceAccumulator {
   private pos: number[] = [];
   private uv: number[] = [];
@@ -1281,6 +1350,15 @@ export class SurfaceAccumulator {
   }
 
   toGeometry(): THREE.BufferGeometry {
+    const it = this.toGeometrySteps();
+    for (;;) {
+      const step = it.next();
+      if (step.done) return step.value;
+    }
+  }
+
+  /** toGeometry in slices: a busy square's surface in one go is a dropped frame on a phone. */
+  *toGeometrySteps(): Generator<unknown, THREE.BufferGeometry, unknown> {
     const geo = new THREE.BufferGeometry();
     const p = new Float32Array(this.pos);
     const idx = this.vertexCount > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx);
@@ -1294,8 +1372,10 @@ export class SurfaceAccumulator {
     // wide (a ribbon piece ending a hair short of a junction) can flip over once its corners
     // are rounded to Float32 (~0.25 mm at 2.5 km from the origin), so the winding is checked
     // again here and such a triangle is turned up as well.
+    yield;
     const raw = new Float64Array(p.length);
     for (let t = 0; t < idx.length; t += 3) {
+      if (t > 0 && t % GEOMETRY_SLICE === 0) yield;
       let b0 = idx[t + 1];
       let c0 = idx[t + 2];
       const a = idx[t] * 3;
@@ -1331,24 +1411,31 @@ export class SurfaceAccumulator {
     // Ribbon ends and junction outlines are separate vertices on the same spots (their markings
     // differ). Weld their normals: shading then runs on across every seam as on one mesh. The
     // welded normal sums the area-weighted normals, so a sliver weighs as little as its area.
-    const sum = new Map<number, number[]>();
-    const key = (i: number) => (Math.round(p[i] * 100) + 2e6) * 4e6 + (Math.round(p[i + 2] * 100) + 2e6);
-    for (const v of this.seams) {
-      const i = v * 3;
-      const k = key(i);
-      const acc = sum.get(k);
-      if (acc) {
-        acc[0] += raw[i];
-        acc[1] += raw[i + 1];
-        acc[2] += raw[i + 2];
-      } else sum.set(k, [raw[i], raw[i + 1], raw[i + 2]]);
+    const first = new Map<number, number>();
+    const seams = this.seams;
+    const weld = new Int32Array(seams.length);
+    for (let n = 0; n < seams.length; n++) {
+      if (n % GEOMETRY_SLICE === 0) yield;
+      const i = seams[n] * 3;
+      const k = (Math.round(p[i] * 100) + 2e6) * 4e6 + (Math.round(p[i + 2] * 100) + 2e6);
+      const f = first.get(k);
+      if (f === undefined) {
+        first.set(k, i);
+        weld[n] = i;
+      } else {
+        weld[n] = f;
+        raw[f] += raw[i];
+        raw[f + 1] += raw[i + 1];
+        raw[f + 2] += raw[i + 2];
+      }
     }
-    for (const v of this.seams) {
-      const i = v * 3;
-      const acc = sum.get(key(i))!;
-      raw[i] = acc[0];
-      raw[i + 1] = acc[1];
-      raw[i + 2] = acc[2];
+    yield;
+    for (let n = 0; n < seams.length; n++) {
+      const i = seams[n] * 3;
+      const f = weld[n];
+      raw[i] = raw[f];
+      raw[i + 1] = raw[f + 1];
+      raw[i + 2] = raw[f + 2];
     }
     // A road surface faces up. A vertex no triangle with any area reaches gets straight up:
     // a zero normal would turn NaN in the shader's normalize() and blank every triangle on the
@@ -2011,7 +2098,7 @@ export function* buildRoadSurfaceSteps(
 
   if (into) return;
   yield;
-  out.geo = acc.vertexCount > 0 ? acc.toGeometry() : null;
+  out.geo = acc.vertexCount > 0 ? yield* acc.toGeometrySteps() : null;
 }
 
 /** Core road layout, computed once: RoadBuilder draws it, Vegetation keeps grass off it. */

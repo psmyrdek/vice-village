@@ -39,6 +39,9 @@ export interface BikeInput extends CarInput {
   cruise?: number;
 }
 
+/** Half the distance between the wheels' contacts (m). */
+const HALF_WHEELBASE = 0.5;
+
 interface BikeTuning {
   /** Sustained cruise power-to-mass ratio (W/kg = m²/s³). */
   cruisePower: number;
@@ -786,7 +789,19 @@ export class BikePhysics {
       !onPier && bridgeY === null && baseY < getWaterFloorY(s.position.x, s.position.z, 0.45),
       this.targetNormal
     );
-    s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * 10)).normalize();
+    let follow = 10;
+    if (s.isOnRoad && !onPier && bridgeY === null && this.trailSurface === null && !s.inWater && !this.airborne) {
+      // On a road the bike stands on its two wheels, not on the point between them: where the
+      // slope changes, that point's own slope put the front wheel into the foot of the climb
+      const front = getTerrainHeight(s.position.x + nFwdX * HALF_WHEELBASE, s.position.z + nFwdZ * HALF_WHEELBASE);
+      const rear = getTerrainHeight(s.position.x - nFwdX * HALF_WHEELBASE, s.position.z - nFwdZ * HALF_WHEELBASE);
+      const n = this.targetNormal;
+      const turn = (front - rear) / (2 * HALF_WHEELBASE) + (n.x * nFwdX + n.z * nFwdZ) / n.y;
+      n.set(n.x / n.y - nFwdX * turn, 1, n.z / n.y - nFwdZ * turn).normalize();
+      s.position.y += (front + rear) / 2 - baseY;
+      follow = Math.max(10, totalSpeed * 2.5);
+    }
+    s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * follow)).normalize();
 
     // Telemetry
     s.forwardSpeed = s.vx * nFwdX + s.vz * nFwdZ;
