@@ -101,12 +101,16 @@
       <span class="loading-version">Wersja __VV_VERSION__</span>
       <div class="loading-card">
         <div class="vv-logo" role="img" aria-label="Vice Village"><span class="vv-vice">Vice</span><span class="vv-village">Village</span></div>
-        <p class="loading-heading">Za chwilę ruszamy</p>
-        <div id="loading-progress" class="loading-bar" role="progressbar" aria-label="Ładowanie gry" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill" class="loading-fill"></div></div>
-        <div class="loading-meta">
-          <span class="loading-stage"><span class="loading-spinner" aria-hidden="true"></span><span id="loading-status" role="status">Przygotowanie trasy…</span></span>
-          <span id="loading-pct" aria-hidden="true">0%</span>
-        </div>
+        <section class="loading-section">
+          <div class="loading-row"><span class="loading-label">Pobrano</span><span id="download-pct" class="loading-pct" aria-hidden="true">0%</span></div>
+          <div id="download-progress" class="loading-bar" role="progressbar" aria-label="Pobieranie danych" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="download-fill" class="loading-fill"></div></div>
+          <p id="download-size" class="loading-detail">0.0 / 0.0 MB</p>
+        </section>
+        <section class="loading-section">
+          <div class="loading-row"><span class="loading-label">Wczytywanie gry</span><span id="loading-pct" class="loading-pct" aria-hidden="true">0%</span></div>
+          <div id="loading-progress" class="loading-bar" role="progressbar" aria-label="Ładowanie gry" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill" class="loading-fill"></div></div>
+          <p id="loading-status" class="loading-detail" role="status">Przygotowanie trasy…</p>
+        </section>
       </div>
     </div>
 

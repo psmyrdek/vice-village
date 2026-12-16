@@ -80,6 +80,7 @@ import { RideRecorder } from './trainer/RideRecorder';
 import { TrainerHud } from './hud/TrainerHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
+import { DownloadMeter } from './boot/DownloadMeter';
 
 type CameraMode = 'chase' | 'close' | 'hood' | 'interior';
 /** What the player is doing: on foot, or driving / riding one of the vehicles. */
@@ -3917,6 +3918,37 @@ async function boot(): Promise<void> {
   const pctEl = document.getElementById('loading-pct')!;
   const statusEl = document.getElementById('loading-status')!;
   const progressEl = document.getElementById('loading-progress')!;
+  const downloadFillEl = document.getElementById('download-fill')!;
+  const downloadPctEl = document.getElementById('download-pct')!;
+  const downloadSizeEl = document.getElementById('download-size')!;
+  const downloadProgressEl = document.getElementById('download-progress')!;
+
+  // "Pobrano": bytes the boot has downloaded. Held under 100% until the boot stops waiting for
+  // files (more of them start as the world is built), and never runs backwards.
+  const downloads = new DownloadMeter();
+  let downloadShown = 0;
+  let downloadsDone = false;
+  const megabytes = (bytes: number): string => (bytes / 1048576).toFixed(1);
+  const showDownloads = (): void => {
+    const { loaded, total } = downloads.snapshot();
+    const fraction = downloadsDone ? 1 : total > 0 ? Math.min(0.99, loaded / total) : 0;
+    downloadShown = Math.max(downloadShown, fraction);
+    const pct = Math.round(downloadShown * 100);
+    downloadFillEl.style.width = `${pct}%`;
+    downloadPctEl.textContent = `${pct}%`;
+    downloadProgressEl.setAttribute('aria-valuenow', String(pct));
+    downloadSizeEl.textContent = `${megabytes(loaded)} / ${megabytes(downloadsDone ? loaded : Math.max(total, loaded))} MB`;
+  };
+  // The timer covers waits; the world build holds the main thread, so every stage update refreshes it too.
+  const downloadTimer = window.setInterval(showDownloads, 150);
+  showDownloads();
+  const finishDownloads = (): void => {
+    if (downloadsDone) return;
+    downloadsDone = true;
+    window.clearInterval(downloadTimer);
+    showDownloads();
+    downloads.stop();
+  };
 
   let shown = 0;
   const setProgress = (fraction: number, status?: string): void => {
@@ -3926,6 +3958,7 @@ async function boot(): Promise<void> {
     pctEl.textContent = `${pct}%`;
     progressEl.setAttribute('aria-valuenow', String(pct));
     if (status && statusEl.textContent !== status) statusEl.textContent = status;
+    if (!downloadsDone) showDownloads();
   };
 
   const manager = THREE.DefaultLoadingManager;
@@ -3967,6 +4000,8 @@ async function boot(): Promise<void> {
     game.pumpStreaming(24);
     await nextFrame();
   }
+
+  finishDownloads();
 
   // Compile both day & night shader variants and render warmup frames BEHIND the loading screen
   setProgress(0.94, 'Ostatnie przygotowania…');
