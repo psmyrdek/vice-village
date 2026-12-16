@@ -75,6 +75,7 @@ import { HoopGame } from './world/HoopGame';
 import { isInTrailArea } from './world/mtbTrails';
 import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
+import { RideRecorder } from './trainer/RideRecorder';
 import { TrainerHud } from './hud/TrainerHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
@@ -329,6 +330,7 @@ class ViceVillageGame {
   private readonly trainer = new BluetoothTrainer();
   private readonly rideGuide = new RideGuide();
   private trainerHud!: TrainerHud;
+  private rideRecorder!: RideRecorder;
   private trainerGrade = 0;
   private started = false;
   private crossing!: LevelCrossingTrain;
@@ -1156,7 +1158,7 @@ class ViceVillageGame {
           const choice = this.onTrainer ? this.rideGuide.choice(this.bikePhysics.state.forwardSpeed) : null;
           return {
             state: this.trainer.state, name: this.trainer.name, error: this.trainer.error, controllable: this.trainer.controllable,
-            watts: this.trainer.power, cadence: this.trainer.cadence, grade: this.trainerGrade, riding: this.onTrainer, guide: this.rideGuide.debug,
+            watts: this.trainer.power, cadence: this.trainer.cadence, grade: this.trainerGrade, riding: this.onTrainer, guide: this.rideGuide.debug, rides: this.rideRecorder.rides,
             choice: choice && { dist: choice.dist, chosen: choice.chosen, exits: choice.exits.map((e) => ({ name: e.name, angleDeg: Math.round((e.angle * 180) / Math.PI) })) },
           };
         },
@@ -1918,7 +1920,15 @@ class ViceVillageGame {
   }
 
   private bindTrainer(): void {
-    this.trainerHud = new TrainerHud(this.trainer);
+    this.rideRecorder = new RideRecorder(() => {
+      if (!this.onTrainer || this.relocation) return null;
+      const { x, y, z } = this.bikePhysics.state.position;
+      return { x, y, z, watts: this.trainer.power, cadence: this.trainer.cadence };
+    });
+    this.trainerHud = new TrainerHud(this.trainer, this.rideRecorder);
+    this.rideRecorder.onChange = () => this.trainerHud.refreshRides();
+    this.rideRecorder.onUnsaved = () => this.hud.showToast('Jazda nie zapisuje się w przeglądarce', 6000);
+    this.trainerHud.onFileFailed = () => this.hud.showToast('Nie udało się pobrać jazdy');
     this.trainer.onChange = () => this.trainerHud.refresh();
     this.trainer.onConnected = () => {
       this.trainerHud.setOpen(false);
@@ -3797,6 +3807,7 @@ class ViceVillageGame {
       }
       const onTrainer = this.onTrainer;
       this.trainerHud.update(onTrainer, onTrainer && live ? this.rideGuide.choice(s.forwardSpeed) : null);
+      if (onTrainer && live) this.rideRecorder.roll(s.forwardSpeed * dt);
       if (!onTrainer) {
         this.rideGuide.reset();
         this.trainer.setGrade(0);
