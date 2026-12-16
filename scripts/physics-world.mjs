@@ -1,9 +1,10 @@
 import './terrain-data-node.mjs';
-import { BikePhysics } from '../src/vehicle/BikePhysics.ts';
-import { CarPhysics } from '../src/vehicle/CarPhysics.ts';
+import { BIKE_CONTACTS, BikePhysics } from '../src/vehicle/BikePhysics.ts';
+import { CAR_CONTACTS, CarPhysics } from '../src/vehicle/CarPhysics.ts';
 import { rideSample, rollingStart } from '../src/debug/ride.ts';
+import { AsphaltProbe, deepestContact } from '../src/vehicle/groundHold.ts';
 import { STATE_PARAMS, surfaceGrip } from '../src/world/WeatherSystem.ts';
-import { ROAD_SURFACE_LIFT, registerJunctionArea, registerStreamedRoads } from '../src/world/mapData.ts';
+import { ROAD_SURFACE_LIFT, getWheelSurfaceY, registerJunctionArea, registerStreamedRoads } from '../src/world/mapData.ts';
 import { coreRoadNetwork, basinRoadNetwork, junctionPolygons } from '../src/world/roadNetwork.ts';
 import { registerRaisedStrips } from '../src/world/RoadBuilder.ts';
 import { pavementsForCheck } from '../src/world/StreetFurniture.ts';
@@ -30,11 +31,13 @@ for (const [kind, net, lift] of [
 }
 
 export function physicsWorld() {
-  let mover;
+  let mover, contacts;
+  const asphalt = new AsphaltProbe();
   return {
     apply({ vehicle, pos: [x, z, heading], weather, time }) {
       mover = vehicle === 'car' ? new CarPhysics() : new BikePhysics();
       if (vehicle !== 'car') mover.setBikeType(vehicle === 'mtb' ? 'mtb' : 'road');
+      contacts = vehicle === 'car' ? CAR_CONTACTS : BIKE_CONTACTS[vehicle === 'mtb' ? 'mtb' : 'road'];
       const { rain, snow, fog } = STATE_PARAMS[weather];
       mover.surfaceGrip = surfaceGrip(rain, snow);
       mover.reset(x, z, heading * Math.PI / 180);
@@ -43,7 +46,12 @@ export function physicsWorld() {
     },
     brakeHold() {}, // No background frames between synchronous steps.
     rollingStart(speed) { rollingStart(mover.state, speed); },
-    ride() { return rideSample(mover.state, mover.airborne ?? false); },
+    ride() {
+      const s = mover.state;
+      const sunk = s.inWater ? 0 : deepestContact(contacts, s.position, s.groundNormal, s.heading,
+        (x, z) => getWheelSurfaceY(x, z, asphalt.lift(x, z) > 0, s.position.y));
+      return { ...rideSample(s, mover.airborne ?? false), sunk };
+    },
     drive(control, hz) {
       for (let step = 0; step < 1800; step++) {
         const input = control(step);

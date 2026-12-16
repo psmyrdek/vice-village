@@ -648,12 +648,13 @@ function splitAlong(polys: Array<Array<[number, number]>>, value: (p: [number, n
 }
 
 /**
- * How far a flat asphalt triangle may lie off the ground it is draped on, above or below, before
- * it is cut (m). Below, the terrain would show through; above, the tyres, which stand on the
- * draped ground, sink into the asphalt (a long triangle bridged a dip at the foot of a climb by
- * up to half a metre while only the ground rising above it was tested).
+ * How far a flat asphalt triangle may lie off the ground it is draped on before it is cut (m).
+ * `under` it, the terrain would show through in the end (the lift is 10 cm). `over` it, the tyres,
+ * which stand on the draped ground, are in the asphalt: that shows at once, so it is kept to what
+ * a loaded tyre squashes.
  */
-const CUT_TOLERANCE = 0.02;
+const CUT_TOLERANCE = { under: 0.02, over: 0.005 };
+const offGround = (groundAbove: number): boolean => groundAbove > CUT_TOLERANCE.under || groundAbove < -CUT_TOLERANCE.over;
 
 /** Where the edge p-q crosses the lattice lines and cell diagonals: is the ground off its chord there? */
 function edgeBends(p: [number, number], q: [number, number], yp: number, yq: number, ground: (x: number, z: number) => number): boolean {
@@ -662,7 +663,7 @@ function edgeBends(p: [number, number], q: [number, number], yp: number, yq: num
     const vq = f(q);
     for (let k = Math.floor(Math.min(vp, vq) / LATTICE) + 1; k * LATTICE < Math.max(vp, vq); k++) {
       const t = (k * LATTICE - vp) / (vq - vp);
-      if (Math.abs(ground(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) - yp - (yq - yp) * t) > CUT_TOLERANCE) return true;
+      if (offGround(ground(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) - yp - (yq - yp) * t)) return true;
     }
   }
   return false;
@@ -683,7 +684,7 @@ function insideBends(tri: Array<[number, number]>, ground: (x: number, z: number
       const l1 = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (z - a[1])) / det;
       const l2 = ((b[0] - a[0]) * (z - a[1]) - (x - a[0]) * (b[1] - a[1])) / det;
       if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
-      if (Math.abs(ground(x, z) - ya - (yb - ya) * l1 - (yc - ya) * l2) > CUT_TOLERANCE) return true;
+      if (offGround(ground(x, z) - ya - (yb - ya) * l1 - (yc - ya) * l2)) return true;
     }
   }
   return false;

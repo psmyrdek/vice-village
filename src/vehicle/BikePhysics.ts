@@ -25,6 +25,7 @@ import {
   isPointInPlaza,
   pointToSegmentDistance,
 } from '../world/mapData';
+import { AsphaltProbe, holdAboveGround, type Contact } from './groundHold';
 import { CarInput, CarState, SpeedBump } from './CarPhysics';
 
 export type BikeType = 'road' | 'mtb';
@@ -41,6 +42,11 @@ export interface BikeInput extends CarInput {
 
 /** Half the distance between the wheels' contacts (m). */
 const HALF_WHEELBASE = 0.5;
+/** The two tyres' contacts (groundHold.ts). */
+export const BIKE_CONTACTS: Record<BikeType, readonly Contact[]> = {
+  road: [[0.52, 0], [-0.5, 0]],
+  mtb: [[0.64, 0], [-0.59, 0]],
+};
 
 interface BikeTuning {
   /** Sustained cruise power-to-mass ratio (W/kg = m²/s³). */
@@ -166,6 +172,7 @@ export class BikePhysics {
     inWater: false,
     isOnRoad: true,
     suspensionBounce: 0,
+    bodySag: 0,
     groundNormal: new THREE.Vector3(0, 1, 0),
   };
 
@@ -203,6 +210,7 @@ export class BikePhysics {
   private steerInput = 0;
   private collisionCooldown = 0;
   private surfaceOffset = 0;
+  private readonly asphalt = new AsphaltProbe();
   /** The bike's own height, so a deck counts only for a bike on it, not under it (getBridgeDeckHeight). */
   private level = 0;
   private readonly targetNormal = new THREE.Vector3(0, 1, 0);
@@ -273,11 +281,11 @@ export class BikePhysics {
     return false;
   }
 
-  private surfaceTargetY(x: number, z: number, onPier: boolean, onRoad: boolean): number {
-    if (onPier) return getPierDeckHeight(x);
+  private surfaceTargetY(x: number, z: number, onPier: boolean): number {
+    if (onPier || this.isOnPier(x, z)) return getPierDeckHeight(x);
     const bridgeY = getBridgeDeckHeight(x, z, this.level);
     if (bridgeY !== null) return bridgeY;
-    const lift = Math.max(getRaisedSurfaceLift(x, z), onRoad ? ROAD_SURFACE_LIFT.secondary : 0);
+    const lift = Math.max(getRaisedSurfaceLift(x, z), this.asphalt.lift(x, z));
     return Math.max(getWaterFloorY(x, z, 0.45), getTerrainHeight(x, z) + lift);
   }
 
@@ -309,7 +317,7 @@ export class BikePhysics {
     this.level = moverResetLevel(this.state.position, x, z, heading, levelY);
     const onPier = this.isOnPier(x, z);
     const onRoad = this.checkOnRoad(x, z);
-    this.surfaceOffset = this.surfaceTargetY(x, z, onPier, onRoad) - getTerrainHeight(x, z);
+    this.surfaceOffset = this.surfaceTargetY(x, z, onPier) - getTerrainHeight(x, z);
     const groundY = getTerrainHeight(x, z) + this.surfaceOffset;
     this.computeSurfaceNormal(x, z, onPier, false, this.state.groundNormal);
     this.grade = 0;
@@ -338,6 +346,7 @@ export class BikePhysics {
 
     this.state.position.set(x, groundY, z);
     this.state.heading = heading;
+    if (getTerrainHeight(x, z) >= getWaterFloorY(x, z, 0.55)) holdAboveGround(BIKE_CONTACTS[this.bikeType], this.state.position, this.state.groundNormal, heading, (px, pz) => this.surfaceTargetY(px, pz, onPier));
     this.state.vx = 0;
     this.state.vz = 0;
     this.state.forwardSpeed = 0;
@@ -350,6 +359,7 @@ export class BikePhysics {
     this.state.inWater = false;
     this.state.isOnRoad = onRoad;
     this.state.suspensionBounce = 0;
+    this.state.bodySag = 0;
     this.state.gear = 'N';
   }
 
@@ -712,7 +722,7 @@ export class BikePhysics {
       s.isOnRoad = true;
     }
     const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(s.position.x, s.position.z);
-    const targetY = this.surfaceTargetY(s.position.x, s.position.z, onPier, s.isOnRoad);
+    const targetY = this.surfaceTargetY(s.position.x, s.position.z, onPier);
     // Plush full suspension on the MTB absorbs sharp trail bumps instead of jolting the rider
     const desiredOffset = targetY - baseY;
     const followRate = isMtb ? (desiredOffset > this.surfaceOffset ? 9.5 : 13.5) : 16;
@@ -779,7 +789,7 @@ export class BikePhysics {
       this.prevGroundValid = rampSurface;
     }
 
-    s.position.y = groundY + s.suspensionBounce + this.airHeight;
+    s.position.y = groundY;
 
     // Surface slope normal
     this.computeSurfaceNormal(
@@ -802,6 +812,12 @@ export class BikePhysics {
       follow = Math.max(10, totalSpeed * 2.5);
     }
     s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * follow)).normalize();
+    // As the car: the tyres are never in the ground, only the springs and the rider give way
+    const groundAt = (x: number, z: number): number => this.surfaceTargetY(x, z, onPier);
+    s.bodySag = s.inWater || this.airborne ? 0 : holdAboveGround(BIKE_CONTACTS[this.bikeType], s.position, s.groundNormal, s.heading, groundAt);
+    s.position.y += Math.max(0, s.suspensionBounce) + this.airHeight;
+    // In the air one wheel may meet a rising slope before the bike has landed
+    if (this.airborne) holdAboveGround(BIKE_CONTACTS[this.bikeType], s.position, s.groundNormal, s.heading, groundAt);
 
     // Telemetry
     s.forwardSpeed = s.vx * nFwdX + s.vz * nFwdZ;

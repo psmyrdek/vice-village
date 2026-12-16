@@ -153,7 +153,6 @@ export class Bicycle {
   private riderVisible = true;
   private povViewActive = false;
   private crankAngle = 0;
-  private divePitch = 0;
   /** Axle positions along the bike (front = -Z), the pivots for wheelies and stoppies. */
   private rearAxleZ = 0.5;
   private frontAxleZ = -0.52;
@@ -226,8 +225,51 @@ export class Bicycle {
   /** Lowest point of the front and the rear tyre in the world, as drawn (debug checks). */
   public tyreContacts(): THREE.Vector3[] {
     this.root.updateWorldMatrix(true, true);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.root.quaternion);
+    // The lowest point of a leaning wheel: down its own plane
+    const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(0, 0, this.bodyGroup.rotation.z)).applyQuaternion(this.root.quaternion);
     return [this.frontWheel, this.rearWheel].map((w) => w.getWorldPosition(new THREE.Vector3()).addScaledVector(up, -this.wheelRadius));
+  }
+
+  private readonly axleF = new THREE.Vector3();
+  private readonly axleR = new THREE.Vector3();
+
+  /**
+   * Puts the frame on its two wheels (the root's y = 0 is the ground, see groundHold.ts). Whatever
+   * moved a wheel in the frame (fork and shock travel, lean) moves the frame, never the tyre: with
+   * both tyres down the frame's pitch follows from the two axles, so a compressed fork dips the
+   * bars. In a wheelie or stoppie (`pitch`) the lower wheel stays on the ground.
+   */
+  private standOnWheels(pitch: number): void {
+    const g = this.bodyGroup;
+    const f = this.axleInBody(this.frontWheel, this.axleF);
+    const r = this.axleInBody(this.rearWheel, this.axleR);
+    const lean = Math.cos(g.rotation.z);
+    const level = Math.atan(((f.y - r.y) * lean) / (f.z - r.z));
+    const turn = level + pitch;
+    const sinP = Math.sin(turn);
+    const cosP = Math.cos(turn);
+    const bottom = (a: THREE.Vector3): number => a.y * lean * cosP - a.z * sinP - this.wheelRadius * lean;
+    g.rotation.x = turn;
+    g.position.y = -Math.min(bottom(f), bottom(r));
+    // The grounded wheel does not slide along the road as the frame turns about it
+    const pivotZ = pitch >= 0 ? this.rearAxleZ : this.frontAxleZ;
+    g.position.z = pitch === 0 ? 0 : pivotZ * (1 - Math.cos(pitch)) - this.wheelRadius * Math.sin(pitch);
+  }
+
+  /** Riderless, upright or leaning on its stand. */
+  public park(lean: number): void {
+    this.bodyGroup.rotation.set(0, 0, lean);
+    this.standOnWheels(0);
+  }
+
+  /** A wheel's axle in bodyGroup's frame, with the fork and the shock where they are now. */
+  private axleInBody(wheel: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
+    out.copy(wheel.position);
+    for (let o = wheel.parent; o && o !== this.bodyGroup; o = o.parent) {
+      o.updateMatrix();
+      out.applyMatrix4(o.matrix);
+    }
+    return out;
   }
 
   private createContactShadowTexture(): THREE.CanvasTexture {
@@ -2187,7 +2229,7 @@ export class Bicycle {
     this.frontWheel.rotation.x = this.rearWheel.rotation.x = 0;
     this.crankAngle = this.crankGroup.rotation.x = this.leftPedal.rotation.x = this.rightPedal.rotation.x = 0;
     this.cyclistPelvisGroup.position.copy(this.basePelvisPos);
-    this.bodyGroup.rotation.z = this.divePitch = 0;
+    this.bodyGroup.rotation.z = 0;
   }
 
   public updateVisuals(
@@ -2254,19 +2296,7 @@ export class Bicycle {
       Math.min(1, dt * 10)
     );
 
-    // Subtle brake dive pitch (deeper on long-travel MTB)
-    const maxDive = this.bikeType === 'mtb' ? -0.06 : -0.038;
-    const targetPitch = braking && speed > 1.5 && pitch === 0 ? maxDive : 0;
-    this.divePitch = THREE.MathUtils.lerp(this.divePitch, targetPitch, Math.min(1, dt * 10));
-    this.bodyGroup.rotation.x = this.divePitch + pitch;
-
-    // Wheelie / stoppie: pivot about the grounded wheel's axle (0, wheelRadius, pivotZ)
-    // so the bottom of the tyre stays flush with y = 0 at every pitch angle instead of sinking.
-    const pivotZ = pitch >= 0 ? this.rearAxleZ : this.frontAxleZ;
-    const sinP = Math.sin(pitch);
-    const cosP = Math.cos(pitch);
-    this.bodyGroup.position.y += this.wheelRadius * (1 - cosP) + pivotZ * sinP;
-    this.bodyGroup.position.z = pivotZ * (1 - cosP) - this.wheelRadius * sinP;
+    this.standOnWheels(pitch);
 
     // Rear red LED tail light (brighter when braking or headlights on)
     this.lights.tailLightMat.emissiveIntensity = braking
