@@ -44,7 +44,7 @@ export interface GameFeatureTargets {
   lakeLife: LakeLife;
   villagers: VillagerSystem;
   crossing: LevelCrossingTrain;
-  vegetation: Vegetation;
+  vegetation: Vegetation | null;
   weather: WeatherSystem;
   envIbl: EnvironmentIBL;
   mood: MoodFilter;
@@ -142,8 +142,11 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   onFeature('match', (on) => t.match.setDrawn(on));
 
   // ---- scenery
-  hook(t.vegetation, 'update', { section: 'grass', feature: 'grass' });
-  toggleVisible('grass', () => [t.vegetation.group]);
+  const { vegetation } = t;
+  if (vegetation) {
+    hook(vegetation, 'update', { section: 'grass', feature: 'grass' });
+    toggleVisible('grass', () => [vegetation.group]);
+  }
 
   hook(parts.skyline, 'update', { section: 'skyline', feature: 'skyline' });
   toggleVisible('skyline', () => [parts.skyline.group]);
