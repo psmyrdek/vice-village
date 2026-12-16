@@ -19,7 +19,7 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-const { BikePhysics, RideGuide, rideNetwork, rideExits, findRideSpot, isPointInLake, protocol } = world;
+const { BikePhysics, RideGuide, rideNetwork, rideExits, findRideSpot, isPointInLake, protocol, encodeFit } = world;
 const view = (...b) => new DataView(Uint8Array.from(b).buffer);
 
 // ---- messages
@@ -44,6 +44,43 @@ assert.deepEqual([...protocol.ftmsGrade(-0.1)], [0x11, 0, 0, 0x18, 0xfc, 40, 51]
 assert.deepEqual([...protocol.wahooUnlock()], [0x20, 0xee, 0xfc]);
 assert.deepEqual([...protocol.wahooGrade(0)], [0x46, 0x00, 0x80]);
 assert.deepEqual([...protocol.wahooSimMode(75)], [0x43, 0x4c, 0x1d, 40, 0, 0xfe, 0x01]);
+
+// ---- the ride as a FIT file, read back by its own definitions
+{
+  const t0 = 1765900000;
+  const at = (s, dist, watts, cadence) => ({ t: t0 + s, lat: 49.72, lon: 19.17, alt: 350.4, dist, speed: 8, watts, cadence });
+  // Three seconds, a minute's stop, two more
+  const bytes = encodeFit([at(0, 0, 100, 80), at(1, 8, 200, 90), at(2, 16, 300, null), at(62, 16, 100, 0), at(63, 24, 200, 100)], 60);
+  const crc = (list) => list.reduce((c, b) => { c ^= b; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xa001 : c >> 1; return c; }, 0);
+  assert.equal(crc([...bytes.slice(0, 14)]), 0);
+  assert.equal(crc([...bytes]), 0);
+  const v = new DataView(bytes.buffer);
+  assert.equal(v.getUint32(4, true), bytes.length - 16);
+  const defs = {}, got = [];
+  for (let i = 14; i < bytes.length - 2;) {
+    const head = bytes[i++];
+    if (head & 0x40) {
+      const fields = [];
+      const n = bytes[i + 4];
+      for (let f = 0; f < n; f++) fields.push([...bytes.slice(i + 5 + f * 3, i + 8 + f * 3)]);
+      defs[head & 15] = { global: v.getUint16(i + 2, true), fields };
+      i += 5 + n * 3;
+    } else {
+      const m = { global: defs[head].global };
+      for (const [id, size, type] of defs[head].fields) {
+        m[id] = size === 1 ? bytes[i] : size === 2 ? v.getUint16(i, true) : type === 0x85 ? v.getInt32(i, true) : v.getUint32(i, true);
+        i += size;
+      }
+      got.push(m);
+    }
+  }
+  const of = (g) => got.filter((m) => m.global === g);
+  assert.deepEqual(of(20).map((m) => [m[5], m[7], m[4]]), [[0, 100, 80], [800, 200, 90], [1600, 300, 255], [1600, 100, 0], [2400, 200, 100]]);
+  assert(Math.abs(of(20)[0][0] * 180 / 2 ** 31 - 49.72) < 1e-6);
+  assert.deepEqual(of(21).map((m) => [m[253] + 631065600 - t0, m[1]]), [[0, 0], [2, 4], [62, 0], [63, 4]]);
+  const [session] = of(18);
+  assert.deepEqual([session[5], session[6], session[7], session[8], session[9], session[20], session[21], session[48]], [2, 58, 63000, 3000, 2400, 233, 300, 700]);
+}
 
 // ---- network
 const paths = rideNetwork();

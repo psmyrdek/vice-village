@@ -30,7 +30,13 @@ and before a junction the exits appear as buttons (click, or A / D). The trainer
 gets the slope of the road. S brakes, F gets off. Close other apps that hold the
 trainer first (Wahoo, Zwift).
 
-`npm run test:trainer` checks the Bluetooth messages byte by byte and rides about
+Every ride is recorded from the first turn of the pedals and kept in the browser.
+**Jazdy** (under Trener) lists them; **Pobierz** saves one as a FIT file (map,
+distance, height, power, cadence, marked as a virtual ride) to upload to Strava.
+Unpairing ends a ride; after a reload or a lost trainer it goes on if the rider is
+back within 30 minutes. Clearing the site's data deletes the rides.
+
+`npm run test:trainer` checks the Bluetooth messages and the FIT file byte by byte and rides about
 80 km of the map on the real bike solver, failing if a bike strays more than
 1.5 m from the middle, gets lost, stands still or ends up in the water.
 
