@@ -223,6 +223,13 @@ export class Bicycle {
     this.updateCyclistArms(0);
   }
 
+  /** Lowest point of the front and the rear tyre in the world, as drawn (debug checks). */
+  public tyreContacts(): THREE.Vector3[] {
+    this.root.updateWorldMatrix(true, true);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.root.quaternion);
+    return [this.frontWheel, this.rearWheel].map((w) => w.getWorldPosition(new THREE.Vector3()).addScaledVector(up, -this.wheelRadius));
+  }
+
   private createContactShadowTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
@@ -232,9 +239,9 @@ export class Bicycle {
     ctx.save();
     ctx.scale(1, 2);
     const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
-    grad.addColorStop(0.0, 'rgba(6, 10, 18, 0.62)');
-    grad.addColorStop(0.5, 'rgba(6, 10, 18, 0.30)');
-    grad.addColorStop(1.0, 'rgba(6, 10, 18, 0.0)');
+    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.62)');
+    grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.30)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
     ctx.restore();

@@ -35,6 +35,8 @@ export interface BikeInput extends CarInput {
   pitch?: number;
   /** Turbo trainer: what the rider really puts out (W per kg of rider and bike), in place of the game's own power. */
   power?: number;
+  /** Debug rides only: a speed (m/s) held whatever the slope, drag and surface do (DebugApi.autopilot `cruise`). */
+  cruise?: number;
 }
 
 interface BikeTuning {
@@ -499,6 +501,11 @@ export class BikePhysics {
     if (trail === 'dirt' && Number.isFinite(t.trailMaxSpeed)) {
       const cap = t.trailMaxSpeed * (1 - 0.18 * wet);
       if (vFwd > cap) vFwd = THREE.MathUtils.lerp(vFwd, cap, Math.min(1, dt * 2.0));
+    }
+
+    if (input.cruise !== undefined) {
+      const before = s.forwardSpeed;
+      vFwd = before + THREE.MathUtils.clamp(input.cruise - before, -8 * dt, 6 * dt);
     }
 
     if (Math.abs(vFwd) < 0.06 && input.throttle === 0 && input.brake === 0 && Math.abs(grade) < 0.015) {

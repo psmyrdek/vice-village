@@ -5,6 +5,7 @@ import {
   LOWER_LAKE_POLYGON,
   PRZEGIBEK_ROUTE,
   PRZEGIBEK_SUMMIT,
+  ROAD_SURFACE_LIFT,
   SUMMIT_PAD_RADIUS,
   getSummitBedY,
 } from './mapData';
@@ -126,7 +127,7 @@ function buildSummit(group: THREE.Group, colliders: ColliderBox[]): void {
     polygonOffsetFactor: -1,
   });
   const pad = new THREE.Mesh(padGeo, padMat);
-  pad.position.set(sx, y0 + 0.13, sz);
+  pad.position.set(sx, y0 + ROAD_SURFACE_LIFT.main + 0.01, sz); // just over the road that ends on it
   pad.receiveShadow = true;
   group.add(pad);
 

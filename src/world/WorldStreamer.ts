@@ -114,8 +114,8 @@ const withRoadOffset = (mat: THREE.MeshStandardMaterial): THREE.MeshStandardMate
 // One asphalt material for every streamed road, ribbons and junctions alike (roadNetwork.ts);
 // roundabout rings use it too
 const sharedRoadMat = withRoadOffset(createAsphaltMaterial('asphalt-streamed'));
-/** Streamed roads float a little higher than the core's (coarser terrain tiles further out). */
-const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main + 0.04;
+/** The same lift as the core's roads: the one every mover stands on (getWheelSurfaceY). */
+const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main;
 const sharedTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
 const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x326e48, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
 dustWithSnow(sharedPineMat);

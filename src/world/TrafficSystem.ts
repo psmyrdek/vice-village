@@ -550,9 +550,9 @@ export class TrafficSystem {
     ctx.save();
     ctx.scale(1, 2);
     const grad = ctx.createRadialGradient(64, 64, 16, 64, 64, 60);
-    grad.addColorStop(0.0, 'rgba(6, 10, 18, 0.72)');
-    grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.42)');
-    grad.addColorStop(1.0, 'rgba(6, 10, 18, 0.0)');
+    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.42)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
     ctx.restore();
