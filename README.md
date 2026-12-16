@@ -47,9 +47,11 @@ Issues and pull requests are welcome. Start with [AGENTS.md](AGENTS.md) for how 
 code is organised, [development notes](docs/development.md) for tests and debugging
 tools, and [deployment](docs/deployment.md) for releases.
 
-## Credits
+## License and credits
 
-Built with [Three.js](https://threejs.org/) and TypeScript. Map data
-© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; terrain, LiDAR and
-orthophoto from [GUGiK](https://www.geoportal.gov.pl/). Engine sounds:
-[credits](public/audio/skyline/CREDITS.md).
+The code is under the [MIT license](LICENSE). Third-party data and assets keep their own terms:
+
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL
+- Terrain, LiDAR and orthophoto: [GUGiK](https://www.geoportal.gov.pl/)
+- Car model: [Nissan Skyline R34 GT-R](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) by [Lexyc16](https://sketchfab.com/Lexyc16), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified
+- Engine sounds: [credits](public/audio/skyline/CREDITS.md), CC0
