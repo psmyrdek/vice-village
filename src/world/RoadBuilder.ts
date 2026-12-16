@@ -680,6 +680,20 @@ export function pavementMeshes(res: PavementResult): THREE.Mesh[] {
   return out;
 }
 
+// The same immutable layout serves every chunk. Reject remote roads before
+// walking all their segments for each new pavement.
+function lineBounds(line: RoadLayout['centrelines'][number]) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of line) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  return { minX, maxX, minZ, maxZ };
+}
+const boundsByLayout = new WeakMap<RoadLayout, ReturnType<typeof lineBounds>[]>();
+
 const nodesByRoad = new WeakMap<RoadLayout, Map<number, RoadNode[]>>();
 function nodesOfRoad(layout: RoadLayout, pi: number): RoadNode[] {
   let m = nodesByRoad.get(layout);
@@ -700,12 +714,17 @@ function nodesOfRoad(layout: RoadLayout, pi: number): RoadNode[] {
 /**
  * Concrete kerbs and kostka brukowa pavements along any set of roads (the core's and every
  * streamed chunk's), on the stretches `wanted` says have them, turning the junction corners on
- * kerb returns and lowered at zebra crossings. Built in slices (one road per step); the raised
+ * kerb returns and lowered at zebra crossings. Built in slices (up to 32 samples per step); the raised
  * strips are returned, not registered, so a streamed chunk registers them when it goes live.
  */
 export function* buildPavementSteps(opts: PavementOptions, out: PavementResult): Generator<void, void, unknown> {
   const { layout } = opts;
   const centrelines = layout.centrelines;
+  let bounds = boundsByLayout.get(layout);
+  if (!bounds) {
+    bounds = centrelines.map(lineBounds);
+    boundsByLayout.set(layout, bounds);
+  }
   const sidewalkW = 2.0;
   const curbW = 0.22;
   // Polish street: the kerb stands on the asphalt's edge, its face RISE high, and the pavement
@@ -970,13 +989,9 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
     if (!any) continue;
     // Level crossings on this road: the pavement stops short of the ballast (people cross on
     // the road's panel), so no kerb or kostka strip ever lies over the rails
-    let minLx = Infinity, maxLx = -Infinity, minLz = Infinity, maxLz = -Infinity;
-    for (const [x, z] of line) {
-      minLx = Math.min(minLx, x); maxLx = Math.max(maxLx, x);
-      minLz = Math.min(minLz, z); maxLz = Math.max(maxLz, z);
-    }
+    const { minX, maxX, minZ, maxZ } = bounds[pi];
     const railCrossings = RAIL_CROSSINGS.filter(
-      (c) => c.x > minLx - 30 && c.x < maxLx + 30 && c.z > minLz - 30 && c.z < maxLz + 30
+      (c) => c.x > minX - 30 && c.x < maxX + 30 && c.z > minZ - 30 && c.z < maxZ + 30
     );
     const onTrack = (x: number, z: number): boolean => {
       for (const c of railCrossings) {
@@ -1013,20 +1028,12 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
     }
 
     // Other roads' segments near this polyline
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (const [x, z] of line) {
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x);
-      minZ = Math.min(minZ, z);
-      maxZ = Math.max(maxZ, z);
-    }
     const pad = offWalkOut * 2 + 12;
     const nearby: Array<{ qi: number; x1: number; z1: number; x2: number; z2: number; r: number }> = [];
     centrelines.forEach((other, qi) => {
       if (qi === pi) return;
+      const box = bounds[qi];
+      if (box.maxX < minX - pad || box.minX > maxX + pad || box.maxZ < minZ - pad || box.minZ > maxZ + pad) return;
       for (let j = 0; j < other.length - 1; j++) {
         const [x1, z1] = other[j];
         const [x2, z2] = other[j + 1];
@@ -1269,7 +1276,11 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
 
       // One continuous pass over the whole polyline: runs only break at real obstacles
       let prevS = -Infinity;
+      // A street can span kilometres. Keep the current run open across slices
+      // so a scheduling boundary never creates a ramp or a seam.
+      let checked = 0;
       for (const s of samples) {
+        if (checked++ % 32 === 0) yield;
         if (s - prevS < 0.02) continue;
         prevS = s;
         const st = station(s);
@@ -1312,6 +1323,7 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
     diagPi = -1;
     diagSide = 0;
     emit(run, walkWidth);
+    yield;
   }
 
   out.curbs = curbs.isEmpty ? null : curbs.toGeometry();

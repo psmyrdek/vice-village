@@ -249,8 +249,13 @@ export class MoodFilter {
     const target = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
       samples: QUALITY.msaaSamples,
+      resolveDepthBuffer: false, // only colour is sampled after the scene
     });
     this.composer = new EffectComposer(renderer, target);
+    // RenderPass and bloom share the multisampled read buffer. OutputPass draws
+    // one fullscreen triangle into the other HDR target, then grade reads it.
+    this.composer.writeBuffer.samples = 0;
+    this.composer.writeBuffer.depthBuffer = false;
     this.composer.addPass(new RenderPass(scene, camera));
     // Selective HDR bloom: high threshold keeps daylight walls/sky clean while emissive
     // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow.
@@ -262,6 +267,11 @@ export class MoodFilter {
       new THREE.Vector2(Math.max(4, Math.round(size.x * QUALITY.bloomScale)), Math.max(4, Math.round(size.y * QUALITY.bloomScale))),
       0.16, 0.55, 1.12
     );
+    // Each bloom mip is cleared and filled by a single fullscreen triangle.
+    const { renderTargetBright, renderTargetsHorizontal, renderTargetsVertical } = this.bloomPass;
+    for (const mip of [renderTargetBright, ...renderTargetsHorizontal, ...renderTargetsVertical]) {
+      mip.depthBuffer = false;
+    }
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
@@ -396,6 +406,13 @@ export class MoodFilter {
   }
 
   public render(): void {
-    this.composer.render();
+    const sceneTarget = this.composer.readBuffer;
+    try {
+      this.composer.render();
+    } finally {
+      // OutputPass swaps buffers and grade swaps them back. A failed grade
+      // must still leave the depth-enabled scene target ready for the next frame.
+      if (this.composer.readBuffer !== sceneTarget) this.composer.swapBuffers();
+    }
   }
 }

@@ -323,7 +323,8 @@ function classify(r: HitchRecord): string {
     return top && top[1] >= r.jsMs * 0.35 ? `js:${top[0]}` : 'js:other';
   }
   if (r.longTasks.some((d) => d >= r.ms * 0.4)) return 'long-task';
-  if (built.length) return `${built[0].kind}-build`;
+  // A small streaming slice can coincide with a long gap between frames.
+  // Only attribute the hitch to building when it meets the threshold above.
   if (r.geometries > 0) return 'geometry-upload';
   return 'gpu-or-idle';
 }

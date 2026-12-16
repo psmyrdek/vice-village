@@ -320,7 +320,7 @@ class ViceVillageGame {
   private weather!: WeatherSystem;
   private envIbl!: EnvironmentIBL;
   private mood!: MoodFilter;
-  private vegetation!: Vegetation;
+  private readonly vegetation: Vegetation | null;
   private spawnPose: SpawnPose;
 
   private keys = new Set<string>();
@@ -467,8 +467,9 @@ class ViceVillageGame {
     this.carModel = new NissanSkyline();
     this.scene.add(this.carModel.root);
 
-    this.vegetation = new Vegetation(this.scene, this.world.scheduler);
-    this.vegetation.setSolidsSource((x, z) => this.world.getStreamedSolids(x, z));
+    // Low vegetation is decorative. Terrain, trees and surface physics are independent.
+    this.vegetation = QUALITY.name === 'desktop' ? new Vegetation(this.scene, this.world.scheduler) : null;
+    this.vegetation?.setSolidsSource((x, z) => this.world.getStreamedSolids(x, z));
   }
 
   /**
@@ -3837,7 +3838,7 @@ class ViceVillageGame {
     // reveal, whose first frame still has the camera over the start
     const r = this.relocation;
     const held = r && r.arrived && (r.phase === 'hold' || r.phase === 'reveal') ? r : null;
-    this.vegetation.update(dt, elapsed, this.camera, this.weather.wind, held ? { x: held.destX, z: held.destZ } : null);
+    this.vegetation?.update(dt, elapsed, this.camera, this.weather.wind, held ? { x: held.destX, z: held.destZ } : null);
     // Portrait thumbs occupy the lower part of the screen. Lift the chase view
     // above them (including during the intro, where touch controls are already shown),
     // and damp smoothly so switching modes or leaving the intro never jolts vertically.

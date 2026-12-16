@@ -1488,13 +1488,13 @@ interface PlaceHousesOptions {
 export const BUILDING_KIND_COUNTS: Record<string, number> = {};
 
 /** Classifies OSM footprints into building kinds and adds them to `group` as instanced meshes. */
-function placeHouses(
+function* placeHouseSteps(
   osmBuildings: OsmBuilding[],
   roads: RoadSegment[],
   group: THREE.Group,
   colliders: ColliderBox[],
   opts: PlaceHousesOptions
-): void {
+): Generator<void> {
   const kit = getHouseKit();
   const {
     kostkaMats,
@@ -1522,7 +1522,11 @@ function placeHouses(
   // 3. Filter & classify the real OSM footprints
   const placed: PlacedBuilding[] = [];
 
+  // Pause even when a footprint is rejected. Keep one ordered list so material
+  // batches and their instance indices are identical across frame boundaries.
+  let checked = 0;
   for (const b of osmBuildings) {
+    if (checked++ % 8 === 0) yield;
     if (isPointInLake(b.x, b.z)) continue;
 
     // Skip any OSM building within 18m of a hero landmark
@@ -1737,6 +1741,7 @@ function placeHouses(
     addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop));
   }
 
+  yield;
   // 4. Build InstancedMeshes per archetype/variant for locked 60 FPS rendering
 
   const dummy = new THREE.Object3D();
@@ -1834,6 +1839,7 @@ function placeHouses(
     obj.scale.set(b.w, b.wallH, b.d);
   };
 
+  yield;
   kostkaByVar.forEach((list, v) => buildInstanced(list, boxGeo, kostkaMats[v], placeWall));
   beskidzkiByVar.forEach((list, v) => buildInstanced(list, boxGeo, beskidzkiMats[v], placeWall));
   cottageByVar.forEach((list, v) => buildInstanced(list, boxGeo, cottageMats[v], placeWall));
@@ -1842,6 +1848,7 @@ function placeHouses(
   );
 
   // 4b. Flat roofs (parapet rim + dark tar-paper membrane)
+  yield;
   buildInstanced(flatRoofs, boxGeo, parapetMat, (b, obj) => {
     obj.position.set(b.x, b.y + b.wallH + b.roofH / 2 + 0.005, b.z);
     obj.rotation.set(0, b.rot, 0);
@@ -1888,6 +1895,7 @@ function placeHouses(
   retailGablesByVar.forEach((list, v) => buildInstanced(list, gableEndsGeo, kindMats.retail[v], placeGable, false));
 
   // 4e. Chimneys across all house archetypes
+  yield;
   buildInstanced(allChimneys, boxGeo, chimneyMat, (b, obj) => {
     const cos = Math.cos(b.rot);
     const sin = Math.sin(b.rot);
@@ -1976,13 +1984,13 @@ function placeHouses(
  * same facades, tiled gable roofs, chimneys and night-lit windows. Footprints keep clear of this
  * chunk's `roads` and of every other chunk's roads too (roadClearance.ts), loaded or not.
  */
-export function buildStreamedHouses(
+export function* buildStreamedHouses(
   osmBuildings: OsmBuilding[],
   roads: RoadSegment[]
-): { group: THREE.Group; colliders: ColliderBox[] } {
+): Generator<void, { group: THREE.Group; colliders: ColliderBox[] }> {
   const group = new THREE.Group();
   const colliders: ColliderBox[] = [];
-  placeHouses(osmBuildings, roads, group, colliders, {
+  yield* placeHouseSteps(osmBuildings, roads, group, colliders, {
     heroExclusionPoints: [],
     rotSign: -1,
     isLakeside: (b) => signedLakeDistance(b.x, b.z) > -220,
@@ -2132,12 +2140,14 @@ export function buildZarzeczeBuildings(
   }
 
   // 3-4. The ~587 real OSM houses, instanced per archetype
-  placeHouses(osmBuildings, roads, group, colliders, {
+  const houses = placeHouseSteps(osmBuildings, roads, group, colliders, {
     heroExclusionPoints,
     rotSign: -1, // same frame as the basin footprints: local x along (cos rot, sin rot), checked against LiDAR
     isLakeside: (b) => b.x > 280,
     clearAllChunkRoads: false,
   });
+  // The starting village must be complete before play.
+  for (const _ of houses) { /* drain during loading */ }
   buildKitWarmers(group);
 
   return { group, colliders, windowMaterials };

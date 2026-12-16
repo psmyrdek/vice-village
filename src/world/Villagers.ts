@@ -5,7 +5,6 @@ import { SCHOOL_BENCHES } from './SchoolGroundBuilder';
 import { isOnDamStructure } from './tresnaDam';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limbSegment, loft } from '../vehicle/CharacterParts';
-import { QUALITY } from '../quality';
 import {
   BRIDGE_BARRIERS,
   ColliderBox,
@@ -778,21 +777,11 @@ export interface VillagerUpdate {
   masked?: boolean;
 }
 
-interface TierSettings {
-  max: number;
-  base: number;
-  spawnMin: number;
-  spawnMax: number;
-  despawn: number;
-  draw: number;
-  /** Beyond this the animation is updated every third frame. */
-  animNear: number;
-}
-
-const TIER: TierSettings =
-  QUALITY.name === 'mobile'
-    ? { max: 22, base: 16, spawnMin: 34, spawnMax: 100, despawn: 130, draw: 105, animNear: 30 }
-    : { max: 48, base: 34, spawnMin: 45, spawnMax: 150, despawn: 190, draw: 170, animNear: 55 };
+// The same pedestrian population, visibility and simulation range on every device.
+const CROWD = {
+  max: 48, base: 34, spawnMin: 45, spawnMax: 150, despawn: 190, draw: 170,
+  animNear: 55, // Beyond this the animation is updated every third frame.
+};
 
 /** Houses within this of the mover give the crowd its size (a village centre, a hamlet, open country). */
 const HOUSE_R = 150;
@@ -930,7 +919,7 @@ export class VillagerSystem {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const id of PART_IDS) {
-      const n = TIER.max * (PAIRED.has(id) ? 2 : 1);
+      const n = CROWD.max * (PAIRED.has(id) ? 2 : 1);
       const mesh = new THREE.InstancedMesh(geos[id], mat, n);
       mesh.name = `villagers-${id}`;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1058,7 +1047,7 @@ export class VillagerSystem {
     if (this.lampTimer <= 0 || jumped) {
       this.lampTimer = 1;
       this.lampScratch.length = 0;
-      if (hasLampSource()) lampsNear(u.moverX, u.moverZ, TIER.spawnMax + 40, this.lampScratch);
+      if (hasLampSource()) lampsNear(u.moverX, u.moverZ, CROWD.spawnMax + 40, this.lampScratch);
     }
 
     // How many people are out: daylight, fewer at dusk, a handful at night; rain keeps people in
@@ -1068,7 +1057,7 @@ export class VillagerSystem {
     const rainF = 1 - 0.65 * THREE.MathUtils.clamp(u.rain, 0, 1);
     // As many people as live here: the houses around the mover (a hiker or two in open country)
     const placeF = THREE.MathUtils.clamp(this.housesNearMover / HOUSES_FULL, 0.08, 1.15);
-    this.desired = Math.min(TIER.max, Math.round(TIER.base * daylight * rainF * placeF));
+    this.desired = Math.min(CROWD.max, Math.round(CROWD.base * daylight * rainF * placeF));
 
     // Fewer wanted than are out (dusk, rain, a quieter street): that many go home, walking off
     // to a front door or away down the street, never vanishing in front of the player
@@ -1083,10 +1072,10 @@ export class VillagerSystem {
       // Out of the picture: behind the camera, or well off to the side of it (outside a 63°
       // half-angle cone, wider than the view on any screen), or far enough off to be a speck
       const ahead = (v.x - u.viewX) * u.viewDirX + (v.z - u.viewZ) * u.viewDirZ;
-      const hidden = u.masked === true || (dv > 8 && ahead < OUT_OF_FRAME_COS * dv) || dv > TIER.draw * 0.8;
+      const hidden = u.masked === true || (dv > 8 && ahead < OUT_OF_FRAME_COS * dv) || dv > CROWD.draw * 0.8;
       const goes = v.leaving || (v.spot !== null && !this.spotOpen(v.spot, u, sunY));
       if (v.gone) this.remove(i, 'door', u); // went in at their front door (homeStep)
-      else if (d > TIER.despawn) this.remove(i, 'far', u);
+      else if (d > CROWD.despawn) this.remove(i, 'far', u);
       else if (goes && hidden) this.remove(i, 'hidden', u);
     }
 
@@ -1096,7 +1085,7 @@ export class VillagerSystem {
     const burst = jumped || u.masked === true;
     if (burst || this.spawnTimer <= 0) {
       this.spawnTimer = 0.4;
-      const minR = burst ? 6 : TIER.spawnMin;
+      const minR = burst ? 6 : CROWD.spawnMin;
       let attempts = jumped ? 160 : u.masked ? 40 : 6;
       while (this.villagers.length < this.desired && attempts-- > 0) {
         if (Math.random() < 0.4) this.trySpawnAtSpot(u, sunY, minR);
@@ -1140,7 +1129,7 @@ export class VillagerSystem {
     const dz = v.z - u.viewZ;
     const dv = Math.hypot(dx, dz);
     const ahead = dx * u.viewDirX + dz * u.viewDirZ;
-    if (dv > TIER.draw || ahead < 0) return;
+    if (dv > CROWD.draw || ahead < 0) return;
     if (ahead < OUT_OF_FRAME_COS * dv) {
       this.removed.outOfFrame++;
       return;
@@ -1303,7 +1292,7 @@ export class VillagerSystem {
     }
     const places = this.placeScratch;
     places.length = 0;
-    placesNear(mx, mz, TIER.spawnMax + 60, places);
+    placesNear(mx, mz, CROWD.spawnMax + 60, places);
     for (const pl of places) {
       if (this.placeSpots.has(pl.id)) continue;
       const made = this.spotsForPlace(pl);
@@ -1582,7 +1571,7 @@ export class VillagerSystem {
 
   private trySpawnWalker(u: VillagerUpdate, sunY: number, minR: number): void {
     const a = Math.random() * Math.PI * 2;
-    const r = rand(minR, TIER.spawnMax);
+    const r = rand(minR, CROWD.spawnMax);
     const px = u.moverX + Math.cos(a) * r;
     const pz = u.moverZ + Math.sin(a) * r;
     const near = this.net.nearest(px, pz, 30);
@@ -1650,7 +1639,7 @@ export class VillagerSystem {
       const spot = spots[(start + k) % spots.length];
       if (spot.taken || !this.spotOpen(spot, u, sunY)) continue;
       const d = Math.hypot(spot.x - u.moverX, spot.z - u.moverZ);
-      if (d < minR || d > TIER.spawnMax) continue;
+      if (d < minR || d > CROWD.spawnMax) continue;
       if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
       if (onRailway(spot.x, spot.z)) continue;
       // A meeting point at a junction is one only where people live
@@ -2987,7 +2976,7 @@ export class VillagerSystem {
     this.housesNearMover = houses;
     // Guardrails (bridges, the dam, the street furniture's): solid for villagers as for every mover
     this.railGrid.clear();
-    const reach = TIER.despawn + 20;
+    const reach = CROWD.despawn + 20;
     for (const r of BRIDGE_BARRIERS) {
       if (r.maxX < mx - reach || r.minX > mx + reach || r.maxZ < mz - reach || r.minZ > mz + reach) continue;
       const pad = r.halfThick + 1;
@@ -3202,8 +3191,8 @@ export class VillagerSystem {
 
   private draw(u: VillagerUpdate, dt: number): void {
     for (const id of PART_IDS) this.counts.set(id, 0);
-    const near2 = TIER.animNear * TIER.animNear;
-    const draw2 = TIER.draw * TIER.draw;
+    const near2 = CROWD.animNear * CROWD.animNear;
+    const draw2 = CROWD.draw * CROWD.draw;
     const rodDir = this.rodDir;
     for (const v of this.villagers) {
       const dx = v.x - u.viewX;

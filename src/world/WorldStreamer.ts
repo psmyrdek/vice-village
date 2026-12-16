@@ -229,6 +229,7 @@ export class WorldStreamer {
 
   private readonly permanent: StaticBatch[] = [];
   private readonly casterBounds = new WeakMap<THREE.Object3D, THREE.Box3>();
+  private readonly casterInstances = new WeakMap<THREE.Object3D, THREE.Box3[]>();
 
   /**
    * Three tests each caster against a sphere. On hills and flat, wide street
@@ -243,7 +244,14 @@ export class WorldStreamer {
     frustum.intersectsObject = (obj) => {
       if (!intersects(obj)) return false;
       const box = FEATURES.chunkCull && this.casterBounds.get(obj);
-      return !box || frustum.intersectsBox(box);
+      if (!box) return true;
+      if (!frustum.intersectsBox(box)) return false;
+      const instances = this.casterInstances.get(obj);
+      if (!instances) return true;
+      for (const bounds of instances) {
+        if (frustum.intersectsBox(bounds)) return true;
+      }
+      return false;
     };
   }
 
@@ -256,6 +264,22 @@ export class WorldStreamer {
       box.min.y -= APPEAR_DEPTH;
       batches.push({ node, box });
       if (node.castShadow) this.casterBounds.set(node, box);
+      // One facade or roof material can span a whole chunk while every house
+      // misses the light. Cache individual bounds once, including the full
+      // vertical travel of a rising chunk. A single hit keeps the whole draw.
+      if (node.castShadow && node instanceof THREE.InstancedMesh && node.count > 1) {
+        const geometry = node.geometry;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        const matrix = new THREE.Matrix4();
+        const instances: THREE.Box3[] = [];
+        for (let i = 0; i < node.count; i++) {
+          node.getMatrixAt(i, matrix);
+          const bounds = geometry.boundingBox!.clone().applyMatrix4(matrix.premultiply(node.matrixWorld));
+          bounds.min.y -= APPEAR_DEPTH;
+          instances.push(bounds);
+        }
+        this.casterInstances.set(node, instances);
+      }
     });
   }
 
@@ -964,7 +988,7 @@ export class WorldStreamer {
 
     // 3. Houses from the village kit (textured facades, gable roofs, chimneys, lit windows)
     if (data.buildings.length > 0) {
-      const houses = buildStreamedHouses(data.buildings, roadSegs);
+      const houses = yield* buildStreamedHouses(data.buildings, roadSegs);
       tagFeature(houses.group, 'buildings');
       group.add(houses.group);
       colliders.push(...houses.colliders);
