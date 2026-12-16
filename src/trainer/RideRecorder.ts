@@ -27,7 +27,7 @@ export interface RideInfo {
 
 interface Chunk { ride: number; seq: number; samples: RideSample[] }
 
-export interface RiderNow { x: number; y: number; z: number; watts: number; cadence: number | null }
+export interface RiderNow { x: number; y: number; z: number; watts: number; cadence: number | null; hr: number | null }
 
 const FLUSH_S = 5;
 const RESUME_S = 30 * 60;
@@ -164,6 +164,7 @@ export class RideRecorder {
       speed: Math.round(speed * 1000) / 1000,
       watts: Math.round(rider.watts),
       cadence: rider.cadence === null ? null : Math.round(rider.cadence),
+      hr: rider.hr,
     });
     if (this.buffer.length >= FLUSH_S) void this.flush();
   }

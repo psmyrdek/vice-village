@@ -3,9 +3,9 @@
   const until = async (f, ms = 20000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return false; await wait(50); } return true; };
   const out = {};
   const T = () => __vv.trainer();
-  const btn = document.querySelector('.trainer-btn'), act = document.querySelector('.trainer-card > button:last-child'), card = document.querySelector('.trainer-modal');
+  const btn = document.querySelector('.trainer-btn'), act = document.querySelector('.trainer-device button'), card = document.querySelector('.trainer-modal');
   // closing the browser's list is not an error
-  __kickr.cancel = true; btn.click(); out.choosing = T().state; await until(() => T().state === 'idle');
+  __kickr.cancel = true; btn.click(); act.click(); out.choosing = T().state; await until(() => T().state === 'idle');
   out.cancelled = { state: T().state, error: T().error, button: act.textContent, open: !card.classList.contains('hidden') };
   __kickr.cancel = false; __kickr.refuse = true; act.click(); await until(() => T().state === 'idle' && T().error);
   out.refused = T().error;

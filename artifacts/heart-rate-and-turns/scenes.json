@@ -1,0 +1,30 @@
+[
+ {
+  "name": "after-junction",
+  "pos": [
+   -60,
+   -20
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 14,
+  "weather": "clear",
+  "eval": "(async()=>{const u=async(f,ms)=>{const t=performance.now();while(!f()){if(performance.now()-t>ms)return false;await new Promise(r=>setTimeout(r,60))}return true};__vv.trainer({watts:230,cadence:90,hr:142});document.querySelector(\".trainer-modal\").classList.add(\"hidden\");const ok=await u(()=>__vv.trainer().choice?.dist<32,60000);return {ok,c:__vv.trainer().choice}})()"
+ },
+ {
+  "name": "after-roundabout",
+  "pos": [
+   2270,
+   1556
+  ],
+  "snap": true,
+  "vehicle": "roadbike",
+  "time": 17,
+  "weather": "clear",
+  "eval": "(async()=>{const u=async(f,ms)=>{const t=performance.now();while(!f()){if(performance.now()-t>ms)return false;await new Promise(r=>setTimeout(r,60))}return true};__vv.trainer({watts:230,cadence:90,hr:142});document.querySelector(\".trainer-modal\").classList.add(\"hidden\");const ok=await u(()=>__vv.trainer().choice?.dist<32,60000);return {ok,c:__vv.trainer().choice}})()"
+ },
+ {
+  "name": "after-panel",
+  "eval": "document.querySelector(\".trainer-btn\").click()"
+ }
+]

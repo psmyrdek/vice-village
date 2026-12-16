@@ -16,6 +16,8 @@ export interface RideSample {
   watts: number;
   /** null: the trainer does not report it. */
   cadence: number | null;
+  /** bpm; missing or null: no heart rate sensor, or none heard that second. */
+  hr?: number | null;
 }
 
 /** Seconds without a sample that count as a stop. */
@@ -35,10 +37,10 @@ type Field = readonly [number: number, type: readonly [number, number]];
 const MESSAGES: ReadonlyArray<{ global: number; fields: readonly Field[] }> = [
   { global: 0, fields: [[0, ENUM], [1, U16], [2, U16], [3, U32Z], [4, U32]] }, // file_id
   { global: 21, fields: [[253, U32], [0, ENUM], [1, ENUM]] }, // event
-  { global: 20, fields: [[253, U32], [0, S32], [1, S32], [2, U16], [5, U32], [6, U16], [7, U16], [4, U8]] }, // record
-  // lap, then session: start, position, elapsed, timer, distance, sport, sub sport, power, cadence, work
-  { global: 19, fields: [[254, U16], [253, U32], [0, ENUM], [1, ENUM], [2, U32], [3, S32], [4, S32], [7, U32], [8, U32], [9, U32], [25, ENUM], [39, ENUM], [19, U16], [20, U16], [17, U8], [41, U32]] },
-  { global: 18, fields: [[254, U16], [253, U32], [0, ENUM], [1, ENUM], [2, U32], [3, S32], [4, S32], [7, U32], [8, U32], [9, U32], [5, ENUM], [6, ENUM], [20, U16], [21, U16], [18, U8], [48, U32], [25, U16], [26, U16]] },
+  { global: 20, fields: [[253, U32], [0, S32], [1, S32], [2, U16], [5, U32], [6, U16], [7, U16], [4, U8], [3, U8]] }, // record
+  // lap, then session: start, position, elapsed, timer, distance, sport, sub sport, power, cadence, work, heart rate (average, highest)
+  { global: 19, fields: [[254, U16], [253, U32], [0, ENUM], [1, ENUM], [2, U32], [3, S32], [4, S32], [7, U32], [8, U32], [9, U32], [25, ENUM], [39, ENUM], [19, U16], [20, U16], [17, U8], [41, U32], [15, U8], [16, U8]] },
+  { global: 18, fields: [[254, U16], [253, U32], [0, ENUM], [1, ENUM], [2, U32], [3, S32], [4, S32], [7, U32], [8, U32], [9, U32], [5, ENUM], [6, ENUM], [20, U16], [21, U16], [18, U8], [48, U32], [16, U8], [17, U8], [25, U16], [26, U16]] },
   { global: 34, fields: [[253, U32], [0, U32], [1, U16], [2, ENUM], [3, ENUM], [4, ENUM], [5, U32]] }, // activity
 ];
 const [FILE_ID, EVENT, RECORD, LAP, SESSION, ACTIVITY] = [0, 1, 2, 3, 4, 5];
@@ -86,6 +88,9 @@ export function encodeFit(samples: readonly RideSample[], zone = 0): Uint8Array<
   let turning = 0;
   let turned = 0;
   let fastest = 0;
+  let beats = 0;
+  let heard = 0;
+  let highest = 0;
 
   message(FILE_ID, [4, 255, 0, first.t, start]); // activity, "development" manufacturer
   message(EVENT, [start, 0, 0]);
@@ -105,9 +110,15 @@ export function encodeFit(samples: readonly RideSample[], zone = 0): Uint8Array<
       turning++;
       turned += s.cadence;
     }
+    if (s.hr) {
+      heard++;
+      beats += s.hr;
+      highest = Math.max(highest, s.hr);
+    }
     message(RECORD, [
       t, semicircles(s.lat), semicircles(s.lon), Math.round((s.alt + 500) * 5), Math.round(s.dist * 100),
       Math.round(s.speed * 1000), Math.round(s.watts), s.cadence === null ? 255 : Math.min(254, Math.round(s.cadence)),
+      s.hr || 255,
     ]);
   });
   message(EVENT, [end, 0, 4]);
@@ -119,6 +130,7 @@ export function encodeFit(samples: readonly RideSample[], zone = 0): Uint8Array<
   const totals = [
     0, end, 9, 1, start, semicircles(first.lat), semicircles(first.lon), elapsed, timer * 1000, dist,
     2, 58, average, Math.round(peak), rpm, Math.round(joules), // cycling, virtual_activity
+    heard > 0 ? Math.round(beats / heard) : 255, highest || 255,
   ];
   message(LAP, totals);
   totals[2] = 8;

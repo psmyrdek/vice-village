@@ -20,19 +20,23 @@
 
 /* Watts and cadence on the bike computer, under the speed */
 .trainer-data { display: none; }
+.trainer-live [hidden], .trainer-data [hidden] { display: none !important; }
 .bike-computer-mode .trainer-data:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
 .trainer-data span { display: flex; flex-direction: column; align-items: center; padding: 6px 2px 5px; border-radius: 8px; background: linear-gradient(180deg, #d3ddd2 0%, #bcc9ba 100%); border: 2px solid #0a0d11; color: #0e1712; }
+.trainer-data span:nth-child(3) { grid-column: 1 / 3; }
 .trainer-data b { font-size: 22px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .trainer-data i { font-size: 9px; font-style: normal; font-weight: 800; letter-spacing: 0.12em; color: #2c3d32; }
 
 /* The exits of the junction ahead, left to right */
-.trainer-turns { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
+.trainer-turns { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; justify-content: center; gap: 14px; width: max-content; max-width: calc(100vw - 600px); pointer-events: auto; }
 .trainer-turns[hidden] { display: none; }
-.trainer-turn { display: grid; grid-template-columns: 38px auto; column-gap: 8px; align-items: center; min-width: 124px; max-width: 190px; padding: 8px 14px 8px 8px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.2); background: rgba(10, 18, 28, 0.86); color: #f8fafc; font: inherit; text-align: left; cursor: pointer; }
-.trainer-turn svg { grid-row: span 2; width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.trainer-turn b { align-self: end; font-size: 15px; font-weight: 900; }
-.trainer-turn small { align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; color: #a9bccd; }
+.trainer-turn { display: grid; grid-template-columns: 58px auto; column-gap: 12px; align-items: center; min-width: 150px; max-width: 300px; padding: 12px 22px 12px 12px; border-radius: 18px; border: 2px solid rgba(255, 255, 255, 0.2); background: rgba(10, 18, 28, 0.86); color: #f8fafc; font: inherit; text-align: left; cursor: pointer; }
+.trainer-turn svg { grid-row: span 2; width: 58px; height: 58px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.trainer-turn b { align-self: end; font-size: 25px; line-height: 1.15; font-weight: 900; }
+.trainer-turn small { align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; color: #a9bccd; }
 .trainer-turn:hover { border-color: #d5ff78; }
+.trainer-turns.locked .trainer-turn { cursor: default; }
+.trainer-turns.locked .trainer-turn[aria-pressed='false'] { opacity: 0.4; }
 .trainer-turn[aria-pressed='true'] { background: #d5ff78; border-color: #d5ff78; color: #10263b; }
 .trainer-turn[aria-pressed='true'] small { color: #3c5436; }
 
@@ -46,3 +50,14 @@
 .trainer-rides li b { font-size: 13px; }
 .trainer-rides li small { grid-row: 2; font-size: 12px; color: #a9bccd; font-variant-numeric: tabular-nums; }
 .help-card .trainer-rides li button { grid-row: 1 / 3; grid-column: 2; align-self: center; padding: 8px 12px; letter-spacing: 0; }
+
+/* Two devices in the panel: the trainer, the heart rate sensor */
+.trainer-device { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 0; text-align: left; }
+.trainer-device + .trainer-device { border-top: 1px solid rgba(148, 163, 184, 0.25); }
+.trainer-device > b { font-size: 15px; color: #f8fafc; }
+.trainer-device .trainer-status { grid-row: 2; margin: 0; min-height: 0; font-size: 13px; color: #a9bccd; }
+.trainer-device .trainer-status.bad { color: #fca5a5; }
+.help-card .trainer-device button { grid-row: 1 / 3; grid-column: 2; }
+.trainer-card .trainer-live { margin: 14px 0 6px; }
+.trainer-card .trainer-live { justify-content: space-evenly; gap: 8px; }
+.trainer-card .trainer-live b { font-size: 28px; }

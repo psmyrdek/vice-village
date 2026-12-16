@@ -26,8 +26,10 @@ export interface RideControls {
 export interface RideChoice {
   exits: readonly RideExit[];
   chosen: number;
-  /** Metres to the junction. */
+  /** Metres to the junction (negative just past it). */
   dist: number;
+  /** Too late to pick: the bike is already turning in. */
+  locked: boolean;
 }
 
 interface Leg {
@@ -60,7 +62,7 @@ interface Mover {
 export const RIDE_REACH = 8;
 const LOST = 12;
 /** Route kept ahead of the bike, and behind it (m). */
-const AHEAD = 170;
+const AHEAD = 270;
 const BEHIND = 25;
 /** Corner rounding: half window of the running average (points, about a metre each). */
 const ROUND = 5;
@@ -74,6 +76,13 @@ const TRAIL_MAX = 7.5;
 /** Clearance kept from the middle of the bike to a solid (the bike's own radius is 0.65). */
 const CLEAR = 0.9;
 const TURN_TRIM = 5;
+/** An exit can be picked this long before the junction (s), and never from nearer than this (m). */
+const PICK_S = 16;
+const PICK_M = 110;
+/** A junction being ridden stays on show until this far past it (m), unless the next is this near (s, m). */
+const SHOWN_PAST = 5;
+const NEXT_S = 7;
+const NEXT_M = 45;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
@@ -125,20 +134,25 @@ export class RideGuide {
     };
   }
 
-  /** The junction ahead while its exit can still be picked, else null. */
+  /** The junction ahead, or the one being ridden through (`locked`), else null. */
   public choice(speed: number): RideChoice | null {
+    let riding: RideChoice | null = null;
     for (const d of this.decisions) {
       const dist = this.cum[this.legAt[d.leg]] - this.s;
-      if (dist < 2.5 + speed) continue; // already turning in
-      return dist < Math.max(60, speed * 9) ? { exits: d.exits, chosen: d.chosen, dist } : null;
+      if (dist < 2.5 + speed) {
+        if (dist > -SHOWN_PAST) riding = { exits: d.exits, chosen: d.chosen, dist, locked: true };
+        continue;
+      }
+      const within = riding ? Math.max(NEXT_M, speed * NEXT_S) : Math.max(PICK_M, speed * PICK_S);
+      return dist < within ? { exits: d.exits, chosen: d.chosen, dist, locked: false } : riding;
     }
-    return null;
+    return riding;
   }
 
   /** Picks exit `index` of the junction `choice()` reports. */
   public choose(index: number, speed: number): void {
     const choice = this.choice(speed);
-    const d = choice && this.decisions.find((o) => o.exits === choice.exits);
+    const d = choice && !choice.locked && this.decisions.find((o) => o.exits === choice.exits);
     if (!d || index === d.chosen || !d.exits[index]) return;
     d.chosen = index;
     this.legs.length = d.leg;
