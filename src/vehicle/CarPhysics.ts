@@ -269,6 +269,9 @@ export class CarPhysics {
     return Math.max(getWaterFloorY(wx, wz, 0.55), y);
   }
 
+  /** The four wheels stand on one surface, no kerb or step between them (sampleFourWheelContact). */
+  private evenSurface = false;
+
   /**
    * Samples the four wheel contact patches (FL, FR, RL, RR) so a car straddling a kostka
    * kerb, sidewalk, plaza edge or terrain crest tilts onto it instead of sinking a tire
@@ -298,6 +301,13 @@ export class CarPhysics {
     const yFR = this.surfaceTargetY(x + fwdX * halfL + rightX * halfW, z + fwdZ * halfL + rightZ * halfW, onPier, onRoad);
     const yRL = this.surfaceTargetY(x - fwdX * halfL - rightX * halfW, z - fwdZ * halfL - rightZ * halfW, onPier, onRoad);
     const yRR = this.surfaceTargetY(x - fwdX * halfL + rightX * halfW, z - fwdZ * halfL + rightZ * halfW, onPier, onRoad);
+
+    // All four on one surface (not across a kerb): only the ground itself bends under them
+    const lFL = yFL - getTerrainHeight(x + fwdX * halfL - rightX * halfW, z + fwdZ * halfL - rightZ * halfW);
+    const lFR = yFR - getTerrainHeight(x + fwdX * halfL + rightX * halfW, z + fwdZ * halfL + rightZ * halfW);
+    const lRL = yRL - getTerrainHeight(x - fwdX * halfL - rightX * halfW, z - fwdZ * halfL - rightZ * halfW);
+    const lRR = yRR - getTerrainHeight(x - fwdX * halfL + rightX * halfW, z - fwdZ * halfL + rightZ * halfW);
+    this.evenSurface = Math.max(lFL, lFR, lRL, lRR) - Math.min(lFL, lFR, lRL, lRR) < 0.01;
 
     const avgY = (yFL + yFR + yRL + yRR) * 0.25;
     const pitchSlope = ((yFL + yFR) - (yRL + yRR)) / (4 * halfL); // rise per metre forward
@@ -761,15 +771,19 @@ export class CarPhysics {
       floating,
       this.targetNormal
     );
+    // A kerb is eased onto over time. A road that bends under the car is followed within 0.4 m of
+    // driving: eased over time, the faster the car the deeper its front wheels went into the foot
+    // of a climb
+    const follow = this.evenSurface ? totalSpeed * 2.5 : 0;
     this.surfaceOffset = THREE.MathUtils.lerp(
       this.surfaceOffset,
       targetY - baseY,
-      Math.min(1, dt * 15)
+      Math.min(1, dt * Math.max(15, follow))
     );
     s.position.y = baseY + this.surfaceOffset + s.suspensionBounce;
 
     // Ease the body toward the 4-wheel contact plane for pitch & roll on hills, kerbs & bridges
-    s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * 9)).normalize();
+    s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * Math.max(9, follow))).normalize();
 
     // Telemetry
     s.forwardSpeed = s.vx * nFwdX + s.vz * nFwdZ;

@@ -735,6 +735,9 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
   const sink = 0.15;
   // The pavement never lies under the drawn terrain: at least this far above it
   const CLEAR = 0.03;
+  // Where the ground beside the kerb climbs more than this across the pavement's width there is a
+  // bank, not a pavement
+  const MAX_CROSS = 0.2;
   const kostkaRepeat = 1.8;
   const sampleStep = 1.0;
   const minRun = 4;
@@ -1201,6 +1204,11 @@ export function* buildPavementSteps(opts: PavementOptions, out: PavementResult):
         const t = asphaltEdge(kx, kz, (st.mx / ml) * side, (st.mz / ml) * side);
         if (t === null) return false;
         st.kIn = kIn + t / ml;
+        const [ex, ez] = at(st, st.kIn - 0.03 / ml);
+        const top = opts.surface(ex, ez) + RISE;
+        for (const f of [0.25, 0.5, 0.75, 1]) {
+          if (opts.terrain(...at(st, st.kIn + (curbW + sidewalkW * f) / ml)) + CLEAR - top > MAX_CROSS * sidewalkW * f) return false;
+        }
         return true;
       };
 

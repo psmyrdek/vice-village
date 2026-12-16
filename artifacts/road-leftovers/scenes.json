@@ -1,0 +1,86 @@
+[
+ {
+  "name": "after-pagorek-top",
+  "pos": [
+   -2296,
+   -8564
+  ],
+  "vehicle": "foot",
+  "cam": [
+   -2296,
+   238.89,
+   -8563.5
+  ],
+  "look": [
+   -2296,
+   193.89,
+   -8564
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "after-pagorek",
+  "pos": [
+   -2296,
+   -8564
+  ],
+  "vehicle": "foot",
+  "cam": [
+   -2310,
+   202.89,
+   -8540
+  ],
+  "look": [
+   -2294,
+   193.89,
+   -8568
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "after-pavement-top",
+  "pos": [
+   2195,
+   -2290
+  ],
+  "vehicle": "foot",
+  "cam": [
+   2195,
+   74,
+   -2289.5
+  ],
+  "look": [
+   2195,
+   34,
+   -2290
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false
+ },
+ {
+  "name": "after-pavement",
+  "pos": [
+   2195,
+   -2285
+  ],
+  "vehicle": "foot",
+  "cam": [
+   2201,
+   40,
+   -2277
+  ],
+  "look": [
+   2195,
+   34,
+   -2285
+  ],
+  "time": 13,
+  "weather": "clear",
+  "ui": false
+ }
+]

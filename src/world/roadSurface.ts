@@ -318,7 +318,7 @@ export function* buildRoadAreaSteps(
       ownersBuilt++;
       const ground = meshDraped(o.kind === 'node' ? opts.groundForNode(o.node!) : opts.groundForRoad(o.pi));
       const attr = o.kind === 'node' ? junctionAttr(layout, roads, o.node!) : pieceAttr(roads[o.pi], o.piece!);
-      const sections = o.piece ? bendSections(o.piece) : [];
+      const sections = o.piece ? bendSections(o.piece) : NO_SECTIONS;
       for (const poly of region) yield* emitPolygon(acc, poly, ground, attr, sections);
     }
   }
@@ -338,7 +338,7 @@ export function* buildRoadAreaSteps(
     );
   }
   yield;
-  out.geo = acc.vertexCount > 0 ? acc.toGeometry() : null;
+  out.geo = acc.vertexCount > 0 ? yield* acc.toGeometrySteps() : null;
   if (out.stats) {
     out.stats.owners = ownersBuilt;
     out.stats.triangles = out.geo?.index ? out.geo.index.count / 3 : 0;
@@ -462,15 +462,24 @@ function pieceAttr(road: NetworkRoad, piece: RibbonPiece): Attr {
   };
 }
 
-type Section = readonly [lx: number, lz: number, rx: number, rz: number];
+/**
+ * Cross-sections of a piece, five numbers each: left x, z, right x, z and the width. `bounds`: the
+ * box round every SECTIONS_PER_BLOCK of them in a row (a long road has thousands, a triangle meets
+ * a few). Flat number arrays on purpose: over small [x, z] arrays of mixed kinds the engine kept
+ * throwing its compiled code of splitAtSections away, which cost more than the cutting.
+ */
+interface Sections { data: Float64Array; bounds: Float64Array }
+const SECTION_SIZE = 5;
+const SECTIONS_PER_BLOCK = 12;
+const NO_SECTIONS: Sections = { data: new Float64Array(0), bounds: new Float64Array(0) };
 
 /** How far a road edge may bow off the straight between two cross-sections that are cut (m). */
 const SECTION_TOLERANCE = 0.01;
 
 /** The cross-sections of a piece at which its edges turn (or its width changes): see emitPolygon. */
-function bendSections(piece: RibbonPiece): Section[] {
+function bendSections(piece: RibbonPiece): Sections {
   const { joints } = piece;
-  const out: Section[] = [];
+  const out: number[] = [];
   const bow = (ax: number, az: number, bx: number, bz: number, x: number, z: number) => {
     const dx = bx - ax;
     const dz = bz - az;
@@ -487,66 +496,114 @@ function bendSections(piece: RibbonPiece): Section[] {
     }
     if (!turns) continue;
     const j = joints[i];
-    out.push([j.lx, j.lz, j.rx, j.rz]);
+    const w = Math.hypot(j.lx - j.rx, j.lz - j.rz);
+    if (w >= 0.1) out.push(j.lx, j.lz, j.rx, j.rz, w);
     last = i;
   }
-  return out;
+  const data = Float64Array.from(out);
+  const blocks = Math.ceil(data.length / (SECTION_SIZE * SECTIONS_PER_BLOCK));
+  const bounds = new Float64Array(blocks * 4);
+  for (let b = 0; b < blocks; b++) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    const end = Math.min(data.length, (b + 1) * SECTION_SIZE * SECTIONS_PER_BLOCK);
+    for (let k = b * SECTION_SIZE * SECTIONS_PER_BLOCK; k < end; k += SECTION_SIZE) {
+      minX = Math.min(minX, data[k], data[k + 2]);
+      maxX = Math.max(maxX, data[k], data[k + 2]);
+      minZ = Math.min(minZ, data[k + 1], data[k + 3]);
+      maxZ = Math.max(maxZ, data[k + 1], data[k + 3]);
+    }
+    bounds.set([minX, maxX, minZ, maxZ], b * 4);
+  }
+  return { data, bounds };
 }
 
-/** Cuts a convex polygon along the cross-sections that run through it. */
-function splitAtSections(poly: Array<[number, number]>, sections: readonly Section[]): Array<Array<[number, number]>> {
-  let polys = [poly];
-  for (const [lx, lz, rx, rz] of sections) {
-    const wx = lx - rx;
-    const wz = lz - rz;
-    const w = Math.hypot(wx, wz);
-    if (w < 0.1) continue;
-    const dist = (p: [number, number]) => ((p[0] - rx) * wz - (p[1] - rz) * wx) / w;
-    // Most triangles lie wholly to one side (nothing allocated for those: this runs for every
-    // triangle and section of a chunk)
+/** Cuts convex polygons along one cross-section (numbers k.. of `data`). */
+function cutAtSection(polys: Array<Array<[number, number]>>, data: Float64Array, k: number): Array<Array<[number, number]>> {
+  const rx = data[k + 2];
+  const rz = data[k + 3];
+  const wx = data[k] - rx;
+  const wz = data[k + 1] - rz;
+  const w = data[k + 4];
+  const next: Array<Array<[number, number]>> = [];
+  for (const p of polys) {
+    // Signed distance from the section; a corner on it (the road edge's own vertex) counts as on it
+    const d = new Float64Array(p.length);
     let neg = false;
     let pos = false;
-    for (const p of poly) {
-      const v = dist(p);
-      if (v < -2e-3) neg = true;
-      else if (v > 2e-3) pos = true;
+    for (let i = 0; i < p.length; i++) {
+      const v = ((p[i][0] - rx) * wz - (p[i][1] - rz) * wx) / w;
+      if (Math.abs(v) < 2e-3) continue;
+      d[i] = v;
+      if (v < 0) neg = true;
+      else pos = true;
     }
-    if (!neg || !pos) continue;
-    const next: Array<Array<[number, number]>> = [];
-    for (const p of polys) {
-      // Signed distance from the section; a corner on it (the road edge's own vertex) counts as on it
-      const d = p.map((q) => {
-        const v = dist(q);
-        return Math.abs(v) < 2e-3 ? 0 : v;
-      });
-      if (!d.some((v) => v > 0) || !d.some((v) => v < 0)) {
-        next.push(p);
-        continue;
-      }
-      const below: Array<[number, number]> = [];
-      const above: Array<[number, number]> = [];
-      let within = true;
-      for (let i = 0; i < p.length; i++) {
-        const k = (i + 1) % p.length;
-        let q: [number, number] | null = d[i] === 0 ? p[i] : null;
-        if (d[i] <= 0) below.push(p[i]);
-        if (d[i] >= 0) above.push(p[i]);
-        if (d[i] * d[k] < 0) {
-          const t = d[i] / (d[i] - d[k]);
-          q = [p[i][0] + (p[k][0] - p[i][0]) * t, p[i][1] + (p[k][1] - p[i][1]) * t];
-          below.push(q);
-          above.push(q);
-        }
-        // The section's line beyond the road's edges may meet another part of a tight bend
-        if (q) {
-          const along = ((q[0] - rx) * wx + (q[1] - rz) * wz) / w;
-          if (along < -0.05 || along > w + 0.05) within = false;
-        }
-      }
-      if (!within || below.length < 3 || above.length < 3) next.push(p);
-      else next.push(below, above);
+    if (!neg || !pos) {
+      next.push(p);
+      continue;
     }
-    polys = next;
+    const below: Array<[number, number]> = [];
+    const above: Array<[number, number]> = [];
+    let within = true;
+    for (let i = 0; i < p.length; i++) {
+      const n = (i + 1) % p.length;
+      let q: [number, number] | null = d[i] === 0 ? p[i] : null;
+      if (d[i] <= 0) below.push(p[i]);
+      if (d[i] >= 0) above.push(p[i]);
+      if (d[i] * d[n] < 0) {
+        const t = d[i] / (d[i] - d[n]);
+        q = [p[i][0] + (p[n][0] - p[i][0]) * t, p[i][1] + (p[n][1] - p[i][1]) * t];
+        below.push(q);
+        above.push(q);
+      }
+      // The section's line beyond the road's edges may meet another part of a tight bend
+      if (q) {
+        const along = ((q[0] - rx) * wx + (q[1] - rz) * wz) / w;
+        if (along < -0.05 || along > w + 0.05) within = false;
+      }
+    }
+    if (!within || below.length < 3 || above.length < 3) next.push(p);
+    else next.push(below, above);
+  }
+  return next;
+}
+
+/** Cuts a triangle along the cross-sections that run through it. */
+function splitAtSections(tri: Array<[number, number]>, { data, bounds }: Sections): Array<Array<[number, number]>> {
+  let polys = [tri];
+  const ax = tri[0][0];
+  const az = tri[0][1];
+  const bx = tri[1][0];
+  const bz = tri[1][1];
+  const cx = tri[2][0];
+  const cz = tri[2][1];
+  // A cut counts only within the section itself (5 cm over, see `within`): the far ones drop out
+  const minX = Math.min(ax, bx, cx) - 0.06;
+  const maxX = Math.max(ax, bx, cx) + 0.06;
+  const minZ = Math.min(az, bz, cz) - 0.06;
+  const maxZ = Math.max(az, bz, cz) + 0.06;
+  for (let b = 0; b < bounds.length; b += 4) {
+    if (bounds[b + 1] < minX || bounds[b] > maxX || bounds[b + 3] < minZ || bounds[b + 2] > maxZ) continue;
+    const start = (b / 4) * SECTION_SIZE * SECTIONS_PER_BLOCK;
+    const end = Math.min(data.length, start + SECTION_SIZE * SECTIONS_PER_BLOCK);
+    for (let k = start; k < end; k += SECTION_SIZE) {
+      const lx = data[k];
+      const lz = data[k + 1];
+      const rx = data[k + 2];
+      const rz = data[k + 3];
+      if ((lx < minX && rx < minX) || (lx > maxX && rx > maxX) || (lz < minZ && rz < minZ) || (lz > maxZ && rz > maxZ)) continue;
+      // Most triangles lie wholly to one side
+      const wx = lx - rx;
+      const wz = lz - rz;
+      const eps = 2e-3 * data[k + 4];
+      const da = (ax - rx) * wz - (az - rz) * wx;
+      const db = (bx - rx) * wz - (bz - rz) * wx;
+      const dc = (cx - rx) * wz - (cz - rz) * wx;
+      if (Math.min(da, db, dc) >= -eps || Math.max(da, db, dc) <= eps) continue;
+      polys = cutAtSection(polys, data, k);
+    }
   }
   return polys;
 }
@@ -645,7 +702,7 @@ function insideBends(tri: Array<[number, number]>, ground: (x: number, z: number
  * painted lines are interpolated over each triangle, and Earcut's have all three corners on the
  * road's edges: one reaching over several sections of a bend drew its lines torn and displaced.
  */
-function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number, z: number) => number, attr: Attr, sections: readonly Section[]): Generator<unknown, void, unknown> {
+function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number, z: number) => number, attr: Attr, sections: Sections): Generator<unknown, void, unknown> {
   const data: number[] = [];
   const holes: number[] = [];
   const verts: Array<[number, number]> = [];
@@ -663,23 +720,29 @@ function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number,
   const tris = Earcut.triangulate(data, holes, 2);
   // Millimetres, packed into one number (the map is far smaller than the 33 km this holds)
   const key = (p: [number, number]) => (Math.round(p[0] * 1000) + 0x2000000) * 0x4000000 + Math.round(p[1] * 1000) + 0x2000000;
-  const hv = new Map<number, number>();
-  const h = (p: [number, number]) => {
+  // One slot per point: its height and, once a triangle uses it, its vertex
+  const slots = new Map<number, number>();
+  const heights: number[] = [];
+  const ids: number[] = [];
+  const slot = (p: [number, number]) => {
     const k = key(p);
-    let v = hv.get(k);
-    if (v === undefined) hv.set(k, (v = ground(p[0], p[1])));
-    return v;
-  };
-  const index = new Map<number, number>();
-  const vid = (p: [number, number]) => {
-    const k = key(p);
-    let v = index.get(k);
-    if (v === undefined) {
-      const a = attr(p[0], p[1]);
-      index.set(k, (v = acc.vertex(p[0], p[1], () => h(p), a.u, a.v, a.mark, true)));
+    let n = slots.get(k);
+    if (n === undefined) {
+      slots.set(k, (n = heights.length));
+      heights.push(ground(p[0], p[1]));
+      ids.push(-1);
     }
-    return v;
+    return n;
   };
+  const vertexAt = (p: [number, number], n: number) => {
+    if (ids[n] < 0) {
+      const a = attr(p[0], p[1]);
+      ids[n] = acc.vertex(p[0], p[1], () => heights[n], a.u, a.v, a.mark, true);
+    }
+    return ids[n];
+  };
+  const h = (p: [number, number]) => heights[slot(p)];
+  const vid = (p: [number, number]) => vertexAt(p, slot(p));
   let emitted = 0;
   const emit = (a: number, b: number, c: number) => {
     emitted++;
@@ -690,7 +753,7 @@ function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number,
     if (bends[0] && bends[1] && bends[2]) return;
     for (const piece of pieces) for (const p of piece) {
       const k = key(p);
-      if (hv.has(k)) continue;
+      if (slots.has(k)) continue;
       for (let e = 0; e < 3; e++) {
         if (bends[e]) continue;
         const [px, pz] = tri[e];
@@ -698,7 +761,9 @@ function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number,
         const l2 = (qx - px) ** 2 + (qz - pz) ** 2;
         const t = l2 > 0 ? ((p[0] - px) * (qx - px) + (p[1] - pz) * (qz - pz)) / l2 : 0;
         if (t > 0 && t < 1 && Math.hypot(px + (qx - px) * t - p[0], pz + (qz - pz) * t - p[1]) < 1e-4) {
-          hv.set(k, ys[e] + (ys[(e + 1) % 3] - ys[e]) * t);
+          slots.set(k, heights.length);
+          heights.push(ys[e] + (ys[(e + 1) % 3] - ys[e]) * t);
+          ids.push(-1);
           break;
         }
       }
@@ -706,10 +771,11 @@ function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number,
   };
   const edges = (tri: Array<[number, number]>, ys: number[]) => tri.map((p, e) => edgeBends(p, tri[(e + 1) % 3], ys[e], ys[(e + 1) % 3], ground));
   const drape = (tri: Array<[number, number]>) => {
-    const ys = tri.map(h);
+    const corners = [slot(tri[0]), slot(tri[1]), slot(tri[2])];
+    const ys = [heights[corners[0]], heights[corners[1]], heights[corners[2]]];
     const bends = edges(tri, ys);
     if (!bends.includes(true) && !insideBends(tri, ground, ys[0], ys[1], ys[2])) {
-      emit(vid(tri[0]), vid(tri[1]), vid(tri[2]));
+      emit(vertexAt(tri[0], corners[0]), vertexAt(tri[1], corners[1]), vertexAt(tri[2], corners[2]));
       return;
     }
     let pieces = splitAlong([tri], (p) => p[0], LATTICE);
@@ -717,8 +783,8 @@ function* emitPolygon(acc: SurfaceAccumulator, poly: Ring[], ground: (x: number,
     pieces = splitAlong(pieces, (p) => p[0] + p[1], LATTICE);
     ontoChords(tri, ys, bends, pieces);
     for (const piece of pieces) {
-      const ids = piece.map(vid);
-      for (let k = 1; k < ids.length - 1; k++) emit(ids[0], ids[k], ids[k + 1]);
+      const at = piece.map(vid);
+      for (let k = 1; k < at.length - 1; k++) emit(at[0], at[k], at[k + 1]);
     }
   };
   for (let t = 0; t < tris.length; t += 3) {
