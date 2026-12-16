@@ -169,6 +169,40 @@ export class RideGuide {
   }
 
   /**
+   * Keeps the line on the path the bike is on, without steering it (a rider who steers: the bike
+   * computer's profile). False where there is none within reach, or more than `lost` m off it.
+   */
+  public track(dt: number, m: Mover, mtb: boolean, lost: number): boolean {
+    const { x, z } = m.position;
+    const speed = Math.max(0, m.forwardSpeed);
+    if (this.active && mtb !== this.mtb) this.reset();
+    if (this.active) {
+      this.project(x, z, 3, 8 + speed * dt * 3);
+      if (this.offLine > lost) this.reset(); // put down somewhere else
+    }
+    if (!this.active) {
+      // Off the paths: look for one a few times a second, the rider steers until then
+      this.lookIn -= dt;
+      if (this.lookIn > 0) return false;
+      this.lookIn = 0.25;
+      if (!this.takeUp(x, z, m.heading, mtb)) return false;
+    }
+    this.extend();
+    return true;
+  }
+
+  /** The bike rides its line the other way (the rider has turned round). */
+  public opposes(heading: number): boolean {
+    const i = Math.min(this.indexAt(this.s), this.xs.length - 4);
+    return this.active && i >= 0 && Math.cos(this.heading(i, i + 3) - heading) < -0.2;
+  }
+
+  /** The point of the line `d` metres ahead of the bike, or null beyond its end. */
+  public ahead(d: number): Pt | null {
+    return this.active && this.s + d <= this.cum[this.cum.length - 1] ? this.at(this.s + d, 0) : null;
+  }
+
+  /**
    * Controls for this frame, or null where there is no path to follow (the rider steers then).
    * `solids`: what the bike collides with; `gates`: level crossings not to be entered.
    */
@@ -182,19 +216,7 @@ export class RideGuide {
   ): RideControls | null {
     const { x, z } = m.position;
     const speed = Math.max(0, m.forwardSpeed);
-    if (this.active && mtb !== this.mtb) this.reset();
-    if (this.active) {
-      this.project(x, z, 3, 8 + speed * dt * 3);
-      if (this.offLine > LOST) this.reset(); // put down somewhere else
-    }
-    if (!this.active) {
-      // Off the paths: look for one a few times a second, the rider steers until then
-      this.lookIn -= dt;
-      if (this.lookIn > 0) return null;
-      this.lookIn = 0.25;
-      if (!this.takeUp(x, z, m.heading, mtb)) return null;
-    }
-    this.extend();
+    if (!this.track(dt, m, mtb, LOST)) return null;
 
     const { half, end } = this.legs[this.legIndex()];
     const braking = (end.path.trail ? TRAIL_BRAKING : BRAKING) * grip;

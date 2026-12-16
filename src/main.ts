@@ -74,6 +74,7 @@ import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
 import { HoopGame } from './world/HoopGame';
 import { isInTrailArea } from './world/mtbTrails';
 import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
+import { RideProfile } from './vehicle/rideProfile';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
 import { HeartRateMonitor } from './trainer/HeartRateMonitor';
 import { RideRecorder } from './trainer/RideRecorder';
@@ -332,6 +333,9 @@ class ViceVillageGame {
   private readonly trainer = new BluetoothTrainer();
   private readonly heart = new HeartRateMonitor();
   private readonly rideGuide = new RideGuide();
+  /** The path under a rider who steers, for the bike computer's profile only. */
+  private readonly pathAhead = new RideGuide();
+  private readonly rideProfile = new RideProfile();
   private trainerHud!: TrainerHud;
   private rideRecorder!: RideRecorder;
   private trainerGrade = 0;
@@ -1607,6 +1611,28 @@ class ViceVillageGame {
     const { physics } = this.bikeParts(bike);
     physics.reset(s.x, s.z, s.heading);
     this.placeParkedBike(bike, true);
+  }
+
+  /** The road's profile and the head unit on the bars (read from the saddle only). */
+  private updateBikeComputer(dt: number): void {
+    const s = this.bikePhysics.state;
+    const n = s.groundNormal;
+    const { x, y, z } = s.position;
+    this.rideProfile.ride(x, y, z, s.forwardSpeed, (n.x * Math.sin(s.heading) + n.z * Math.cos(s.heading)) / n.y, dt);
+    if (this.effectiveCameraMode() !== 'interior') {
+      this.pathAhead.reset();
+      return;
+    }
+    let guide: RideGuide | null = this.rideGuide;
+    if (!this.onTrainer || !guide.active) {
+      guide = this.pathAhead;
+      if (guide.opposes(s.heading)) guide.reset();
+      if (!guide.track(dt, s, this.activeVehicle === 'mtb', 6)) guide = null;
+    }
+    const { computer } = this.getActiveBikeModel();
+    if (!computer.due(dt)) return;
+    this.rideProfile.sample(guide);
+    computer.show(s.forwardSpeed * 3.6, this.onTrainer ? this.trainer.power : null, this.rideProfile);
   }
 
   /** Shows a riderless bike where its physics state stands, leaning on its stand unless racked. */
@@ -3077,6 +3103,8 @@ class ViceVillageGame {
       }
       this.camera.position.copy(this.interiorCamPos);
       this.camera.lookAt(this.interiorCamLook);
+      // A phone's buttons cover the bottom of the view: look down until the bike computer is above them
+      if (!inCarInterior && document.documentElement.classList.contains('touch-ui')) this.camera.rotateX(-0.19);
       this.turnHead(yaw, pitch);
       this.camCollision.reset();
       return;
@@ -3624,6 +3652,8 @@ class ViceVillageGame {
       );
     }
 
+    if (this.isOnBike() && !moverHeld) this.updateBikeComputer(dt);
+
     // The boat always floats: driven, drifting after you jump off, or rocking at its mooring
     this.boatObstacles.length = 0;
     for (const c of this.mooredBoatCircles) this.boatObstacles.push(c);
@@ -3818,7 +3848,7 @@ class ViceVillageGame {
         this.play.update(s.position.x, s.position.z, this.camHeading + this.look.yaw, live && FEATURES.loops && this.runs.currentPhase === 'idle');
       }
       const onTrainer = this.onTrainer;
-      this.trainerHud.update(onTrainer, onTrainer && live ? this.rideGuide.choice(s.forwardSpeed) : null);
+      this.trainerHud.update(onTrainer, onTrainer && live ? this.rideGuide.choice(s.forwardSpeed) : null, this.effectiveCameraMode() === 'interior');
       if (onTrainer && live) this.rideRecorder.roll(s.forwardSpeed * dt);
       if (!onTrainer) {
         this.rideGuide.reset();

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildHead, limbSegment, loft, type LoftSection } from './CharacterParts';
 import { BikeType } from './BikePhysics';
+import { BikeComputer } from './BikeComputer';
+import { HOOD_GRIP, buildRoadCockpit, gloveGeometry } from './roadCockpit';
 
 export interface BikeLights {
   headlight: THREE.SpotLight;
@@ -270,6 +272,16 @@ export class Bicycle {
       out.applyMatrix4(o.matrix);
     }
     return out;
+  }
+
+  /** The bike's head unit; main.ts feeds it while the player looks from the saddle. */
+  public computer!: BikeComputer;
+
+  private mountComputer(body: THREE.Material, at: THREE.Vector3): void {
+    this.computer = new BikeComputer(body, 0.1, 0.133);
+    this.computer.group.position.copy(at);
+    this.computer.group.rotation.x = -Math.PI / 2 + 0.42;
+    this.steerPivot.add(this.computer.group);
   }
 
   private createContactShadowTexture(): THREE.CanvasTexture {
@@ -1017,77 +1029,13 @@ export class Bicycle {
       mats.darkMetalMat
     );
 
-    // Aero integrated stem (110mm forward reach)
-    const stemBase = new THREE.Vector3(0, 0.088, 0.022);
-    const stemTip = new THREE.Vector3(0, 0.112, -0.095);
-    this.steerPivot.add(this.createTube(stemBase, stemTip, 0.017, mats.carbonMat, 10, 0.015, 0.9, 1.3));
+    // One-piece aero bar and stem, hoods and levers (roadCockpit.ts)
+    const barTapeMat = new THREE.MeshStandardMaterial({ color: 0x1b1d23, roughness: 0.9, metalness: 0.02 });
+    buildRoadCockpit(this.steerPivot, { carbon: mats.carbonMat, tape: barTapeMat, metal: mats.darkMetalMat, accent: mats.frameMat });
 
-    // Out-front GPS bike computer (Garmin/Wahoo style)
-    const gpsArm = this.createTube(stemTip, new THREE.Vector3(0, 0.118, -0.155), 0.006, mats.darkMetalMat, 6);
-    this.steerPivot.add(gpsArm);
-    const gpsBody = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.013, 0.072), mats.matteBlackMat);
-    gpsBody.position.set(0, 0.126, -0.155);
-    gpsBody.rotation.x = 0.16;
-    this.steerPivot.add(gpsBody);
-    const gpsScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.038, 0.056),
-      new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.45,
-        roughness: 0.15,
-        envMap,
-      })
-    );
-    gpsScreen.rotation.x = -Math.PI / 2 + 0.16;
-    gpsScreen.position.set(0, 0.1335, -0.155);
-    this.steerPivot.add(gpsScreen);
-
-    // Authentic curved road drop handlebars (CatmullRomCurve3 + TubeGeometry)
-    const barTapeMat = new THREE.MeshStandardMaterial({
-      color: 0x17191f,
-      roughness: 0.92,
-      metalness: 0.02,
-    });
-    for (const side of [-1, 1]) {
-      // Inner aero flat top section
-      const topCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.112, -0.095),
-        new THREE.Vector3(side * 0.11, 0.112, -0.095),
-        new THREE.Vector3(side * 0.195, 0.112, -0.105),
-      ]);
-      const topMesh = new THREE.Mesh(new THREE.TubeGeometry(topCurve, 12, 0.0125, 10, false), mats.carbonMat);
-      topMesh.castShadow = true;
-      this.steerPivot.add(topMesh);
-
-      // Wrapped curved drop hook
-      const dropCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.195, 0.112, -0.105),
-        new THREE.Vector3(side * 0.205, 0.112, -0.168),
-        new THREE.Vector3(side * 0.21, 0.068, -0.202),
-        new THREE.Vector3(side * 0.21, 0.015, -0.182),
-        new THREE.Vector3(side * 0.21, -0.012, -0.112),
-      ]);
-      const dropMesh = new THREE.Mesh(new THREE.TubeGeometry(dropCurve, 18, 0.014, 10, false), barTapeMat);
-      dropMesh.castShadow = true;
-      this.steerPivot.add(dropMesh);
-
-      // STI brake/shift hood + sculpted brake lever blade
-      const hood = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.048, 6, 10), barTapeMat);
-      hood.position.set(side * 0.205, 0.132, -0.175);
-      hood.rotation.x = 0.45;
-      this.steerPivot.add(hood);
-
-      const lever = this.createTube(
-        new THREE.Vector3(side * 0.205, 0.125, -0.192),
-        new THREE.Vector3(side * 0.208, 0.025, -0.216),
-        0.006,
-        mats.darkMetalMat,
-        6,
-        0.004
-      );
-      this.steerPivot.add(lever);
-    }
+    // Out-front head unit, its screen turned up towards the rider
+    this.steerPivot.add(this.createTube(new THREE.Vector3(0, 0.108, -0.112), new THREE.Vector3(0, 0.126, -0.19), 0.008, mats.darkMetalMat, 8, 0.009, 1.6, 0.6));
+    this.mountComputer(mats.matteBlackMat, new THREE.Vector3(0, 0.155, -0.195));
 
     // Sleek under-computer aero LED headlight
     const lightHousing = new THREE.Mesh(
@@ -1424,6 +1372,9 @@ export class Bicycle {
       );
       this.steerPivot.add(lever);
     }
+
+    // Head unit out in front of the stem, over the light
+    this.mountComputer(mats.matteBlackMat, new THREE.Vector3(0, 0.198, -0.075));
 
     // Rugged bar-mounted trail LED headlight
     const lightHousing = new THREE.Mesh(
@@ -1931,7 +1882,7 @@ export class Bicycle {
 
     // === DYNAMIC 2-BONE IK ARMS (track steering handlebars live!) ===
     const gripLocalBase = isRoad
-      ? new THREE.Vector3(0.205, 0.14, -0.17) // STI road hoods
+      ? HOOD_GRIP
       : new THREE.Vector3(0.32, 0.15, 0.01); // Wide MTB grips
 
     for (const side of [-1, 1]) {
@@ -1953,7 +1904,7 @@ export class Bicycle {
       forearmGroup.add(forearmMesh);
       this.bodyGroup.add(forearmGroup);
 
-      const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), shortsMat);
+      const handMesh = new THREE.Mesh(gloveGeometry(side < 0), shortsMat);
       handMesh.castShadow = true;
       this.bodyGroup.add(handMesh);
 
@@ -2168,8 +2119,14 @@ export class Bicycle {
       arm.forearmGroup.position.set(elbowX, elbowY, elbowZ);
       this.tmpDir.set(hand.x - elbowX, hand.y - elbowY, hand.z - elbowZ).normalize();
       arm.forearmGroup.quaternion.setFromUnitVectors(this.downVec, this.tmpDir);
+      // From the saddle only the forearms are drawn: long enough that no open elbow shows
+      const reach = this.povViewActive ? 1.7 : 1;
+      arm.forearmGroup.scale.y = reach;
+      arm.forearmGroup.position.addScaledVector(this.tmpDir, L2 * (1 - reach));
 
       arm.handMesh.position.copy(hand);
+      // Along a hood the fingers close over its outside, across a flat bar over its front
+      arm.handMesh.rotation.y = steerAngle + (this.bikeType === 'road' ? 0 : arm.side * (Math.PI / 2));
     }
   }
 
@@ -2192,7 +2149,10 @@ export class Bicycle {
   /** Shows or hides the cyclist (hidden while the bike stands parked). */
   public setRiderVisible(visible: boolean): void {
     this.riderVisible = visible;
-    if (!visible) this.povViewActive = false;
+    if (!visible) {
+      this.povViewActive = false;
+      this.computer.sleep();
+    }
     this.syncRiderVisibility();
   }
 
@@ -2200,6 +2160,7 @@ export class Bicycle {
   public setPovView(active: boolean): void {
     if (this.povViewActive === active) return;
     this.povViewActive = active;
+    if (!active) this.computer.sleep();
     this.syncRiderVisibility();
   }
 

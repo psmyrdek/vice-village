@@ -2,7 +2,6 @@ import type { RideChoice } from '../vehicle/RideGuide';
 import { BluetoothTrainer } from '../trainer/BluetoothTrainer';
 import type { HeartRateMonitor } from '../trainer/HeartRateMonitor';
 import type { RideInfo, RideRecorder } from '../trainer/RideRecorder';
-import { moverIconSvg } from './moverIcons';
 import './trainer.css';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -14,13 +13,20 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 
 /** An arrow bending `angle` radians off straight ahead (+ = left). */
 function arrowSvg(angle: number): string {
+  // Back past the side: the shaft stands off to the other side and goes up first, like a hairpin
+  const back = Math.max(0, Math.abs(angle) - 1.9) / (Math.PI - 1.9);
+  const foot = 12 + Math.sign(angle) * 4.5 * Math.min(1, back * 4);
+  const top = 13 - 6 * Math.min(1, back * 4);
   const x = -Math.sin(angle) * 8.5;
   const y = -Math.cos(angle) * 8.5;
-  const tip = [12 + x, 13 + y];
-  const wing = (a: number): string => `${(tip[0] + Math.sin(angle + a) * 5).toFixed(1)} ${(tip[1] + Math.cos(angle + a) * 5).toFixed(1)}`;
+  const tip = back > 0 ? [foot - Math.sign(angle) * 9, top + 4 + 5 * back] : [12 + x, 13 + y];
+  const along = back > 0 ? Math.atan2(foot - tip[0], top - tip[1]) : angle;
+  const wing = (a: number): string => `${(tip[0] + Math.sin(along + a) * 5).toFixed(1)} ${(tip[1] + Math.cos(along + a) * 5).toFixed(1)}`;
   const at = `${tip[0].toFixed(1)} ${tip[1].toFixed(1)}`;
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13L${at}M${wing(0.65)}L${at}L${wing(-0.65)}"/></svg>`;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M${foot.toFixed(1)} 22V${top.toFixed(1)}L${at}M${wing(0.65)}L${at}L${wing(-0.65)}"/></svg>`;
 }
+
+const MEDAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 2.5l3.3 6.6 M16.8 2.5l-3.3 6.6 M7.2 2.5h9.6"/><circle cx="12" cy="15.3" r="6.2"/><path d="M12 12.1l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></svg>';
 
 const clock = (seconds: number): string => {
   const two = (n: number): string => String(n).padStart(2, '0');
@@ -38,6 +44,8 @@ export class TrainerHud {
   public onFileFailed?: () => void;
 
   private readonly button = el('button', 'help-btn trainer-btn');
+  /** The heart rate beside the icon, while a sensor is paired. */
+  private readonly pulse = el('b', 'trainer-pulse');
   private readonly modal = el('div', 'help-modal trainer-modal hidden');
   private readonly status = el('p', 'trainer-status');
   private readonly live = el('div', 'trainer-live');
@@ -58,7 +66,9 @@ export class TrainerHud {
 
   constructor(private readonly trainer: BluetoothTrainer, private readonly heart: HeartRateMonitor, private readonly rides: RideRecorder) {
     this.button.type = this.action.type = this.heartAction.type = 'button';
-    this.button.innerHTML = moverIconSvg('roadbike');
+    this.button.innerHTML = MEDAL;
+    this.button.append(this.pulse);
+    this.pulse.hidden = true;
     this.button.title = 'Trener';
     this.button.setAttribute('aria-label', 'Trener');
     document.querySelector('.hud-top-right')!.append(this.button);
@@ -151,6 +161,7 @@ export class TrainerHud {
     show(this.heart, this.heartStatus, this.heartAction);
     this.live.hidden = !this.trainer.paired && !this.heart.paired;
     for (const r of this.readings) r.bpm.parentElement!.hidden = !this.heart.paired;
+    this.pulse.hidden = !this.heart.paired;
     for (const cell of [this.time, this.readings[0].watts, this.readings[0].rpm]) cell.parentElement!.hidden = !this.trainer.paired;
     this.refreshRides();
   }
@@ -196,8 +207,9 @@ export class TrainerHud {
     return row;
   }
 
-  /** Once a frame. `choice`: the exits of the junction ahead while they can be picked. */
-  public update(riding: boolean, choice: RideChoice | null): void {
+  /** Once a frame. `choice`: the exits of the junction ahead while they can be picked; `saddle`: the handlebars fill the bottom of the view. */
+  public update(riding: boolean, choice: RideChoice | null, saddle: boolean): void {
+    this.turns.classList.toggle('over-bars', saddle);
     if (this.data.hidden === riding) this.data.hidden = !riding;
     if (this.isOpen && this.trainer.paired) {
       const time = clock(this.rides.elapsed).replace(/^0:0?/, '');
@@ -214,7 +226,9 @@ export class TrainerHud {
     }
     if (this.heart.paired && this.heart.bpm !== this.lastBpm) {
       this.lastBpm = this.heart.bpm;
-      for (const r of this.readings) r.bpm.textContent = this.lastBpm === null ? '–' : String(this.lastBpm);
+      const bpm = this.lastBpm === null ? '–' : String(this.lastBpm);
+      this.pulse.textContent = bpm;
+      for (const r of this.readings) r.bpm.textContent = bpm;
     }
     const exits = riding && choice ? choice.exits : null;
     if (exits !== this.shownExits) {
