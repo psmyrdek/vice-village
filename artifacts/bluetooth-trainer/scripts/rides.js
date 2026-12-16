@@ -13,7 +13,7 @@
   grab(window);
   const $ = (s, d = document) => d.querySelector(s);
   const rides = (w = window) => w.__vv.trainer().rides.map((r) => ({ ...r }));
-  out.before = { rides: rides().length, button: $('.rides-btn').getClientRects().length };
+  out.before = { rides: rides().length };
   __kickr.cancel = false;
   $('.trainer-btn').click();
   await until(() => __vv.trainer().guide.active && !__vv.isJumping());
@@ -35,13 +35,13 @@
   await wait(6000);
   w.__vv.trainer({ watts: 180, cadence: 80 }); await until(() => w.__vv.trainer().guide.active && !w.__vv.isJumping()); await wait(9000);
   out.resumed = rides(w);
-  $('.rides-btn', w.document).click(); await wait(200);
+  $('.trainer-btn', w.document).click(); await wait(200);
   $('.trainer-card > button:not(.trainer-close)', w.document).click(); await wait(800);
   out.finished = rides(w);
   $('.trainer-rides li button', w.document).click(); await until(() => files.length > 0);
   out.fit = btoa(String.fromCharCode(...new Uint8Array(await files[0].arrayBuffer())));
   w.__vv.trainer({ watts: 180, cadence: 80 }); await wait(7000); out.another = rides(w).map((r) => r.done);
-  $('.rides-btn', w.document).click(); await wait(1200);
+  $('.trainer-btn', w.document).click(); await wait(1200);
   out.row = $('.trainer-rides', w.document).innerText;
   return out;
 })()

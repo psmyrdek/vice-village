@@ -1,9 +1,9 @@
 /* Turbo trainer: desktop only */
 .touch-ui .trainer-btn, .touch-ui .trainer-modal, .touch-ui .trainer-turns, .touch-ui .trainer-data { display: none !important; }
 
-.trainer-btn { display: flex; align-items: center; gap: 7px; }
-.trainer-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.trainer-btn:is([data-state='connected'], [data-state='lost'])::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+.trainer-btn { position: relative; display: grid; place-items: center; }
+.trainer-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.trainer-btn:is([data-state='connected'], [data-state='lost'])::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
 .trainer-btn[data-state='lost']::after { background: #facc15; animation: trainer-wait 0.6s ease-in-out infinite alternate; }
 @keyframes trainer-wait { to { opacity: 0.25; } }
 
@@ -14,9 +14,11 @@
 .trainer-status.bad { color: #fca5a5; }
 .help-card .trainer-close { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; background: none; font-size: 22px; line-height: 1; color: #cbd5e1; }
 .help-card button.quiet { background: #26384b; }
-.trainer-live { display: flex; justify-content: center; gap: 28px; margin: 0 0 18px; color: #f8fafc; }
-.trainer-live b { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.trainer-live i { margin-left: 5px; font-size: 12px; font-style: normal; font-weight: 800; color: #7dd3fc; }
+.trainer-live { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 0; margin: 14px 0 6px; color: #f8fafc; }
+.trainer-live[hidden] { display: none; }
+.trainer-live span { flex: 0 0 50%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.trainer-live b { font-size: 34px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.trainer-live i { font-size: 12px; font-style: normal; font-weight: 800; color: #7dd3fc; }
 
 /* Watts and cadence on the bike computer, under the speed */
 .trainer-data { display: none; }
@@ -41,7 +43,6 @@
 .trainer-turn[aria-pressed='true'] small { color: #3c5436; }
 
 /* Recorded rides */
-.trainer-btn[hidden] { display: none; }
 .trainer-rides { margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.25); text-align: left; color: #f8fafc; }
 .trainer-rides-head { display: flex; justify-content: space-between; font-size: 13px; }
 .trainer-rides-head a { color: #7dd3fc; font-weight: 700; }
@@ -58,6 +59,3 @@
 .trainer-device .trainer-status { grid-row: 2; margin: 0; min-height: 0; font-size: 13px; color: #a9bccd; }
 .trainer-device .trainer-status.bad { color: #fca5a5; }
 .help-card .trainer-device button { grid-row: 1 / 3; grid-column: 2; }
-.trainer-card .trainer-live { margin: 14px 0 6px; }
-.trainer-card .trainer-live { justify-content: space-evenly; gap: 8px; }
-.trainer-card .trainer-live b { font-size: 28px; }

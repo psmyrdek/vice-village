@@ -6,7 +6,7 @@ Run the day/night sky-traffic checks with `npm run test:sky`.
 ## Turbo trainer
 
 Desktop only, in a browser with Web Bluetooth (Chrome or Edge; not Safari or
-Firefox), over HTTPS or on localhost. **Trener** (top right) opens the browser's
+Firefox), over HTTPS or on localhost. The bike button (top right) opens the browser's
 device list. Once a Wahoo trainer is paired the player is put on a bike on the
 nearest road: real watts drive it, it keeps to the middle of the road or trail,
 and before a junction the exits appear as buttons (click, or A / D). The trainer
@@ -14,7 +14,7 @@ gets the slope of the road. S brakes, F gets off. Close other apps that hold the
 trainer first (Wahoo, Zwift).
 
 Every ride is recorded from the first turn of the pedals and kept in the browser.
-**Jazdy** (under Trener) lists them; **Pobierz** saves one as a FIT file (map,
+The same panel lists them under **Jazdy**; **Pobierz** saves one as a FIT file (map,
 distance, height, power, cadence, marked as a virtual ride) to upload to Strava.
 Unpairing ends a ride; after a reload or a lost trainer it goes on if the rider is
 back within 30 minutes. Clearing the site's data deletes the rides.

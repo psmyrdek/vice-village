@@ -44,7 +44,7 @@ export class TrainerHud {
   private readonly action = el('button');
   private readonly heartStatus = el('p', 'trainer-status');
   private readonly heartAction = el('button');
-  private readonly ridesButton = el('button', 'help-btn trainer-btn rides-btn', 'Jazdy');
+  private readonly time = el('b', '', '0:00');
   private readonly ridesBox = el('div', 'trainer-rides');
   private readonly ridesList = el('ul');
   private readonly data = el('div', 'trainer-data');
@@ -57,9 +57,11 @@ export class TrainerHud {
   private lastBpm: number | null = -1;
 
   constructor(private readonly trainer: BluetoothTrainer, private readonly heart: HeartRateMonitor, private readonly rides: RideRecorder) {
-    this.button.type = this.action.type = this.heartAction.type = this.ridesButton.type = 'button';
-    this.button.innerHTML = `${moverIconSvg('roadbike')}<span>Trener</span>`;
-    document.querySelector('.hud-top-right')!.append(this.button, this.ridesButton);
+    this.button.type = this.action.type = this.heartAction.type = 'button';
+    this.button.innerHTML = moverIconSvg('roadbike');
+    this.button.title = 'Trener';
+    this.button.setAttribute('aria-label', 'Trener');
+    document.querySelector('.hud-top-right')!.append(this.button);
 
     const device = (label: string, status: HTMLElement, action: HTMLElement): HTMLElement => {
       const row = el('div', 'trainer-device');
@@ -85,15 +87,14 @@ export class TrainerHud {
     hud.append(this.modal, this.turns);
     this.turns.hidden = this.data.hidden = true;
     document.querySelector('.hud-bottom-right')!.append(this.data);
+    const time = el('span');
+    time.append(this.time, el('i', '', 'CZAS'));
+    this.live.append(time);
     this.addReadings(this.live);
     this.addReadings(this.data);
 
     this.button.addEventListener('click', () => {
       this.button.blur(); // keep Space / Enter for riding, not for pressing the button again
-      this.setOpen(true);
-    });
-    this.ridesButton.addEventListener('click', () => {
-      this.ridesButton.blur();
       this.setOpen(true);
     });
     this.action.addEventListener('click', () => {
@@ -150,13 +151,13 @@ export class TrainerHud {
     show(this.heart, this.heartStatus, this.heartAction);
     this.live.hidden = !this.trainer.paired && !this.heart.paired;
     for (const r of this.readings) r.bpm.parentElement!.hidden = !this.heart.paired;
-    for (const cell of [this.readings[0].watts, this.readings[0].rpm]) cell.parentElement!.hidden = !this.trainer.paired;
+    for (const cell of [this.time, this.readings[0].watts, this.readings[0].rpm]) cell.parentElement!.hidden = !this.trainer.paired;
     this.refreshRides();
   }
 
   public refreshRides(): void {
     const { rides } = this.rides;
-    this.ridesButton.hidden = this.ridesBox.hidden = rides.length === 0;
+    this.ridesBox.hidden = rides.length === 0;
     if (!this.isOpen) return;
     // Rows are kept, not rebuilt: the list changes under the pointer during a ride
     while (this.ridesList.children.length > rides.length) this.ridesList.lastElementChild!.remove();
@@ -198,6 +199,10 @@ export class TrainerHud {
   /** Once a frame. `choice`: the exits of the junction ahead while they can be picked. */
   public update(riding: boolean, choice: RideChoice | null): void {
     if (this.data.hidden === riding) this.data.hidden = !riding;
+    if (this.isOpen && this.trainer.paired) {
+      const time = clock(this.rides.elapsed).replace(/^0:0?/, '');
+      if (time !== this.time.textContent) this.time.textContent = time;
+    }
     if (this.trainer.paired) {
       const watts = Math.round(this.trainer.power);
       const cadence = this.trainer.cadence;

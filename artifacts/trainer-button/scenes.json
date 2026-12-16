@@ -1,0 +1,6 @@
+[
+ {"name":"button","pos":[-60,-20],"snap":true,"vehicle":"car","time":14,"weather":"clear"},
+ {"name":"panel-riding","pos":[-60,-20],"snap":true,"vehicle":"roadbike","time":14,"weather":"clear","eval":"(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));__vv.trainer({watts:230,cadence:90,hr:142});await w(14000);document.querySelector('.trainer-btn').click();await w(2200);return document.querySelector('.trainer-live').innerText})()"},
+ {"name":"panel-no-hr","eval":"(async()=>{__vv.trainer({hr:null});await new Promise(r=>setTimeout(r,800));return document.querySelector('.trainer-live').innerText})()"},
+ {"name":"panel-idle","eval":"(async()=>{__vv.trainer(null);await new Promise(r=>setTimeout(r,800));return [document.querySelector('.trainer-live').hidden,document.querySelectorAll('.hud-top-right button').length]})()"}
+]

@@ -85,6 +85,11 @@ export class RideRecorder {
     this.metres += Math.abs(metres);
   }
 
+  /** Seconds since the ride going on began, stops included; 0 before the first turn of the pedals. */
+  public get elapsed(): number {
+    return this.current ? Math.max(0, (Date.now() - this.current.id) / 1000) : 0;
+  }
+
   /** The rider has unpaired the trainer: what comes next is another ride. */
   public finish(): void {
     if (!this.current) return;
