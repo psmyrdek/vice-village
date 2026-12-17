@@ -1656,6 +1656,8 @@ kbd {
   bottom: 120px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: min(560px, 86vw);
+  text-align: center;
   padding: 9px 18px;
   border-radius: 10px;
   background: rgba(10, 18, 28, 0.85);

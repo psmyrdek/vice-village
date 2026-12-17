@@ -21,6 +21,7 @@ import {
   OSM_POLYLINES,
   ROAD_SURFACE_LIFT,
   clampToPlayableArea,
+  isAtPlayableEdge,
   findNearestRoadPoint,
   getRaisedSurfaceLift,
   isOnPavement,
@@ -413,6 +414,8 @@ class ViceVillageGame {
   private lastFrameAt = 0;
   private failedFrames = 0;
   private waterWarnCooldown = 0;
+  private boundaryWarnCooldown = 0;
+  private wasAtPlayableEdge = false;
   /** Touch UI: the vehicle stands still, so the button to get out of it is shown. */
   private exitOffered = false;
   /** Set by the debug API (src/debug/DebugApi.ts) only: pinned time of day, fixed camera, frame callback. */
@@ -425,6 +428,10 @@ class ViceVillageGame {
     // MoodFilter composer's own 4×-MSAA target and is only blitted to the canvas as a
     // textured quad, so the canvas' multisampling never influences a single pixel.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // Three r174 calls gl.getShaderInfoLog(shader).trim() in onFirstUse when checkShaderErrors
+    // is true; when the WebGL context is lost (notably on WebKit/Safari before webglcontextlost
+    // arrives) getShaderInfoLog returns null and throws TypeError. Keep checks in dev only.
+    this.renderer.debug.checkShaderErrors = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
     installMobileShadowFilter(); // before the first shader is compiled
     installHeightFog();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -453,10 +460,14 @@ class ViceVillageGame {
     );
 
     // Street name plates upload their atlas as they are built (core now, chunks as they stream)
-    setStreetSignTextureInit((tex) => this.renderer.initTexture(tex));
+    setStreetSignTextureInit((tex) => {
+      if (!this.renderer.getContext().isContextLost()) this.renderer.initTexture(tex);
+    });
     // Textures go to the GPU where nobody looks: at load, in streaming jobs, behind a jump's veil
     setTextureUploader(
-      (tex) => this.renderer.initTexture(tex),
+      (tex) => {
+        if (!this.renderer.getContext().isContextLost()) this.renderer.initTexture(tex);
+      },
       (tex) => (this.renderer.properties.get(tex) as { __version?: number }).__version === tex.version
     );
 
@@ -1022,14 +1033,18 @@ class ViceVillageGame {
     await this.prewarmLightShaderVariants();
     // The route guidance was visible only so the prewarm compiled it
     this.runGuide.hideAll();
+    if (this.renderer.getContext().isContextLost() || hasCrashed()) return;
 
     // Render two silent warmup frames behind the loading screen so GPU uploads & shadow passes
     // finish before the screen fades out (no first-frame hitch or dark/night flash).
     this.clock.getDelta();
     this.frame(0);
+    if (this.renderer.getContext().isContextLost() || hasCrashed()) return;
     this.carModel.warmCockpit(this.renderer, this.scene, this.camera, this.mood.sceneTarget);
     await nextFrame();
+    if (this.renderer.getContext().isContextLost() || hasCrashed()) return;
     this.frame(0);
+    if (this.renderer.getContext().isContextLost() || hasCrashed()) return;
     // Every texture the world holds that those frames did not draw goes to the GPU now, still
     // behind the loading screen, not the first time it comes into view (a building's windows
     // behind the camera, the dam's or the pass's signs): see textureWarm.ts
@@ -1399,17 +1414,19 @@ class ViceVillageGame {
     // compileAsync() reads the lights when called and builds programs for the bound render
     // target (MoodFilter's MSAA sceneTarget). Await both variants BEFORE revealing the scene
     // so the intro never stalls on shader compilation or flashes night lighting.
+    if (this.renderer.getContext().isContextLost()) return;
     const prevTarget = this.renderer.getRenderTarget();
     try {
       this.renderer.setRenderTarget(this.mood.sceneTarget);
       setLights(false);
       await this.renderer.compileAsync(this.scene, this.camera);
+      if (this.renderer.getContext().isContextLost()) return;
       setLights(true);
       await this.renderer.compileAsync(this.scene, this.camera);
     } catch (err) {
       console.warn('prewarmLightShaderVariants failed:', err);
     } finally {
-      this.renderer.setRenderTarget(prevTarget);
+      if (!this.renderer.getContext().isContextLost()) this.renderer.setRenderTarget(prevTarget);
       restore();
     }
   }
@@ -3473,6 +3490,9 @@ class ViceVillageGame {
       this.frame();
       this.failedFrames = 0;
     } catch (error) {
+      // A WebGL context lost mid-frame will deliver webglcontextlost on the next task
+      // and open the recoverable graphics dialog; do not misreport it as a frame crash.
+      if (this.renderer.getContext().isContextLost()) return;
       if (++this.failedFrames >= 3) reportCrash('frame', error);
       else console.error(error);
     }
@@ -3531,6 +3551,7 @@ class ViceVillageGame {
       },
       // Draw once more and read the canvas in the same task, before the buffer is cleared
       captureFrame: () => {
+        if (this.renderer.getContext().isContextLost()) return null;
         this.mood.render();
         return this.renderer.domElement.toDataURL('image/jpeg', 0.85);
       },
@@ -3826,6 +3847,22 @@ class ViceVillageGame {
       this.waterWarnCooldown = 4.0;
     }
 
+    // Playable-area edge suggestion toast (all movers: car, bikes, foot, boat)
+    this.boundaryWarnCooldown = Math.max(0, this.boundaryWarnCooldown - dt);
+    const atEdge =
+      !this.introCinema &&
+      this.relocation === null &&
+      !this.world.funicular.aboard &&
+      isAtPlayableEdge(s.position.x, s.position.z);
+    if (atEdge && !this.wasAtPlayableEdge && this.boundaryWarnCooldown <= 0) {
+      this.hud.showToast(
+        'Tutaj kończy się nasza trasa — daj znać autorowi, żeby rozbudować mapę właśnie w tym kierunku :)',
+        4500
+      );
+      this.boundaryWarnCooldown = 8.0;
+    }
+    this.wasAtPlayableEdge = atEdge;
+
     // Interaction hint. During a jump F does nothing (interact()), so nothing is offered: the
     // held mover reads as stopped, but nobody gets in or out of it until the jump ends
     const jumping = this.relocation !== null;
@@ -4020,8 +4057,10 @@ class ViceVillageGame {
     // time go to building the destination (a resize clears the canvas: draw once then)
     if (draw && (this.relocation?.phase !== 'hold' || this.redrawHeld)) {
       this.redrawHeld = false;
-      this.carModel.renderMirrors(this.renderer, this.scene);
-      this.mood.render();
+      if (!this.renderer.getContext().isContextLost()) {
+        this.carModel.renderMirrors(this.renderer, this.scene);
+        this.mood.render();
+      }
     }
     if (recordDebug) this.debug?.onFrame?.();
   }
@@ -4130,6 +4169,7 @@ async function boot(): Promise<void> {
   setProgress(0.94, 'Ostatnie przygotowania…');
   await nextFrame();
   await game.prepareFirstFrame();
+  if (hasCrashed()) return;
 
   setProgress(1, 'Ruszamy!');
   game.markReady();
