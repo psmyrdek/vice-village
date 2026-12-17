@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { PackedLattice, unpackLattice, unpackShares } from './reliefLattice';
 import { sampleReliefHeight } from './elevation';
 import { BASIN_LC_RECT, loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
-import { isPointInLake } from './mapData';
+import { getWaterFloorY, isPointInLake } from './mapData';
+import { UPPER_RESERVOIR_POLYGON } from './upperReservoir';
+import { corridorById } from './corridors';
 import { QUALITY } from '../quality';
 
 /**
@@ -188,6 +190,13 @@ function summitNear(x: number, z: number, r: number): THREE.Vector3 {
   return best;
 }
 
+/** Where the lights on Żar stand: on the bank of the reservoir, or the top of its road. */
+function zarTop(): THREE.Vector3 {
+  const s = corridorById('zar')?.summit;
+  const [x, z] = UPPER_RESERVOIR_POLYGON[0] ?? (s ? [s.x, s.z] : [3484, -7566]);
+  return new THREE.Vector3(x, sampleReliefHeight(x, z) + 8, z);
+}
+
 export function buildDistantRelief(): DistantReliefResult {
   const group = new THREE.Group();
   group.name = 'DistantRelief';
@@ -237,7 +246,7 @@ export function buildDistantRelief(): DistantReliefResult {
       } else {
         wood = HZ_FOREST ? horizonAt(x, z, HZ_FOREST) : 0.5;
       }
-      const water = Math.abs(h) < 1.2 && inLc && isPointInLake(x, z);
+      const water = inLc && Math.abs(h - getWaterFloorY(x, z, 0)) < 1.2 && isPointInLake(x, z);
       groundColor(c, x, z, h, wood, field, built, water);
       col.setXYZ(i, c.r, c.g, c.b);
     }
@@ -305,10 +314,11 @@ export function buildDistantRelief(): DistantReliefResult {
   });
   content.add(mast);
 
-  // Góra Żar (761 m): the pumped-storage reservoir on the summit, lit at night
+  // Góra Żar (761 m): the lamps round the pumped-storage reservoir, seen from afar at night (near by
+  // the summit draws its own)
   const zarMats: THREE.MeshBasicMaterial[] = [];
   const zarLights = new THREE.Group();
-  zarLights.position.set(5360, -3000, -4500);
+  zarLights.position.copy(zarTop());
   for (const [dx, dz, s] of [[-40, 10, 4], [0, 0, 5], [36, -12, 4]]) {
     const m = farLayerMaterial(
       new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
@@ -351,7 +361,6 @@ export function buildDistantRelief(): DistantReliefResult {
     colorize(innerGeo, inner, inLcLoaded);
     addLayer(outerGeo);
     mast.position.copy(summitNear(-10340, 3760, 1200)).add(new THREE.Vector3(0, -2, 0));
-    zarLights.position.copy(summitNear(5360, -4500, 1500)).add(new THREE.Vector3(0, 3, 0));
   });
 
   const beaconOn = new THREE.Color(0xff2b2b);

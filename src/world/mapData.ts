@@ -1,3 +1,5 @@
+import { buildPolygonDistanceGrid, pointToSegmentDistance, samplePolyDistGrid, SHORE_DIST_CLAMP } from './shoreDistance';
+export { pointToSegmentDistance } from './shoreDistance';
 import osmData from './osmZarzecze.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
@@ -7,16 +9,14 @@ import { EMBANKMENT, EMBANKMENT_CORE_DROP, EMBANKMENT_SAMPLES, embankmentGround,
 import {
   CORRIDOR_HALF_WIDTH,
   LOWER_LAKE_LEVEL,
-  PRZEGIBEK_ROUTE,
-  PRZEGIBEK_SUMMIT,
-  SUMMIT_PAD_RADIUS,
   initRoadBedProfile,
   isBelowDam,
-  nearestRoutePoint,
   readRoadBedY,
   roadBedWeight,
   signedLowerLakeDistance,
 } from './przegibekCorridor';
+import { SUMMITS, applySummitPads, CORRIDORS, initSummitPads, nearestCorridorPoint, summitPadY } from './corridors';
+import { UPPER_RESERVOIR_LEVEL, signedUpperReservoirDistance } from './upperReservoir';
 export {
   LOWER_LAKE_LEVEL,
   LOWER_LAKE_POLYGON,
@@ -167,9 +167,10 @@ interface RawOsmLandmark {
 }
 
 /**
- * The Jezioro Żywieckie basin rectangle. The playable area is this rectangle plus the Przegibek
- * corridor (CORRIDOR_HALF_WIDTH either side of the road from Zapora w Tresnej up to Przełęcz
- * Przegibek): clamp movers with clampToPlayableArea(), not with this rectangle alone.
+ * The Jezioro Żywieckie basin rectangle. The playable area is this rectangle plus the mountain
+ * road corridors (CORRIDOR_HALF_WIDTH either side of the roads to Przełęcz Przegibek, Góra Żar and
+ * Przełęcz Kocierska, corridors.ts): clamp movers with clampToPlayableArea(), not with this
+ * rectangle alone.
  */
 export const WORLD_BOUNDS = {
   minX: -1250,
@@ -179,17 +180,17 @@ export const WORLD_BOUNDS = {
   shoreX: 430,
 };
 
-/** Rectangle the streamed terrain tiles cover: the basin plus the mountains around the corridor. */
+/** Rectangle the streamed terrain tiles cover: the basin plus the mountains around the corridors. */
 export const TERRAIN_TILE_BOUNDS = {
   minX: -5000,
-  maxX: WORLD_BOUNDS.maxX + 400,
+  maxX: 12400,
   minZ: -10400,
   maxZ: WORLD_BOUNDS.maxZ + 400,
 };
 
 /**
  * Keeps (x, z) inside the playable area: the basin rectangle (inset by `margin`) or within
- * CORRIDOR_HALF_WIDTH of the Przegibek route, whichever is nearer. Writes the result into `out`.
+ * CORRIDOR_HALF_WIDTH of a corridor's route, whichever is nearer. Writes the result into `out`.
  */
 export function clampToPlayableArea(
   x: number,
@@ -204,7 +205,7 @@ export function clampToPlayableArea(
     out.z = z;
     return out;
   }
-  const near = nearestRoutePoint(x, z);
+  const near = nearestCorridorPoint(x, z);
   if (near.d <= CORRIDOR_HALF_WIDTH) {
     out.x = x;
     out.z = z;
@@ -592,7 +593,8 @@ for (let z = SHORE_MIN_Z; z <= SHORE_MAX_Z; z += 10) {
 }
 
 /**
- * Returns true if (x, z) is in Jezioro Żywieckie (excluding Halny pier, bridges, and Tresna dam).
+ * Returns true if (x, z) is in standing water: Jezioro Żywieckie (excluding Halny pier, bridges, and
+ * Tresna dam), Jezioro Międzybrodzkie or the upper reservoir on Żar (waterBodyAt() says which).
  */
 export function isPointInLake(x: number, z: number): boolean {
   if (z >= -128 && z <= -120 && x >= 426 && x <= 518) {
@@ -603,6 +605,8 @@ export function isPointInLake(x: number, z: number): boolean {
   }
   // Zapora w Tresnej: the crest and the dry part of its paved upstream face
   if (isDryDamCrest(x, z)) return false;
+  // The upper reservoir on Góra Żar: its paved sides drop steeply, so it is deep a metre out
+  if (signedUpperReservoirDistance(x, z) > 1) return true;
   if (isBelowDam(x, z)) {
     // Jezioro Międzybrodzkie: deep enough water, not the DW 948 embankment along its shore
     return signedLowerLakeDistance(x, z) > 3 && computeTerrainHeight(x, z) < LOWER_LAKE_LEVEL - 0.2;
@@ -618,8 +622,28 @@ export function isPointInLake(x: number, z: number): boolean {
  * Zapora w Tresnej, which lies lower than Jezioro Żywieckie).
  */
 export function getWaterFloorY(x: number, z: number, depth: number): number {
+  if (signedUpperReservoirDistance(x, z) > 0) return UPPER_RESERVOIR_LEVEL - depth;
   if (!isBelowDam(x, z)) return -depth;
   return signedLowerLakeDistance(x, z) > 0 ? LOWER_LAKE_LEVEL - depth : -Infinity;
+}
+
+export type WaterBody = 'zywieckie' | 'miedzybrodzkie' | 'zar';
+
+/** The standing waters of the map: name, and how it reads after "w". */
+export const WATER_BODIES: Record<WaterBody, { name: string; locative: string }> = {
+  zywieckie: { name: 'Jezioro Żywieckie', locative: 'Jeziorze Żywieckim' },
+  miedzybrodzkie: { name: 'Jezioro Międzybrodzkie', locative: 'Jeziorze Międzybrodzkim' },
+  zar: { name: 'Zbiornik Porąbka-Żar', locative: 'zbiorniku Porąbka-Żar' },
+};
+
+/**
+ * Which body the water at (x, z) belongs to, if there is any there (isPointInLake(),
+ * getWaterFloorY()). isBelowDam() alone does not tell: the reservoir on Żar lies below the dam line
+ * on the map, and above both lakes.
+ */
+export function waterBodyAt(x: number, z: number): WaterBody {
+  if (signedUpperReservoirDistance(x, z) > 0) return 'zar';
+  return isBelowDam(x, z) ? 'miedzybrodzkie' : 'zywieckie';
 }
 
 const LANDMARK_STYLE: Record<string, { color: string; icon: string }> = {
@@ -731,109 +755,6 @@ const NMT_BANK_WIDTH = 4;
 /** Dry land never drops below this, so the lake water plane cannot flood low meadows. */
 const MIN_LAND_Y = 0.3;
 const LAKEBED_DEPTH = 2.6;
-
-// Signed distance (m) to the closed Jezioro Żywieckie polygon (positive = lake, negative = land),
-// clamped to ±SHORE_DIST_CLAMP. Both the 5 m Zarzecze core grid and the 15 m full-basin grid are
-// built from LAKE_POLYGON so the 3D shoreline, water physics, and minimap match everywhere.
-const SHORE_DIST_CLAMP = 45;
-
-interface PolyDistGrid {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  cell: number;
-  cols: number;
-  rows: number;
-  data: Float32Array;
-}
-
-function buildPolygonDistanceGrid(
-  poly: Array<[number, number]>,
-  minX: number,
-  maxX: number,
-  minZ: number,
-  maxZ: number,
-  cell: number
-): PolyDistGrid {
-  const cols = Math.ceil((maxX - minX) / cell) + 1;
-  const rows = Math.ceil((maxZ - minZ) / cell) + 1;
-  const data = new Float32Array(cols * rows);
-  if (poly.length < 3) {
-    data.fill(-SHORE_DIST_CLAMP);
-    return { minX, maxX, minZ, maxZ, cell, cols, rows, data };
-  }
-
-  const n = poly.length;
-  const segMinX = new Float32Array(n);
-  const segMaxX = new Float32Array(n);
-  const segMinZ = new Float32Array(n);
-  const segMaxZ = new Float32Array(n);
-  for (let k = 0; k < n; k++) {
-    const a = poly[k];
-    const b = poly[(k + 1) % n];
-    segMinX[k] = Math.min(a[0], b[0]) - SHORE_DIST_CLAMP;
-    segMaxX[k] = Math.max(a[0], b[0]) + SHORE_DIST_CLAMP;
-    segMinZ[k] = Math.min(a[1], b[1]) - SHORE_DIST_CLAMP;
-    segMaxZ[k] = Math.max(a[1], b[1]) + SHORE_DIST_CLAMP;
-  }
-
-  const crossings: number[] = [];
-  const active: number[] = [];
-  for (let r = 0; r < rows; r++) {
-    const z = minZ + r * cell;
-    crossings.length = 0;
-    active.length = 0;
-    for (let k = 0; k < n; k++) {
-      const a = poly[k];
-      const b = poly[(k + 1) % n];
-      if ((a[1] > z) !== (b[1] > z)) {
-        crossings.push(a[0] + ((z - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
-      }
-      if (z >= segMinZ[k] && z <= segMaxZ[k]) {
-        active.push(k);
-      }
-    }
-    crossings.sort((u, v) => u - v);
-
-    let ci = 0;
-    let inside = false;
-    const rowOff = r * cols;
-    for (let c = 0; c < cols; c++) {
-      const x = minX + c * cell;
-      while (ci < crossings.length && crossings[ci] <= x) {
-        inside = !inside;
-        ci++;
-      }
-      let best = SHORE_DIST_CLAMP;
-      for (let j = 0; j < active.length; j++) {
-        const k = active[j];
-        if (x >= segMinX[k] && x <= segMaxX[k]) {
-          const a = poly[k];
-          const b = poly[(k + 1) % n];
-          const d = pointToSegmentDistance(x, z, a[0], a[1], b[0], b[1]);
-          if (d < best) best = d;
-        }
-      }
-      data[rowOff + c] = inside ? best : -best;
-    }
-  }
-
-  return { minX, maxX, minZ, maxZ, cell, cols, rows, data };
-}
-
-function samplePolyDistGrid(g: PolyDistGrid, x: number, z: number): number {
-  const gx = (x - g.minX) / g.cell;
-  const gz = (z - g.minZ) / g.cell;
-  const c = Math.min(g.cols - 2, Math.max(0, gx | 0));
-  const r = Math.min(g.rows - 2, Math.max(0, gz | 0));
-  const tx = gx - c;
-  const tz = gz - r;
-  const i = r * g.cols + c;
-  const top = g.data[i] + (g.data[i + 1] - g.data[i]) * tx;
-  const bottom = g.data[i + g.cols] + (g.data[i + g.cols + 1] - g.data[i + g.cols]) * tx;
-  return top + (bottom - top) * tz;
-}
 
 // High-res 5 m grid over Zarzecze & Żylica bay, seamless with the 15 m full-basin grid
 const coreLakeGrid = buildPolygonDistanceGrid(LAKE_POLYGON, -350, 1050, -1300, 1300, 5);
@@ -1087,9 +1008,10 @@ const RIVER_BRIDGE_CHAINS: RiverBridgeChain[] = (() => {
 })();
 
 /**
- * Surface height of a river's water ribbon at centreline point (x, z), with (nx, nz) the unit
+ * High-water height at centreline point (x, z), with (nx, nz) the unit
  * normal across the river and `halfWidth` the ribbon half width. Shared by the river mesh and
- * the bridge clearance so the two always agree.
+ * the bridge clearance. Narrow streams run shallower in normal flow, but their bridges
+ * still clear this high-water mark.
  */
 export function riverWaterSurfaceY(x: number, z: number, nx: number, nz: number, halfWidth: number): number {
   const centerBed = getTerrainHeight(x, z);
@@ -1346,6 +1268,7 @@ export function computeTerrainHeight(x: number, z: number): number {
   let h = naturalTerrainHeight(x, z);
   const fw = footballPitchPadWeight(x, z);
   if (fw > 0) h += (FOOTBALL_PITCH.padY - h) * fw;
+  h = applySummitPads(x, z, h);
   // The Przegibek bed first: every other road meets it at its height (roadGrading.ts)
   const pw = roadBedWeight(x, z, h);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
@@ -1363,8 +1286,13 @@ function belowDamTerrainHeight(x: number, z: number): number {
   const level = LOWER_LAKE_LEVEL;
   const dist = signedLowerLakeDistance(x, z);
   if (dist > 0) {
-    const d = Math.min(1, dist / 30);
-    return level + SHORE_Y - d * d * (3 - 2 * d) * LOWER_LAKEBED_DEPTH;
+    // The outlet at Tresna has steep engineered banks. A 30 m beach on
+    // either side would close the 14 m channel before it reaches the lake.
+    const dam = damNmtWeight(x, z);
+    const d = Math.min(1, dist / (30 - 18 * dam));
+    const bed = level + SHORE_Y - d * d * (3 - 2 * d) * LOWER_LAKEBED_DEPTH;
+    if (dam === 0 || bed < level - 1.1) return bed;
+    return Math.max(level - 1.1, bed - riverCarveDepth(x, z) * dam);
   }
   const rawLand = Math.max(level + MIN_LAND_Y, sampleDemHeight(x, z));
   const t = Math.min(1, -dist / BANK_WIDTH);
@@ -1375,8 +1303,35 @@ function belowDamTerrainHeight(x: number, z: number): number {
   return carve > 0 ? Math.max(level - 1.1, bankH - carve) : bankH;
 }
 
+/**
+ * The upper reservoir on Żar, as measured on the 1 m NMT: the paved inner slope is 1:2, under the
+ * water (to the flat bottom, whose depth no survey shows) and above it up to the embankment's
+ * crest; the outer slope goes down 1:1.5 to the hilltop. The 25 m relief smears that narrow crest
+ * and takes over where the outer slope meets it.
+ */
+const UPPER_RESERVOIR_DEPTH = 24;
+/** The crest: metres above Jezioro Żywieckie (even all round), and its width. */
+const UPPER_CREST_Y = 419.8;
+const UPPER_CREST_WIDTH = 5;
+const UPPER_OUTER_SLOPE = 0.67;
+
+function upperReservoirGround(dist: number, ground: number): number {
+  if (dist >= 0) return UPPER_RESERVOIR_LEVEL - Math.min(UPPER_RESERVOIR_DEPTH, dist / 2);
+  const out = -dist;
+  const crestOut = (UPPER_CREST_Y - UPPER_RESERVOIR_LEVEL) * 2;
+  if (out < crestOut) return UPPER_RESERVOIR_LEVEL + out / 2;
+  const beyond = out - crestOut - UPPER_CREST_WIDTH;
+  if (beyond <= 0) return UPPER_CREST_Y;
+  const bank = UPPER_CREST_Y - beyond * UPPER_OUTER_SLOPE;
+  // The relief has the foot of the slope right; close to the crest it is too high and too round
+  const t = Math.min(1, beyond / 20);
+  return bank + (Math.max(bank, ground) - bank) * t * t * (3 - 2 * t) + (Math.min(0, ground - bank) * Math.max(0, out - 30)) / 14;
+}
+
 /** Terrain without the Przegibek road bed (see przegibekCorridor.ts). */
 export function naturalTerrainHeight(x: number, z: number): number {
+  const upper = signedUpperReservoirDistance(x, z);
+  if (upper > -44) return upperReservoirGround(upper, belowDamTerrainHeight(x, z));
   if (isBelowDam(x, z)) return belowDamTerrainHeight(x, z);
   const dist = signedLakeDistance(x, z);
   if (dist > 0) {
@@ -1394,6 +1349,7 @@ export function naturalTerrainHeight(x: number, z: number): number {
 
 // The Przegibek road bed profile needs the natural terrain at the dam (see initRoadBedProfile)
 initRoadBedProfile(naturalTerrainHeight);
+initSummitPads(naturalTerrainHeight);
 
 // ---------------------------------------------------------------------------------------------
 // Graded road beds for every road on the map (roadGrading.ts): the core's streets, every chunk
@@ -1418,11 +1374,12 @@ function onRoadBridge(x: number, z: number, dx: number, dz: number): boolean {
   }
   return false;
 }
-/** The ground the road beds start from: natural, the pitch pad and the Przegibek bed. */
+/** The ground the road beds start from: natural, the pitch and summit pads and the Przegibek bed. */
 function paddedNaturalHeight(x: number, z: number): number {
   let h = naturalTerrainHeight(x, z);
   const fw = footballPitchPadWeight(x, z);
   if (fw > 0) h += (FOOTBALL_PITCH.padY - h) * fw;
+  h = applySummitPads(x, z, h);
   const pw = roadBedWeight(x, z, h);
   if (pw > 0) h += (readRoadBedY() - h) * pw;
   return h;
@@ -1437,6 +1394,9 @@ initRoadGrading({
   fixedAt: (x, z) => {
     // On the Przegibek carriageway (and the dam crest) a way takes the bed's height
     if (roadBedWeight(x, z) > 0.98) return readRoadBedY();
+    // The level turnaround at the end of the road up Żar and to Przełęcz Kocierska
+    const pad = summitPadY(x, z);
+    if (pad !== null) return pad;
     // Level crossings: the rails lie on the natural ground
     for (const c of LEVEL_CROSSINGS) {
       if (Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6) return paddedNaturalHeight(x, z);
@@ -1444,7 +1404,7 @@ initRoadGrading({
     return null;
   },
   onBridge: onRoadBridge,
-  wet: (x, z) => !isDryDamCrest(x, z) && (isBelowDam(x, z) ? signedLowerLakeDistance(x, z) > 3 : signedLakeDistance(x, z) > 3),
+  wet: (x, z) => signedUpperReservoirDistance(x, z) > 0 || !isDryDamCrest(x, z) && (isBelowDam(x, z) ? signedLowerLakeDistance(x, z) > 3 : signedLakeDistance(x, z) > 3),
   floor: (x, z) => (isBelowDam(x, z) ? LOWER_LAKE_LEVEL + 1 : 1),
   open: (x, z) => (damNmtWeight(x, z) > 0 ? spillwayOpenWeight(x, z) : 0),
   baked: terrainData().grading,
@@ -1474,19 +1434,11 @@ initEmbankment(computeTerrainHeight);
   registerStreamedRoads('wal-zarzecze', segments);
 }
 
-// The paved turnaround at Przełęcz Przegibek counts as road (grip, location name)
-registerStreamedRoads('przegibek-summit-pad', [
-  {
-    id: 'przegibek-summit-pad',
-    name: 'Parking',
-    x1: PRZEGIBEK_SUMMIT[0] - 0.01,
-    z1: PRZEGIBEK_SUMMIT[1],
-    x2: PRZEGIBEK_SUMMIT[0] + 0.01,
-    z2: PRZEGIBEK_SUMMIT[1],
-    width: SUMMIT_PAD_RADIUS * 2,
-    isMain: false,
-  },
-]);
+// The paved turnarounds at the corridors' ends count as road (grip, location name)
+for (const p of SUMMITS) {
+  const id = `${p.id}-summit-pad`;
+  registerStreamedRoads(id, [{ id, name: 'Parking', x1: p.x - 0.01, z1: p.z, x2: p.x + 0.01, z2: p.z, width: p.radius * 2, isMain: false }]);
+}
 
 /** The terrain mesh is a TERRAIN_SIZE square centred on the origin with TERRAIN_SEGMENTS cells per side. */
 export const TERRAIN_SIZE = 2400;
@@ -2210,7 +2162,7 @@ export function getRoadSurfaceNormal(x: number, z: number): { nx: number; ny: nu
 
 /**
  * Finds the closest point on any drivable road across the entire playable area (Zarzecze core,
- * outer lake basin loop/local roads, and the Przegibek corridor), aligned to the road axis in
+ * outer lake basin loop/local roads, and the mountain road corridors), aligned to the road axis in
  * whichever direction is closest to `preferredHeading`.
  */
 export function findNearestRoadPoint(
@@ -2258,14 +2210,8 @@ export function findNearestRoadPoint(
       testSeg(r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1], r.name);
     }
   }
-  for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
-    testSeg(
-      PRZEGIBEK_ROUTE[i][0],
-      PRZEGIBEK_ROUTE[i][1],
-      PRZEGIBEK_ROUTE[i + 1][0],
-      PRZEGIBEK_ROUTE[i + 1][1],
-      'Droga na Przegibek'
-    );
+  for (const c of CORRIDORS) {
+    for (let i = 0; i < c.route.length - 1; i++) testSeg(c.route[i][0], c.route[i][1], c.route[i + 1][0], c.route[i + 1][1], c.name);
   }
 
   return {
@@ -2275,25 +2221,6 @@ export function findNearestRoadPoint(
     dist: Math.sqrt(bestD2),
     name: bestName,
   };
-}
-
-export function pointToSegmentDistance(
-  px: number,
-  pz: number,
-  x1: number,
-  z1: number,
-  x2: number,
-  z2: number
-): number {
-  const dx = x2 - x1;
-  const dz = z2 - z1;
-  const lenSq = dx * dx + dz * dz;
-  if (lenSq === 0) return Math.hypot(px - x1, pz - z1);
-  let t = ((px - x1) * dx + (pz - z1) * dz) / lenSq;
-  t = Math.max(0, Math.min(1, t));
-  const projX = x1 + t * dx;
-  const projZ = z1 + t * dz;
-  return Math.hypot(px - projX, pz - projZ);
 }
 
 // The MTB trails' surface is built from the finished terrain (see mtbTrails.ts)

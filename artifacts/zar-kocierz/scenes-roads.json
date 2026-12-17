@@ -1,0 +1,8 @@
+[
+ {"name":"zar-climb","pos":[3581,-6380,0],"snap":true,"time":15.3,"weather":"clear","ui":false},
+ {"name":"zar-reservoir-road","pos":[4831,-7373,308],"snap":true,"time":15.3,"weather":"clear","ui":false},
+ {"name":"zar-hairpin","pos":[5060,-7550,263],"snap":true,"time":15.3,"weather":"clear","ui":false,"vehicle":"roadbike"},
+ {"name":"kocierz-valley","pos":[6819,-3801,275],"snap":true,"time":15.3,"weather":"clear","ui":false},
+ {"name":"kocierz-hairpins","pos":[9436,-4352,284],"snap":true,"time":15.3,"weather":"clear","ui":false},
+ {"name":"kocierz-climb","pos":[10038,-5858,303],"snap":true,"time":15.3,"weather":"clear","ui":false,"vehicle":"roadbike"}
+]

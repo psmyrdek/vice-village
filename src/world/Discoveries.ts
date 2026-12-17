@@ -6,6 +6,7 @@
  * and come back (no message; the arrow then points elsewhere until they are out).
  */
 import { FOOTBALL_PITCH, LANDMARKS, LANDMARK_POSITION_FIX, VENUES } from './mapData';
+import { SUMMITS } from './corridors';
 import { progress } from '../save/ProgressStore';
 
 /** Who can reach a place: from the land, from the water, or both. Used for the next-target hint. */
@@ -49,6 +50,10 @@ export const DISCOVERIES: readonly Discovery[] = [
   { id: 'zadziele', name: 'Plaża w Zadzielu', x: at('lm-zadziele')[0], z: at('lm-zadziele')[1], radius: 65, access: 'shore', landmark: 'lm-zadziele' },
   { id: 'most', name: 'Most na Sole w Żywcu', x: at('lm-zywiec-sola')[0], z: at('lm-zywiec-sola')[1], radius: 60, access: 'land', landmark: 'lm-zywiec-sola' },
   { id: 'przegibek', name: 'Przełęcz Przegibek', x: -3288, z: -8214, radius: 50, access: 'land', landmark: 'lm-przegibek' },
+  // The ends of the other mountain roads
+  ...SUMMITS.filter((s) => s.id !== 'przegibek').map(
+    (s): Discovery => ({ id: s.id, name: s.name, x: s.x, z: s.z, radius: 50, access: 'land', landmark: LANDMARKS.find((l) => Math.hypot(l.x - s.x, l.z - s.z) < 60 && !l.minor)?.id })
+  ),
 ];
 
 // A landmark id that does not exist would silently drop the place's pin from the map

@@ -596,7 +596,7 @@ export class CarPhysics {
     s.position.x += s.vx * dt;
     s.position.z += s.vz * dt;
 
-    // World bounds clamp (basin rectangle + the road corridor up to Przełęcz Przegibek)
+    // World bounds clamp (basin rectangle + the mountain road corridors)
     clampToPlayableArea(s.position.x, s.position.z, s.position);
 
     // Water check (Jezioro Żywieckie, except on the Halny pier!)

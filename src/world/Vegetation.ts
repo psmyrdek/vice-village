@@ -23,6 +23,9 @@ import {
   signedLakeDistance,
 } from './mapData';
 import type { ColliderBox } from './mapData';
+import { SUMMITS } from './corridors';
+import * as SUMMIT from './summitFootprints';
+import { UPPER_RESERVOIR_POLYGON } from './upperReservoir';
 import { LOWER_LAKE_LEVEL, LOWER_LAKE_POLYGON, PRZEGIBEK_ROUTE, signedLowerLakeDistance } from './przegibekCorridor';
 import { forEachTrailSegment } from './mtbTrails';
 import { isOnDamStructure } from './tresnaDam';
@@ -168,6 +171,13 @@ function polyTouches(points: Pts, r: MaskRect, pad: number): boolean {
   return maxX >= r.minX - pad && minX <= r.minX + r.size + pad && maxZ >= r.minZ - pad && minZ <= r.minZ + r.size + pad;
 }
 
+/** Paved or built ground on the summits (Żar, Przełęcz Kocierska): no grass. */
+const SUMMIT_AREAS = [
+  SUMMIT.UPPER_STATION, SUMMIT.METEO_HOUSE, SUMMIT.INTAKE_BLOCK, SUMMIT.DOME, SUMMIT.LOWER_STATION, SUMMIT.KOCIERZ_HOTEL, SUMMIT.KOCIERZ_PASS_PARKING,
+  SUMMIT.KOCIERZ_GATE_PARKING, SUMMIT.KOCIERZ_HOTEL_PARKING, SUMMIT.KOCIERZ_COURT_PARKING, SUMMIT.KOCIERZ_FORECOURT, SUMMIT.KOCIERZ_POOL_DECK,
+  SUMMIT.KOCIERZ_TENNIS, SUMMIT.ZAR_PLAZA, SUMMIT.ZAR_TERRACE,
+];
+
 /** Where to ask for solids so the query covers the square. */
 function solidProbes(minX: number, minZ: number, size: number): Array<[number, number]> {
   // The streamed query returns the 3×3 chunks (800 m) around its point: from the centre that
@@ -218,6 +228,8 @@ function maskItemGrid(): Map<number, MaskItem[]> {
   for (const list of [RADAR_LOOP_ROADS, RADAR_LOCAL_ROADS]) for (const r of list) add({ pts: r.points, w: r.width + 2, walk: 0, fill: false, half: false });
   // The route as one item per piece, so a window only strokes the pieces near it
   for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i += 8) add({ pts: PRZEGIBEK_ROUTE.slice(i, i + 9), w: 9, walk: 0, fill: false, half: false });
+  // The paved turnarounds at the ends of the other corridors (their roads are in the network above)
+  for (const s of SUMMITS) if (s.id !== 'przegibek') add({ pts: [[s.x - 0.01, s.z], [s.x + 0.01, s.z]], w: s.radius * 2, walk: 0, fill: false, half: false });
   // Junction polygons: their kerb fillets reach past both roads' edges
   for (const nodes of [coreRoadNetwork().layout.nodes, basin.layout.nodes]) {
     for (const node of nodes) if (node.boundary.length >= 3) add({ pts: node.boundary, w: 0, walk: 0, fill: true, half: false });
@@ -293,6 +305,8 @@ function* rasteriseMasks(rect: MaskRect, src: MaskSources, out: { masks: Vegetat
     ctx.fill();
   }
   if (LOWER_LAKE_POLYGON.length >= 3 && touches(LOWER_LAKE_POLYGON, SAND_WIDTH)) fillPoly(LOWER_LAKE_POLYGON, SAND_WIDTH * 2);
+  // The reservoir on Żar with its paved inner slope and crest
+  if (UPPER_RESERVOIR_POLYGON.length >= 3 && touches(UPPER_RESERVOIR_POLYGON, 12)) fillPoly(UPPER_RESERVOIR_POLYGON, 24);
   // Rivers & pebble banks: no grass or bushes inside Żylica, Kalonka, Soła
   for (const river of BASIN_RIVERS) {
     if (river.points.length < 2 || !touches(river.points, river.width * 2 + 10)) continue;
@@ -364,6 +378,12 @@ function* rasteriseMasks(rect: MaskRect, src: MaskSources, out: { masks: Vegetat
   for (const lawn of SCHOOL_MOWN) if (touches(lawn, 2)) fillPoly(lawn, 1.5);
   // The wał of Zarzecze: mown grass, slabs and a paved path (drawn by EmbankmentBuilder.ts)
   if (EMBANKMENT_FOOTPRINT.length >= 3 && touches(EMBANKMENT_FOOTPRINT, 6)) fillPoly(EMBANKMENT_FOOTPRINT, 6);
+  for (const area of SUMMIT_AREAS) if (touches(area, 2)) fillPoly(area, 2);
+  for (const line of [SUMMIT.FUNICULAR_LINE, SUMMIT.FUNICULAR_LOOP]) {
+    if (!touches(line, 6)) continue;
+    ctx.lineWidth = SUMMIT.FUNICULAR_STRIP_HALF * 2;
+    stroke(line);
+  }
   const exclusion = ctx.getImageData(0, 0, res, res).data;
   yield;
 

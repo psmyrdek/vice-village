@@ -1,0 +1,11 @@
+[
+{"name": "zar-terrace-day", "pos": [3600, -7540], "vehicle": "car", "time": 14, "weather": "clear", "cam": [3550, 415.3, -7520], "look": [3575, 420.1, -7545], "ui": false},
+{"name": "zar-road-end-day", "pos": [3604, -7545], "vehicle": "car", "time": 14, "weather": "clear", "cam": null, "ui": false},
+{"name": "zar-crest-day", "pos": [3618, -7600, 200], "vehicle": "foot", "time": 14, "weather": "clear", "cam": null, "ui": false},
+{"name": "zar-funicular-day", "pos": [3478, -6800], "vehicle": "foot", "time": 14, "weather": "clear", "cam": [3458, 258.8, -6790], "look": [3472, 276.5, -6870], "ui": false},
+{"name": "kocierz-pass-day", "pos": [10765, -6293], "vehicle": "car", "time": 14, "weather": "clear", "cam": [10752, 375.2, -6286], "look": [10785, 370.0, -6315], "ui": false},
+{"name": "kocierz-hotel-day", "pos": [10200, -6530], "vehicle": "car", "time": 14, "weather": "clear", "cam": [10225, 417.7, -6515], "look": [10180, 411.4, -6580], "ui": false},
+{"name": "zar-terrace-night", "pos": [3600, -7540], "vehicle": "car", "time": 22, "weather": "clear", "cam": [3550, 415.3, -7520], "look": [3575, 420.1, -7545], "ui": false},
+{"name": "kocierz-pass-night", "pos": [10765, -6293], "vehicle": "car", "time": 22, "weather": "clear", "cam": [10752, 375.2, -6286], "look": [10785, 370.0, -6315], "ui": false},
+{"name": "kocierz-hotel-night", "pos": [10200, -6530], "vehicle": "car", "time": 22, "weather": "clear", "cam": [10225, 417.7, -6515], "look": [10180, 411.4, -6580], "ui": false}
+]

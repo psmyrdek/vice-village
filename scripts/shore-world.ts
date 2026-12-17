@@ -1,6 +1,6 @@
 // What scripts/check-shore.mjs measures: the wał of Zarzecze and the roads by its shore, on the
 // surfaces the game draws.
-import { getTerrainHeight, getTerrainMeshHeight, getBridgeDeckHeight, isPointInLake } from '../src/world/mapData';
+import { getTerrainHeight, getTerrainMeshHeight, getBridgeDeckHeight, getWaterFloorY, isPointInLake, LOWER_LAKE_LEVEL } from '../src/world/mapData';
 import { EMBANKMENT, EMBANKMENT_SAMPLES as S, embankmentProfile } from '../src/world/zarzeczeEmbankment';
 import { coreRoadNetwork, basinRoadNetwork } from '../src/world/roadNetwork';
 
@@ -86,4 +86,25 @@ export function shoreReport(): ShoreReport {
   }
   const out = (p: ReturnType<typeof part>) => ({ samples: p.samples, coveredPct: (p.covered / Math.max(1, p.samples)) * 100, worst: p.worst, at: p.at });
   return { wal: { path: out(parts.path), crest: out(parts.crest), slabs: out(parts.slabs), grass: out(parts.grass) }, pathGrade, roads };
+}
+
+// Sample the drawn bed separately from the surface a mover stands on.
+// The Beskidzka deck must stay dry above the continuous water underneath.
+export function checkSola(): void {
+  const level = LOWER_LAKE_LEVEL - 0.35;
+  const submerged = (x: number, z: number) => {
+    if (getWaterFloorY(x, z, 0.35) !== level || drawnTerrain(x, z) >= level) {
+      throw new Error(`Dry break in the Soła at ${x},${z}`);
+    }
+  };
+  for (let z = -3168; z >= -3230; z--) submerged(2300, z);
+  for (let x = 2180; x <= 2420; x += 5) submerged(x, -5200);
+  for (let i = 0; i <= 20; i++) {
+    const x = 2236 + (i - 10) * 2;
+    const z = -5306 + (i - 10) * 4;
+    submerged(x, z);
+    if (i === 10 && ((getBridgeDeckHeight(x, z) ?? -Infinity) <= level || isPointInLake(x, z))) {
+      throw new Error('Missing or flooded Beskidzka bridge deck');
+    }
+  }
 }

@@ -17,6 +17,9 @@ import {
   offsetPolyline,
   riverWaterHalfWidth,
   riverWaterSurfaceY,
+  getWaterFloorY,
+  TERRAIN_SIZE,
+  TERRAIN_SEGMENTS,
 } from './mapData';
 import {
   DAM_CREST_LINE,
@@ -25,6 +28,7 @@ import {
   damRipRapWeight,
   damUpstreamPavingWeight,
 } from './tresnaDam';
+import { LOWER_LAKE_LEVEL, signedLowerLakeDistance } from './przegibekCorridor';
 import { SPILLWAY_BRIDGE } from './tresnaNmt';
 
 export interface RiverBridgeResult {
@@ -108,104 +112,88 @@ function resample(pts: Array<[number, number]>, step: number): Array<[number, nu
   return out;
 }
 
-function buildRiverWaterRibbon(
-  pts: Array<[number, number]>,
-  halfWidth: number
-): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  let acc = 0;
-
-  for (let i = 0; i < pts.length; i++) {
-    const [x, z] = pts[i];
-    if (i > 0) acc += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-    const prev = pts[Math.max(0, i - 1)];
-    const next = pts[Math.min(pts.length - 1, i + 1)];
-    let dx = next[0] - prev[0];
-    let dz = next[1] - prev[1];
-    const len = Math.hypot(dx, dz) || 1;
-    dx /= len;
-    dz /= len;
-    const nx = -dz;
-    const nz = dx;
-
-    // Place water surface cleanly inside the carved channel, guaranteed above the riverbed mesh
-    // (the same height the bridges over it clear, see riverWaterSurfaceY)
-    const lx = x - nx * halfWidth;
-    const lz = z - nz * halfWidth;
-    const rx = x + nx * halfWidth;
-    const rz = z + nz * halfWidth;
-    const y = riverWaterSurfaceY(x, z, nx, nz, halfWidth);
-
-    positions.push(lx, y, lz);
-    positions.push(rx, y, rz);
-    uvs.push(0, acc * 0.08);
-    uvs.push(1, acc * 0.08);
-
-    if (i > 0) {
-      const a = (i - 1) * 2;
-      const b = i * 2;
-      indices.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** Builds a draped pebble bank strip hugging the carved terrain along both sides of the river. */
-function buildRiverBankRibbon(
-  pts: Array<[number, number]>,
-  halfWidth: number
-): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const offsets = [-halfWidth, -halfWidth * 0.55, 0, halfWidth * 0.55, halfWidth];
-  const uVals = [0, 0.25, 0.5, 0.75, 1];
-  let acc = 0;
-
-  for (let i = 0; i < pts.length; i++) {
-    const [x, z] = pts[i];
-    if (i > 0) acc += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-    const prev = pts[Math.max(0, i - 1)];
-    const next = pts[Math.min(pts.length - 1, i + 1)];
-    let dx = next[0] - prev[0];
-    let dz = next[1] - prev[1];
-    const len = Math.hypot(dx, dz) || 1;
-    dx /= len;
-    dz /= len;
-    const nx = -dz;
-    const nz = dx;
-
-    for (let k = 0; k < 5; k++) {
-      const px = x + nx * offsets[k];
-      const pz = z + nz * offsets[k];
-      const py = getTerrainHeight(px, pz) + 0.09;
-      positions.push(px, py, pz);
-      uvs.push(uVals[k], acc * 0.12);
-    }
-
-    if (i > 0) {
-      const a = (i - 1) * 5;
-      const b = i * 5;
-      for (let k = 0; k < 4; k++) {
-        indices.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
+function streamSection(x: number, z: number, nx: number, nz: number, halfWidth: number) {
+  // A stream narrower than two terrain cells often has its low point pushed to
+  // one side by the graded road shoulder. Follow the actual trough and leave
+  // just a shallow flow above its bed. Stay inside the cleared riparian strip.
+  let bed = getTerrainHeight(x, z);
+  let offset = 0;
+  for (let i = 1; i <= 4; i++) {
+    for (const sign of [-1, 1]) {
+      const d = sign * i * halfWidth / 4;
+      const h = getTerrainHeight(x + nx * d, z + nz * d);
+      if (h < bed) {
+        offset = d;
+        bed = h;
       }
     }
   }
+  return { y: Math.max(getWaterFloorY(x, z, 0.28), bed + 0.45), offset: offset * 0.75 };
+}
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+function buildRiverRibbons(pts: Array<[number, number]>, halfWidth: number, bankWidth: number) {
+  const water = { positions: [] as number[], uvs: [] as number[], indices: [] as number[] };
+  const bank = { positions: [] as number[], uvs: [] as number[], indices: [] as number[] };
+  const stream = halfWidth < TERRAIN_SIZE / TERRAIN_SEGMENTS;
+  const offsets = stream
+    ? [-bankWidth, -halfWidth, -halfWidth * 0.6, 0, halfWidth * 0.6, halfWidth, bankWidth]
+    : [-bankWidth, -bankWidth * 0.55, 0, bankWidth * 0.55, bankWidth];
+  let acc = 0;
+
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    if (i > 0) acc += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    let dx = next[0] - prev[0];
+    let dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    const nx = -dz;
+    const nz = dx;
+
+    const { y: flowY, offset } = stream
+      ? streamSection(x, z, nx, nz, halfWidth)
+      : { y: riverWaterSurfaceY(x, z, nx, nz, halfWidth), offset: 0 };
+    // Ease the tailwater into the lower lake instead of ending the
+    // animated ribbon half a metre above the still surface at the outlet.
+    const join = THREE.MathUtils.smoothstep(signedLowerLakeDistance(x, z), -10, 0);
+    const y = THREE.MathUtils.lerp(flowY, LOWER_LAKE_LEVEL - 0.35, join);
+    const cx = x + nx * offset;
+    const cz = z + nz * offset;
+    water.positions.push(cx - nx * halfWidth, y, cz - nz * halfWidth, cx + nx * halfWidth, y, cz + nz * halfWidth);
+    water.uvs.push(0, acc * 0.08, 1, acc * 0.08);
+
+    for (let k = 0; k < offsets.length; k++) {
+      const d = offsets[k];
+      const px = cx + nx * d;
+      const pz = cz + nz * d;
+      let py = getTerrainHeight(px, pz) + 0.09;
+      // Close the exposed edge where the coarse ground falls away on the
+      // downhill side. The outermost row returns to the terrain.
+      if (stream && Math.abs(d) === halfWidth) py = Math.max(py, y + 0.04);
+      bank.positions.push(px, py, pz);
+      bank.uvs.push(k / (offsets.length - 1), acc * 0.12);
+    }
+  }
+
+  function ribbon(data: typeof water, cols: number) {
+    for (let i = 1; i < pts.length; i++) {
+      for (let k = 0; k < cols - 1; k++) {
+        const a = (i - 1) * cols + k;
+        const b = a + cols;
+        data.indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
+    geo.setIndex(data.indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  return { water: ribbon(water, 2), bank: ribbon(bank, offsets.length) };
 }
 
 const sharedConcreteMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 });
@@ -938,12 +926,13 @@ export function buildRiversAndCoreBridges(): RiverBridgeResult {
     if (river.points.length < 2) continue;
     for (const sampled of splitAtDam(resample(river.points, 5))) {
       // Draped pebble riverbed & bank strips hugging the carved channel
-      const bedMesh = new THREE.Mesh(buildRiverBankRibbon(sampled, river.width * 0.72), bankMat);
+      const { water, bank } = buildRiverRibbons(sampled, riverWaterHalfWidth(river), river.width * 0.72);
+      const bedMesh = new THREE.Mesh(bank, bankMat);
       bedMesh.receiveShadow = true;
       group.add(bedMesh);
 
       // Animated flowing water surface cleanly visible above the riverbed
-      const waterMesh = new THREE.Mesh(buildRiverWaterRibbon(sampled, riverWaterHalfWidth(river)), riverMat);
+      const waterMesh = new THREE.Mesh(water, riverMat);
       waterMesh.receiveShadow = true;
       group.add(waterMesh);
     }

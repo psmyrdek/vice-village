@@ -2,7 +2,7 @@
  * "Where am I?", answered once per frame for the active mover and shared by the HUD street
  * plate, the minimap (which street to highlight) and the debug state. Works everywhere the
  * player can be: on a named street, an unnamed track, a road number, the pier, the lake,
- * the pitch, a field, the Przegibek road and its pass.
+ * the pitch, a field, the mountain roads and the summits they end at.
  *
  * Venue names (the marina, shops, hotels) are never written here: they come from LANDMARKS
  * in mapData.ts, the one table of places the maps also read.
@@ -13,12 +13,10 @@ import {
   LANDMARKS,
   OSM_RAILWAYS,
   RAIL_STATIONS,
-  PRZEGIBEK_SUMMIT,
   RADAR_LOCAL_ROADS,
   RADAR_LOOP_ROADS,
   ROADS,
   RoadSegment,
-  SUMMIT_PAD_RADIUS,
   getStreamedRoadSegments,
   getStreamedRoadsRevision,
   damLineZ,
@@ -27,9 +25,13 @@ import {
   isPointInFootballPitch,
   isPointInLake,
   pointToSegmentDistance,
+  WATER_BODIES,
+  WORLD_BOUNDS,
+  waterBodyAt,
 } from './mapData';
 import { StreetName, formatRouteNumber, isRouteNumber, splitStreetName } from './streetNames';
 import { LOCALITY_DATA } from './basinPois';
+import { SUMMITS, summitNear } from './corridors';
 import { isInSchoolGround } from './schoolGround';
 
 export type PlaceKind =
@@ -62,13 +64,13 @@ export interface PlayerLocation {
  * conservative: where it is not clear which village a point lies in, nothing is shown.
  */
 const LOCALITIES: Array<{ name: string; test: (x: number, z: number) => boolean }> = [
-  { name: 'Przełęcz Przegibek', test: (x, z) => Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) < 500 },
+  ...SUMMITS.map((s) => ({ name: s.name, test: (x: number, z: number) => Math.hypot(x - s.x, z - s.z) < 500 })),
   { name: 'Tresna', test: (x, z) => Math.hypot(x - 2685, z + 2645) < 850 },
   { name: 'Zarzecze', test: (x, z) => x > -1250 && x < 700 && z > -1150 && z < 860 },
   { name: 'Pietrzykowice', test: (x, z) => x > -1250 && x < 300 && z >= 860 && z < 1700 },
   { name: 'Żywiec', test: (x, z) => x > 200 && x < 2600 && z > 2000 && z < 3600 },
   { name: 'Zadziele', test: (x, z) => x > 2400 && x < 4000 && z > 0 && z < 1500 },
-  { name: 'Oczków', test: (x, z) => x > 2900 && z > -2000 && z <= 0 },
+  { name: 'Oczków', test: (x, z) => x > 2900 && x < WORLD_BOUNDS.maxX && z > -2000 && z <= 0 },
 ];
 
 /**
@@ -121,6 +123,7 @@ function osmLocalityAt(x: number, z: number): string {
 
 /** Never-empty fallback: the landscape around, where no village or street is close. */
 function regionAt(x: number, z: number): string {
+  if (x > WORLD_BOUNDS.maxX) return 'Beskid Mały';
   if (!isBelowDam(x, z)) return 'Kotlina Żywiecka';
   return z < -6000 ? 'Beskid Mały' : 'Dolina Soły';
 }
@@ -211,6 +214,9 @@ function segHeading(x1: number, z1: number, x2: number, z2: number): number {
   return Math.atan2(-(x2 - x1), -(z2 - z1));
 }
 
+/** Within this of a summit's turnaround the place is the summit itself (m). */
+const SUMMIT_REACH = SUMMITS[0].radius + 25;
+
 /** Middle of Zapora w Tresnej's crest (world metres). */
 const DAM_CENTRE: [number, number] = [2454, -3014];
 
@@ -295,15 +301,14 @@ export class StreetLocator {
     const make = (kind: PlaceKind, title: string, detail: string, street: StreetName | null = null, roadName: string | null = null): PlayerLocation =>
       ({ kind, title, detail: dedupeDetail(title, detail), street, roadName, locality });
 
-    // The paved turnaround at the pass
-    if (Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) < SUMMIT_PAD_RADIUS + 25) {
-      return make('summit', 'Przełęcz Przegibek', '663 m n.p.m.');
-    }
+    // The paved turnaround at the end of a mountain road
+    const summit = summitNear(x, z, SUMMIT_REACH);
+    if (summit) return make('summit', summit.name, summit.detail);
     if (isOnHalnyPier(x, z)) {
       return make('pier', MARINA?.name ?? 'Jezioro Żywieckie', MARINA ? 'Jezioro Żywieckie' : '');
     }
     if (isPointInLake(x, z)) {
-      const lake = isBelowDam(x, z) ? 'Jezioro Międzybrodzkie' : 'Jezioro Żywieckie';
+      const lake = WATER_BODIES[waterBodyAt(x, z)].name;
       const near = this.nearestNamed(x, z, 1500);
       const shore = near ? `${near.name.full} • ${formatMetres(near.d)}` : locality;
       return make('lake', lake, shore);

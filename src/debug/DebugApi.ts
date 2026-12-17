@@ -13,7 +13,7 @@ import type * as THREE_NS from 'three';
 import { rollingStart, rideSample } from './ride';
 import type { CarState } from '../vehicle/CarPhysics';
 import { WEATHERS, type WeatherState, type WeatherSystem } from '../world/WeatherSystem';
-import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake } from '../world/mapData';
+import { getBridgeDeckHeight, getRaisedSurfaceLift, getTerrainHeight, getWaterFloorY, isOnPavement, isPointInLake, waterBodyAt } from '../world/mapData';
 import { clearanceAt } from '../world/roadClearance';
 import { basinRoadNetwork, coreRoadNetwork } from '../world/roadNetwork';
 import { PRZEGIBEK_ROUTE } from '../world/przegibekCorridor';
@@ -35,7 +35,7 @@ import { clampToPlayableArea, getTrailSurface } from '../world/mapData';
 import { FEATURE_DEFS, FEATURES, applyFeatureSpec, featureString } from './features';
 import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from './gameFeatures';
 import { textureWarmStats } from '../world/textureWarm';
-import { groundContacts, przegibekStretch } from './groundContact';
+import { groundContacts, corridorStretch } from './groundContact';
 import { HitchRecorder, type HitchContext, hitchEvent, installTextureUploadTracker } from './hitches';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
@@ -167,7 +167,7 @@ export interface DebugHost {
     cpRadius: number;
     gate: number[];
     points: Array<[number, number, number, number]>;
-    /** Per point: 'water' | 'lowerWater' | 'pier' | 'bridge' | 'road' | 'off:<m to the nearest road>'. */
+    /** Per point: 'water' | 'lowerWater' | 'upperWater' | 'pier' | 'bridge' | 'road' | 'off:<m to the nearest road>'. */
     surface: string[];
     checkpoints: number[][];
     turns: number[][];
@@ -263,6 +263,14 @@ const round = (v: number, digits = 2): number => {
   return Math.round(v * f) / f;
 };
 const radToDeg = (r: number): number => ((((r * 180) / Math.PI) % 360) + 360) % 360;
+
+function corridorPoints(id: string, from: number, to: number): number[][] {
+  const pts = corridorStretch(id, from, to);
+  return pts.map((p, i) => {
+    const [a, b] = i < pts.length - 1 ? [p, pts[i + 1]] : [pts[i - 1], p];
+    return [p[0], p[1], (Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) * 180) / Math.PI];
+  });
+}
 
 export function installDebugApi(host: DebugHost) {
   const style = document.createElement('style');
@@ -642,7 +650,7 @@ export function installDebugApi(host: DebugHost) {
       const z = num(scene.pos[1], 'pos');
       const heading = scene.pos.length > 2 ? (num(scene.pos[2], 'pos') * Math.PI) / 180 : null;
       const boat = host.getVehicle() === 'boat';
-      if (boat && !isPointInLake(x, z)) throw new Error(`__vv: the boat cannot be placed on land at ${x}, ${z}`);
+      if (boat && (!isPointInLake(x, z) || waterBodyAt(x, z) === 'zar')) throw new Error(`__vv: the boat cannot be placed on land at ${x}, ${z}`);
       host.teleport(x, z, heading, !!scene.snap && !boat);
     }
 
@@ -893,14 +901,10 @@ export function installDebugApi(host: DebugHost) {
     },
     /** Where tyres or feet are against the ground that is drawn (not the height queries). */
     contacts: () => groundContacts(host),
-    /** Points of the Przegibek road every 2 m: `[x, z, heading in degrees]`. */
-    przegibek: (from = 0, to = Infinity) => {
-      const pts = przegibekStretch(from, to);
-      return pts.map((p, i) => {
-        const [a, b] = i < pts.length - 1 ? [p, pts[i + 1]] : [pts[i - 1], p];
-        return [p[0], p[1], (Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) * 180) / Math.PI];
-      });
-    },
+    /** Points of a mountain road (przegibek, zar, kocierz) every 2 m: `[x, z, heading in degrees]`. */
+    corridor: (id: string, from = 0, to = Infinity) => corridorPoints(id, from, to),
+    /** The same for the Przegibek road. */
+    przegibek: (from = 0, to = Infinity) => corridorPoints('przegibek', from, to),
     settle,
     /**
      * Feature switches (src/debug/features.ts). `features()` lists them with their state;
@@ -1277,10 +1281,11 @@ export function installDebugApi(host: DebugHost) {
      * `lookScale` (default 1) shortens or lengthens how far ahead it aims (below 1 it cuts tight village corners less).
      * `cruise` (bikes): the speed is held whatever the slope, so a climb is ridden as fast as the flat;
      * steering, ground following and drawing stay the real ones. `road: 'przegibek'` is the road from
-     * Zapora w Tresnej to the pass, from metre `from` to metre `to` of it (the climb starts near 5500).
+     * Zapora w Tresnej to the pass, from metre `from` to metre `to` of it (the climb starts near 5500);
+     * 'zar' and 'kocierz' are the roads up Góra Żar and to Przełęcz Kocierska (`reverse`: downhill).
      * `autopilot(null)` hands the controls back. Returns `{ on, s, length, done, stuck }`; poll it.
      */
-    autopilot: (opts: { run?: string; road?: 'przegibek'; from?: number; to?: number; cruise?: boolean; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
+    autopilot: (opts: { run?: string; road?: 'przegibek' | 'zar' | 'kocierz'; reverse?: boolean; from?: number; to?: number; cruise?: boolean; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
       if (!opts) {
         pilot = null;
         host.overrides.input = null;
@@ -1292,8 +1297,9 @@ export function installDebugApi(host: DebugHost) {
         const r = host.getRunRoute(opts.run, 2);
         if (!r) throw new Error(`no run ${opts.run}`);
         pts = r.points.map((p) => [p[0], p[2]]);
-      } else if (opts.road === 'przegibek') {
-        pts = przegibekStretch(opts.from ?? 0, opts.to ?? Infinity);
+      } else if (opts.road) {
+        pts = corridorStretch(opts.road, opts.from ?? 0, opts.to ?? Infinity);
+        if (opts.reverse) pts.reverse();
       } else if (opts.points && opts.points.length > 1) {
         pts = opts.points;
       } else {
@@ -1469,7 +1475,8 @@ export function installDebugApi(host: DebugHost) {
       });
       const ray = new T.Raycaster();
       const down = new T.Vector3(0, -1, 0);
-      // Every road the game draws: the core's, every chunk's and the Przegibek road
+      // Every road the game draws: the core's, every chunk's and the Przegibek road (the other
+      // corridors are chunk roads)
       const lines: number[][][] = [...coreRoadNetwork().roads, ...basinRoadNetwork().roads].map((rd) => rd.points);
       lines.push(PRZEGIBEK_ROUTE);
       let samples = 0;

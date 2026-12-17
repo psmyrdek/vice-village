@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { getWaterSurfaceY as getUpperLakeSurfaceY } from '../world/lakeWater';
-import { getWaterFloorY, isBelowDam } from '../world/mapData';
+import { getWaterSurfaceY as getZywieckieSurfaceY } from '../world/lakeWater';
+import { getWaterFloorY, waterBodyAt } from '../world/mapData';
 
-/** Visible water surface at (x, z): Jezioro Międzybrodzkie below the dam has its own still level. */
+/** Visible water surface at (x, z): Jezioro Międzybrodzkie and the reservoir on Żar have their own still levels. */
 function getWaterSurfaceY(x: number, z: number, t: number): number {
-  if (isBelowDam(x, z)) {
+  if (waterBodyAt(x, z) !== 'zywieckie') {
     const y = getWaterFloorY(x, z, 0.35);
     if (y > -Infinity) return y;
   }
-  return getUpperLakeSurfaceY(x, z, t);
+  return getZywieckieSurfaceY(x, z, t);
 }
 
 /**

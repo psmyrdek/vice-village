@@ -19,6 +19,8 @@
 // Re-run after fetch-osm.mjs / fetch-basin-osm.mjs (road shapes are the keys):
 //   node scripts/fetch-basin-furniture.mjs            (uses data-raw/furniture/overpass.json if present)
 //   node scripts/fetch-basin-furniture.mjs --refresh  (fetches from Overpass again)
+//   node scripts/fetch-basin-furniture.mjs --corridors (only the roads corridors-osm.mjs added: the
+//     plan and the furniture of every other road stay as they are in the files)
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +29,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const osm = JSON.parse(readFileSync(join(root, 'src/world/osmZarzecze.json'), 'utf8'));
 const chunksDir = join(root, 'public/chunks');
 const rawDir = join(root, 'data-raw/furniture');
-const rawPath = join(rawDir, 'overpass.json');
+const corridorsOnly = process.argv.includes('--corridors');
+const rawPath = join(rawDir, corridorsOnly ? 'overpass-corridors.json' : 'overpass.json');
 
 const LAT0 = osm.origin.lat;
 const LON0 = osm.origin.lon;
@@ -48,13 +51,14 @@ const shapeKey = (pts) => {
 // ---------------------------------------------------------------------------------------------
 // 1. Roads and buildings of the game (core + every chunk file)
 // ---------------------------------------------------------------------------------------------
+const isAdded = (id) => /^co[rs]-/.test(id); // corridors-osm.mjs
 const roads = []; // { key, owner: 'core' | 'cx_cz', wayId, name, highway, width, pts, cum, len }
 const addRoad = (owner, r, wayId) => {
   if (!r.points || r.points.length < 2) return;
   const pts = r.points.map(([x, z]) => [x, z]);
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  roads.push({ key: shapeKey(pts), owner, wayId, name: r.name ?? '', highway: r.highway, width: r.width, pts, cum, len: cum[cum.length - 1] });
+  roads.push({ key: shapeKey(pts), owner, wayId, added: isAdded(r.id), name: r.name ?? '', highway: r.highway, width: r.width, pts, cum, len: cum[cum.length - 1] });
 };
 for (const r of osm.roads) addRoad('core', r, Number(/^way-(\d+)/.exec(r.id)?.[1] ?? 0));
 const buildings = osm.buildings.map((b) => [b.x, b.z, b.w * b.d]);
@@ -65,10 +69,10 @@ const chunkFiles = readdirSync(chunksDir).filter((f) => /^c_-?\d+_-?\d+\.json$/.
 for (const file of chunkFiles) {
   const data = JSON.parse(readFileSync(join(chunksDir, file), 'utf8'));
   const owner = `${data.cx}_${data.cz}`;
-  for (const r of data.roads ?? []) addRoad(owner, r, Number(/^basin-(\d+)-/.exec(r.id)?.[1] ?? 0));
+  for (const r of data.roads ?? []) addRoad(owner, r, Number(/^(?:basin|co[rs])-(\d+)-/.exec(r.id)?.[1] ?? 0));
   for (const b of data.buildings ?? []) {
     buildings.push([b.x, b.z, b.w * b.d]);
-    footprints.push({ x: b.x, z: b.z, w: b.w, d: b.d, rot: b.rot ?? 0, owner });
+    footprints.push({ x: b.x, z: b.z, w: b.w, d: b.d, rot: b.rot ?? 0, owner, added: !!b.c });
   }
 }
 console.log(`${roads.length} roads (${roads.filter((r) => r.owner === 'core').length} core), ${buildings.length} buildings`);
@@ -185,12 +189,17 @@ async function overpass(query) {
       try {
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'vice-village/1.0' },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'osm-bake/1.0' },
           body: 'data=' + encodeURIComponent(query),
         });
         const text = await res.text();
         if (res.ok && text.trim().startsWith('{')) {
           const json = JSON.parse(text);
+          // Some mirrors lag months behind
+          if (Date.now() - Date.parse(json.osm3s?.timestamp_osm_base ?? 0) > 7 * 86_400_000) {
+            console.warn(`  ${url}: old data, trying the next server`);
+            continue;
+          }
           if (Array.isArray(json.elements)) {
             console.log(`  ${json.elements.length} elements from ${url}`);
             return json;
@@ -208,7 +217,7 @@ async function overpass(query) {
 }
 
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-for (const r of roads) for (const [x, z] of r.pts) {
+for (const r of roads) for (const [x, z] of corridorsOnly && !r.added ? [] : r.pts) {
   minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
 }
 const [south, west] = toLatLon(minX - 400, maxZ + 400);
@@ -241,7 +250,7 @@ out tags geom;`);
 
 // Locality boundaries (admin_level 8: Zarzecze, Bierna, Tresna, Żywiec...): a town sign carries
 // the name of the locality its road is in
-const placesPath = join(rawDir, 'localities.json');
+const placesPath = join(rawDir, corridorsOnly ? 'localities-corridors.json' : 'localities.json');
 let localityRaw;
 if (existsSync(placesPath) && !process.argv.includes('--refresh')) {
   localityRaw = JSON.parse(readFileSync(placesPath, 'utf8'));
@@ -705,6 +714,32 @@ for (const chain of chains) {
 // ---------------------------------------------------------------------------------------------
 // 5. Write
 // ---------------------------------------------------------------------------------------------
+/** --corridors: what the files hold for every road that was there before stays, word for word. */
+function keepExisting() {
+  const addedKeys = new Set(roads.filter((r) => r.added).map((r) => r.key));
+  const oldPlan = JSON.parse(readFileSync(join(root, 'src/world/streetPlan.json'), 'utf8'));
+  const merged = {};
+  for (const k in oldPlan) if (!addedKeys.has(k)) merged[k] = oldPlan[k];
+  for (const k of addedKeys) merged[k] = plan[k];
+  for (const k in plan) delete plan[k];
+  Object.assign(plan, merged);
+  const addedHouses = new Set(footprints.filter((f) => f.added).map((f) => `${r1(f.x)},${r1(f.z)}`));
+  for (const owner of ['core', ...chunkFiles.map((f) => f.slice(2, -5))]) {
+    const path = owner === 'core' ? join(root, 'src/world/coreFurniture.json') : join(chunksDir, `f_${owner}.json`);
+    if (!existsSync(path)) continue;
+    const old = JSON.parse(readFileSync(path, 'utf8'));
+    const now = bucket(owner);
+    for (const list of Object.keys(now)) {
+      if (list === 'houses') {
+        const kept = old.houses.filter((h) => !addedHouses.has(`${h[0]},${h[1]}`));
+        const have = new Set(kept.map((h) => `${h[0]},${h[1]}`));
+        now.houses = owner === 'core' ? old.houses : [...kept, ...now.houses.filter((h) => !have.has(`${h[0]},${h[1]}`))];
+      } else now[list] = [...old[list].filter((e) => !addedKeys.has(e.k)), ...now[list].filter((e) => addedKeys.has(e.k))];
+    }
+  }
+}
+
+if (corridorsOnly) keepExisting();
 writeFileSync(join(root, 'src/world/streetPlan.json'), JSON.stringify(plan));
 const empty = { crossings: [], busStops: [], lamps: [], bumps: [], townSigns: [], houses: [] };
 writeFileSync(join(root, 'src/world/coreFurniture.json'), JSON.stringify(files.get('core') ?? empty));

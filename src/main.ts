@@ -30,7 +30,8 @@ import {
   getTerrainNormal,
   getBridgeDeckHeight,
   getWaterFloorY,
-  isBelowDam,
+  WATER_BODIES,
+  waterBodyAt,
   isPointInLake,
 } from './world/mapData';
 import { AudioManager } from './audio/AudioManager';
@@ -921,7 +922,7 @@ class ViceVillageGame {
     const t = this.clock.elapsedTime;
 
     if (saved.vehicle === 'boat') {
-      if (isPointInLake(x, z)) {
+      if (isPointInLake(x, z) && waterBodyAt(x, z) !== 'zar') {
         this.boatPhysics.reset(x, z, h, t);
       }
       this.boatModel.root.add(this.pedestrian.root);
@@ -1302,7 +1303,7 @@ class ViceVillageGame {
           // What is under the route there (for checks): water, pier, bridge deck, road, or nothing
           const road = findNearestRoadPoint(p.x, p.z);
           surface.push(
-            isPointInLake(p.x, p.z) ? (isBelowDam(p.x, p.z) ? 'lowerWater' : 'water')
+            isPointInLake(p.x, p.z) ? ({ zywieckie: 'water', miedzybrodzkie: 'lowerWater', zar: 'upperWater' })[waterBodyAt(p.x, p.z)]
             : isOnHalnyPier(p.x, p.z) ? 'pier'
             : getBridgeDeckHeight(p.x, p.z) !== null ? 'bridge'
             : isOnPavement(p.x, p.z) ? 'kostka'
@@ -3251,7 +3252,7 @@ class ViceVillageGame {
     if (w.enteredWater) {
       this.waterFx.splash(ws.position.x + fx * 0.6, ws.position.z + fz * 0.6, t, 1.2);
       this.audio.playSplash(0.9);
-      const lake = isBelowDam(ws.position.x, ws.position.z) ? 'Jeziorze Międzybrodzkim' : 'Jeziorze Żywieckim';
+      const lake = WATER_BODIES[waterBodyAt(ws.position.x, ws.position.z)].locative;
       this.hud.showToast(this.mobile.isEnabled ? `Pływasz w ${lake}! Przytrzymaj błyskawicę, żeby przyspieszyć.` : `Pływasz w ${lake}! Shift: szybciej`, 2400);
     }
     this.swimFxTimer -= dt;
@@ -3722,7 +3723,7 @@ class ViceVillageGame {
     // Water warning toast
     this.waterWarnCooldown = Math.max(0, this.waterWarnCooldown - dt);
     if (s.inWater && (this.activeVehicle === 'car' || this.isOnBike()) && this.waterWarnCooldown <= 0) {
-      const lake = isBelowDam(s.position.x, s.position.z) ? 'Jeziorze Międzybrodzkim' : 'Jeziorze Żywieckim';
+      const lake = WATER_BODIES[waterBodyAt(s.position.x, s.position.z)].locative;
       this.hud.showToast(
         `${this.activeVehicle === 'car' ? 'Auto' : 'Rower'} w ${lake}! F: wysiądź i płyń, Backspace: powrót na drogę.`
       );

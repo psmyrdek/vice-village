@@ -69,7 +69,7 @@ npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json --mobile
 ## Coordinate System
 - Origin `(0, 0)`: `origin` in `src/world/osmZarzecze.json`. **Never change it**, or every hand-placed landmark shifts. `+X` east, `+Z` south, `+Y` metres above the Jezioro Żywieckie water level.
 - Bounds and sizes: `WORLD_BOUNDS`, `TERRAIN_TILE_BOUNDS`, `TERRAIN_SIZE`, `TERRAIN_SEGMENTS`, `CHUNK_SIZE` in `src/world/mapData.ts`; the corridor in `src/world/przegibekCorridor.ts`.
-- Clamp movers with `clampToPlayableArea()` (never `WORLD_BOUNDS` alone: it leaves out the Przegibek corridor).
+- Clamp movers with `clampToPlayableArea()` (never `WORLD_BOUNDS` alone: it leaves out the road corridors).
 - `Y` can be below 0 (the valley below the dam, `isBelowDam()`): use `getWaterFloorY()` to float and `isPointInLake()` for "in water"; both cover both lakes.
 
 ## World architecture (entry points)
@@ -103,6 +103,7 @@ Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
 |---|---|
 | OSM roads or buildings (`fetch-osm.mjs`, `fetch-basin-osm.mjs`) | `bake-lidar.mjs` (the fetch drops the LiDAR heights from footprints), `fetch-basin-furniture.mjs`, `build-road-index.mjs`, `bake-road-grading.mjs`, `build-run-routes.mjs` |
 | The Przegibek route | `bake-relief.mjs` |
+| A corridor added or changed (`scripts/corridors-osm.mjs`) | `fetch-basin-osm.mjs --corridors` (leaves the rest of the map as it is), `fetch-relief.mjs sheets landcover`, `fetch-lidar.mjs --corridors --sheets`, `bake-lidar.mjs`, `bake-basin-trees.mjs`, `bake-relief.mjs`, `fetch-basin-furniture.mjs --corridors`, `bake-road-grading.mjs`, `build-run-routes.mjs` |
 | LiDAR tiles (`fetch-lidar.mjs [--basin]`) | `bake-core-nmt.mjs`, `bake-lidar.mjs`, `bake-basin-trees.mjs` |
 | Relief data (`fetch-relief.mjs`) | `bake-basin-trees.mjs`, then `bake-relief.mjs` |
 | Ground data, bridges, level crossings or the Przegibek bed | `bake-road-grading.mjs` |
@@ -125,7 +126,10 @@ Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
 - `src/world/schoolGround.ts` is the shape of the school's courts, track, sprint straight and playground in Zarzecze (measured on the orthophoto) and the planes `computeTerrainHeight()` levels under them; `SchoolGroundBuilder.ts` draws it. Every mover stands on it through `schoolSurfaceLift()` in `pavementLift()`.
 - `src/world/hoopShot.ts` is the round's rules and the ball's flight (no three.js), `HoopGame.ts` shows a round, `src/hud/HoopHud.ts` its bars. `npm run test:hoops` after changing spots, sweep speed, spreads or the flight. `main.ts` calls `hoops.abort()` wherever the player is taken elsewhere (`setMode`, `relocate`, the debug teleport): anything new that moves the walker must too. `__vv.hoops({ start: 0, shoot: [0, 0] })` plays by values; switch: `hoops`; `artifacts/school-court/scripts/play.js` plays with real keys and taps.
 
-## Przegibek Corridor & Zapora w Tresnej
+## Road corridors: Przegibek, Góra Żar, Przełęcz Kocierska
+- Outside the basin rectangle the playable area is `CORRIDOR_HALF_WIDTH` either side of every route in `src/world/corridors.ts` (Przegibek, plus `corridors` in `lakeBasinMeta.json`). Code that means "any mountain road" asks that module; `PRZEGIBEK_ROUTE` is for that one road only. Only Przegibek has a bed of its own; the others are ordinary chunk roads graded by `roadGrading.ts`, level at the summit (`summitPad()`).
+- `src/world/upperReservoir.ts` is the upper reservoir on Żar, a third water body with its own level. `isBelowDam()` is true for everything north of the dam, so it does not say which water a point is in.
+- Summit scenery: `ZarScenery.ts`, `KocierzScenery.ts`, shared kit in `summitParts.ts`. Outlines go in `summitFootprints.ts`, which also clears trees and replaces the houses drawn from OSM. Switch: `summits`.
 - The road from Zapora w Tresnej up to Przełęcz Przegibek is part of the playable map (`src/world/przegibekCorridor.ts`), held to the same quality as everywhere else (World Consistency, rule 6).
 - `src/world/tresnaDam.ts` is the dam's shape for every system (water, colliders, trees, villagers, road beds): query it, never model the dam a second time.
 

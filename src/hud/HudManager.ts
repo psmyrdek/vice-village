@@ -21,8 +21,11 @@ import {
   clampToPlayableArea,
   findNearestRoadPoint,
   getStreamedRoadsRevision,
+  getTerrainHeight,
   isPointInLake,
 } from '../world/mapData';
+import { climbStart, corridorById } from '../world/corridors';
+import { UPPER_RESERVOIR_POLYGON } from '../world/upperReservoir';
 import { SCHOOL, drawSchoolGroundOnMap } from '../world/schoolGround';
 import type { PlayerLocation, StreetLocator } from '../world/StreetLocator';
 import { streetNameForms } from '../world/streetNames';
@@ -1072,10 +1075,11 @@ export class HudManager {
       ctx.closePath();
       ctx.fill();
     }
-    // Jezioro Międzybrodzkie, below Zapora w Tresnej along the road to Przełęcz Przegibek
-    if (LOWER_LAKE_POLYGON.length >= 3) {
+    // Jezioro Międzybrodzkie below Zapora w Tresnej, and the reservoir on top of Żar
+    for (const water of [LOWER_LAKE_POLYGON, UPPER_RESERVOIR_POLYGON]) {
+      if (water.length < 3) continue;
       ctx.beginPath();
-      LOWER_LAKE_POLYGON.forEach(([lx, lz], i) => (i === 0 ? ctx.moveTo(lx, lz) : ctx.lineTo(lx, lz)));
+      water.forEach(([lx, lz], i) => (i === 0 ? ctx.moveTo(lx, lz) : ctx.lineTo(lx, lz)));
       ctx.closePath();
       ctx.fill();
     }
@@ -1391,6 +1395,8 @@ export class HudManager {
           <button class="map-shortcut" type="button" data-loc="osp">OSP Zarzecze</button>
           <button class="map-shortcut" type="button" data-loc="pitch">Boisko</button>
           <button class="map-shortcut" type="button" data-loc="przegibek">Passo di Przegibek</button>
+          <button class="map-shortcut" type="button" data-loc="zar">Góra Żar</button>
+          <button class="map-shortcut" type="button" data-loc="kocierz">Przełęcz Kocierska</button>
           <button class="map-shortcut map-shortcut-mtb hidden" type="button" data-loc="trails"></button>
         </div>
         <button class="map-btn map-close" type="button" aria-label="Zamknij mapę" title="Zamknij (Esc)">✕</button>
@@ -1471,7 +1477,7 @@ export class HudManager {
 
     const zoomAt = (factor: number, px?: number, py?: number) => {
       const rect = this.mapCanvas.getBoundingClientRect();
-      const next = Math.min(4, Math.max(0.06, this.mapZoom * factor));
+      const next = Math.min(4, Math.max(0.04, this.mapZoom * factor));
       // Zooming with the wheel keeps the world point under the cursor where it is
       if (px !== undefined && py !== undefined) {
         const ox = px - rect.width / 2;
@@ -1612,6 +1618,12 @@ export class HudManager {
       pitch: { x: -418, z: 686, label: 'Boisko • ul. Sportowa' },
       przegibek: { x: 1335, z: -7569, label: 'Passo di Przegibek • start (ul. Bielska)' },
     };
+    // The other mountain roads, like Przegibek's: to the foot of the climb
+    for (const id of ['zar', 'kocierz']) {
+      const foot = climbStart(id, getTerrainHeight);
+      if (foot) shortcuts[id] = { ...foot, label: `${corridorById(id)!.summit.name} • start` };
+      else modal.querySelector(`[data-loc="${id}"]`)?.remove();
+    }
     modal.querySelectorAll<HTMLElement>('[data-loc]').forEach((btn) =>
       btn.addEventListener('click', () => {
         if (btn.dataset.loc === 'trails') {

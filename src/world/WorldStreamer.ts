@@ -11,7 +11,6 @@ import {
   ColliderBox,
   OsmBridge,
   OsmBuilding,
-  PRZEGIBEK_ROUTE,
   RADAR_LOCAL_ROADS,
   RADAR_LOOP_ROADS,
   ROAD_SURFACE_LIFT,
@@ -48,6 +47,7 @@ import { FEATURES, tagFeature } from '../debug/features';
 import { type JobStep, StreamScheduler } from './StreamScheduler';
 import { isOnDamStructure } from './tresnaDam';
 import { damNmtWeight } from './tresnaNmt';
+import { replacesFootprint } from './summitFootprints';
 
 interface ChunkRoadData {
   id: string;
@@ -98,7 +98,7 @@ interface LoadedChunk {
   furniture: FurnitureBuild | null;
 }
 
-// Terrain tiles cover the basin and the mountains around the Przegibek corridor
+// Terrain tiles cover the basin and the mountains around the road corridors
 const MIN_CX = Math.floor(TERRAIN_TILE_BOUNDS.minX / CHUNK_SIZE);
 const MAX_CX = Math.floor(TERRAIN_TILE_BOUNDS.maxX / CHUNK_SIZE);
 const MIN_CZ = Math.floor(TERRAIN_TILE_BOUNDS.minZ / CHUNK_SIZE);
@@ -987,8 +987,10 @@ export class WorldStreamer {
     }
 
     // 3. Houses from the village kit (textured facades, gable roofs, chimneys, lit windows)
-    if (data.buildings.length > 0) {
-      const houses = yield* buildStreamedHouses(data.buildings, roadSegs);
+    //    (the stations, hotel and houses on the summits are drawn by their own scenery)
+    const kit = data.buildings.filter((b) => !replacesFootprint(b.x, b.z));
+    if (kit.length > 0) {
+      const houses = yield* buildStreamedHouses(kit, roadSegs);
       tagFeature(houses.group, 'buildings');
       group.add(houses.group);
       colliders.push(...houses.colliders);
