@@ -837,10 +837,13 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
     if (f > maxW) maxW = f;
     // Weighted by the distance from the way's carriageway edge: on a carriageway its own way
     // wins outright (a neighbour's bed reaching over it would tilt it across), and where two
-    // carriageways overlap (a junction) they share
+    // carriageways overlap (a junction) they share. Beyond the carriageway edge (on the verge),
+    // higher-class roads hold priority so a steep side street on an adjacent bank does not pull
+    // a main road's 5 m terrain triangles up into sawtooth wedges.
     const de = Math.max(0, d - w.half);
     const de2 = de * de + 0.1;
-    const wt = f / (de2 * de2);
+    const classW = de > 0.25 && d <= w.halfFlat ? (w.cls === 2 ? 32 : w.cls === 1 ? 4 : 1) : 1;
+    const wt = (f * classW) / (de2 * de2);
     // Under a bridge the bed only keeps the ground below the deck: the channel (or the road
     // passing under it) stays as it is
     const under = nodeUnder[a] + (nodeUnder[b] - nodeUnder[a]) * u;
