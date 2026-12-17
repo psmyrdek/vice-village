@@ -1,0 +1,373 @@
+{
+  "desktop": [
+    {
+      "scene": null,
+      "frameMs": {
+        "p50": 100,
+        "p90": 100.5,
+        "p99": 136,
+        "max": 1379.7
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 8.94,
+          "maxMs": 1363.7
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 1.4,
+          "maxMs": 370.8
+        }
+      ],
+      "targets": [
+        "play frame 9 @-803.1,673.1: render-target 1024x256 [outside a draw] 0 ms"
+      ],
+      "switches": 64
+    }
+  ],
+  "nomirror": [
+    {
+      "scene": null,
+      "frameMs": {
+        "p50": 40.6,
+        "p90": 107.7,
+        "p99": 139.2,
+        "max": 145.3
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 4.79,
+          "maxMs": 9.9
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0,
+          "maxMs": 0.1
+        }
+      ],
+      "targets": [],
+      "switches": 64
+    }
+  ],
+  "repeat": [
+    {
+      "scene": null,
+      "frameMs": {
+        "p50": 33.4,
+        "p90": 108.8,
+        "p99": 144.9,
+        "max": 146.1
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 4.46,
+          "maxMs": 9.7
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.26,
+          "maxMs": 4.1
+        }
+      ],
+      "targets": [],
+      "switches": 64
+    }
+  ],
+  "before-desktop": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 16.7,
+        "p90": 94.2,
+        "p99": 136.8,
+        "max": 137.1
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.86,
+          "maxMs": 22.2
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.57,
+          "maxMs": 7.4
+        }
+      ],
+      "targets": [
+        "play frame 9 @-804.7,674.7: render-target 1024x256 [outside a draw] 0 ms"
+      ],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 16.7,
+        "p90": 100,
+        "p99": 147.1,
+        "max": 147.5
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.31,
+          "maxMs": 7.1
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.44,
+          "maxMs": 3.4
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ],
+  "before-portrait": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 100.1,
+        "p90": 120.9,
+        "p99": 646,
+        "max": 691.5
+      },
+      "passes": [
+        {
+          "name": "mirrors",
+          "avgMs": 6.19,
+          "maxMs": 641.7
+        },
+        {
+          "name": "render",
+          "avgMs": 5.55,
+          "maxMs": 10.3
+        }
+      ],
+      "targets": [
+        "play frame 9 @-802,672: render-target 512x128 [outside a draw] 0.1 ms"
+      ],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 100,
+        "p90": 111,
+        "p99": 141.1,
+        "max": 145.4
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.89,
+          "maxMs": 6.3
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.72,
+          "maxMs": 3.8
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ],
+  "before-landscape": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 50.5,
+        "p90": 125.1,
+        "p99": 143.5,
+        "max": 144.2
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 5.12,
+          "maxMs": 11
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.8,
+          "maxMs": 7
+        }
+      ],
+      "targets": [
+        "play frame 9 @-802.3,672.3: render-target 512x128 [outside a draw] 0 ms"
+      ],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 50,
+        "p90": 58.5,
+        "p99": 143.2,
+        "max": 143.9
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.97,
+          "maxMs": 6.9
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.64,
+          "maxMs": 3.8
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ],
+  "after-desktop": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 33.3,
+        "p90": 36.2,
+        "p99": 140.7,
+        "max": 146
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 4.19,
+          "maxMs": 7
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.57,
+          "maxMs": 2.2
+        }
+      ],
+      "targets": [],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 33.3,
+        "p90": 33.4,
+        "p99": 71.9,
+        "max": 73.7
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.27,
+          "maxMs": 4.8
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.48,
+          "maxMs": 2.8
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ],
+  "after-portrait": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 33.3,
+        "p90": 38.1,
+        "p99": 136,
+        "max": 146.4
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 3.52,
+          "maxMs": 8.2
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.55,
+          "maxMs": 4.6
+        }
+      ],
+      "targets": [],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 33.3,
+        "p90": 33.5,
+        "p99": 108.7,
+        "max": 111.8
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 2.61,
+          "maxMs": 4.3
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.43,
+          "maxMs": 2.2
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ],
+  "after-landscape": [
+    {
+      "scene": "cockpit",
+      "frameMs": {
+        "p50": 100.1,
+        "p90": 121,
+        "p99": 125.1,
+        "max": 134.4
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 7.25,
+          "maxMs": 10
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 1.34,
+          "maxMs": 5.7
+        }
+      ],
+      "targets": [],
+      "switches": 15
+    },
+    {
+      "scene": "outer",
+      "frameMs": {
+        "p50": 100,
+        "p90": 109.2,
+        "p99": 128.5,
+        "max": 135.4
+      },
+      "passes": [
+        {
+          "name": "render",
+          "avgMs": 4.74,
+          "maxMs": 7.8
+        },
+        {
+          "name": "mirrors",
+          "avgMs": 0.79,
+          "maxMs": 3.7
+        }
+      ],
+      "targets": [],
+      "switches": 16
+    }
+  ]
+}

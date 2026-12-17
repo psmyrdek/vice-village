@@ -1027,6 +1027,7 @@ class ViceVillageGame {
     // finish before the screen fades out (no first-frame hitch or dark/night flash).
     this.clock.getDelta();
     this.frame(0);
+    this.carModel.warmCockpit(this.renderer, this.scene, this.camera, this.mood.sceneTarget);
     await nextFrame();
     this.frame(0);
     // Every texture the world holds that those frames did not draw goes to the GPU now, still

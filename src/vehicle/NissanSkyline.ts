@@ -312,9 +312,34 @@ export class NissanSkyline {
   public setInteriorView(active: boolean): void {
     if (this.interiorViewActive === active) return;
     this.interiorViewActive = active;
-    this.interior.group.visible = active;
+    this.interior.setVisible(active);
     for (const m of this.cabinGlassMeshes) {
       m.visible = !active;
+    }
+  }
+
+  /**
+   * compileAsync cannot allocate the mirror framebuffer or exercise the GPU's
+   * first draw into it. Draw both passes off screen with their real targets.
+   */
+  public warmCockpit(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget): void {
+    const previousTarget = renderer.getRenderTarget();
+    const previousView = this.interiorViewActive;
+    const eye = camera.clone();
+    const look = new THREE.Vector3();
+    eye.clearViewOffset();
+    eye.fov = 68;
+    eye.updateProjectionMatrix();
+    this.setInteriorView(true);
+    try {
+      this.getInteriorCameraPose(eye.position, look);
+      eye.lookAt(look);
+      this.renderMirrors(renderer, scene);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, eye);
+    } finally {
+      renderer.setRenderTarget(previousTarget);
+      this.setInteriorView(previousView);
     }
   }
 

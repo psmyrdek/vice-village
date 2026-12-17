@@ -43,7 +43,7 @@ export class SkylineInterior {
     type: THREE.HalfFloatType,
   });
   private readonly mirrorCamera = new THREE.PerspectiveCamera(28, 4, 0.4, 900);
-  private mirrorFrame = 0;
+  private skipMirrorFrame = false;
 
   private currentWheelAngle = 0;
   private shownRpm = 0.1;
@@ -370,14 +370,23 @@ export class SkylineInterior {
     this.updateSteering(0, 1);
   }
 
+  public setVisible(active: boolean): void {
+    this.group.visible = active;
+    // The last reflection may be from another road. Refresh on entry.
+    this.skipMirrorFrame = false;
+  }
+
   /**
    * Renders the rear view into the mirror texture (cockpit view only, every other frame).
    * Call before the main scene render.
    */
   public renderMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
     if (!this.group.visible) return;
-    this.mirrorFrame = (this.mirrorFrame + 1) % 2;
-    if (this.mirrorFrame !== 0) return;
+    if (this.skipMirrorFrame) {
+      this.skipMirrorFrame = false;
+      return;
+    }
+    this.skipMirrorFrame = true;
 
     const prevTarget = renderer.getRenderTarget();
     const prevShadowUpdate = renderer.shadowMap.autoUpdate;
