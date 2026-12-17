@@ -1,0 +1,52 @@
+[
+  {
+    "name": "zapora-spillway",
+    "pos": [2468, -2984],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "cam": [2471, 8.8, -2976],
+    "look": [2425, 6.9, -3075],
+    "ui": false
+  },
+  {
+    "name": "tresna-zywiecka",
+    "pos": [2720, -2586],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "cam": [2748, 25.0, -2565],
+    "look": [2685, 21.5, -2603],
+    "ui": false
+  },
+  {
+    "name": "nad-jeziorem",
+    "pos": [2175, -2383],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "cam": [2166, 39.2, -2430],
+    "look": [2180, 36.8, -2355],
+    "ui": false
+  },
+  {
+    "name": "core-beskidzka",
+    "pos": [272, -510],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "cam": [262, 31.5, -565],
+    "look": [285, 16.5, -430],
+    "ui": false
+  },
+  {
+    "name": "przegibek-dw948",
+    "pos": [1886, -6037],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "cam": [1881, -13.5, -5985],
+    "look": [1892, -13.0, -6095],
+    "ui": false
+  }
+]

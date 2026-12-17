@@ -32,7 +32,7 @@ for (const hz of [30, 60, 120]) {
   // A real asphalt crest outside Zarzecze. Same line at ordinary speed stays grounded.
   for (const speed of [110, 173]) {
     const crest = parseScenario(new URLSearchParams({
-      vehicle: 'car', pos: '1346.31,-3025.79,-53.2', speed, hz, tick: hz * 2,
+      vehicle: 'car', pos: '2810.76,-4570.05,5.6', speed, hz, tick: hz * 2,
     }));
     const { samples } = simulate(world, crest);
     const flights = samples.filter((s, i) => s.airborne && !samples[i - 1]?.airborne);

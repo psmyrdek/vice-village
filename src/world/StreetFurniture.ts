@@ -1080,10 +1080,16 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
         const s1 = Math.min(g.len, (j - 1) * STEP + 4);
         i = j;
         if (s1 - s0 < 16) continue;
-        // Sample the run
-        let run: Array<{ x: number; z: number; y: number; ux: number; uz: number }> = [];
+        // Sample the run: beam follows the smooth road level (not the noisy embankment lip),
+        // while each post reaches down into the actual ground under it so nothing ever floats
+        let run: Array<{ x: number; z: number; y: number; gy: number; ux: number; uz: number }> = [];
         const flush = () => {
-          if (run.length >= 5) emitRail(run);
+          if (run.length >= 5) {
+            // One gentle pass along the run removes any 5 m terrain-triangle ripple in the beam
+            const ys = run.map((r) => r.y);
+            for (let k = 1; k < run.length - 1; k++) run[k].y = 0.25 * ys[k - 1] + 0.5 * ys[k] + 0.25 * ys[k + 1];
+            emitRail(run);
+          }
           run = [];
         };
         for (let s = s0; s <= s1 + 0.01; s += STEP) {
@@ -1099,15 +1105,17 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
             flush();
             continue;
           }
-          run.push({ x, z, y: getTerrainHeight(x, z), ux: q.ux, uz: q.uz });
+          const gy = getTerrainHeight(x, z);
+          const roadY = getTerrainHeight(q.x, q.z);
+          run.push({ x, z, y: Math.max(roadY, gy), gy, ux: q.ux, uz: q.uz });
         }
         flush();
       }
     }
     yield;
   }
-  function emitRail(run: Array<{ x: number; z: number; y: number; ux: number; uz: number }>): void {
-    // Box-section beam 0.45–0.76 m above the ground on posts every 2 m
+  function emitRail(run: Array<{ x: number; z: number; y: number; gy: number; ux: number; uz: number }>): void {
+    // Box-section beam 0.45–0.76 m above the road edge on posts every 2 m planted into the slope
     const T = 0.05;
     let prev: number[] | null = null;
     let len = 0;
@@ -1128,7 +1136,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
         rail.quad(prev[0], prev[3], cur[3], cur[0], 0, -1, 0);
       }
       prev = cur;
-      // A post every 2 m, in the same mesh as the beam
+      // A post every 2 m, in the same mesh as the beam, planted below the slope ground
       const px = r.x + nx * 0.1;
       const pz = r.z + nz * 0.1;
       const c = [
@@ -1137,7 +1145,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
         [0.05, 0.06],
         [-0.05, 0.06],
       ].map(([a, b]) => [px + r.ux * a + nx * b, pz + r.uz * a + nz * b]);
-      const bot = c.map(([x, z]) => rail.vertex(x, r.y - 0.2, z, 0, 0));
+      const postBot = Math.min(r.y, r.gy) - 0.5;
+      const bot = c.map(([x, z]) => rail.vertex(x, postBot, z, 0, 0));
       const tp = c.map(([x, z]) => rail.vertex(x, r.y + 0.72, z, 0, 0.9));
       for (let e = 0; e < 4; e++) {
         const e1 = (e + 1) % 4;
