@@ -1864,3 +1864,32 @@ kbd {
 .map-shortcut-mtb:hover svg {
   stroke: #ffffff;
 }
+
+/* The destination and remaining time sit below the view through the windscreen. */
+#funicular-trip { display: none; }
+.on-funicular #funicular-trip {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 11px 16px 14px;
+  border-radius: 12px;
+  background: rgba(9, 23, 38, .92);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  overflow: hidden;
+}
+#funicular-time { color: #ffcd49; font-variant-numeric: tabular-nums; }
+#funicular-trip div { position: absolute; inset: auto 0 0; height: 4px; background: #35506a; }
+#funicular-progress { display: block; height: 100%; background: #ffcd49; transform-origin: left; }
+.on-funicular :is(.radar-wrap, .hud-top-left, #radio-banner, #hud-discovery, .mobile-toolbar [data-mobile-action='KeyC']) { display: none; }
+.on-funicular #hud-prompt { bottom: 88px; }
+.on-funicular #hud-toast { bottom: 155px; }
+.touch-ui.on-funicular #funicular-trip { bottom: var(--touch-bottom); gap: 12px; font-size: 12px; }
+.touch-ui.on-funicular #mobile-interact { bottom: calc(var(--touch-bottom) + 52px); left: 50%; transform: translateX(-50%); }

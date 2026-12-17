@@ -100,12 +100,13 @@ export interface DebugHost {
   };
   /** Drops every villager; a fresh crowd is spawned round the mover on the next frame. */
   clearVillagers(): void;
-  /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
+  funicular(clock?: number): ReturnType<import('../world/ZarScenery').FunicularCars['state']>;
   matchGoal(): void;
   /** The arcade match (src/match): starts one, changes the running one, or ends it; its state. */
   arcadeMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null;
   /** Rzuty do kosza on the school's court (src/world/HoopGame.ts). */
   hoops: import('../world/HoopGame').HoopGame['debug'];
+  /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
@@ -1070,6 +1071,8 @@ export function installDebugApi(host: DebugHost) {
     match: (cmd?: ArcadeMatchCommand) => host.arcadeMatch(cmd),
     /** A goal on the screen of the Tawerna's terrace (the people there cheer). */
     matchGoal: () => host.matchGoal(),
+    /** Read the cable clock or seek it in seconds. Zero puts car 0 at the lower station. */
+    funicular: (clock?: number) => host.funicular(clock === undefined ? undefined : num(clock, 'clock')),
     /**
      * Rzuty do kosza (src/world/HoopGame.ts). `hoops({ start: 0..3 })` starts a round at that hoop from
      * anywhere on foot (`true`: the hoop in reach), `{ shoot: [aim, power] }` takes the next shot with

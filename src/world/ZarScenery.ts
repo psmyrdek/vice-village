@@ -971,6 +971,49 @@ class CarParts {
   private box(w: number, h: number, d: number, x: number, y: number, z: number, hex: number, kind: 'body' | 'window' | 'bulb' = 'body'): void {
     this.add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), kind, hex);
   }
+  // One shared interior. The exterior has opaque glazing, so only the
+  // occupied car swaps shells. No extra draw while the player is outside.
+  cabin(): THREE.BufferGeometry {
+    const trim = 0x182532, lining = 0xd7d9d3, rail = 0xe7a624;
+    const length = CAR_LENGTH - 0.6;
+    this.box(CAR_WIDTH, 0.12, length, 0, 0.72, 0, 0x344354);
+    this.box(CAR_WIDTH, 0.15, length, 0, 3.09, 0, lining);
+    for (const side of [-1, 1]) {
+      const x = side * (CAR_WIDTH / 2 - 0.06);
+      const z = side * length / 2;
+      // Windscreen, rubber seal and padded sill.
+      this.box(CAR_WIDTH, 0.93, 0.15, 0, 1.21, z, BLUE);
+      this.box(CAR_WIDTH, 0.11, 0.23, 0, 1.66, z, trim);
+      this.box(CAR_WIDTH, 0.13, 0.17, 0, 2.98, z, YELLOW);
+      this.box(CAR_WIDTH, 0.035, 0.14, 0, 2.9, z, trim);
+      this.add(new THREE.CylinderGeometry(0.026, 0.026, CAR_WIDTH, 10)
+        .rotateZ(Math.PI / 2).translate(0, 1.82, z - side * 0.22), 'body', rail);
+      for (const dx of [-0.74, 0.74]) {
+        this.box(0.16, 0.052, 0.052, dx, 1.82, z - side * 0.22, trim);
+      }
+      for (const dx of [-1, 1]) {
+        this.box(0.13, 1.29, 0.17, dx * 1.02, 2.3, z, YELLOW);
+        this.box(0.04, 1.25, 0.15, dx * 0.94, 2.3, z, trim);
+        this.box(0.05, 0.2, 0.05, dx * 0.87, 1.73, z - side * 0.22, trim);
+      }
+      this.box(0.1, 0.91, length, x, 1.2, 0, lining);
+      this.box(0.16, 0.08, length, x, 1.66, 0, trim);
+      this.box(0.12, 0.19, length, x, 2.94, 0, trim);
+      this.box(0.055, 0.055, length, side * 0.84, 2.81, 0, rail);
+      for (let i = -3; i <= 3; i++) {
+        const at = i * length / 6;
+        this.box(0.13, 1.3, 0.12, x, 2.3, at, trim);
+        this.box(0.21, 0.05, 0.05, side * 0.94, 2.81, at, rail);
+        if (Math.abs(i) < 3) {
+          this.box(0.05, 2, 0.05, side * 0.84, 1.8, at, rail);
+          this.box(0.47, 0.13, 1.35, side * 0.79, 1.19, at, BLUE);
+          this.box(0.12, 0.42, 1.35, side * 0.99, 1.43, at, BLUE);
+        }
+      }
+    }
+    return this.geometry('body');
+  }
+
   build(): { body: THREE.BufferGeometry; window: THREE.BufferGeometry; bulb: THREE.BufferGeometry } {
     const L = CAR_LENGTH;
     const W = CAR_WIDTH;
@@ -1014,18 +1057,27 @@ class CarParts {
       this.add(new THREE.BoxGeometry(W - 0.4, 1.12, 0.05).rotateX(-s * tilt).translate(0, 2.42, e + s * 0.6), 'window');
       for (const x of [-0.7, 0.7]) this.box(0.3, 0.2, 0.06, x, 1, f + s * 0.02, 0xffffff, 'bulb');
     }
-    const out = {} as { body: THREE.BufferGeometry; window: THREE.BufferGeometry; bulb: THREE.BufferGeometry };
-    for (const k of ['body', 'window', 'bulb'] as const) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(this.lists[k].pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(this.lists[k].nor, 3));
-      if (k === 'body') g.setAttribute('color', new THREE.Float32BufferAttribute(this.lists[k].col, 3));
-      g.computeBoundingSphere();
-      out[k] = g;
-    }
-    return out;
+    return { body: this.geometry('body'), window: this.geometry('window'), bulb: this.geometry('bulb') };
+  }
+
+  private geometry(k: keyof CarParts['lists']): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.lists[k].pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.lists[k].nor, 3));
+    if (k === 'body') g.setAttribute('color', new THREE.Float32BufferAttribute(this.lists[k].col, 3));
+    g.computeBoundingSphere();
+    return g;
   }
 }
+
+// The public entrances, clear of the solid halls and the track fence.
+// The upper station also opens onto the terrace by the summit sign.
+export const STATIONS = [
+  { x: 3354, z: -6218, heading: Math.PI - 0.16, name: 'Międzybrodzie Żywieckie' },
+  { x: 3569, z: -7536, heading: Math.PI / 2 - 0.19, name: 'Góra Żar' },
+] as const;
+
+export type Station = 0 | 1;
 
 /**
  * The two cars, one at each end of the cable: while one climbs the other comes down, and they pass
@@ -1035,6 +1087,8 @@ export class FunicularCars {
   readonly group = new THREE.Group();
   private readonly cars: THREE.Group[] = [];
   private readonly boxes: ColliderBox[] = [];
+  private cabin!: THREE.Mesh;
+  private passenger: { car: number; from: Station } | null = null;
   /** Starts part-way through a run: the cars meet on the loop soon after the game begins. */
   private clock = 190;
   private near = false;
@@ -1047,6 +1101,7 @@ export class FunicularCars {
     if (!corridorById('zar')) return;
     const geo = new CarParts().build();
     const m = summitMaterials();
+    this.cabin = new THREE.Mesh(new CarParts().cabin(), m.body);
     for (let i = 0; i < 2; i++) {
       const car = new THREE.Group();
       for (const k of ['body', 'window', 'bulb'] as const) {
@@ -1061,8 +1116,8 @@ export class FunicularCars {
     }
   }
 
-  /** 0 at the bottom .. 1 at the top, for the first car, and whether it moves. */
-  private phase(run: number): { f: number; moving: boolean } {
+  /** Position of car 0 (0 at the bottom, 1 at the top) and seconds to departure or arrival. */
+  private phase(run: number) {
     const ramp = CAR_SPEED / CAR_ACCEL;
     const L = this.runLength;
     const T = L / CAR_SPEED + ramp;
@@ -1076,18 +1131,92 @@ export class FunicularCars {
     else if (u > T - ramp) d = L - (CAR_ACCEL * (T - u) * (T - u)) / 2;
     else d = (CAR_SPEED * ramp) / 2 + CAR_SPEED * (u - ramp);
     const f = Math.min(1, Math.max(0, d / L));
-    return { f: up ? f : 1 - f, moving: u > 0 && u < T };
+    return {
+      f: up ? f : 1 - f, moving: u > 0 && u < T,
+      departure: Math.max(0, DWELL - half), remaining: T - u, duration: T,
+    };
   }
 
   private runLength = 1250;
 
+  get aboard(): boolean { return this.passenger !== null; }
+
+  open(hour: number): boolean { return hour >= RUNS_FROM && hour < RUNS_TO; }
+
+  station(x: number, z: number): Station | null {
+    if (!FEATURES.summits || !this.cars.length) return null;
+    if (Math.hypot(x - STATIONS[0].x, z - STATIONS[0].z) <= 6) return 0;
+    if (Math.hypot(x - STATIONS[1].x, z - STATIONS[1].z) <= 6 || Math.hypot(x - 3579, z + 7524) <= 5) return 1;
+    return null;
+  }
+
+  get moving(): boolean { return this.phase(this.clock).moving; }
+
+  /** Advance the shared cable clock to the next stop while waiting outside. */
+  wait(): void {
+    const phase = this.phase(this.clock);
+    if (phase.moving && !this.aboard) this.clock += phase.remaining + 0.01;
+  }
+
+  board(from: Station): void {
+    const phase = this.phase(this.clock);
+    if (phase.moving || this.passenger || !this.cars.length) return;
+    const car = phase.f === from ? 0 : 1;
+    this.passenger = { car, from };
+    // Advance through the unused part of the stop once the rider is aboard.
+    this.clock += Math.max(0, phase.departure - 6);
+    this.cars[car].visible = false;
+    this.group.add(this.cabin);
+  }
+
+  leave(): void {
+    if (!this.passenger) return;
+    this.cars[this.passenger.car].visible = true;
+    this.cabin.removeFromParent();
+    this.passenger = null;
+  }
+
+  trip() {
+    if (!this.passenger) return null;
+    const { car, from } = this.passenger;
+    const phase = this.phase(this.clock);
+    const f = car === 0 ? phase.f : 1 - phase.f;
+    const progress = from === 0 ? f : 1 - f;
+    const dest: Station = from === 0 ? 1 : 0;
+    return {
+      from, dest, progress, arrived: !phase.moving && progress === 1,
+      moving: phase.moving, seconds: Math.ceil(phase.moving ? phase.remaining : phase.departure),
+    };
+  }
+
+  /** The passenger stands behind the leading windscreen, looking along the rails. */
+  film(camera: THREE.PerspectiveCamera, yaw: number, pitch: number): void {
+    const dir = this.passenger?.from === 0 ? 1 : -1;
+    camera.position.set(0, 2.31, dir * (CAR_LENGTH / 2 - (camera.aspect < 1 ? 1.19 : 1.39)))
+      .applyQuaternion(this.cabin.quaternion).add(this.cabin.position);
+    camera.quaternion.copy(this.cabin.quaternion);
+    camera.rotateY((dir > 0 ? Math.PI : 0) + yaw);
+    camera.rotateX(-pitch);
+    const fov = camera.aspect < 1 ? 84 : 72;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  follow(position: THREE.Vector3): number {
+    if (!this.passenger) return 0;
+    position.copy(this.cabin.position);
+    position.y += 0.8;
+    return this.cars[this.passenger.car].rotation.y + (this.passenger.from === 0 ? Math.PI : 0);
+  }
+
   update(dt: number, hour: number, viewX: number, viewZ: number): void {
     if (!this.cars.length) return;
     // Out of hours a run that is under way is finished, then both stand at the stations
-    const open = hour >= RUNS_FROM && hour < RUNS_TO;
-    if (open || this.phase(this.clock).moving) this.clock += dt;
+    if (this.open(hour) || this.aboard || this.moving) this.clock += dt;
     const along = Math.abs(viewZ - this.mid[1]) - 640;
-    this.near = FEATURES.summits && Math.hypot(Math.max(0, along), viewX - this.mid[0]) < CAR_RANGE;
+    this.near = FEATURES.summits && (this.aboard || Math.hypot(Math.max(0, along), viewX - this.mid[0]) < CAR_RANGE);
     this.group.visible = this.near;
     if (!this.near) return;
     const { main, west } = tracks();
@@ -1095,6 +1224,11 @@ export class FunicularCars {
     const { f } = this.phase(this.clock);
     this.place(0, main, f);
     this.place(1, west, 1 - f);
+    if (this.passenger) {
+      const car = this.cars[this.passenger.car];
+      this.cabin.position.copy(car.position);
+      this.cabin.quaternion.copy(car.quaternion);
+    }
   }
 
   private place(i: number, t: Track, f: number): void {
@@ -1139,10 +1273,9 @@ export class FunicularCars {
   }
 
   /** Debug read-out and control: the clock in seconds, and where the cars are. */
-  state(setClock?: number): { clock: number; f: number; moving: boolean; cars: Array<[number, number, number]> } {
+  state(setClock?: number) {
     if (setClock !== undefined) this.clock = setClock;
-    const { f, moving } = this.phase(this.clock);
-    return { clock: this.clock, f, moving, cars: this.cars.map((c) => [c.position.x, c.position.y, c.position.z]) };
+    return { clock: this.clock, ...this.phase(this.clock), trip: this.trip(), cars: this.cars.map((c) => [c.position.x, c.position.y, c.position.z]) };
   }
 }
 
