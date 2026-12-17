@@ -57,11 +57,11 @@ export interface RoadGradingInput {
 
 /** Node spacing along a way (m). */
 const SPACING = 5;
-/** Low-pass σ (m) and grade cap by road width (class). */
-function classOf(width: number): { sigma: number; grade: number; radius: number } {
-  if (width >= 8.5) return { sigma: 27, grade: 0.12, radius: 400 };
-  if (width >= 6) return { sigma: 20, grade: 0.16, radius: 250 };
-  return { sigma: 14, grade: 0.22, radius: 150 };
+/** Low-pass σ (m), grade cap, vertical curve radius and hierarchy tier by road width. */
+function classOf(width: number): { cls: number; sigma: number; grade: number; radius: number } {
+  if (width >= 8.5) return { cls: 2, sigma: 45, grade: 0.12, radius: 700 };
+  if (width >= 6) return { cls: 1, sigma: 28, grade: 0.16, radius: 350 };
+  return { cls: 0, sigma: 16, grade: 0.22, radius: 180 };
 }
 /**
  * Verge (m) the bed stays level across beyond the half width: the shoulders, and enough that the
@@ -92,6 +92,8 @@ interface WayRec {
   /** Carriageway half width. */
   half: number;
   halfFlat: number;
+  /** Hierarchy class (2 = arterial, 1 = local, 0 = minor). */
+  cls: number;
   /** Least vertical curve radius of its class (m). */
   radius: number;
 }
@@ -294,18 +296,16 @@ export function initRoadGrading(input: RoadGradingInput): void {
   // ---- 1. Graph -------------------------------------------------------------------------
   const nx: number[] = [];
   const nz: number[] = [];
-  const nSigma: number[] = [];
+  const nClass: number[] = [];
   const nGrade: number[] = [];
-  const nRadius: number[] = [];
   /** Widest carriageway half width through each node. */
   const nHalf: number[] = [];
   const adj: number[][] = [];
-  const addNode = (x: number, z: number, sigma: number, grade: number, radius: number): number => {
+  const addNode = (x: number, z: number, cls: number, grade: number): number => {
     nx.push(x);
     nz.push(z);
-    nSigma.push(sigma);
+    nClass.push(cls);
     nGrade.push(grade);
-    nRadius.push(radius);
     nHalf.push(0);
     adj.push([]);
     return nx.length - 1;
@@ -339,12 +339,11 @@ export function initRoadGrading(input: RoadGradingInput): void {
       const k = vkey(pts[i][0], pts[i][1]);
       let id = shared.get(k);
       if (id === undefined) {
-        id = addNode(pts[i][0], pts[i][1], cls.sigma, cls.grade, cls.radius);
+        id = addNode(pts[i][0], pts[i][1], cls.cls, cls.grade);
         shared.set(k, id);
       } else {
-        nSigma[id] = Math.max(nSigma[id], cls.sigma);
+        nClass[id] = Math.max(nClass[id], cls.cls);
         nGrade[id] = Math.min(nGrade[id], cls.grade);
-        nRadius[id] = Math.max(nRadius[id], cls.radius);
       }
       return id;
     };
@@ -373,7 +372,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
       for (let k = 1; k < n; k++) {
         const s = s0 + ((s1 - s0) * k) / n;
         const [x, z] = pointAt(s);
-        const nid = addNode(x, z, cls.sigma, cls.grade, cls.radius);
+        const nid = addNode(x, z, cls.cls, cls.grade);
         link(ids[ids.length - 1], nid);
         ids.push(nid);
         ss.push(s);
@@ -382,7 +381,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
     if (ids.length < 2) continue;
     for (const id of ids) nHalf[id] = Math.max(nHalf[id], w.width / 2);
     const wi = ways.length;
-    ways.push({ nodes: Int32Array.from(ids), s: Float64Array.from(ss), half: w.width / 2, halfFlat: w.width / 2 + VERGE, radius: cls.radius });
+    ways.push({ nodes: Int32Array.from(ids), s: Float64Array.from(ss), half: w.width / 2, halfFlat: w.width / 2 + VERGE, cls: cls.cls, radius: cls.radius });
     for (let i = 0; i < pts.length - 1; i++) {
       if (cum[i + 1] - cum[i] < 0.01) continue;
       let k0 = 0;
@@ -565,8 +564,10 @@ export function initRoadGrading(input: RoadGradingInput): void {
       if (delta < 0.002) break;
     }
 
-    // ---- 3. Low-pass: heat diffusion over the graph ------------------------------------------
-    // Neighbours as flat arrays: the ways' own edges, then the side-by-side couplings
+    // ---- 3 & 4. Hierarchical low-pass, grade cap and vertical curves -------------------------
+    // Solve top-down by road class (2 = main/arterial, 1 = local, 0 = minor): main roads smooth
+    // their own longitudinal profile without being pulled up or down by steep side streets or
+    // parallel alleys, then lock their nodes so lower-class streets bend smoothly into them.
     const off = new Int32Array(N + 1);
     for (let i = 0; i < N; i++) off[i + 1] = off[i] + adj[i].length + lat[i].length;
     const nbr = new Int32Array(off[N]);
@@ -583,106 +584,113 @@ export function initRoadGrading(input: RoadGradingInput): void {
         nbrCap[o] = (isAdj ? Math.min(nGrade[i], nGrade[j]) : LATERAL_GRADE) * l;
       }
     }
-    {
-      const ITER = 90;
-      const next = new Float64Array(N);
-      const D = new Float64Array(N);
-      for (let i = 0; i < N; i++) D[i] = (nSigma[i] * nSigma[i]) / (2 * ITER);
+    const locked = Uint8Array.from(fixed);
+    const next = new Float64Array(N);
+    const tierIter = [90, 160, 360];
+    const tierSigma = [16, 28, 45];
+
+    for (let tier = 2; tier >= 0; tier--) {
+      const tierNodes: number[] = [];
+      for (let i = 0; i < N; i++) if (nClass[i] === tier && !locked[i]) tierNodes.push(i);
+      const tierWays = ways.filter((w) => w.cls === tier);
+
+      // Low-pass: heat diffusion over edges of this tier and into already-locked higher tiers
+      const ITER = tierIter[tier];
+      const D = (tierSigma[tier] * tierSigma[tier]) / (2 * ITER);
+      next.set(h);
       for (let it = 0; it < ITER; it++) {
-        for (let i = 0; i < N; i++) {
+        for (let k = 0; k < tierNodes.length; k++) {
+          const i = tierNodes[k];
           const o0 = off[i];
           const o1 = off[i + 1];
-          if (fixed[i] || o0 === o1) {
-            next[i] = h[i];
-            continue;
-          }
           let wsum = 0;
           let acc = 0;
           const hi = h[i];
           for (let o = o0; o < o1; o++) {
-            const w = D[i] * nbrInvL2[o];
+            const j = nbr[o];
+            if (nClass[j] < tier) continue;
+            const w = D * nbrInvL2[o];
             wsum += w;
-            acc += w * (h[nbr[o]] - hi);
+            acc += w * (h[j] - hi);
           }
           // Explicit diffusion is stable while the weights sum to at most 1/2
           next[i] = hi + (wsum > 0.5 ? (acc * 0.5) / wsum : acc);
         }
-        h.set(next);
+        for (let k = 0; k < tierNodes.length; k++) {
+          const i = tierNodes[k];
+          h[i] = next[i];
+        }
       }
-    }
-    for (let i = 0; i < N; i++) if (!fixed[i]) h[i] = Math.max(h[i], input.floor(nx[i], nz[i]));
+      for (let k = 0; k < tierNodes.length; k++) {
+        const i = tierNodes[k];
+        h[i] = Math.max(h[i], input.floor(nx[i], nz[i]));
+      }
 
-    // ---- 4. Grade cap and vertical curves ---------------------------------------------------
-    // Where a fixed height (the Przegibek bed in its cutting, a level crossing) or the cap forces a
-    // change of grade, it is spread into a vertical curve of at least the class's radius, so a side
-    // street does not kink where it leaves a main road; the cap is applied again after each pass
-    const capGrades = (): number => {
-      let worst = 0;
-      for (let i = 0; i < N; i++) {
-        for (let o = off[i]; o < off[i + 1]; o++) {
-          const j = nbr[o];
-          if (j < i) continue;
-          const d = h[i] - h[j];
-          const excess = Math.abs(d) - nbrCap[o];
-          if (excess <= 0) continue;
-          if (fixed[i] && fixed[j]) continue;
-          if (excess > worst) worst = excess;
-          const sign = d > 0 ? 1 : -1;
-          if (fixed[i]) h[j] += sign * excess;
-          else if (fixed[j]) h[i] -= sign * excess;
-          else {
-            h[i] -= (sign * excess) / 2;
-            h[j] += (sign * excess) / 2;
+      // Grade cap and vertical curves for this tier (higher tiers and fixed nodes hold)
+      const capGrades = (): number => {
+        let worst = 0;
+        for (let k = 0; k < tierNodes.length; k++) {
+          const i = tierNodes[k];
+          for (let o = off[i]; o < off[i + 1]; o++) {
+            const j = nbr[o];
+            if (nClass[j] < tier) continue;
+            if (!locked[j] && j < i) continue;
+            const d = h[i] - h[j];
+            const excess = Math.abs(d) - nbrCap[o];
+            if (excess <= 0) continue;
+            if (excess > worst) worst = excess;
+            const sign = d > 0 ? 1 : -1;
+            if (locked[j]) h[i] -= sign * excess;
+            else {
+              h[i] -= (sign * excess) / 2;
+              h[j] += (sign * excess) / 2;
+            }
           }
         }
-      }
-      return worst;
-    };
-    const roundCurves = (): number => {
-      let worst = 0;
-      for (const w of ways) {
-        const ids = w.nodes;
-        const ws = w.s;
-        const R = w.radius;
-        for (let k = 1; k < ids.length - 1; k++) {
-          const i = ids[k];
-          const a = ids[k - 1];
-          const b = ids[k + 1];
-          const la = Math.max(1, ws[k] - ws[k - 1]);
-          const lb = Math.max(1, ws[k + 1] - ws[k]);
-          const g2 = (h[b] - h[i]) / lb - (h[i] - h[a]) / la;
-          const kMax = (la + lb) / 2 / R;
-          const over = Math.abs(g2) - kMax;
-          if (over <= 0) continue;
-          const sg = g2 > 0 ? 1 : -1;
-          // A node that is fixed, or lies on a higher class of road too (a junction with a main
-          // road), holds: this way bends its own free nodes to it
-          const holdI = fixed[i] || nRadius[i] > R;
-          if (!holdI) {
-            if (over > worst) worst = over;
-            // h[i] that gives exactly the limit; move most of the way there
-            const target = (h[b] / lb + h[a] / la - sg * kMax) / (1 / la + 1 / lb);
-            h[i] += (target - h[i]) * 0.8;
-            continue;
-          }
-          const holdA = fixed[a] || nRadius[a] > R;
-          const holdB = fixed[b] || nRadius[b] > R;
-          if (!holdB && holdA) {
-            if (over > worst) worst = over;
-            h[b] -= sg * over * lb * 0.8;
-          } else if (!holdA && holdB) {
-            if (over > worst) worst = over;
-            h[a] -= sg * over * la * 0.8;
+        return worst;
+      };
+      const roundCurves = (): number => {
+        let worst = 0;
+        for (const w of tierWays) {
+          const ids = w.nodes;
+          const ws = w.s;
+          const R = w.radius;
+          for (let k = 1; k < ids.length - 1; k++) {
+            const i = ids[k];
+            const a = ids[k - 1];
+            const b = ids[k + 1];
+            const la = Math.max(1, ws[k] - ws[k - 1]);
+            const lb = Math.max(1, ws[k + 1] - ws[k]);
+            const g2 = (h[b] - h[i]) / lb - (h[i] - h[a]) / la;
+            const kMax = (la + lb) / 2 / R;
+            const over = Math.abs(g2) - kMax;
+            if (over <= 0) continue;
+            const sg = g2 > 0 ? 1 : -1;
+            if (!locked[i]) {
+              if (over > worst) worst = over;
+              const target = (h[b] / lb + h[a] / la - sg * kMax) / (1 / la + 1 / lb);
+              h[i] += (target - h[i]) * 0.8;
+              continue;
+            }
+            if (!locked[b] && locked[a]) {
+              if (over > worst) worst = over;
+              h[b] -= sg * over * lb * 0.8;
+            } else if (!locked[a] && locked[b]) {
+              if (over > worst) worst = over;
+              h[a] -= sg * over * la * 0.8;
+            }
           }
         }
+        return worst;
+      };
+      capGrades();
+      for (let pass = 0; pass < 160; pass++) {
+        const curve = roundCurves();
+        const grade = capGrades();
+        if (curve < 0.001 && grade < 0.005) break;
       }
-      return worst;
-    };
-    capGrades();
-    for (let pass = 0; pass < 120; pass++) {
-      const curve = roundCurves();
-      const grade = capGrades();
-      if (curve < 0.002 && grade < 0.005) break;
+
+      for (let k = 0; k < tierNodes.length; k++) locked[tierNodes[k]] = 1;
     }
 
     nodeY = Float32Array.from(h);

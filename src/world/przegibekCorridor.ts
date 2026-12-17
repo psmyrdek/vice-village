@@ -287,30 +287,63 @@ export function initRoadBedProfile(naturalHeight: (x: number, z: number) => numb
       profile[k] = Math.max(profile[k], LOWER_LAKE_LEVEL + 3.5);
     }
   }
-  // Grade limit: forward and backward passes keep every step within MAX_GRADE
+  // Longitudinal smoothing (Gaussian heat diffusion, σ = 40 m) keeping the level dam crest exact,
+  // followed by coupled grade capping (MAX_GRADE) and vertical curve enforcement (R >= 500 m)
+  const SIGMA = 40;
+  const DIFF_ITER = Math.max(40, Math.ceil((2 * SIGMA * SIGMA) / (0.4 * PROFILE_STEP * PROFILE_STEP)));
+  const D = (SIGMA * SIGMA) / (2 * DIFF_ITER * PROFILE_STEP * PROFILE_STEP);
+  const next = new Float32Array(n);
+  for (let it = 0; it < DIFF_ITER; it++) {
+    next[0] = profile[0];
+    next[n - 1] = profile[n - 1];
+    for (let k = 1; k < n - 1; k++) {
+      if (fixed[k]) {
+        next[k] = profile[k];
+        continue;
+      }
+      next[k] = profile[k] + D * (profile[k - 1] - 2 * profile[k] + profile[k + 1]);
+    }
+    profile.set(next);
+  }
+  for (let k = 0; k < n; k++) {
+    if (!fixed[k]) profile[k] = Math.max(profile[k], LOWER_LAKE_LEVEL + 3.5);
+  }
+
   const dh = MAX_GRADE * PROFILE_STEP;
-  for (let pass = 0; pass < 4; pass++) {
+  const kMax = PROFILE_STEP / 500; // R >= 500 m vertical curve radius
+  for (let pass = 0; pass < 120; pass++) {
+    let worst = 0;
+    for (let k = 1; k < n - 1; k++) {
+      const g2 = (profile[k + 1] - profile[k]) / PROFILE_STEP - (profile[k] - profile[k - 1]) / PROFILE_STEP;
+      const over = Math.abs(g2) - kMax;
+      if (over <= 0) continue;
+      const sg = g2 > 0 ? 1 : -1;
+      if (!fixed[k]) {
+        if (over > worst) worst = over;
+        const target = 0.5 * (profile[k - 1] + profile[k + 1] - sg * kMax * PROFILE_STEP);
+        profile[k] += (target - profile[k]) * 0.8;
+      } else if (!fixed[k + 1] && fixed[k - 1]) {
+        if (over > worst) worst = over;
+        profile[k + 1] -= sg * over * PROFILE_STEP * 0.8;
+      } else if (!fixed[k - 1] && fixed[k + 1]) {
+        if (over > worst) worst = over;
+        profile[k - 1] -= sg * over * PROFILE_STEP * 0.8;
+      }
+    }
+    let gradeOver = 0;
     for (let k = 1; k < n; k++) {
       if (fixed[k]) continue;
-      profile[k] = Math.min(profile[k - 1] + dh, Math.max(profile[k - 1] - dh, profile[k]));
+      const clamped = Math.min(profile[k - 1] + dh, Math.max(profile[k - 1] - dh, profile[k]));
+      gradeOver = Math.max(gradeOver, Math.abs(clamped - profile[k]));
+      profile[k] = clamped;
     }
     for (let k = n - 2; k >= 0; k--) {
       if (fixed[k]) continue;
-      profile[k] = Math.min(profile[k + 1] + dh, Math.max(profile[k + 1] - dh, profile[k]));
+      const clamped = Math.min(profile[k + 1] + dh, Math.max(profile[k + 1] - dh, profile[k]));
+      gradeOver = Math.max(gradeOver, Math.abs(clamped - profile[k]));
+      profile[k] = clamped;
     }
-  }
-  // Round the kinks the clamps leave (vertical curves), keeping the crest exact
-  const src = Float32Array.from(profile);
-  for (let k = 0; k < n; k++) {
-    if (fixed[k]) continue;
-    let sum = 0;
-    let wsum = 0;
-    for (let j = -4; j <= 4; j++) {
-      const w = 5 - Math.abs(j);
-      sum += src[Math.min(n - 1, Math.max(0, k + j))] * w;
-      wsum += w;
-    }
-    profile[k] = sum / wsum;
+    if (worst < 0.001 && gradeOver < 0.005) break;
   }
   profileReady = true;
 }

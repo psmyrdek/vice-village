@@ -30,15 +30,15 @@ for (const hz of [30, 60, 120]) {
   assert(launch > 0.35 && launch < 0.7 && !sample.airborne, `Szus launch and landing at ${hz} Hz`);
 
   // A real asphalt crest outside Zarzecze. Same line at ordinary speed stays grounded.
-  for (const speed of [110, 173]) {
+  for (const speed of [110, 190]) {
     const crest = parseScenario(new URLSearchParams({
       vehicle: 'car', pos: '1346.31,-3025.79,-53.2', speed, hz, tick: hz * 2,
     }));
     const { samples } = simulate(world, crest);
     const flights = samples.filter((s, i) => s.airborne && !samples[i - 1]?.airborne);
-    assert.equal(flights.length, speed === 173 ? 1 : 0, 'Unexpected car launch count at ' + hz + ' Hz');
+    assert.equal(flights.length, speed === 190 ? 1 : 0, 'Unexpected car launch count at ' + hz + ' Hz');
     assert(!samples.at(-1).airborne && samples.every(s => s.sunk <= 0.002), 'Car landing at ' + hz + ' Hz');
-    if (speed === 173) {
+    if (speed === 190) {
       const height = Math.max(...samples.map(s => s.gap));
       assert(height > 0.3 && height < 1, 'Car crest height at ' + hz + ' Hz');
     }

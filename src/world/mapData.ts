@@ -29,7 +29,7 @@ export {
   isBelowDam,
 } from './przegibekCorridor';
 import { TRAIL_PLAY_HALF, initTrailSurfaces, nearestTrail, trailLiftAt, trailSurfaceAt } from './mtbTrails';
-import { damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
+import { SPILLWAY_BRIDGE, damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
 import basinRoadIndex from './basinRoadIndex.json';
 import { applyRoadGrading, initRoadGrading } from './roadGrading';
 import { terrainData } from './terrainData';
@@ -1615,7 +1615,8 @@ const ROAD_BRIDGE_SPANS: BridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind === '
       halfW,
       y0,
       y1,
-      archH: 0.35,
+      // The dam's spillway bridge carries the level crest road: no artificial arch hump
+      archH: b.id === SPILLWAY_BRIDGE.id ? 0 : 0.35,
       minX: Math.min(p0[0], p1[0]) - halfW - 2,
       maxX: Math.max(p0[0], p1[0]) + halfW + 2,
       minZ: Math.min(p0[1], p1[1]) - halfW - 2,
