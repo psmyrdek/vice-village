@@ -922,7 +922,7 @@ class ViceVillageGame {
     const t = this.clock.elapsedTime;
 
     if (saved.vehicle === 'boat') {
-      if (isPointInLake(x, z) && waterBodyAt(x, z) === 'zywieckie') {
+      if (isPointInLake(x, z) && waterBodyAt(x, z) !== 'zar') {
         this.boatPhysics.reset(x, z, h, t);
       }
       this.boatModel.root.add(this.pedestrian.root);

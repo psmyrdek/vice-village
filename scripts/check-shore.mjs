@@ -18,7 +18,7 @@ const dir = mkdtempSync(join(tmpdir(), 'shore-'));
 const out = join(dir, 'check.mjs');
 await build({
   stdin: {
-    contents: `import ${JSON.stringify(join(root, 'scripts/terrain-data-node.mjs'))}; export { shoreReport } from ${JSON.stringify(join(root, 'scripts/shore-world.ts'))};`,
+    contents: `import ${JSON.stringify(join(root, 'scripts/terrain-data-node.mjs'))}; export { shoreReport, checkSola } from ${JSON.stringify(join(root, 'scripts/shore-world.ts'))};`,
     resolveDir: root,
     loader: 'ts',
   },
@@ -30,10 +30,12 @@ await build({
   loader: { '.png': 'empty' },
 });
 globalThis.__VV_ROOT = root;
-const { shoreReport } = await import(pathToFileURL(out).href);
+const { shoreReport, checkSola } = await import(pathToFileURL(out).href);
 const r = shoreReport();
 rmSync(dir, { recursive: true, force: true });
 
+checkSola();
+console.log('ok   Soła at the Tresna outlet and under Beskidzka');
 let bad = 0;
 const line = (ok, text) => {
   if (!ok) bad++;

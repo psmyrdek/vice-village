@@ -13,6 +13,7 @@
 // Usage: node scripts/fetch-basin-osm.mjs               (everything from today's OSM: the existing map may drift)
 //        node scripts/fetch-basin-osm.mjs --corridors   (only the added corridors, the rest of the map untouched)
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { joinSola } from './sola.mjs';
 import { join } from 'node:path';
 import {
   root,
@@ -125,6 +126,8 @@ console.log(`  Dam polygon: ${damPolygon.length} pts`);
 const rivers = [];
 for (const el of dMain.elements) {
   if (el.type !== 'way' || el.tags?.waterway !== 'river') continue;
+  // The Soła below Tresna is part of the lower lake, including its reach inside BASIN_BOUNDS.
+  if (el.id === 264485645) continue;
   const name = el.tags.name || 'Rzeka';
   const pts = (el.nodes || []).map((id) => nodes.get(id)).filter(Boolean).map((n) => toXZ(n.lat, n.lon));
   const chains = clipPolyline(pts, BASIN_BOUNDS);
@@ -285,7 +288,7 @@ const qPrz = `[out:json][timeout:90];
   way["highway"="construction"](${P_BBOX});
   node["natural"="saddle"]["name"="Przegibek"](${P_BBOX});
   relation["natural"="water"]["name"="Jezioro Międzybrodzkie"](${P_BBOX});
-  way["waterway"="river"]["name"="Soła"](${P_BBOX});
+  way(173441696);
   way["building"](${P_BBOX});
   relation["building"](${P_BBOX});
   way["highway"~"^(unclassified|residential|living_street)$"](${P_BBOX});
@@ -475,18 +478,8 @@ for (let i = outerBuildings.length - 1; i >= 0; i--) {
 }
 console.log(`  Removed ${beforeRouteFilter - outerBuildings.length} buildings standing on the route`);
 
-// Soła between Zapora w Tresnej and Jezioro Międzybrodzkie (the basin rivers stop at its edge)
-const SOLA_BELOW_DAM = { minX: 1900, maxX: 2900, minZ: -5400, maxZ: BASIN_BOUNDS.minZ };
-for (const w of pWays.values()) {
-  if (w.tags?.waterway !== 'river') continue;
-  const pts = (w.nodes || []).map(pXZ).filter(Boolean);
-  clipPolyline(pts, SOLA_BELOW_DAM).forEach((chain, idx) => {
-    rivers.push({ id: `river-${w.id}-p${idx}`, name: w.tags.name, width: 24, points: simplifyPolyline(chain, 6) });
-  });
-}
-
 // Jezioro Międzybrodzkie (lower reservoir below Zapora w Tresnej): closed outer ring
-let lowerLakePolygon = [];
+let lowerLakeRing;
 const lowerLakeRel = dPrz.elements.find((el) => el.type === 'relation' && el.tags?.name === 'Jezioro Międzybrodzkie');
 if (lowerLakeRel) {
   const outer = (lowerLakeRel.members || [])
@@ -494,8 +487,9 @@ if (lowerLakeRel) {
     .map((m) => pWays.get(m.ref)?.nodes)
     .filter((n) => n && n.length >= 2);
   const rings = stitchRings(outer).sort((a, b) => b.length - a.length);
-  if (rings.length) lowerLakePolygon = simplifyPolyline(rings[0].map(pXZ).filter(Boolean), 12);
+  lowerLakeRing = rings[0];
 }
+const lowerLakePolygon = joinSola(lowerLakeRing, pWays.get(173441696)?.nodes, pXZ);
 console.log(`  Jezioro Międzybrodzkie polygon: ${lowerLakePolygon.length} pts`);
 
 const przegibekMeta = {

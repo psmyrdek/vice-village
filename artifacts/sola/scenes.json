@@ -1,0 +1,6 @@
+[
+{"name":"aerial","pos":[2280,-5330],"snap":true,"cam":[2450,300,-5130],"look":[2300,-16,-5240],"time":15,"weather":"clear","ui":false},
+{"name":"upstream","pos":[2280,-5330],"snap":true,"cam":[2280,1,-5330],"look":[2360,-14,-5140],"time":15,"weather":"clear","ui":false},
+{"name":"downstream","pos":[2280,-5330],"snap":true,"cam":[2280,1,-5330],"look":[2150,-14,-5500],"time":15,"weather":"clear","ui":false},
+{"name":"lake","pos":[2280,-5330],"snap":true,"cam":[2190,-7,-5410],"look":[2290,-11,-5320],"time":15,"weather":"clear","ui":false}
+]

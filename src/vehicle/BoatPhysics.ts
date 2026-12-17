@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { HALNY_PIER, PIER_DECK_Y, WORLD_BOUNDS, signedLakeDistance } from '../world/mapData';
+import {
+  BASIN_BRIDGES, HALNY_PIER, PIER_DECK_Y, clampToPlayableArea, pointToSegmentDistance,
+  signedLakeDistance, waterBodyAt,
+} from '../world/mapData';
+import { LOWER_LAKE_LEVEL, signedLowerLakeDistance } from '../world/przegibekCorridor';
 import { getWaterSurfaceY } from '../world/lakeWater';
 import { CarInput, CarState } from './CarPhysics';
 import { CircleObstacle } from './WalkerPhysics';
@@ -9,11 +13,28 @@ const HULL_POINTS = [2.3, 0.6, -1.0, -2.3];
 /** Lake distance (m from the game shoreline) where the lakebed is ~0.5 m under the surface. */
 const MIN_SHORE_DIST = 11;
 
+// The Beskidzka deck is only about 2 m above the lower lake, before allowing
+// for the slab and the seated driver. Keep the bow clear of both deck and piers.
+const lowBridges = BASIN_BRIDGES.filter((b) => {
+  if (b.kind !== 'road' || b.points.length < 2) return false;
+  const a = b.points[0], end = b.points[b.points.length - 1];
+  return signedLowerLakeDistance((a[0] + end[0]) / 2, (a[1] + end[1]) / 2) > 0;
+});
+function lowerClearance(x: number, z: number): number {
+  let d = signedLowerLakeDistance(x, z);
+  for (const b of lowBridges) {
+    const a = b.points[0], end = b.points[b.points.length - 1];
+    const gap = pointToSegmentDistance(x, z, a[0], a[1], end[0], end[1]) - b.width / 2;
+    d = Math.min(d, gap - 1 + MIN_SHORE_DIST);
+  }
+  return d;
+}
+
 const MAX_SPEED = 17.5; // ~63 km/h
 const MAX_REVERSE = 3.2;
 
 /**
- * Small outboard runabout on Jezioro Żywieckie. Arcade hydrodynamics: thrust that fades with
+ * Small outboard runabout on the two lakes. Arcade hydrodynamics: thrust that fades with
  * speed, quadratic water drag, a keel that resists sideways motion (less once planing, so it
  * slides in hard turns), yaw from the outboard that works even at low speed, a planing hump
  * (bow up between ~15 and 35 km/h, then levels off), lean into turns, and bobbing on the
@@ -52,6 +73,7 @@ export class BoatPhysics {
   public throttle = 0;
   public yawRate = 0;
 
+  private lower = false;
   private steer = 0;
   private prevForward = 0;
   private slamCooldown = 0;
@@ -60,7 +82,8 @@ export class BoatPhysics {
 
   public reset(x: number, z: number, heading: number, t = 0): void {
     const s = this.state;
-    s.position.set(x, getWaterSurfaceY(x, z, t), z);
+    this.lower = waterBodyAt(x, z) === 'miedzybrodzkie';
+    s.position.set(x, this.lower ? LOWER_LAKE_LEVEL - 0.35 : getWaterSurfaceY(x, z, t), z);
     s.heading = heading;
     s.vx = s.vz = 0;
     s.forwardSpeed = s.lateralSpeed = 0;
@@ -128,8 +151,7 @@ export class BoatPhysics {
     s.vz = nFwdZ * vF + nRightZ * vL;
     s.position.x += s.vx * dt;
     s.position.z += s.vz * dt;
-    s.position.x = THREE.MathUtils.clamp(s.position.x, WORLD_BOUNDS.minX + 10, WORLD_BOUNDS.maxX - 10);
-    s.position.z = THREE.MathUtils.clamp(s.position.z, WORLD_BOUNDS.minZ + 10, WORLD_BOUNDS.maxZ - 10);
+    clampToPlayableArea(s.position.x, s.position.z, s.position);
 
     let impact = this.keepOnWater(nFwdX, nFwdZ);
     impact = Math.max(impact, this.collidePierAndBoats(nFwdX, nFwdZ, obstacles));
@@ -155,7 +177,7 @@ export class BoatPhysics {
     this.roll += (targetRoll - this.roll) * Math.min(1, dt * 3);
 
     // Float on the animated surface; ride up a little on the plane, chop at speed
-    const water = getWaterSurfaceY(s.position.x, s.position.z, t);
+    const water = this.lower ? LOWER_LAKE_LEVEL - 0.35 : getWaterSurfaceY(s.position.x, s.position.z, t);
     const chop =
       Math.sin(t * 2.3 + s.position.x * 0.3) * 0.035 * (1 - this.planing) +
       Math.sin(t * 9.0 + s.position.z * 0.5) * 0.02 * this.planing;
@@ -180,17 +202,18 @@ export class BoatPhysics {
   /** Pushes every hull point back out to deep water; returns impact 0..1. */
   private keepOnWater(fwdX: number, fwdZ: number): number {
     const s = this.state;
+    const distance = this.lower ? lowerClearance : signedLakeDistance;
     let impact = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (const off of HULL_POINTS) {
         const px = s.position.x + fwdX * off;
         const pz = s.position.z + fwdZ * off;
-        const d = signedLakeDistance(px, pz);
+        const d = distance(px, pz);
         if (d >= MIN_SHORE_DIST) continue;
         // Gradient of the distance field points out into the lake
         const e = 3;
-        let gx = signedLakeDistance(px + e, pz) - signedLakeDistance(px - e, pz);
-        let gz = signedLakeDistance(px, pz + e) - signedLakeDistance(px, pz - e);
+        let gx = distance(px + e, pz) - distance(px - e, pz);
+        let gz = distance(px, pz + e) - distance(px, pz - e);
         const gl = Math.hypot(gx, gz);
         if (gl < 1e-5) {
           // Flat field (deep inland): head back the way we came

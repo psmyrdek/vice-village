@@ -1,3 +1,4 @@
+import { buildPolygonDistanceGrid, samplePolyDistGrid, SHORE_DIST_CLAMP } from './shoreDistance';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import przegibekData from './przegibekElevation.json';
 import { damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
@@ -128,80 +129,34 @@ export function isBelowDam(x: number, z: number): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Jezioro Międzybrodzkie signed distance (positive = water), 20 m grid
-// ---------------------------------------------------------------------------------------------
+// Keep the reservoir lattice anchored to its original north-west corner.
+// The narrower Soła needs the terrain's 5 m spacing, down to the outlet at
+// Tresna. Blend the two grids across the open water north of Beskidzka.
+const xs = LOWER_LAKE_POLYGON.map(p => p[0]);
+const zs = LOWER_LAKE_POLYGON.map(p => p[1]);
+const pad = 2 * SHORE_DIST_CLAMP;
+const minX = Math.floor(Math.min(...xs) - pad);
+const maxX = Math.max(...xs) + pad;
+const minZ = Math.floor(Math.min(...zs) - pad);
+const maxZ = Math.max(...zs) + pad;
+const joinZ = -5400;
+const blend = 40;
+const lake = buildPolygonDistanceGrid(LOWER_LAKE_POLYGON, minX, maxX, minZ, joinZ + blend, 20);
+const sola = buildPolygonDistanceGrid(LOWER_LAKE_POLYGON, minX, maxX, joinZ, maxZ, 5);
 
-const LL_CLAMP = 45;
-const LL_CELL = 20;
-let llMinX = 0;
-let llMinZ = 0;
-let llCols = 0;
-let llRows = 0;
-let llGrid = new Float32Array(0);
-
-function buildLowerLakeGrid(): void {
-  const poly = LOWER_LAKE_POLYGON;
-  if (poly.length < 3) return;
-  const xs = poly.map((p) => p[0]);
-  const zs = poly.map((p) => p[1]);
-  llMinX = Math.floor(Math.min(...xs) - 2 * LL_CLAMP);
-  llMinZ = Math.floor(Math.min(...zs) - 2 * LL_CLAMP);
-  llCols = Math.ceil((Math.max(...xs) + 2 * LL_CLAMP - llMinX) / LL_CELL) + 1;
-  llRows = Math.ceil((Math.max(...zs) + 2 * LL_CLAMP - llMinZ) / LL_CELL) + 1;
-  llGrid = new Float32Array(llCols * llRows);
-  const n = poly.length;
-  for (let r = 0; r < llRows; r++) {
-    const z = llMinZ + r * LL_CELL;
-    for (let c = 0; c < llCols; c++) {
-      const x = llMinX + c * LL_CELL;
-      let inside = false;
-      let best = LL_CLAMP;
-      for (let k = 0; k < n; k++) {
-        const [ax, az] = poly[k];
-        const [bx, bz] = poly[(k + 1) % n];
-        if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
-        if (
-          x > Math.min(ax, bx) - LL_CLAMP &&
-          x < Math.max(ax, bx) + LL_CLAMP &&
-          z > Math.min(az, bz) - LL_CLAMP &&
-          z < Math.max(az, bz) + LL_CLAMP
-        ) {
-          const d = segDist(x, z, ax, az, bx, bz);
-          if (d < best) best = d;
-        }
-      }
-      llGrid[r * llCols + c] = inside ? best : -best;
-    }
-  }
-}
-
-/** Signed distance (m) to Jezioro Międzybrodzkie: positive in the water, negative on land. */
+/** Signed distance (m) to Jezioro Międzybrodzkie and the Soła, positive in water. */
 export function signedLowerLakeDistance(x: number, z: number): number {
-  const gx = (x - llMinX) / LL_CELL;
-  const gz = (z - llMinZ) / LL_CELL;
-  if (gx < 0 || gz < 0 || gx >= llCols - 1 || gz >= llRows - 1) return -LL_CLAMP;
-  const c = gx | 0;
-  const r = gz | 0;
-  const tx = gx - c;
-  const tz = gz - r;
-  const i = r * llCols + c;
-  const j = i + llCols;
-  return (
-    (llGrid[i] * (1 - tx) + llGrid[i + 1] * tx) * (1 - tz) + (llGrid[j] * (1 - tx) + llGrid[j + 1] * tx) * tz
-  );
+  if (x < minX || x > maxX || z < minZ || z > maxZ) return -SHORE_DIST_CLAMP;
+  if (z <= joinZ) return samplePolyDistGrid(lake, x, z);
+  const fine = samplePolyDistGrid(sola, x, z);
+  if (z >= joinZ + blend) return fine;
+  const t = (z - joinZ) / blend;
+  return fine * t + samplePolyDistGrid(lake, x, z) * (1 - t);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Route geometry and road bed
 // ---------------------------------------------------------------------------------------------
-
-function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const l2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
-  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
-}
 
 const ROUTE = PRZEGIBEK_ROUTE;
 const SEG_COUNT = Math.max(0, ROUTE.length - 1);
@@ -491,5 +446,3 @@ export function nearestRoutePoint(x: number, z: number): { x: number; z: number;
   }
   return { x: px, z: pz, d: best };
 }
-
-buildLowerLakeGrid();
