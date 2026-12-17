@@ -148,6 +148,12 @@ export interface Landmark {
   icon: string;
   /** Small places (shops, cafés, hotels outside the core): the map labels them only when zoomed in. */
   minor?: boolean;
+  /**
+   * A place worth finding from afar (a pass, the dam, a beach or marina, the station, the game's
+   * own venues): the only pins the zoomed-out map shows. Shops, offices, schools, fire stations
+   * and churches wait until the streets are readable.
+   */
+  place?: boolean;
 }
 
 interface RawOsmRoad {
@@ -684,6 +690,9 @@ export const VENUES = {
 
 const VENUE_NAME_BY_ID = new Map<string, string>(Object.values(VENUES).map((v) => [v.id, v.name]));
 
+/** Landmark types that are places on the map rather than businesses or institutions. */
+const PLACE_TYPES = new Set(['pass', 'marina', 'station']);
+
 /**
  * Pins of the hand-placed basin landmarks moved onto the place itself (the generated
  * positions put the dam pin on the Soła below it, Oczków and Zadziele inland, and the Soła
@@ -710,6 +719,7 @@ export const LANDMARKS: Landmark[] = [
     color: style.color,
     icon: style.icon,
     ...(lm.minor ? { minor: true } : {}),
+    ...(PLACE_TYPES.has(lm.type) || lm.id.startsWith('lm-') || VENUE_NAME_BY_ID.has(lm.id) ? { place: true } : {}),
   };
 });
 

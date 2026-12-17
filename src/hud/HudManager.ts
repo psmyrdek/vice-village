@@ -1229,12 +1229,12 @@ export class HudManager {
       ctx.stroke();
     }
 
-    // Landmarks as small white-rimmed pins; the many small places (shops, cafés, hotels) only
-    // once the streets around them are readable
-    const showMinor = k / lp > 0.45;
+    // Landmarks as small white-rimmed pins. Zoomed out only the places (passes, the dam, beaches,
+    // the game's venues); shops, offices, schools and the like once the streets are readable
+    const showOrdinary = k / lp > 0.45;
     for (const lm of LANDMARKS) {
       if (!near(lm.x, lm.z, 20)) continue;
-      if (lm.minor && !showMinor) continue;
+      if (!lm.place && !showOrdinary) continue;
       ctx.beginPath();
       ctx.arc(lm.x, lm.z, 3.6 * u, 0, Math.PI * 2);
       ctx.fillStyle = lm.color;
@@ -1311,9 +1311,10 @@ export class HudManager {
       keep(pin?.x ?? m.x, pin?.z ?? m.z, 7);
       if (!pin) taken.push([sx(m.x) + 13 * lp, sz(m.z) - lineH / 2, sx(m.x) + 13 * lp + ctx.measureText(m.name).width, sz(m.z) + lineH / 2]);
     }
-    for (const pass of [false, true]) {
+    for (const tier of [0, 1, 2]) {
       for (const lm of LANDMARKS) {
-        if (!!lm.minor !== pass || !near(lm.x, lm.z, 0)) continue;
+        if ((lm.place ? 0 : lm.minor ? 2 : 1) !== tier || !near(lm.x, lm.z, 0)) continue;
+        if (!lm.place && !showOrdinary) continue;
         if (lm.minor && !labelMinor) continue;
         const tw = ctx.measureText(lm.name).width;
         const px = sx(lm.x);
