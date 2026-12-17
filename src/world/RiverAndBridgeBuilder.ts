@@ -799,22 +799,35 @@ function buildTresnaDam(): THREE.Group {
   );
   for (const m of [paving, ripRap, chute]) if (m) g.add(m);
 
-  // Crest: concrete parapet on the reservoir side, steel railing on the valley side
+  // Crest: concrete parapet on the reservoir side, steel railing on the valley side.
+  // Heights follow the smooth crest centreline so the parapet and railings stay razor-level
+  // alongside the road even across curves, with their bases extending below the verge.
   const crestLine = densify(DAM_CREST_LINE, 6);
   const parapet = new LineSweep();
   const steel = new LineSweep();
   const lakeLine = offsetPolyline(crestLine, DAM_RAIL_OFFSET);
   const valleyLine = offsetPolyline(crestLine, -DAM_RAIL_OFFSET);
   const yOn = (line: Array<[number, number]>) => line.map(([x, z]) => getTerrainHeight(x, z));
-  const lakeY = yOn(lakeLine);
-  parapet.sweep(lakeLine, lakeY, 0.18, -0.3, 0.75);
-  steel.sweep(lakeLine, lakeY, 0.05, 1.0, 1.08);
-  steel.posts(lakeLine, getTerrainHeight, 2.4, 0.08, 1.04);
-  const valleyY = yOn(valleyLine);
-  parapet.sweep(valleyLine, valleyY, 0.15, -0.3, 0.22);
-  steel.sweep(valleyLine, valleyY, 0.05, 1.0, 1.08);
-  steel.sweep(valleyLine, valleyY, 0.04, 0.55, 0.61);
-  steel.posts(valleyLine, getTerrainHeight, 2.4, 0.08, 1.04);
+  const crestHeights = yOn(crestLine);
+  const crestHeightAt = (x: number, z: number) => {
+    let best = Infinity;
+    let y = crestY;
+    for (let i = 0; i < crestLine.length; i++) {
+      const d = (x - crestLine[i][0]) ** 2 + (z - crestLine[i][1]) ** 2;
+      if (d < best) {
+        best = d;
+        y = crestHeights[i];
+      }
+    }
+    return y;
+  };
+  parapet.sweep(lakeLine, crestHeights, 0.18, -0.6, 0.75);
+  steel.sweep(lakeLine, crestHeights, 0.05, 1.0, 1.08);
+  steel.posts(lakeLine, crestHeightAt, 2.4, 0.08, 1.04);
+  parapet.sweep(valleyLine, crestHeights, 0.15, -0.6, 0.22);
+  steel.sweep(valleyLine, crestHeights, 0.05, 1.0, 1.08);
+  steel.sweep(valleyLine, crestHeights, 0.04, 0.55, 0.61);
+  steel.posts(valleyLine, crestHeightAt, 2.4, 0.08, 1.04);
 
   // Railing on the chute's east wall, on the ul. Spacerowa bench
   const rail = densify(damChuteRailLine(), 4);
