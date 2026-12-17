@@ -670,6 +670,7 @@ class WalkNet {
     this.ends.clear();
     this.grid.clear();
     const addSeg = (r: RoadSegment): void => {
+      if (r.noWalk) return;
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
       if (len < 0.5) return;
       const halfW = r.width / 2;

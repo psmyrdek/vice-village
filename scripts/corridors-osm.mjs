@@ -131,7 +131,60 @@ const CORRIDORS = [
     road: (t, w) => (t.highway === 'motorway' || t.highway === 'motorway_link') && !S1_EXCLUDE.has(w.id),
   },
 ];
-/** S1 ways beyond the Rybarzowice (south) and Mikuszowice (north) interchanges: excluded so S1 ends cleanly at both interchanges. */
+/**
+ * Decks longer than OSM has them: way id -> the stretch (m from its start) that is in the air too.
+ * OSM ends the Mikuszowice viaducts where the ramps join; on the GUGiK surface model the decks run
+ * on 6 m and more above the ground (NMPT against NMT along each way).
+ */
+const DECK_STRETCHES = {
+  388524442: [0, 80], // S1 to Bielsko
+  431536995: [200, Infinity], // S1 from Bielsko: the last 44 m
+  134212644: [70, Infinity], // DW 942 from Bielsko: the last 14 m
+  388524451: [0, Infinity], // the ramp joining the S1
+  318948002: [66, Infinity], // the ramp climbing to it
+};
+/** Cuts the ways of DECK_STRETCHES there and tags the part in the air as a bridge. */
+function splitDecks(ways, nodes, ptsOf) {
+  let fresh = -1;
+  for (const [key, [from, to]] of Object.entries(DECK_STRETCHES)) {
+    const w = ways.get(Number(key));
+    if (!w) continue;
+    const ids = [...w.nodes];
+    const cut = (at) => {
+      const pts = ptsOf({ nodes: ids });
+      let s = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (at < s + l) {
+          // An existing node within 5 m will do
+          if (at - s < 5 && i > 1) return i - 1;
+          if (s + l - at < 5 && i < pts.length - 1) return i;
+          const a = nodes.get(ids[i - 1]);
+          const b = nodes.get(ids[i]);
+          const t = (at - s) / l;
+          const id = fresh--;
+          nodes.set(id, { type: 'node', id, lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t });
+          ids.splice(i, 0, id);
+          return i;
+        }
+        s += l;
+      }
+      return ids.length - 1;
+    };
+    const i = from > 0 ? cut(from) : 0;
+    const j = Number.isFinite(to) ? cut(to) : ids.length - 1;
+    ways.delete(w.id);
+    const part = (n, a, b, tags) => b > a && ways.set(n, { ...w, id: n, nodes: ids.slice(a, b + 1), tags });
+    part(w.id, 0, i, w.tags);
+    part(w.id * 10 + 1, i, j, { ...w.tags, bridge: 'viaduct', layer: '1' });
+    part(i > 0 ? w.id * 10 + 2 : w.id, j, ids.length - 1, w.tags);
+  }
+}
+/**
+ * S1 ways beyond the Rybarzowice (south) and Mikuszowice (north) interchanges: the route (and with it
+ * the playable strip) ends at both. They are still built, as far as EXPRESSWAY_REACH: the carriageways run
+ * on through both interchanges, under and over the ramps, and their cut ends are out of reach.
+ */
 const S1_EXCLUDE = new Set([
   85625241, 311410588, 290897561, 290897562, // Rybarzowice south-facing ramps
   311410586, 1176669980, // S1 main carriageways south of Rybarzowice
@@ -142,6 +195,12 @@ const S1_EXCLUDE = new Set([
 const ONE_LANE = { 238171945: 4.5 };
 /** Streets run this far from the route (the playable strip is 150 m), so none stops in view. */
 const STREET_REACH = 300;
+/**
+ * ... and the expressway's ways, whole, when they come this near (m) to the route: on over the
+ * Mikuszowice viaduct to where it lands, the ramps to where they join, and past the Rybarzowice
+ * loop, so every deck has both its ends and the cut ends lie 300 m and more past the playable strip.
+ */
+const EXPRESSWAY_REACH = { motorway: 515, motorway_link: 625 };
 /** ... and a street whose rest is no longer than this goes on to its real end. */
 const TAIL = 250;
 const PIECE_LEN = 320;
@@ -161,6 +220,16 @@ const distToLine = (x, z, line) => {
   let best = Infinity;
   for (let i = 0; i < line.length - 1; i++) best = Math.min(best, pointToSegDist(x, z, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
   return best;
+};
+/** Two polylines cross between their vertices (no shared node: one passes over the other). */
+const linesCross = (a, b) => {
+  const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  for (let i = 1; i < a.length; i++) {
+    for (let j = 1; j < b.length; j++) {
+      if (side(a[i - 1], a[i], b[j - 1]) * side(a[i - 1], a[i], b[j]) < 0 && side(b[j - 1], b[j], a[i - 1]) * side(b[j - 1], b[j], a[i]) < 0) return true;
+    }
+  }
+  return false;
 };
 const insideBasin = (x, z) => x >= BASIN_BOUNDS.minX && x <= BASIN_BOUNDS.maxX && z >= BASIN_BOUNDS.minZ && z <= BASIN_BOUNDS.maxZ;
 const bboxOf = (b) => {
@@ -361,6 +430,7 @@ function joinLoose(list, ways, xz, lay) {
     }
   };
   absorb();
+  const alone = [];
   while (loose.length) {
     const r = loose[0];
     const onNet = (p) => net.some((n) => distToLine(p[0], p[1], n.points) < 1);
@@ -381,9 +451,7 @@ function joinLoose(list, ways, xz, lay) {
       }
     }
     if (!goal) {
-      console.log(`  taken out, joined to nothing: ${r.id} ${r.name}`);
-      loose.shift();
-      r.drop = true;
+      alone.push(loose.shift());
       continue;
     }
     const runs = [];
@@ -400,6 +468,13 @@ function joinLoose(list, ways, xz, lay) {
     const left = loose.length;
     absorb();
     if (loose.length === left) { net.push(r); loose.shift(); }
+  }
+  // Some may hang on a street that was joined after them
+  loose = alone;
+  absorb();
+  for (const r of loose) {
+    console.log(`  taken out, joined to nothing: ${r.id} ${r.name}`);
+    r.drop = true;
   }
 }
 
@@ -483,6 +558,7 @@ out skel qt;`
       return n ? toXZ(n.lat, n.lon) : null;
     };
     const ptsOf = (w) => (w.nodes ?? []).map(xz).filter(Boolean);
+    splitDecks(ways, nodes, ptsOf);
 
     const route = findRoute(c, ways, xz);
     const routePts = route.ids.map(xz);
@@ -492,7 +568,8 @@ out skel qt;`
     }
     const routeWays = new Set(route.edges.map((w) => w.id));
     const summit = routePts[routePts.length - 1];
-    corridors.push({ id: c.id, name: c.name, route: routePts, ...(c.through ? {} : { summit }) });
+    // (without the points splitDecks() adds on its lines)
+    corridors.push({ id: c.id, name: c.name, route: routePts.filter((_, i) => !(route.ids[i] < 0)), ...(c.through ? {} : { summit }) });
     console.log(`  route ${Math.round(lenOf(routePts))} m, ${routePts.length} nodes, [${routePts[0]}] to [${summit}]`);
 
     // Boxes to turn far ways away before measuring
@@ -522,6 +599,8 @@ out skel qt;`
       }
     }
 
+    const expressways = [...ways.values()].filter((w) => /^motorway/.test(w.tags?.highway ?? '')).map((w) => ({ w, pts: ptsOf(w) }));
+    const overExpressway = (w, pts) => expressways.some((e) => e.w !== w && linesCross(pts, e.pts));
     const segs = [];
     const lay = (prefix, w, chain, k) => {
       const t = w.tags;
@@ -537,12 +616,18 @@ out skel qt;`
     };
     const bridgeOn = (w, pts) => {
       const hw = drivableClass(w.tags);
-      if (!w.tags.bridge || lenOf(pts) < 10 || !/^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(hw)) return;
+      const t = w.tags;
+      if (!t.bridge || lenOf(pts) < 10 || !/^((motorway|trunk|primary|secondary|tertiary)(_link)?|unclassified|residential|living_street|service)$/.test(hw)) return;
+      const exp = /^motorway/.test(hw);
+      // A flyover (the expressway over a road, a road or ramp over the expressway, a deck that bends
+      // or branches): its deck follows the way and the road's own graded bed (FLYOVER_DECKS in mapData.ts)
+      const fly = exp || /_link$/.test(hw) || overExpressway(w, pts);
+      if (!fly && !/^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(hw)) return;
       const id = `bridge-${w.id}`;
       const mid = [(pts[0][0] + pts[pts.length - 1][0]) / 2, (pts[0][1] + pts[pts.length - 1][1]) / 2];
       if (insideBasin(...mid) || meta.bridges.some((b) => b.id === id) || bridges.some((b) => b.id === id)) return;
-      const name = w.tags.name ? formatStreetName(w.tags.name) : 'Most';
-      bridges.push({ id, name, kind: 'road', width: corridorWidth(hw, name, w.tags, w.id), points: pts, c: 1 });
+      const name = exp ? 'Droga ekspresowa S1' : t.name ? formatStreetName(t.name) : 'Most';
+      bridges.push({ id, name, kind: 'road', width: corridorWidth(hw, name, t, w.id), points: pts, c: 1, ...(fly ? { fly: 1 } : {}) });
     };
 
     // The route, per OSM way (only its own stretch of each), cut to ~320 m pieces.
@@ -552,11 +637,11 @@ out skel qt;`
     const runs = [];
     if (c.expressway) {
       // Seed with both carriageways (parallel within 45 m of the route) and flood-fill all
-      // connected motorway / motorway_link ways without crossing S1_EXCLUDE
+      // connected motorway / motorway_link ways that come near enough to be seen
       const expWays = new Set(routeWays);
       const openNodes = new Set(route.ids);
       for (const w of ways.values()) {
-        if (S1_EXCLUDE.has(w.id) || w.tags?.highway !== 'motorway') continue;
+        if (w.tags?.highway !== 'motorway') continue;
         const pts = ptsOf(w);
         if (pts.length >= 2 && pts.some((p) => routeDist(p[0], p[1]) < 45)) {
           expWays.add(w.id);
@@ -567,11 +652,11 @@ out skel qt;`
       while (grown) {
         grown = false;
         for (const w of ways.values()) {
-          if (expWays.has(w.id) || S1_EXCLUDE.has(w.id)) continue;
+          if (expWays.has(w.id)) continue;
           if (!/^motorway/.test(w.tags?.highway ?? '')) continue;
           if (!w.nodes.some((id) => openNodes.has(id))) continue;
           const pts = ptsOf(w);
-          if (pts.length < 2 || !pts.some((p) => routeDist(p[0], p[1]) < 420)) continue;
+          if (pts.length < 2 || !pts.some((p) => routeDist(p[0], p[1]) < EXPRESSWAY_REACH[w.tags.highway])) continue;
           expWays.add(w.id);
           for (const id of w.nodes) openNodes.add(id);
           grown = true;
@@ -587,6 +672,7 @@ out skel qt;`
             for (const piece of splitPieces(chain, PIECE_LEN)) { lay('cor', w, piece, k++); routeRoads++; }
           }
         }
+        if (k) bridgeOn(w, pts);
       }
     } else {
       route.edges.forEach((w, i) => {
@@ -617,9 +703,6 @@ out skel qt;`
       if (t.smoothness === 'very_bad' || t.smoothness === 'horrible') { skipped.push(w.id); continue; } // forest tracks in all but name
       const pts = ptsOf(w);
       if (pts.length < 2 || !pts.some(inBox)) continue;
-      // On an expressway corridor, skip grade-separated local overpasses/underpasses that cross
-      // the motorway without sharing a junction node (otherwise they cut across the carriageway)
-      if (c.expressway && w.tags.bridge && pts.some((p) => routeDist(p[0], p[1]) < 30)) continue;
       const own = routeWays.has(w.id) ? [...(byWay.get(w.id) ?? []), ...runs.filter((r) => r.way === w).map((r) => r.pts)] : byWay.get(w.id);
       let k = 0;
       for (const near of streetStretches(pts, routeDist)) {

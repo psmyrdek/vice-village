@@ -56,6 +56,8 @@ export interface NetworkRoad {
   name?: string;
   /** A roundabout's ring way: arms entering it give way. */
   ring?: boolean;
+  /** A road bridge (elevated deck): never T-snapped to a road passing under or over it. */
+  bridge?: boolean;
   /**
    * Set by the lane model (computeRoadLayout): one of a pair of one-way carriageways (a dual
    * carriageway, a roundabout approach split round a splitter island). Its width is then one
@@ -232,6 +234,7 @@ function snapTJunctions(pts: Array<Array<[number, number]>>, roads: NetworkRoad[
       candidates.forEach((qi) => {
         const other = pts[qi];
         if (qi === pi) return;
+        if (!!roads[qi].bridge !== !!roads[pi].bridge) return;
         if (other.some(([x, z]) => Math.abs(x - ex) < 0.5 && Math.abs(z - ez) < 0.5 && Math.hypot(x - ex, z - ez) < 0.5)) return;
         for (let j = 0; j < other.length - 1; j++) {
           const [x1, z1] = other[j];
@@ -2174,15 +2177,17 @@ export function basinRoads(): Omit<BasinRoadNetwork, 'layout'> {
   const byKey = new Map<string, number>();
   for (const [name, w, pts, flags = 0] of index) {
     byKey.set(roadShapeKey(pts), roads.length);
+    const isBridge = (flags & 2) !== 0;
     roads.push({
       points: pts.map((p) => [p[0], p[1]] as [number, number]),
       width: widenForDrift(w),
       painted: (flags & 1) !== 0,
       name,
       ring: isRingName(name),
+      ...(isBridge ? { bridge: true } : {}),
       ...((flags & 4) !== 0 ? { oneway: true, flow: 1 as const } : {}),
     });
-    bridge.push((flags & 2) !== 0);
+    bridge.push(isBridge);
   }
   return { roads, bridge, byKey };
 }

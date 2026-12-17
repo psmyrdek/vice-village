@@ -35,6 +35,12 @@
 export interface GradedWay {
   points: ReadonlyArray<readonly number[]>;
   width: number;
+  /** The way is a flyover's deck from end to end (FLYOVER_DECKS in mapData.ts): its bed is the deck. */
+  deck?: boolean;
+  /** That deck's measured bed height at (x, z), on the way's line heading (dx, dz). */
+  deckY?: (x: number, z: number, dx: number, dz: number) => number | null;
+  /** An expressway: a street beside its embankment or cutting keeps its own height. */
+  apart?: boolean;
 }
 
 export interface RoadGradingInput {
@@ -97,6 +103,9 @@ interface WayRec {
   cls: number;
   /** Least vertical curve radius of its class (m). */
   radius: number;
+  deck: boolean;
+  deckY?: GradedWay['deckY'];
+  apart: boolean;
 }
 
 interface SegRec {
@@ -382,7 +391,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
     if (ids.length < 2) continue;
     for (const id of ids) nHalf[id] = Math.max(nHalf[id], w.width / 2);
     const wi = ways.length;
-    ways.push({ nodes: Int32Array.from(ids), s: Float64Array.from(ss), half: w.width / 2, halfFlat: w.width / 2 + VERGE, cls: cls.cls, radius: cls.radius });
+    ways.push({ nodes: Int32Array.from(ids), s: Float64Array.from(ss), half: w.width / 2, halfFlat: w.width / 2 + VERGE, cls: cls.cls, radius: cls.radius, deck: !!w.deck, deckY: w.deckY, apart: !!w.apart });
     for (let i = 0; i < pts.length - 1; i++) {
       if (cum[i + 1] - cum[i] < 0.01) continue;
       let k0 = 0;
@@ -474,7 +483,42 @@ export function initRoadGrading(input: RoadGradingInput): void {
         fixed[i] = 1;
       }
     }
+    // Flyovers: the whole way is in the air, and the ground comes up to the deck only where it lands
+    // (not at a joint of two decks or where a ramp leaves it)
+    const deckEdge = new Set<number>();
     for (const w of ways) {
+      if (!w.deck) continue;
+      for (let k = 0; k < w.nodes.length; k++) {
+        if (k > 0) deckEdge.add(Math.min(w.nodes[k], w.nodes[k - 1]) * N + Math.max(w.nodes[k], w.nodes[k - 1]));
+      }
+    }
+    const lands = (id: number): boolean => adj[id].some((o) => !deckEdge.has(Math.min(id, o) * N + Math.max(id, o)));
+    for (const w of ways) {
+      if (!w.deck) continue;
+      const n = w.nodes.length;
+      const len = w.s[n - 1];
+      const ease = Math.max(1, Math.min(UNDER_EASE, len / 6));
+      const a = lands(w.nodes[0]);
+      const b = lands(w.nodes[n - 1]);
+      for (let k = 0; k < n; k++) {
+        const id = w.nodes[k];
+        // Where the surface model has it, the deck stands at its real height, landings too
+        const p = w.nodes[Math.max(0, k - 1)];
+        const q = w.nodes[Math.min(n - 1, k + 1)];
+        const l = Math.hypot(nx[q] - nx[p], nz[q] - nz[p]) || 1;
+        const real = fixed[id] ? null : w.deckY?.(nx[id], nz[id], (nx[q] - nx[p]) / l, (nz[q] - nz[p]) / l) ?? null;
+        if (real !== null) {
+          h[id] = real;
+          fixed[id] = 1;
+        }
+        // The landing keeps the road's own height there
+        if (!fixed[id] && !((k === 0 && a) || (k === n - 1 && b))) free[id] = 1;
+        const u = Math.min(1, a ? w.s[k] / ease : 1, b ? (len - w.s[k]) / ease : 1);
+        nodeUnder[id] = Math.max(nodeUnder[id], u * u * (3 - 2 * u));
+      }
+    }
+    for (const w of ways) {
+      if (w.deck) continue;
       const n = w.nodes.length;
       const onB = new Uint8Array(n);
       for (let k = 0; k < n; k++) {
@@ -509,7 +553,30 @@ export function initRoadGrading(input: RoadGradingInput): void {
     // Ways side by side (a fork at a sharp angle, a slip road, a lane beside a main road): nodes of
     // different stretches closer than their level beds reach are coupled, so the two carriageways
     // lie at one height across (at most LATERAL_GRADE between them) instead of a step the 5 m
-    // terrain cells cannot draw. Never a deck and what passes under it.
+    // terrain cells cannot draw. Never a deck and what passes under it, nor a road and the expressway
+    // or a flyover's approach on an embankment beside it (1.5 m up and more): that is a real slope.
+    const apart = new Uint8Array(N);
+    {
+      let front: number[] = [];
+      for (const w of ways) {
+        if (!w.apart && !w.deck) continue;
+        for (const id of w.nodes) {
+          apart[id] = 1;
+          if (w.deck) front.push(id);
+        }
+      }
+      // About 40 m of the road past each landing
+      for (let k = 0; k < 8; k++) {
+        const next: number[] = [];
+        for (const id of front) {
+          for (const o of adj[id]) {
+            if (!apart[o]) next.push(o);
+            apart[o] = 1;
+          }
+        }
+        front = next;
+      }
+    }
     const lat: number[][] = Array.from({ length: N }, () => []);
     {
       const CELL = 18;
@@ -529,6 +596,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
           for (let b = -1; b <= 1; b++) {
             for (const j of grid.get(hashKey(cx + a, cz + b)) ?? []) {
               if (j <= i || free[j] || nodeUnder[j] > 0) continue;
+              if ((apart[i] || apart[j]) && Math.abs(h[i] - h[j]) > 1.5) continue;
               if (Math.hypot(nx[i] - nx[j], nz[i] - nz[j]) > Math.max(LATERAL_REACH, nHalf[i] + nHalf[j] + LATERAL_GAP) || near2(i, j)) continue;
               lat[i].push(j);
               lat[j].push(i);
@@ -704,7 +772,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
     let maxCut = 0;
     let maxFill = 0;
     for (let i = 0; i < N; i++) {
-      if (free[i] || nodeWet[i]) continue;
+      if (free[i] || nodeWet[i] || nodeUnder[i] > 0) continue;
       const d = h[i] - nat[i];
       if (d > maxFill) {
         maxFill = d;
@@ -742,6 +810,33 @@ export function initRoadGrading(input: RoadGradingInput): void {
   roadGradingStats.ways = ways.length;
   roadGradingStats.nodes = N;
   roadGradingStats.ms = typeof performance !== 'undefined' ? Math.round(performance.now() - t0) : 0;
+}
+
+/**
+ * The bed of the way through (x, z) heading (dx, dz) (unit, either way): on a flyover the height its
+ * deck is built at. Null where no way runs there in that direction.
+ */
+export function gradedBedAlong(x: number, z: number, dx: number, dz: number): number | null {
+  let best: number | null = null;
+  let bestD = 3;
+  for (const n of hash.get(hashKey(Math.floor(x / HASH_CELL), Math.floor(z / HASH_CELL))) ?? []) {
+    const sg = segs[n];
+    const ex = sg.bx - sg.ax;
+    const ez = sg.bz - sg.az;
+    const l = Math.hypot(ex, ez) || 1;
+    if (Math.abs(ex * dx + ez * dz) / l < 0.9) continue;
+    const t = Math.max(0, Math.min(1, ((x - sg.ax) * ex + (z - sg.az) * ez) / (l * l)));
+    const d = Math.hypot(x - sg.ax - t * ex, z - sg.az - t * ez);
+    if (d >= bestD) continue;
+    const w = ways[sg.way];
+    const s = sg.sa + (sg.sb - sg.sa) * t;
+    let k = sg.k0;
+    while (k < w.s.length - 2 && w.s[k + 1] < s) k++;
+    const u = Math.max(0, Math.min(1, (s - w.s[k]) / (w.s[k + 1] - w.s[k] || 1)));
+    bestD = d;
+    best = nodeY[w.nodes[k]] + (nodeY[w.nodes[k + 1]] - nodeY[w.nodes[k]]) * u;
+  }
+  return best;
 }
 
 let probe: { nx: number[]; nz: number[]; nat: Float64Array; fixed: Uint8Array; free: Uint8Array; adj: number[][] } | null = null;
@@ -812,6 +907,9 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
   let maxW = 0;
   let sumW = 0;
   let sumY = 0;
+  let groundW = 0;
+  let groundY = 0;
+  let onGround = false;
   let minEdge = Infinity;
   for (let c = 0; c < nc; c++) {
     const sg = segs[candSeg[c]];
@@ -858,8 +956,22 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
     // Under a bridge the bed only keeps the ground below the deck: the channel (or the road
     // passing under it) stays as it is
     const under = nodeUnder[a] + (nodeUnder[b] - nodeUnder[a]) * u;
+    if (w.deck) {
+      const yu = y + (Math.min(h, y - UNDER_BRIDGE_DROP) - y) * under;
+      sumW += wt;
+      sumY += wt * yu;
+      continue;
+    }
+    if (d <= w.halfFlat) onGround = true;
+    const yw = under > 0 ? y + (Math.min(h, y - UNDER_BRIDGE_DROP) - y) * under : y;
     sumW += wt;
-    sumY += wt * (under > 0 ? y + (Math.min(h, y - UNDER_BRIDGE_DROP) - y) * under : y);
+    sumY += wt * yw;
+    groundW += wt;
+    groundY += wt * yw;
+  }
+  if (onGround && groundW > 0) {
+    sumW = groundW;
+    sumY = groundY;
   }
   if (maxW <= 0 || sumW <= 0) return h;
   const o = openFn(x, z);

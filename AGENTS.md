@@ -106,7 +106,7 @@ Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
 |---|---|
 | OSM roads or buildings (`fetch-osm.mjs`, `fetch-basin-osm.mjs`) | `bake-lidar.mjs` (the fetch drops the LiDAR heights from footprints), `fetch-basin-furniture.mjs`, `build-road-index.mjs`, `bake-road-grading.mjs`, `build-run-routes.mjs` |
 | The Przegibek route | `bake-relief.mjs` |
-| A corridor added or changed (`scripts/corridors-osm.mjs`) | `npm run bake:corridors` (`scripts/bake-corridors.mjs`, pass `--local` to skip network fetches) — runs `fetch-basin-osm.mjs --corridors`, `fetch-relief.mjs sheets landcover`, `fetch-lidar.mjs --corridors --sheets`, `bake-lidar.mjs`, `bake-basin-trees.mjs`, `bake-relief.mjs`, `fetch-basin-furniture.mjs --corridors`, `build-road-index.mjs`, `bake-road-grading.mjs`, `build-run-routes.mjs` in order; Overpass/furniture caches auto-invalidate when corridor bboxes change |
+| A corridor added or changed (`scripts/corridors-osm.mjs`) | `npm run bake:corridors` (`scripts/bake-corridors.mjs`, pass `--local` to skip network fetches) — runs `fetch-basin-osm.mjs --corridors`, `fetch-relief.mjs sheets landcover`, `fetch-lidar.mjs --corridors --sheets`, `bake-lidar.mjs`, `bake-basin-trees.mjs`, `bake-relief.mjs`, `bake-expressway-nmt.mjs`, `fetch-basin-furniture.mjs --corridors`, `build-road-index.mjs`, `bake-road-grading.mjs`, `build-run-routes.mjs` in order; Overpass/furniture caches auto-invalidate when corridor bboxes change |
 | LiDAR tiles (`fetch-lidar.mjs [--basin]`) | `bake-core-nmt.mjs`, `bake-lidar.mjs`, `bake-basin-trees.mjs` |
 | Relief data (`fetch-relief.mjs`) | `bake-basin-trees.mjs`, then `bake-relief.mjs` |
 | Ground data, bridges, level crossings or the Przegibek bed | `bake-road-grading.mjs` |
@@ -134,6 +134,7 @@ Downloads land in `data-raw/` (gitignored) and skip what is already on disk.
 - `src/world/upperReservoir.ts` is the upper reservoir on Żar, a third water body with its own level. `isBelowDam()` is true for everything north of the dam, so it does not say which water a point is in.
 - Summit scenery: `ZarScenery.ts`, `KocierzScenery.ts`, shared kit in `summitParts.ts`. Outlines go in `summitFootprints.ts`, which also clears trees and replaces the houses drawn from OSM. Switch: `summits`.
 - The road from Zapora w Tresnej up to Przełęcz Przegibek is part of the playable map (`src/world/przegibekCorridor.ts`), held to the same quality as everywhere else (World Consistency, rule 6).
+- S1 viaducts & flyovers: `public/terrain/expresswayNmt.json` (`scripts/bake-expressway-nmt.mjs`) holds 5 m NMT residuals along the S1 and measured NMPT deck heights for `FLYOVER_DECKS` (`src/world/mapData.ts`, swept by `buildFlyover()` in `RiverAndBridgeBuilder.ts`). Run `npm run test:flyovers` after changing S1 ways, bridges or road grading. Motorway / `motorway_link` segments carry `noWalk: true` so villagers never spawn or walk on S1.
 - `src/world/tresnaDam.ts` is the dam's shape for every system (water, colliders, trees, villagers, road beds): query it, never model the dam a second time.
 
 ## Expanding the Map in Any Direction

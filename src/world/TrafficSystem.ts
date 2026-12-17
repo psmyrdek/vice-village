@@ -1699,7 +1699,8 @@ export class TrafficSystem {
         const reach = held ? 2.2 : car.halfWidth + o.halfWidth * Math.abs(cos) + o.halfLength * sin + air;
         const off = Math.abs(side - car.sideOffset);
         if (ahead < 0.5 || off > reach) continue;
-        if (Math.abs(cos) < 0.9 && Math.abs(this.heightOf(o) - this.heightOf(car)) > 2.5) continue; // a road over or under ours
+        const dy = Math.abs(this.heightOf(o) - this.heightOf(car));
+        if (dy > 2.5 && (Math.abs(cos) < 0.9 || dy > 2.5 + ahead * 0.22)) continue; // a road over or under ours
         if (cos < -0.3) {
           // Meeting on a narrow lane: both pull over to the right and slow down
           sideTarget = Math.max(sideTarget, Math.min(PASS_MAX_RIGHT, (reach - off) / 2 + 0.25));

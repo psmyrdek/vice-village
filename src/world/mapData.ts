@@ -32,7 +32,7 @@ export {
 import { TRAIL_PLAY_HALF, initTrailSurfaces, nearestTrail, trailLiftAt, trailSurfaceAt } from './mtbTrails';
 import { SPILLWAY_BRIDGE, damNmtWeight, spillwayOpenWeight } from './tresnaNmt';
 import basinRoadIndex from './basinRoadIndex.json';
-import { applyRoadGrading, initRoadGrading } from './roadGrading';
+import { applyRoadGrading, gradedBedAlong, initRoadGrading } from './roadGrading';
 import { terrainData } from './terrainData';
 import {
   CHUTE_EAST_WALL,
@@ -53,6 +53,8 @@ export interface RoadSegment {
   z2: number;
   width: number;
   isMain?: boolean;
+  /** An expressway carriageway or ramp: closed to pedestrians (Villagers.ts walks none of it). */
+  noWalk?: boolean;
 }
 
 export interface OsmRoadPolyline {
@@ -124,6 +126,8 @@ export interface OsmBridge {
   kind: 'road' | 'rail';
   width: number;
   points: Array<[number, number]>;
+  /** A flyover: its deck follows the way, at the height of the road's graded bed (FLYOVER_DECKS). */
+  fly?: 1;
 }
 
 export interface ColliderBox {
@@ -280,14 +284,17 @@ function bridgeBend(points: number[][]): number {
   return dev > 0.5 ? Math.ceil(dev * 10) / 10 : 0;
 }
 export const BASIN_BRIDGES: OsmBridge[] = (
-  lakeBasinMeta.bridges as Array<{ id: string; name: string; kind: string; width: number; points: number[][] }>
+  lakeBasinMeta.bridges as Array<{ id: string; name: string; kind: string; width: number; points: number[][]; fly?: 1 }>
 ).map((b) => ({
   id: b.id,
   name: b.name,
   kind: b.kind === 'rail' ? 'rail' : 'road',
-  width: widenedBridgeWidth(b.kind, b.width) + 2 * bridgeBend(b.points),
+  width: widenedBridgeWidth(b.kind, b.width) + (b.fly ? 0 : 2 * bridgeBend(b.points)),
   points: b.points.map((pt): [number, number] => [pt[0], pt[1]]),
+  ...(b.fly ? { fly: 1 as const } : {}),
 }));
+/** The bridges whose deck runs straight from end to end (every one but the flyovers). */
+const STRAIGHT_ROAD_BRIDGES = BASIN_BRIDGES.filter((b) => b.kind === 'road' && !b.fly && b.points.length >= 2);
 export const ZARZECZE_BRIDGES: OsmBridge[] = (
   ((osmData as unknown as { bridges?: Array<{ id: string; name: string; kind: string; width: number; points: number[][] }> }).bridges ?? [])
 ).map((b) => ({
@@ -936,7 +943,7 @@ interface RiverBridgeChain {
 /** Road bridge id -> its river chain and the chain arc length at its points[0] / points[last]. */
 const riverBridgeOf = new Map<string, { chain: RiverBridgeChain; s0: number; s1: number }>();
 const RIVER_BRIDGE_CHAINS: RiverBridgeChain[] = (() => {
-  const roadBridges = BASIN_BRIDGES.filter((b) => b.kind === 'road' && b.points.length >= 2);
+  const roadBridges = STRAIGHT_ROAD_BRIDGES;
   const ends = roadBridges.map((b) => [b.points[0], b.points[b.points.length - 1]] as const);
   const same = (a: readonly [number, number], b: readonly [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
   const used = new Set<number>();
@@ -1364,7 +1371,7 @@ initSummitPads(naturalTerrainHeight);
 // Przegibek bed (and the dam crest) at its height and level crossings at the natural ground.
 // ---------------------------------------------------------------------------------------------
 /** Road bridges as straight decks (as findBridgeSpanAt sees them), for the bed's "on a deck" test. */
-const GRADING_BRIDGES = BASIN_BRIDGES.filter((b) => b.kind === 'road' && b.points.length >= 2).map((b) => {
+const GRADING_BRIDGES = STRAIGHT_ROAD_BRIDGES.map((b) => {
   const p0 = b.points[0];
   const p1 = b.points[b.points.length - 1];
   const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
@@ -1391,11 +1398,50 @@ function paddedNaturalHeight(x: number, z: number): number {
   if (pw > 0) h += (readRoadBedY() - h) * pw;
   return h;
 }
+/** A road of the index that is (a piece of) a flyover's deck: its own vertices lie on the deck's line. */
+function isFlyoverWay(points: number[][]): boolean {
+  const on = (x: number, z: number, b: OsmBridge): boolean =>
+    b.points.some((p, i) => i > 0 && pointToSegmentDistance(x, z, b.points[i - 1][0], b.points[i - 1][1], p[0], p[1]) < 0.5);
+  return BASIN_BRIDGES.some((b) => b.fly && points.every((p) => on(p[0], p[1], b)));
+}
+/** Measured height of the flyover's driving surface at (x, z) heading (dx, dz) (GUGiK NMPT), or null. */
+function measuredDeckY(x: number, z: number, dx: number, dz: number): number | null {
+  let best: number | null = null;
+  let bestD = 1.5;
+  for (const b of BASIN_BRIDGES) {
+    const ys = b.fly ? terrainData().expressway.decks[b.id] : undefined;
+    if (!ys) continue;
+    const cum = [0];
+    for (let i = 1; i < b.points.length; i++) cum.push(cum[i - 1] + Math.hypot(b.points[i][0] - b.points[i - 1][0], b.points[i][1] - b.points[i - 1][1]));
+    for (let i = 1; i < b.points.length; i++) {
+      const [ax, az] = b.points[i - 1];
+      const l = cum[i] - cum[i - 1] || 1;
+      const ux = (b.points[i][0] - ax) / l;
+      const uz = (b.points[i][1] - az) / l;
+      if (Math.abs(ux * dx + uz * dz) < 0.9) continue;
+      const t = Math.max(0, Math.min(l, (x - ax) * ux + (z - az) * uz));
+      const d = Math.hypot(x - ax - ux * t, z - az - uz * t);
+      if (d >= bestD) continue;
+      bestD = d;
+      const f = ((cum[i - 1] + t) / cum[cum.length - 1]) * (ys.length - 1);
+      const k = Math.min(ys.length - 2, Math.floor(f));
+      best = ys[k] + (ys[k + 1] - ys[k]) * (f - k);
+    }
+  }
+  return best;
+}
 initRoadGrading({
   ways: [
     ...OSM_POLYLINES.map((p) => ({ points: p.points, width: p.width })),
     // At the width they are drawn at (basinRoadNetwork widens them as OSM_POLYLINES are)
-    ...(basinRoadIndex as unknown as Array<[string, number, number[][]]>).map((r) => ({ points: r[2], width: widenForDrift(r[1]) })),
+    ...(basinRoadIndex as unknown as Array<[string, number, number[][], number?]>).map((r) => ({ points: r[2], width: widenForDrift(r[1]),
+      deck: ((r[3] ?? 0) & 2) !== 0 && isFlyoverWay(r[2]),
+      deckY: (x: number, z: number, dx: number, dz: number) => {
+        const y = measuredDeckY(x, z, dx, dz);
+        return y === null ? null : y - ROAD_SURFACE_LIFT.main;
+      },
+      apart: ((r[3] ?? 0) & 8) !== 0,
+    })),
   ],
   natural: paddedNaturalHeight,
   fixedAt: (x, z) => {
@@ -1599,7 +1645,7 @@ interface BridgeSpan {
   maxZ: number;
 }
 
-const ROAD_BRIDGE_SPANS: BridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind === 'road' && b.points.length >= 2).map(
+const ROAD_BRIDGE_SPANS: BridgeSpan[] = STRAIGHT_ROAD_BRIDGES.map(
   (b) => {
     const p0 = b.points[0];
     const p1 = b.points[b.points.length - 1];
@@ -1632,6 +1678,224 @@ const ROAD_BRIDGE_SPANS: BridgeSpan[] = BASIN_BRIDGES.filter((b) => b.kind === '
   }
 );
 
+/**
+ * Flyovers: the S1 over the roads it crosses, the Rybarzowice loop over the S1, the whole
+ * Mikuszowice interchange, and the streets over the S1. A deck follows its way round bends (one
+ * piece per stretch of the line, joints covered) and stands at the height of the road's graded bed,
+ * so decks that join or branch in the air meet at one height; it has no arch, and at an end where it
+ * lands it is flush with the drawn ground.
+ */
+interface FlyoverDeck {
+  id: string;
+  pts: Array<[number, number]>;
+  /** Arc length at each point of `pts`. */
+  s: number[];
+  len: number;
+  /** Half the carriageway (the deck reaches 0.8 m on). */
+  hw: number;
+  /** Height every FLY_STEP m. */
+  y: Float64Array;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+const FLY_STEP = 2;
+/** Over this much of a landing the deck comes from the bed's height to the drawn ground's (m). */
+const FLY_LANDING = 12;
+/** The way without the vertices that lie on the line between their neighbours (within 15 cm). */
+function deckLine(points: ReadonlyArray<[number, number]>): Array<[number, number]> {
+  const out: Array<[number, number]> = [points[0]];
+  for (let i = 0; i < points.length - 1; ) {
+    let j = i + 1;
+    while (
+      j + 1 < points.length &&
+      points.slice(i + 1, j + 1).every((p) => pointToSegmentDistance(p[0], p[1], points[i][0], points[i][1], points[j + 1][0], points[j + 1][1]) < 0.15)
+    ) j++;
+    out.push(points[j]);
+    i = j;
+  }
+  return out;
+}
+/** Point and unit direction at arc length s of a line. */
+function alongLine(pts: ReadonlyArray<readonly [number, number]>, cum: ReadonlyArray<number>, s: number): { x: number; z: number; ux: number; uz: number; i: number } {
+  let i = 0;
+  while (i < pts.length - 2 && cum[i + 1] < s) i++;
+  const l = cum[i + 1] - cum[i] || 1;
+  const ux = (pts[i + 1][0] - pts[i][0]) / l;
+  const uz = (pts[i + 1][1] - pts[i][1]) / l;
+  return { x: pts[i][0] + ux * (s - cum[i]), z: pts[i][1] + uz * (s - cum[i]), ux, uz, i };
+}
+const FLYOVER_DECKS: FlyoverDeck[] = BASIN_BRIDGES.filter((b) => b.fly && b.points.length >= 2).map((b) => {
+  const pts = deckLine(b.points);
+  const s = [0];
+  for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const len = s[s.length - 1];
+  const n = Math.max(2, Math.ceil(len / FLY_STEP));
+  const y = new Float64Array(n + 1);
+  for (let k = 0; k <= n; k++) {
+    const p = alongLine(pts, s, (len * k) / n);
+    y[k] = (gradedBedAlong(p.x, p.z, p.ux, p.uz) ?? (k > 0 ? y[k - 1] - ROAD_SURFACE_LIFT.main : getTerrainHeight(p.x, p.z))) + ROAD_SURFACE_LIFT.main;
+  }
+  const joins = (p: [number, number]): boolean =>
+    BASIN_BRIDGES.some((o) => o.fly && o.id !== b.id && [o.points[0], o.points[o.points.length - 1]].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1));
+  for (const [end, at] of [[pts[0], 0], [pts[pts.length - 1], n]] as const) {
+    if (joins(end)) continue;
+    // To the road just past the end: the terrain triangle under the end itself may already dip below the deck
+    const next = at === 0 ? pts[1] : pts[pts.length - 2];
+    const l = Math.hypot(end[0] - next[0], end[1] - next[1]) || 1;
+    const off = getTerrainHeight(end[0] + ((end[0] - next[0]) / l) * 2.5, end[1] + ((end[1] - next[1]) / l) * 2.5) + ROAD_SURFACE_LIFT.main - y[at];
+    for (let k = 0; k <= n; k++) {
+      const w = 1 - Math.min(1, (Math.abs(k - at) * len) / n / Math.min(FLY_LANDING, len / 3));
+      if (w > 0) y[k] += off * w * w * (3 - 2 * w);
+    }
+  }
+  const xs = pts.map((p) => p[0]);
+  const zs = pts.map((p) => p[1]);
+  const pad = b.width / 2 + 3;
+  return { id: b.id, pts, s, len, hw: b.width / 2, y, minX: Math.min(...xs) - pad, maxX: Math.max(...xs) + pad, minZ: Math.min(...zs) - pad, maxZ: Math.max(...zs) + pad };
+});
+
+function flyoverY(d: FlyoverDeck, s: number): number {
+  const n = d.y.length - 1;
+  const f = Math.max(0, Math.min(1, s / d.len)) * n;
+  const k = Math.min(n - 1, Math.floor(f));
+  return d.y[k] + (d.y[k + 1] - d.y[k]) * (f - k);
+}
+
+/** The flyover deck nearest to (x, z) there (any but `not`; along (dx, dz) when given), and where on it. */
+function findFlyoverAt(x: number, z: number, dx = 0, dz = 0, reach = 0.8, not = ''): { deck: FlyoverDeck; s: number; d: number; ux: number; uz: number } | null {
+  let best: { deck: FlyoverDeck; s: number; d: number; ux: number; uz: number } | null = null;
+  for (const deck of FLYOVER_DECKS) {
+    if (x < deck.minX || x > deck.maxX || z < deck.minZ || z > deck.maxZ || deck.id === not) continue;
+    const last = deck.pts.length - 2;
+    for (let i = 0; i <= last; i++) {
+      const [ax, az] = deck.pts[i];
+      const l = deck.s[i + 1] - deck.s[i] || 1;
+      const ux = (deck.pts[i + 1][0] - ax) / l;
+      const uz = (deck.pts[i + 1][1] - az) / l;
+      if ((dx !== 0 || dz !== 0) && Math.abs(ux * dx + uz * dz) < 0.9) continue;
+      const t = (x - ax) * ux + (z - az) * uz;
+      // Square at the deck's ends, round over a bend's joint
+      if ((i === 0 && t < -0.01) || (i === last && t > l + 0.01)) continue;
+      const tc = Math.max(0, Math.min(l, t));
+      const d = Math.hypot(x - ax - ux * tc, z - az - uz * tc);
+      if (d > deck.hw + reach || (best && d >= best.d)) continue;
+      best = { deck, s: deck.s[i] + tc, d, ux, uz };
+    }
+  }
+  return best;
+}
+
+/** A deck's cross section: the axis point, the deck's height, and the unit vector across (right). */
+export interface FlyoverSection {
+  x: number;
+  z: number;
+  y: number;
+  s: number;
+  rx: number;
+  rz: number;
+}
+
+/**
+ * What a flyover's mesh is built on (RiverAndBridgeBuilder.ts): its sections about every `step` m
+ * (and at every bend), and per side the runs of them that carry a kerb and railing. Where a deck
+ * lies against another one (a ramp leaving the carriageway) there is none: BRIDGE_BARRIERS has the same.
+ */
+export function flyoverSections(id: string, step = 1.5): { secs: FlyoverSection[]; rails: Array<{ side: 1 | -1; secs: FlyoverSection[] }>; hw: number; lands: [boolean, boolean] } | null {
+  const deck = FLYOVER_DECKS.find((d) => d.id === id);
+  if (!deck) return null;
+  const at: number[] = [];
+  for (let i = 0; i < deck.pts.length - 1; i++) {
+    const n = Math.max(1, Math.ceil((deck.s[i + 1] - deck.s[i]) / step));
+    for (let k = 0; k < n; k++) at.push(deck.s[i] + ((deck.s[i + 1] - deck.s[i]) * k) / n);
+  }
+  at.push(deck.len);
+  const secs = at.map((s): FlyoverSection => {
+    const a = alongLine(deck.pts, deck.s, Math.max(0, s - 0.01));
+    const b = alongLine(deck.pts, deck.s, Math.min(deck.len, s + 0.01));
+    const p = alongLine(deck.pts, deck.s, s);
+    const l = Math.hypot(a.ux + b.ux, a.uz + b.uz) || 1;
+    const ux = (a.ux + b.ux) / l;
+    const uz = (a.uz + b.uz) / l;
+    const mitre = Math.max(0.7, ux * a.ux + uz * a.uz);
+    return { x: p.x, z: p.z, y: flyoverY(deck, s), s, rx: uz / mitre, rz: -ux / mitre };
+  });
+  const rails: Array<{ side: 1 | -1; secs: FlyoverSection[] }> = [];
+  for (const side of [-1, 1] as const) {
+    let run: FlyoverSection[] = [];
+    for (const c of secs) {
+      const o = side * (deck.hw + 0.36);
+      const x = c.x + c.rx * o;
+      const z = c.z + c.rz * o;
+      const other = findFlyoverAt(x, z, 0, 0, 0.3, id);
+      if (other && Math.abs(flyoverY(other.deck, other.s) - c.y) < 2) {
+        if (run.length > 1) rails.push({ side, secs: run });
+        run = [];
+      } else run.push(c);
+    }
+    if (run.length > 1) rails.push({ side, secs: run });
+  }
+  const free = (p: [number, number]): boolean => !FLYOVER_DECKS.some((d) => d !== deck && [d.pts[0], d.pts[d.pts.length - 1]].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1));
+  return { secs, rails, hw: deck.hw, lands: [free(deck.pts[0]), free(deck.pts[deck.pts.length - 1])] };
+}
+
+/** From a flyover's driving surface to the underside of its girder (m). */
+export const FLY_GIRDER = 0.95;
+/** Piers of a flyover about this far apart (m), moved off whatever road passes there. */
+const FLY_PIER_SPACING = 24;
+
+/** Every road on the ground (not a flyover itself), for the piers of the flyovers over them. */
+const GROUND_UNDER_FLYOVERS = (basinRoadIndex as unknown as Array<[string, number, number[][], number?]>)
+  .filter((r) => !(((r[3] ?? 0) & 2) !== 0 && isFlyoverWay(r[2])))
+  .flatMap((r) => r[2].slice(1).map((b, i) => ({ a: r[2][i], b, half: widenForDrift(r[1]) / 2 })))
+  .filter(({ a, b }) => FLYOVER_DECKS.some((d) => Math.max(a[0], b[0]) > d.minX && Math.min(a[0], b[0]) < d.maxX && Math.max(a[1], b[1]) > d.minZ && Math.min(a[1], b[1]) < d.maxZ));
+
+export interface FlyoverSupport {
+  x: number;
+  z: number;
+  /** Deck height over it. */
+  y: number;
+  /** Unit vector across the deck. */
+  rx: number;
+  rz: number;
+  abutment: boolean;
+}
+
+/** What holds a flyover up: abutments where it lands, piers between, never on a road. */
+export function flyoverSupports(id: string): FlyoverSupport[] {
+  const deck = FLYOVER_DECKS.find((d) => d.id === id);
+  const f = flyoverSections(id);
+  if (!deck || !f) return [];
+  const out: FlyoverSupport[] = [];
+  const at = (s: number, abutment: boolean): FlyoverSupport => {
+    const p = alongLine(deck.pts, deck.s, s);
+    return { x: p.x, z: p.z, y: flyoverY(deck, s), rx: p.uz, rz: -p.ux, abutment };
+  };
+  if (f.lands[0]) out.push(at(0, true));
+  if (f.lands[1]) out.push(at(deck.len, true));
+  const n = Math.floor(deck.len / FLY_PIER_SPACING);
+  let last = -Infinity;
+  for (let k = 1; k <= n; k++) {
+    const want = (deck.len * k) / (n + 1);
+    for (const o of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10]) {
+      const s = want + o;
+      if (s < 7 || s > deck.len - 7 || s - last < 10) continue;
+      const p = at(s, false);
+      const column = (side: number): [number, number] => [p.x + p.rx * side * deck.hw * 0.5, p.z + p.rz * side * deck.hw * 0.5];
+      if ([column(-1), column(1)].some(([x, z]) => GROUND_UNDER_FLYOVERS.some((r) => pointToSegmentDistance(x, z, r.a[0], r.a[1], r.b[0], r.b[1]) < r.half + 1.6))) continue;
+      last = s;
+      // Not where the deck is about to land
+      if (p.y - FLY_GIRDER - getTerrainHeight(p.x, p.z) > 2) out.push(p);
+      break;
+    }
+  }
+  return out;
+}
+
+/** Ids and line of every flyover (scripts/check-flyovers.mjs). */
+export const FLYOVERS: ReadonlyArray<{ id: string; pts: Array<[number, number]>; hw: number }> = FLYOVER_DECKS;
+
 export interface BridgeBarrierSegment {
   ax: number;
   az: number;
@@ -1648,10 +1912,13 @@ export interface BridgeBarrierSegment {
    * (street guardrails, the dam) have none and stop everyone.
    */
   footY?: (t: number) => number;
+  /** A flyover's pier or abutment: it stops who is under the deck; whoever drives over its top (this height) does not meet it. */
+  topY?: number;
 }
 
-/** True when a mover at height `y` is under the bridge whose rail `bar` is, at t along the rail. */
+/** True when a mover at height `y` is under the bridge whose rail `bar` is, at t along the rail (or on the deck over a pier). */
 export function isBelowBarrier(bar: BridgeBarrierSegment, t: number, y: number): boolean {
+  if (bar.topY !== undefined) return y > bar.topY;
   return bar.footY !== undefined && y < bar.footY(t) - DECK_UNDER_CLEARANCE;
 }
 
@@ -1699,7 +1966,41 @@ export function damChuteRailLine(): Array<[number, number]> {
 export const BRIDGE_BARRIERS: BridgeBarrierSegment[] = (() => {
   const out: BridgeBarrierSegment[] = [];
   for (const b of BASIN_BRIDGES) {
-    if (b.points.length < 2) continue;
+    if (!b.fly) continue;
+    const f = flyoverSections(b.id, 6);
+    for (const { side, secs } of f?.rails ?? []) {
+      const o = side * (f!.hw + 0.36);
+      for (let k = 1; k < secs.length; k++) {
+        const p = secs[k - 1];
+        const q = secs[k];
+        const ax = p.x + p.rx * o;
+        const az = p.z + p.rz * o;
+        const bx = q.x + q.rx * o;
+        const bz = q.z + q.rz * o;
+        const pad = 0.22 + 1.5;
+        out.push({
+          ax, az, bx, bz, halfThick: 0.22,
+          minX: Math.min(ax, bx) - pad, maxX: Math.max(ax, bx) + pad, minZ: Math.min(az, bz) - pad, maxZ: Math.max(az, bz) + pad,
+          footY: (t) => p.y + (q.y - p.y) * t,
+        });
+      }
+    }
+    for (const p of flyoverSupports(b.id)) {
+      const hw = f!.hw;
+      const halfThick = p.abutment ? 0.8 : 0.5;
+      const pad = halfThick + 1.5;
+      // An abutment across the whole deck, else a short stub per column
+      for (const [from, to] of p.abutment ? [[-hw - 0.3, hw + 0.3]] : [[-hw * 0.5 - 0.1, -hw * 0.5 + 0.1], [hw * 0.5 - 0.1, hw * 0.5 + 0.1]]) {
+        const ax = p.x + p.rx * from;
+        const az = p.z + p.rz * from;
+        const bx = p.x + p.rx * to;
+        const bz = p.z + p.rz * to;
+        out.push({ ax, az, bx, bz, halfThick, topY: p.y - 1.5, minX: Math.min(ax, bx) - pad, maxX: Math.max(ax, bx) + pad, minZ: Math.min(az, bz) - pad, maxZ: Math.max(az, bz) + pad });
+      }
+    }
+  }
+  for (const b of BASIN_BRIDGES) {
+    if (b.points.length < 2 || b.fly) continue;
     const p0 = b.points[0];
     const p1 = b.points[b.points.length - 1];
     const dx = p1[0] - p0[0];
@@ -2007,8 +2308,9 @@ function findBridgeSpanAt(x: number, z: number): { span: BridgeSpan; t: number }
  */
 export function getBridgeDeckHeight(x: number, z: number, levelY?: number): number | null {
   const hit = findBridgeSpanAt(x, z);
-  if (!hit) return null;
-  const y = spanDeckY(hit.span, hit.t);
+  const fly = hit ? null : findFlyoverAt(x, z);
+  if (!hit && !fly) return null;
+  const y = hit ? spanDeckY(hit.span, hit.t) : flyoverY(fly!.deck, fly!.s);
   // A mover well below the deck is under it (a road, the railway or a field beneath a viaduct)
   return levelY !== undefined && levelY < y - DECK_UNDER_CLEARANCE ? null : y;
 }
@@ -2055,14 +2357,25 @@ export function moverResetLevel(
  */
 export function getBridgeDeckAlong(x: number, z: number, dx: number, dz: number): number | null {
   const hit = findBridgeSpanAt(x, z);
-  if (!hit || Math.abs(hit.span.ux * dx + hit.span.uz * dz) < 0.7) return null;
-  return spanDeckY(hit.span, hit.t);
+  if (hit) return Math.abs(hit.span.ux * dx + hit.span.uz * dz) < 0.7 ? null : spanDeckY(hit.span, hit.t);
+  const fly = findFlyoverAt(x, z, dx, dz);
+  return fly ? flyoverY(fly.deck, fly.s) : null;
 }
 
 /** Analytic unit surface normal of the bridge deck at (x, z), or null if not on a bridge (or under it: `levelY`, see getBridgeDeckHeight). */
 export function getBridgeDeckNormal(x: number, z: number, levelY?: number): { nx: number; ny: number; nz: number } | null {
   const hit = findBridgeSpanAt(x, z);
-  if (!hit) return null;
+  if (!hit) {
+    const fly = findFlyoverAt(x, z);
+    if (!fly) return null;
+    const y = flyoverY(fly.deck, fly.s);
+    if (levelY !== undefined && levelY < y - DECK_UNDER_CLEARANCE) return null;
+    const a = Math.max(0, fly.s - 1);
+    const b = Math.min(fly.deck.len, fly.s + 1);
+    const g = (flyoverY(fly.deck, b) - flyoverY(fly.deck, a)) / (b - a || 1);
+    const inv = 1 / Math.sqrt(g * g + 1);
+    return { nx: -g * fly.ux * inv, ny: inv, nz: -g * fly.uz * inv };
+  }
   const { span, t } = hit;
   if (levelY !== undefined && levelY < spanDeckY(span, t) - DECK_UNDER_CLEARANCE) return null;
   // dY/ds along bridge axis (ux, uz): linear grade + derivative of archH * sin²(pi * t)

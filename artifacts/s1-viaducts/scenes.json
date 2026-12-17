@@ -1,0 +1,65 @@
+[
+  {
+    "name": "ryb-air",
+    "vehicle": "foot",
+    "pos": [-4950, -2220],
+    "cam": [-5010, 118, -2150],
+    "look": [-4915, 73, -2255],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "ryb-under",
+    "vehicle": "car",
+    "pos": [-4875, -2230],
+    "cam": [-4855, 74, -2215],
+    "look": [-4920, 73, -2260],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "zywiecka",
+    "vehicle": "car",
+    "pos": [-5290, -2455],
+    "cam": [-5275, 78, -2470],
+    "look": [-5322, 77, -2415],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "wilkowska",
+    "vehicle": "car",
+    "pos": [-5955, -2795],
+    "cam": [-5945, 86, -2805],
+    "look": [-5980, 84, -2740],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "wyzwolenia",
+    "vehicle": "car",
+    "pos": [-6690, -4890],
+    "cam": [-6710, 61, -4915],
+    "look": [-6638, 59, -4888],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "zdrojowa",
+    "vehicle": "car",
+    "pos": [-6815, -5600],
+    "cam": [-6835, 57, -5575],
+    "look": [-6775, 52, -5625],
+    "time": 13.5,
+    "weather": "clear"
+  },
+  {
+    "name": "mikuszowice",
+    "vehicle": "car",
+    "pos": [-7690, -7380],
+    "cam": [-7620, 62, -7310],
+    "look": [-7715, 22, -7420],
+    "time": 13.5,
+    "weather": "clear"
+  }
+]

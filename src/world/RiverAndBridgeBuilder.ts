@@ -9,6 +9,9 @@ import {
   computeTerrainHeight,
   damChuteRailLine,
   damLineZ,
+  FLY_GIRDER,
+  flyoverSections,
+  flyoverSupports,
   getBridgeDeckProfileY,
   getDamCrestY,
   getRailBridgeProfileY,
@@ -30,6 +33,7 @@ import {
 } from './tresnaDam';
 import { LOWER_LAKE_LEVEL, signedLowerLakeDistance } from './przegibekCorridor';
 import { SPILLWAY_BRIDGE } from './tresnaNmt';
+
 
 export interface RiverBridgeResult {
   group: THREE.Group;
@@ -216,6 +220,7 @@ const DECK_SKIN = 0.05;
 /** Road deck cross sections at most this far apart, so the deck never strays from the profile. */
 const DECK_STEP = 1.5;
 
+
 /** Concrete piers & abutments of a bridge, reaching down into the riverbed. */
 function forEachBridgePier(
   p0: [number, number],
@@ -234,6 +239,15 @@ function forEachBridgePier(
     const h = Math.max(1.5, deckYAt(t) - 0.4 - bedY);
     fn(px, pz, bedY, h, p === 0 || p === pierCount - 1 ? 2.4 : 1.4);
   }
+}
+
+/** A section of a swept deck; `rx`, `rz` its own vector across where the deck bends (mitred). */
+interface DeckSection {
+  x: number;
+  z: number;
+  y: number;
+  rx?: number;
+  rz?: number;
 }
 
 /**
@@ -274,10 +288,10 @@ class DeckGeometry {
    * Box swept along `secs` (centre x, z and deck Y): across [o0, o1] from the axis, from y0 to
    * y1 above the deck at each section.
    */
-  sweep(secs: Array<{ x: number; z: number; y: number }>, o0: number, o1: number, y0: number, y1: number): void {
+  sweep(secs: ReadonlyArray<DeckSection>, o0: number, o1: number, y0: number, y1: number): void {
     const { rx, rz, ux, uz } = this;
-    const at = (s: { x: number; z: number; y: number }, o: number, dy: number) =>
-      this.v(s.x + rx * o, s.y + dy, s.z + rz * o);
+    const at = (s: DeckSection, o: number, dy: number) =>
+      this.v(s.x + (s.rx ?? rx) * o, s.y + dy, s.z + (s.rz ?? rz) * o);
     // Faces: [corner A, corner B, outward normal across (r) and up]
     const faces: Array<[[number, number], [number, number], number, number]> = [
       [[o0, y1], [o1, y1], 0, 1],
@@ -289,7 +303,7 @@ class DeckGeometry {
       let prev: [number, number] | null = null;
       for (const s of secs) {
         const cur: [number, number] = [at(s, ao, ay), at(s, bo, by)];
-        if (prev) this.quad(prev[0], prev[1], cur[1], cur[0], rx * fr, fy, rz * fr);
+        if (prev) this.quad(prev[0], prev[1], cur[1], cur[0], (s.rx ?? rx) * fr, fy, (s.rz ?? rz) * fr);
         prev = cur;
       }
     }
@@ -297,13 +311,17 @@ class DeckGeometry {
       [secs[0], -1],
       [secs[secs.length - 1], 1],
     ] as const) {
-      this.quad(at(s, o0, y0), at(s, o1, y0), at(s, o1, y1), at(s, o0, y1), ux * dir, 0, uz * dir);
+      const [ex, ez] = s.rx !== undefined ? [-s.rz!, s.rx] : [ux, uz];
+      this.quad(at(s, o0, y0), at(s, o1, y0), at(s, o1, y1), at(s, o0, y1), ex * dir, 0, ez * dir);
     }
   }
 
-  /** Upright box centred at (x, z), from y0 to y1, `w` across the deck and `d` along it. */
-  box(x: number, z: number, y0: number, y1: number, w: number, d: number): void {
-    const { rx, rz, ux, uz } = this;
+  /** Upright box centred at (x, z), from y0 to y1, `w` across the deck and `d` along it (`across`: its own right vector on a bend). */
+  box(x: number, z: number, y0: number, y1: number, w: number, d: number, across?: { rx: number; rz: number }): void {
+    const rx = across ? across.rx : this.rx;
+    const rz = across ? across.rz : this.rz;
+    const ux = across ? -rz : this.ux;
+    const uz = across ? rx : this.uz;
     const c = (i: number, j: number, y: number) =>
       this.v(x + rx * (w / 2) * i + ux * (d / 2) * j, y, z + rz * (w / 2) * i + uz * (d / 2) * j);
     for (const [y, ny] of [
@@ -396,11 +414,74 @@ function buildRoadDeck(
 }
 
 /**
+ * A flyover (mapData.ts, FLYOVER_DECKS): slab, box girder, kerbs and railings swept along the way
+ * round its bends, abutments where it lands, piers between them.
+ */
+function buildFlyover(g: THREE.Group, id: string): void {
+  const f = flyoverSections(id, DECK_STEP);
+  if (!f) return;
+  const { secs, hw } = f;
+  const first = secs[0];
+  const slab = new DeckGeometry(first.rx, first.rz, -first.rz, first.rx);
+  const asphalt = new DeckGeometry(first.rx, first.rz, -first.rz, first.rx);
+  const dark = new DeckGeometry(first.rx, first.rz, -first.rz, first.rx);
+  const steel = new DeckGeometry(first.rx, first.rz, -first.rz, first.rx);
+  const top = -DECK_SKIN;
+  asphalt.sweep(secs, -hw, hw, top - 0.04, top);
+  slab.sweep(secs, -(hw + 0.55), hw + 0.55, top - 0.34, top - 0.04);
+  // The girder under it, set in from the edges
+  slab.sweep(secs, -hw * 0.62, hw * 0.62, top - FLY_GIRDER, top - 0.34);
+  for (const { side, secs: run } of f.rails) {
+    const kerb = side * (hw + 0.3);
+    dark.sweep(run, kerb - 0.225, kerb + 0.225, top - 0.04, 0.27);
+    const rail = side * (hw + 0.42);
+    steel.sweep(run, rail - 0.05, rail + 0.05, 1.0, 1.1);
+    steel.sweep(run, rail - 0.04, rail + 0.04, 0.61, 0.69);
+    let next = run[0].s + 0.15;
+    for (const c of run) {
+      if (c.s < next) continue;
+      next = c.s + 2;
+      steel.box(c.x + c.rx * rail, c.z + c.rz * rail, c.y + 0.17, c.y + 1.07, 0.1, 0.1, c);
+    }
+  }
+  // Abutments where it lands, and piers of two columns under a crossbeam (solid: BRIDGE_BARRIERS)
+  for (const p of flyoverSupports(id)) {
+    const under = p.y + top - FLY_GIRDER;
+    if (p.abutment) {
+      const low = Math.min(...[-1, 0, 1].flatMap((o) => [-3, 3].map((u) => computeTerrainHeight(p.x + p.rx * o * hw - p.rz * u, p.z + p.rz * o * hw + p.rx * u))));
+      dark.box(p.x, p.z, low - 1.5, p.y + top - 0.34, 2 * hw + 1.1, 1.6, p);
+      continue;
+    }
+    dark.box(p.x, p.z, under - 0.6, under, hw * 1.5, 1.3, p);
+    for (const o of [-1, 1]) {
+      const x = p.x + p.rx * o * hw * 0.5;
+      const z = p.z + p.rz * o * hw * 0.5;
+      dark.box(x, z, computeTerrainHeight(x, z) - 1.5, under - 0.6, 0.95, 0.95, p);
+    }
+  }
+  const add = (geo: DeckGeometry, mat: THREE.Material, cast: boolean) => {
+    if (geo.isEmpty) return;
+    const mesh = new THREE.Mesh(geo.toGeometry(), mat);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  add(slab, sharedConcreteMat, true);
+  add(asphalt, sharedAsphaltMat, false);
+  add(dark, sharedDarkConcreteMat, true);
+  add(steel, sharedSteelMat, false);
+}
+
+/**
  * Builds a 3D road or railroad bridge spanning between bridge.points[0] and bridge.points[last].
  */
 export function buildBridgeMesh(bridge: OsmBridge): THREE.Group {
   const g = new THREE.Group();
   if (bridge.points.length < 2) return g;
+  if (bridge.fly) {
+    buildFlyover(g, bridge.id);
+    return g;
+  }
 
   const p0 = bridge.points[0];
   const p1 = bridge.points[bridge.points.length - 1];

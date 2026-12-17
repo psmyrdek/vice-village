@@ -13,6 +13,7 @@ import { reportCrash } from '../crash/CrashDialog';
  *  - relief: the 25 m NMT lattice over every terrain tile (scripts/bake-relief.mjs)
  *  - core:   the 5 m NMT lattice over the Zarzecze core (scripts/bake-core-nmt.mjs)
  *  - dam:    the 5 m NMT grid around Zapora w Tresnej (scripts/bake-tresna-dam.mjs)
+ *  - expressway: the 5 m NMT along the S1, as residuals over the relief, and its flyovers' deck heights (scripts/bake-expressway-nmt.mjs)
  *  - trees:  the core's LiDAR crowns [x, z, conifer, height, crown] (scripts/bake-lidar.mjs)
  *  - grading: every road's graded bed (scripts/bake-road-grading.mjs); optional, roadGrading.ts
  *    computes it at boot when it is missing or was baked for other roads
@@ -21,10 +22,17 @@ import { reportCrash } from '../crash/CrashDialog';
 /** The dam's grid: a packed lattice; cells at `missing` have no NMT data. */
 export type DamNmtFile = PackedLattice & { waterM: number; missing: number };
 
+/** Blocks of `block` x `block` cells stacked in one lattice; `at`: each one's column and row in block sizes. */
+export type BlockLatticeFile = PackedLattice & { block: number; at: Array<[number, number]> };
+
+/** The S1's ground, and the measured deck heights of its flyovers (bridge id: equally spaced along its line). */
+export type ExpresswayFile = BlockLatticeFile & { decks: Record<string, number[]> };
+
 export interface TerrainData {
   relief: PackedLattice & { waterM: number };
   core: PackedLattice & { waterM: number };
   dam: DamNmtFile;
+  expressway: ExpresswayFile;
   trees: Array<[number, number, number, number, number]>;
   grading: BakedRoadGrading | null;
 }
@@ -33,6 +41,7 @@ export const TERRAIN_FILES: Record<keyof TerrainData, string> = {
   relief: 'terrain/reliefElevation.json',
   core: 'terrain/coreNmt.json',
   dam: 'terrain/tresnaDamNmt.json',
+  expressway: 'terrain/expresswayNmt.json',
   trees: 'terrain/zarzeczeTrees.json',
   grading: 'terrain/roadGrading.json',
 };
