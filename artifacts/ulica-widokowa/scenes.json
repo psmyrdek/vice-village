@@ -1,0 +1,12 @@
+[
+ {"name":"stub-end","pos":[9838,-5278,325],"time":14,"weather":"clear","ui":false},
+ {"name":"upper","pos":[10109,-5127,285],"time":14,"weather":"clear","ui":false},
+ {"name":"middle","pos":[10435,-5032,290],"time":14,"weather":"clear","ui":false},
+ {"name":"climb","pos":[10700,-4930,30],"time":14,"weather":"clear","ui":false,"vehicle":"roadbike"},
+ {"name":"turystyczna","pos":[10499,-4614,310],"time":14,"weather":"clear","ui":false,"vehicle":"car"},
+ {"name":"night","pos":[9838,-5278,145],"time":22,"weather":"clear","ui":false},
+ {"name":"junction","pos":[9763,-5574,0],"time":14,"weather":"clear","ui":false,"cam":[9700,392,-5480],"look":[9775,349,-5560]},
+ {"name":"foot","pos":[10740,-4870,0],"time":14,"weather":"clear","ui":false,"cam":[10830,225,-4780],"look":[10740,190,-4890]},
+ {"name":"spokojne","pos":[10277,-4538,0],"time":14,"weather":"clear","ui":false,"cam":[10200,215,-4590],"look":[10290,172,-4510]},
+ {"name":"aerial","pos":[10350,-5020,0],"time":14,"weather":"clear","ui":false,"cam":[10750,560,-5550],"look":[10250,290,-5060]}
+]

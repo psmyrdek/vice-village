@@ -1,1 +1,1 @@
-{"crossings":[],"busStops":[],"lamps":[],"bumps":[],"townSigns":[],"houses":[]}
+{"crossings":[],"busStops":[],"lamps":[],"bumps":[],"townSigns":[{"k":"2|9758.6,-4397.4|9783.5,-4411.5","s":10,"name":"Kocierz Rychwałdzki","kind":"entry","dir":1},{"k":"2|9758.6,-4397.4|9783.5,-4411.5","s":10,"name":"Kocierz Rychwałdzki","kind":"exit","dir":-1},{"k":"14|9830.4,-4414.0|10499.2,-4614.2","s":100,"name":"Kocierz Rychwałdzki","kind":"exit","dir":1},{"k":"14|9830.4,-4414.0|10499.2,-4614.2","s":100,"name":"Kocierz Rychwałdzki","kind":"entry","dir":-1}],"houses":[]}

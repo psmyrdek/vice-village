@@ -1,5 +1,5 @@
-// The mountain road corridors beyond the Przegibek one: the road up Góra Żar and DW 781 to Przełęcz
-// Kocierska. Adds to what fetch-basin-osm.mjs built and never changes it: every existing road,
+// The mountain road corridors beyond the Przegibek one: the road up Góra Żar, DW 781 to Przełęcz
+// Kocierska, and the second way up to it, ul. Turystyczna and ul. Widokowa. Adds to what fetch-basin-osm.mjs built and never changes it: every existing road,
 // building, river, bridge, place and landmark stays as it is in the files, so the existing map
 // (and the timed runs on it) cannot drift when OSM changes. A run first takes out what an earlier
 // run added (roads `cor-*` / `cos-*`, buildings marked `c: 1`), then adds it again; the LiDAR
@@ -50,6 +50,8 @@ import {
  * reservoir, then an unnamed one to the square by the upper station.
  * `buildings`: OSM ways of buildings to take although no road of the map passes within 85 m.
  * `square`: where the route goes on to over open ground OSM maps no road on.
+ * `through`: a road that meets the rest of the map at both ends, so it has no summit at its end.
+ * `extract`: the corridor whose OSM download (same bbox) it is read from.
  */
 const CORRIDORS = [
   {
@@ -73,7 +75,31 @@ const CORRIDORS = [
     // sight of it (the hotel itself is drawn by KocierzScenery.ts)
     buildings: [388612321, 388613030, 388612865, 1194318105, 388612933],
   },
+  // The loop off DW 781 below the pass: ul. Turystyczna along the valley, then the steep one-lane
+  // ul. Widokowa up the hillside, back onto DW 781 for its last climb to the pass
+  {
+    id: 'turystyczna',
+    name: 'ul. Turystyczna',
+    extract: 'kocierz',
+    through: true,
+    bbox: { minX: 3900, maxX: 11800, minZ: -7300, maxZ: 100 },
+    start: [8702, -4360.6],
+    end: [10775.8, -4843.2],
+    road: (t) => t.name === 'Turystyczna' || t.name === 'Widokowa',
+  },
+  {
+    id: 'widokowa',
+    name: 'ul. Widokowa',
+    extract: 'kocierz',
+    through: true,
+    bbox: { minX: 3900, maxX: 11800, minZ: -7300, maxZ: 100 },
+    start: [10775.8, -4843.2],
+    end: [9762.8, -5573.9],
+    road: (t) => t.name === 'Widokowa',
+  },
 ];
+/** Two-way roads of a single lane (OSM lanes=1), narrower than their class: way id -> width (m). */
+const ONE_LANE = { 238171945: 4.5 };
 /** Streets run this far from the route (the playable strip is 150 m), so none stops in view. */
 const STREET_REACH = 300;
 /** ... and a street whose rest is no longer than this goes on to its real end. */
@@ -115,7 +141,8 @@ async function cached(name, query) {
 }
 
 /** A one-lane arm of a small junction island or a link is no two-lane road. */
-function corridorWidth(hw, name, t) {
+function corridorWidth(hw, name, t, id) {
+  if (ONE_LANE[id]) return ONE_LANE[id];
   if (/_link$/.test(hw)) return 5.5;
   if (t.oneway === 'yes' && MAIN_HW_RE.test(hw)) return 5.5;
   return roadWidth(hw === 'path' ? 'service' : hw, name);
@@ -381,7 +408,7 @@ export async function addCorridors() {
     const bb = bboxOf(c.bbox);
     console.log(`Corridor ${c.id} (${c.name})...`);
     const d = await cached(
-      `corridor-${c.id}`,
+      `corridor-${c.extract ?? c.id}`,
       `[out:json][timeout:170];
 (
   way["highway"](${bb});
@@ -413,7 +440,7 @@ out skel qt;`
     }
     const routeWays = new Set(route.edges.map((w) => w.id));
     const summit = routePts[routePts.length - 1];
-    corridors.push({ id: c.id, name: c.name, route: routePts, summit });
+    corridors.push({ id: c.id, name: c.name, route: routePts, ...(c.through ? {} : { summit }) });
     console.log(`  route ${Math.round(lenOf(routePts))} m, ${routePts.length} nodes, [${routePts[0]}] to [${summit}]`);
 
     // Boxes to turn far ways away before measuring
@@ -450,7 +477,9 @@ out skel qt;`
       const isMain = MAIN_HW_RE.test(hw);
       const name = formatStreetName(t.name || (t.ref ? `DW ${t.ref}` : ''));
       const points = simplifyPolyline(chain, 4);
-      roads.push({ id: `${prefix}-${w.id}-${k}`, name, highway: hw, width: corridorWidth(hw, name, t), points, isMain, corridor: c.id });
+      // A way two corridors reach: the later one's pieces are numbered on
+      while (Number.isInteger(k) && roads.some((r) => r.id === `${prefix}-${w.id}-${k}`)) k++;
+      roads.push({ id: `${prefix}-${w.id}-${k}`, name, highway: hw, width: corridorWidth(hw, name, t, w.id), points, isMain, corridor: c.id });
     };
     const bridgeOn = (w, pts) => {
       const hw = drivableClass(w.tags);
@@ -459,7 +488,7 @@ out skel qt;`
       const mid = [(pts[0][0] + pts[pts.length - 1][0]) / 2, (pts[0][1] + pts[pts.length - 1][1]) / 2];
       if (insideBasin(...mid) || meta.bridges.some((b) => b.id === id) || bridges.some((b) => b.id === id)) return;
       const name = w.tags.name ? formatStreetName(w.tags.name) : 'Most';
-      bridges.push({ id, name, kind: 'road', width: corridorWidth(hw, name, w.tags), points: pts, c: 1 });
+      bridges.push({ id, name, kind: 'road', width: corridorWidth(hw, name, w.tags, w.id), points: pts, c: 1 });
     };
 
     // The route, per OSM way (only its own stretch of each), cut to ~320 m pieces
@@ -508,7 +537,7 @@ out skel qt;`
     }
     console.log(`  ${routeRoads} route pieces, ${streets} streets (${(streetLen / 1000).toFixed(1)} km); left out as tracks: ${skipped.join(', ') || 'none'}`);
 
-    const existingRoads = [...chunks.values()].flatMap(({ data }) => data.roads).filter((r) => r.points.some(inBox));
+    const existingRoads = [...[...chunks.values()].flatMap(({ data }) => data.roads), ...roads.filter((r) => r.corridor !== c.id)].filter((r) => r.points.some(inBox));
     for (const r of roads) {
       if (r.corridor === c.id) r.meets = [r.points[0], r.points[r.points.length - 1]].some((p) => existingRoads.some((e) => distToLine(p[0], p[1], e.points) < 3));
     }
@@ -542,10 +571,21 @@ out skel qt;`
       const width = RIVER_WIDTH[w.tags?.name];
       if (w.tags?.waterway !== 'river' || !width) continue;
       withinReach(ptsOf(w), STREET_REACH + 100, routeDist).forEach((chain, i) => {
-        for (const [j, part] of trimCoreInterior(chain, BASIN_BOUNDS).entries()) {
-          rivers.push({ id: `river-${w.id}-c${i}-${j}`, name: w.tags.name, width, points: simplifyPolyline(part, 6) });
+        // An earlier corridor may have laid a stretch of it
+        const laid = rivers.filter((r) => r.id.startsWith(`river-${w.id}-`));
+        const free = laid.length ? uncovered(chain, laid.map((r) => r.points)) : [chain];
+        for (const [j, part] of free.flatMap((f) => trimCoreInterior(f, BASIN_BOUNDS)).entries()) {
+          rivers.push({ id: `river-${w.id}-c${i + laid.length}-${j}`, name: w.tags.name, width, points: simplifyPolyline(part, 6) });
         }
       });
+    }
+
+    // The next corridor lays only what this one has not
+    for (const r of roads) {
+      if (r.corridor !== c.id) continue;
+      const id = Number(r.id.split('-')[1]);
+      if (!byWay.has(id)) byWay.set(id, []);
+      byWay.get(id).push(r.points);
     }
 
     const water = ways.get(UPPER_RESERVOIR_WAY);
@@ -557,7 +597,7 @@ out skel qt;`
       console.log(`  upper reservoir: ${ring.length} points, level ${meta.upperReservoir.level}`);
     }
 
-    const dPoi = await cached(`pois-${c.id}`, `[out:json][timeout:120];(${poiStatements(bb)}\n);\nout tags center;`);
+    const dPoi = await cached(`pois-${c.extract ?? c.id}`, `[out:json][timeout:120];(${poiStatements(bb)}\n);\nout tags center;`);
     for (const el of dPoi.elements) {
       const p = el.type === 'node' ? el : el.center;
       const kind = p && el.tags?.name ? poiKind(el.tags) : '';
@@ -579,7 +619,7 @@ out skel qt;`
       const pin = PIN_TYPE[kind];
       if (pin) landmarks.push({ id, name, type: pin[0], x: Math.round(x), z: Math.round(z), ...(pin[1] ? { minor: 1 } : {}) });
     }
-    landmarks.push({ id: `lm-${c.id}`, name: c.name, type: 'pass', x: Math.round(summit[0]), z: Math.round(summit[1]) });
+    if (!c.through) landmarks.push({ id: `lm-${c.id}`, name: c.name, type: 'pass', x: Math.round(summit[0]), z: Math.round(summit[1]) });
   }
 
   // ---- Localities the new roads run through ----------------------------------------------------
