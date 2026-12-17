@@ -7,8 +7,6 @@ import { type JobStep, type StreamJob, StreamScheduler } from './StreamScheduler
 import {
   CHUNK_SIZE,
   ColliderBox,
-  PRZEGIBEK_ROUTE,
-  PRZEGIBEK_SUMMIT,
   SUMMIT_PAD_RADIUS,
   coarseTerrainHeight,
   getTerrainHeight,
@@ -17,15 +15,20 @@ import {
 import {
   BERM_WALL,
   LEVEL_CSS,
+  MTB_PARKS,
   MTB_TRAILS,
+  type MtbPark,
   type MtbTrail,
   TRAIL_HALF,
-  isInTrailArea,
+  type TrailParkId,
   nearestTrail,
+  parkAt,
   pointOnTrail,
   trailGroundAt,
 } from './mtbTrails';
-import { nearestRoutePoint } from './przegibekCorridor';
+import { corridorById, nearestCorridorPoint } from './corridors';
+import { isOnSummitScenery } from './summitFootprints';
+import { signedUpperReservoirDistance } from './upperReservoir';
 import { tagTreePair } from './TreeBuilder';
 import TRAIL_DATA from './mtbTrails.json';
 
@@ -54,10 +57,8 @@ import TRAIL_DATA from './mtbTrails.json';
 
 type Lod = 'high' | 'mid' | 'far';
 
-const NETWORK_NAME = 'GIBKI PARK';
-
-/** Where the map jump to the trails lands: on the pass's pad, facing the start arches (east). */
-export const TRAILHEAD_SPAWN = { x: PRZEGIBEK_SUMMIT[0] + 11, z: PRZEGIBEK_SUMMIT[1] - 2, heading: -Math.PI / 2 };
+/** Where the map jump to Gibki Park lands (kept exported for compatibility; see MTB_PARKS). */
+export const TRAILHEAD_SPAWN = MTB_PARKS[0].spawn;
 
 const RIBBON_STEP = 1;
 const RIBBON_LIFT = 0.035;
@@ -83,39 +84,35 @@ interface TreeCell {
 
 const chunkKey = (x: number, z: number): string => `${Math.floor(x / CHUNK_SIZE)}_${Math.floor(z / CHUNK_SIZE)}`;
 
-/** Chunks that contain any MTB trail ribbon, tree or trailhead prop (built lazily when entered). */
-const TRAIL_CHUNK_KEYS: ReadonlySet<string> = (() => {
-  const keys = new Set<string>();
-  const mark = (x: number, z: number): void => {
-    const cx = Math.floor(x / CHUNK_SIZE);
-    const cz = Math.floor(z / CHUNK_SIZE);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) keys.add(`${cx + dx}_${cz + dz}`);
+/** Per-park chunks and bounding box (each park is built lazily when entered). */
+const PARK_INFO = new Map<TrailParkId, { chunks: ReadonlySet<string>; box: { minX: number; minZ: number; maxX: number; maxZ: number } }>(
+  MTB_PARKS.map((park) => {
+    const chunks = new Set<string>();
+    const mark = (x: number, z: number): void => {
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cz = Math.floor(z / CHUNK_SIZE);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) chunks.add(`${cx + dx}_${cz + dz}`);
+      }
+    };
+    mark(park.spawn.x, park.spawn.z);
+    let minX = park.spawn.x - 60;
+    let maxX = park.spawn.x + 60;
+    let minZ = park.spawn.z - 60;
+    let maxZ = park.spawn.z + 60;
+    for (const t of MTB_TRAILS) {
+      if (t.park !== park.id) continue;
+      for (let i = 0; i < t.xs.length; i++) {
+        mark(t.xs[i], t.zs[i]);
+        minX = Math.min(minX, t.xs[i] - 30);
+        maxX = Math.max(maxX, t.xs[i] + 30);
+        minZ = Math.min(minZ, t.zs[i] - 30);
+        maxZ = Math.max(maxZ, t.zs[i] + 30);
+      }
     }
-  };
-  mark(PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]);
-  for (const t of MTB_TRAILS) {
-    for (let i = 0; i < t.xs.length; i++) mark(t.xs[i], t.zs[i]);
-  }
-  return keys;
-})();
-
-/** The rectangle every trail, its forest and the trailhead lie in (jobs are ordered by distance to their area). */
-const NETWORK_BOX = (() => {
-  let minX = PRZEGIBEK_SUMMIT[0] - 60;
-  let maxX = PRZEGIBEK_SUMMIT[0] + 60;
-  let minZ = PRZEGIBEK_SUMMIT[1] - 60;
-  let maxZ = PRZEGIBEK_SUMMIT[1] + 60;
-  for (const t of MTB_TRAILS) {
-    for (let i = 0; i < t.xs.length; i++) {
-      minX = Math.min(minX, t.xs[i] - 30);
-      maxX = Math.max(maxX, t.xs[i] + 30);
-      minZ = Math.min(minZ, t.zs[i] - 30);
-      maxZ = Math.max(maxZ, t.zs[i] + 30);
-    }
-  }
-  return { minX, minZ, maxX, maxZ };
-})();
+    return [park.id, { chunks, box: { minX, minZ, maxX, maxZ } }];
+  })
+);
 
 function trailBox(t: MtbTrail): { minX: number; minZ: number; maxX: number; maxZ: number } {
   let minX = Infinity;
@@ -254,8 +251,9 @@ function makePlateTexture(t: MtbTrail): THREE.CanvasTexture {
   return tex;
 }
 
-/** The trailhead board: the network's name and a map of the trails with their names and lengths. */
-function makeBoardTexture(): THREE.CanvasTexture {
+/** The trailhead board: the park's name and a map of its trails with their names and lengths. */
+function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
+  const trails = MTB_TRAILS.filter((t) => t.park === park.id);
   const W = 1024;
   const H = 768;
   const c = document.createElement('canvas');
@@ -271,7 +269,7 @@ function makeBoardTexture(): THREE.CanvasTexture {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '900 78px sans-serif';
-  g.fillText(NETWORK_NAME, W / 2, 70);
+  g.fillText(park.boardName, W / 2, 70);
   // Map panel
   const mx = 40;
   const my = 130;
@@ -283,7 +281,7 @@ function makeBoardTexture(): THREE.CanvasTexture {
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const t of MTB_TRAILS) {
+  for (const t of trails) {
     for (let i = 0; i < t.xs.length; i++) {
       minX = Math.min(minX, t.xs[i]);
       maxX = Math.max(maxX, t.xs[i]);
@@ -296,7 +294,7 @@ function makeBoardTexture(): THREE.CanvasTexture {
   const oz = my + (mh - (maxZ - minZ) * k) / 2;
   const P = (x: number, z: number): [number, number] => [ox + (x - minX) * k, oz + (z - minZ) * k];
   // The road
-  const route = nearestRouteSample(minX - 60, maxX + 60, minZ - 60, maxZ + 60);
+  const route = nearestRouteSample(park.corridorId, minX - 60, maxX + 60, minZ - 60, maxZ + 60);
   g.strokeStyle = '#6b7280';
   g.lineWidth = 9;
   g.lineCap = 'round';
@@ -304,15 +302,15 @@ function makeBoardTexture(): THREE.CanvasTexture {
   g.beginPath();
   route.forEach(([x, z], i) => (i ? g.lineTo(...P(x, z)) : g.moveTo(...P(x, z))));
   g.stroke();
-  for (const t of MTB_TRAILS) {
+  for (const t of trails) {
     g.strokeStyle = t.css;
     g.lineWidth = 6;
     g.beginPath();
     for (let i = 0; i < t.xs.length; i += 3) (i ? g.lineTo(...P(t.xs[i], t.zs[i])) : g.moveTo(...P(t.xs[i], t.zs[i])));
     g.stroke();
   }
-  // The pass
-  const [sx, sz] = P(PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]);
+  // Trailhead triangle
+  const [sx, sz] = P(park.roadAnchor[0], park.roadAnchor[1]);
   g.fillStyle = '#111827';
   g.beginPath();
   g.moveTo(sx, sz - 16);
@@ -321,7 +319,7 @@ function makeBoardTexture(): THREE.CanvasTexture {
   g.fill();
   // Legend
   g.textAlign = 'left';
-  MTB_TRAILS.forEach((t, i) => {
+  trails.forEach((t, i) => {
     const y = 180 + i * 140;
     g.fillStyle = t.css;
     g.fillRect(670, y - 34, 68, 68);
@@ -346,9 +344,10 @@ function makeBoardTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** The Przegibek road inside a rectangle (for the board's map). */
-function nearestRouteSample(x0: number, x1: number, z0: number, z1: number): Array<[number, number]> {
-  return PRZEGIBEK_ROUTE.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= z0 && p[1] <= z1);
+/** The park's corridor road inside a rectangle (for the board's map). */
+function nearestRouteSample(corridorId: 'przegibek' | 'zar', x0: number, x1: number, z0: number, z1: number): Array<[number, number]> {
+  const route = corridorById(corridorId)?.route ?? [];
+  return route.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= z0 && p[1] <= z1);
 }
 
 export class MtbTrailsScenery {
@@ -366,10 +365,10 @@ export class MtbTrailsScenery {
   private wetness = -1;
   private readonly tileMeshY = makeTileMeshY();
   private readonly chunkLod = new Map<string, Lod | null>();
-  /** Jobs queued (once, on the first approach). */
-  private planned = false;
-  /** Solid jobs (they add colliders) not finished yet. */
-  private readonly solidJobs = new Set<string>();
+  /** Parks whose jobs have been queued (once per park, on the first approach). */
+  private readonly plannedParks = new Set<TrailParkId>();
+  /** Solid jobs (they add colliders) not finished yet, per park. */
+  private readonly solidJobs = new Map<TrailParkId, Set<string>>();
   /** Every trails job not finished yet. */
   private readonly jobs = new Set<string>();
   /** Debug: pieces of scenery that went live within the fog's reach of the mover (unmasked, that is a pop). */
@@ -447,15 +446,17 @@ export class MtbTrailsScenery {
   }
 
   /**
-   * Queues the trails' jobs on the scheduler (once). They run nearest first within the frame's
+   * Queues one park's jobs on the scheduler (once). They run nearest first within the frame's
    * budget; solid ones (forest layout, trailhead, posts) carry colliders.
    */
-  private plan(): void {
-    if (this.planned) return;
-    this.planned = true;
+  private plan(park: MtbPark): void {
+    if (this.plannedParks.has(park.id)) return;
+    this.plannedParks.add(park.id);
+    const solidSet = new Set<string>();
+    this.solidJobs.set(park.id, solidSet);
     const add = (id: string, box: { minX: number; minZ: number; maxX: number; maxZ: number }, solid: boolean, start: () => JobStep, rank = 0, forceByArea = solid): void => {
       this.jobs.add(id);
-      if (solid) this.solidJobs.add(id);
+      if (solid) solidSet.add(id);
       const job: StreamJob = {
         id,
         kind: `trails:${id.split(':')[1]}`,
@@ -463,32 +464,31 @@ export class MtbTrailsScenery {
         ...box,
         solid: forceByArea,
         rank,
-        start: () => this.tracked(id, start()),
+        start: () => this.tracked(park.id, id, start()),
       };
       this.scheduler.add(job);
     };
-    const s = PRZEGIBEK_SUMMIT;
-    // Each job ends (or is dropped) by itself; all are built nearest first
-    // The forest's area is one rectangle round every trail, far coarser than where its trees
-    // stand: it is forced only by collect(), when a mover is really on the trails
-    add('trails:forest', NETWORK_BOX, true, () => this.buildForest(), 0, false);
-    add('trails:trailhead', { minX: s[0] - 60, minZ: s[1] - 60, maxX: s[0] + 60, maxZ: s[1] + 60 }, true, () => this.buildTrailhead(), 1);
+    const info = PARK_INFO.get(park.id)!;
+    const [sx, sz] = [park.spawn.x, park.spawn.z];
+    add(`trails:forest:${park.id}`, info.box, true, () => this.buildForest(park), 0, false);
+    add(`trails:trailhead:${park.id}`, { minX: sx - 60, minZ: sz - 60, maxX: sx + 60, maxZ: sz + 60 }, true, () => this.buildTrailhead(park), 1);
     for (const t of MTB_TRAILS) {
+      if (t.park !== park.id) continue;
       add(`trails:ribbon:${t.id}`, trailBox(t), false, () => this.buildRibbon(t), 2);
       add(`trails:posts:${t.id}`, trailBox(t), true, () => this.buildPostsAndCrossings(t), 3);
     }
   }
 
   /** Runs a job's steps and keeps the lists of what is still to come. */
-  private *tracked(id: string, it: JobStep): JobStep {
+  private *tracked(parkId: TrailParkId, id: string, it: JobStep): JobStep {
     yield* it;
     this.jobs.delete(id);
-    this.solidJobs.delete(id);
+    this.solidJobs.get(parkId)?.delete(id);
   }
 
   /** Everything built now (debug checks; a player never needs this). */
   public ensureBuilt(): void {
-    this.plan();
+    for (const park of MTB_PARKS) this.plan(park);
     // The forest's layout queues its cells' jobs as it ends: go round until nothing is left
     for (let guard = 0; this.jobs.size > 0 && guard < 8; guard++) this.scheduler.finishWhere((job) => this.jobs.has(job.id));
   }
@@ -651,12 +651,11 @@ export class MtbTrailsScenery {
    * The forest's layout in slices (a seeded walk down every trail: the same trees every time,
    * every trunk solid as soon as it is placed), then one job per 400 m cell for its meshes.
    */
-  private *buildForest(): JobStep {
-    const rand = seeded(1337);
+  private *buildForest(park: MtbPark): JobStep {
+    const rand = seeded(park.id === 'przegibek' ? 1337 : 2048);
     const keepOut = ((TRAIL_DATA as unknown as { keepOut?: number[][] }).keepOut ?? []).map(([x, z, r]) => ({ x, z, r }));
-    const [sx, sz] = PRZEGIBEK_SUMMIT;
-    keepOut.push({ x: sx, z: sz, r: SUMMIT_PAD_RADIUS + 14 });
-    keepOut.push({ x: TRAILHEAD_SPAWN.x + 22, z: TRAILHEAD_SPAWN.z, r: 30 }); // the start area
+    keepOut.push({ x: park.roadAnchor[0], z: park.roadAnchor[1], r: SUMMIT_PAD_RADIUS + 14 });
+    keepOut.push({ x: park.hub[0], z: park.hub[1], r: 30 }); // the start area
     const taken = new Map<string, Array<[number, number]>>();
     const near = (x: number, z: number, r: number): boolean => {
       const cx = Math.floor(x / 4);
@@ -673,6 +672,7 @@ export class MtbTrailsScenery {
     const p = { x: 0, z: 0, nx: 0, nz: 0 };
     let steps = 0;
     for (const t of MTB_TRAILS) {
+      if (t.park !== park.id) continue;
       for (let s = 0; s < t.length; s += 2.5) {
         if (++steps % 12 === 0) yield;
         pointOnTrail(t, s, p);
@@ -682,12 +682,14 @@ export class MtbTrailsScenery {
             const lat = lo + rand() * (hi - lo);
             const x = p.x + p.nx * lat * side + (rand() - 0.5) * 2;
             const z = p.z + p.nz * lat * side + (rand() - 0.5) * 2;
-            // Clear of every trail's surface and fill slope, of the road, the pad and the buildings
+            // Clear of every trail's surface and fill slope, of the road, the pad, summit scenery and buildings
             const nt = nearestTrail(x, z, 8);
             if (nt.trail && nt.d < TRAIL_HALF + BERM_WALL + 1.2) continue;
             if (trailGroundAt(x, z).trail) continue;
             if (keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r)) continue;
-            if (nearestRoutePoint(x, z).d < 14) continue;
+            if (nearestCorridorPoint(x, z).d < 14) continue;
+            if (isOnSummitScenery(x, z, 4)) continue;
+            if (signedUpperReservoirDistance(x, z) > -6) continue;
             if (near(x, z, 2.4)) continue;
             const tk = `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
             let tl = taken.get(tk);
@@ -706,7 +708,7 @@ export class MtbTrailsScenery {
     }
     for (const [key, trees] of cells) {
       const [cx, cz] = key.split(',').map(Number);
-      const id = `trails:trees:${key}`;
+      const id = `trails:trees:${park.id}:${key}`;
       this.jobs.add(id);
       this.scheduler.add({
         id,
@@ -717,7 +719,7 @@ export class MtbTrailsScenery {
         maxX: (cx + 1) * TREE_CELL,
         maxZ: (cz + 1) * TREE_CELL,
         rank: 1,
-        start: () => this.tracked(id, this.buildTreeCell(key, cx, cz, trees)),
+        start: () => this.tracked(park.id, id, this.buildTreeCell(key, cx, cz, trees)),
       });
     }
   }
@@ -815,20 +817,19 @@ export class MtbTrailsScenery {
     return getTerrainHeight(x, z);
   }
 
-  private *buildTrailhead(): JobStep {
-    // Board: north-east of the landing spot, facing it
-    const bx = TRAILHEAD_SPAWN.x + 12;
-    const bz = TRAILHEAD_SPAWN.z - 13;
+  private *buildTrailhead(park: MtbPark): JobStep {
+    // Board: beside the landing spot, facing it
+    const [bx, bz] = park.boardPos;
     const board = new THREE.Group();
     board.position.set(bx, this.groundY(bx, bz), bz);
-    board.rotation.y = Math.atan2(TRAILHEAD_SPAWN.x - bx, TRAILHEAD_SPAWN.z - bz);
+    board.rotation.y = Math.atan2(park.spawn.x - bx, park.spawn.z - bz);
     for (const side of [-1.75, 1.75]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 0.2), this.darkWoodMat);
       post.position.set(side, 1.8, 0);
       post.castShadow = true;
       board.add(post);
     }
-    const tex = makeBoardTexture();
+    const tex = makeBoardTexture(park);
     this.textures.push(tex);
     this.onTexturesReady?.([tex]);
     yield;
@@ -842,12 +843,13 @@ export class MtbTrailsScenery {
     roof.rotation.x = -0.12;
     board.add(roof);
     this.addProp(board, bx, bz);
-    this.addCollider(bx, bz, 1.9, 0.4, NETWORK_NAME);
+    this.addCollider(bx, bz, 1.9, 0.4, park.boardName);
 
     // A start arch over each trail 3 m past its first point, facing up the trail
     const p = { x: 0, z: 0, nx: 0, nz: 0 };
     const gates: Array<[number, number, number, number]> = [];
     for (const t of MTB_TRAILS) {
+      if (t.park !== park.id) continue;
       pointOnTrail(t, 3, p);
       const yaw = Math.atan2(-p.nz, p.nx); // the arch spans the trail (its local x along the normal)
       const arch = new THREE.Group();
@@ -876,8 +878,10 @@ export class MtbTrailsScenery {
       gates.push([p.x + p.nx * 1.6, p.z + p.nz * 1.6, p.x - p.nx * 1.6, p.z - p.nz * 1.6]);
       yield;
     }
-    // Rail fence between the arches (and on past the outer ones): cars stay on the pad
-    gates.sort((a, b) => a[1] - b[1]);
+    // Rail fence between the arches: sorted across the spawn's right-hand axis so arches link in order
+    const rx = Math.cos(park.spawn.heading);
+    const rz = -Math.sin(park.spawn.heading);
+    gates.sort((a, b) => (a[0] * rx + a[1] * rz) - (b[0] * rx + b[1] * rz));
     const rails: Array<[number, number, number, number]> = [];
     for (let i = 0; i < gates.length - 1; i++) {
       // Join the end of one arch to the nearer end of the next
@@ -992,7 +996,11 @@ export class MtbTrailsScenery {
     const key = `${cx}_${cz}`;
     if (this.chunkLod.get(key) === lod) return;
     this.chunkLod.set(key, lod);
-    if (!this.planned && lod !== null && TRAIL_CHUNK_KEYS.has(key)) this.plan();
+    if (lod !== null) {
+      for (const park of MTB_PARKS) {
+        if (!this.plannedParks.has(park.id) && PARK_INFO.get(park.id)!.chunks.has(key)) this.plan(park);
+      }
+    }
     this.applyTileLod(key, lod);
   }
 
@@ -1029,13 +1037,15 @@ export class MtbTrailsScenery {
 
   /** Solid boxes near (x, z): tree trunks, posts, arches, rails (within `pad` m, at most 48). */
   public collect(x: number, z: number, pad: number, out: ColliderBox[]): void {
-    if (!this.planned) {
-      if (!isInTrailArea(x, z)) return;
-      this.plan();
-    }
-    // A mover in the area: what is solid must be there now (not while a jump holds the movers)
-    if (this.solidJobs.size > 0 && !this.holdForcing && isInTrailArea(x, z)) {
-      this.scheduler.finishWhere((job) => this.solidJobs.has(job.id));
+    const park = parkAt(x, z);
+    if (park) {
+      if (!this.plannedParks.has(park.id)) this.plan(park);
+      const solidSet = this.solidJobs.get(park.id);
+      if (solidSet && solidSet.size > 0 && !this.holdForcing) {
+        this.scheduler.finishWhere((job) => solidSet.has(job.id));
+      }
+    } else if (this.plannedParks.size === 0) {
+      return;
     }
     const r = Math.min(pad, 48) + 2;
     for (let cx = Math.floor((x - r) / COLLIDER_CELL); cx <= Math.floor((x + r) / COLLIDER_CELL); cx++) {

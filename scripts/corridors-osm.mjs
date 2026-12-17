@@ -97,6 +97,27 @@ const CORRIDORS = [
     end: [9762.8, -5573.9],
     road: (t) => t.name === 'Widokowa',
   },
+  // The western loop: ul. Żywiecka north-west from Łodygowice to Bielsko-Biała, then the turn
+  // east into ul. Górska through Straconka and up ul. Bielska to Przełęcz Przegibek
+  {
+    id: 'zywiecka',
+    name: 'ul. Żywiecka',
+    through: true,
+    bbox: { minX: -8800, maxX: -1100, minZ: -9700, maxZ: 700 },
+    start: [-1248.1, 421.4],
+    end: [-8238.2, -8999.4],
+    road: (t) => t.name === 'Żywiecka' || t.ref === '945' || t.ref === '942' || /\b52\b/.test(t.ref ?? ''),
+  },
+  {
+    id: 'gorska',
+    name: 'ul. Górska',
+    extract: 'zywiecka',
+    through: true,
+    bbox: { minX: -8800, maxX: -1100, minZ: -9700, maxZ: 700 },
+    start: [-8232.2, -8988.8],
+    end: [-3287.7, -8214.5],
+    road: (t) => t.name === 'Górska' || t.name === 'Bielska',
+  },
 ];
 /** Two-way roads of a single lane (OSM lanes=1), narrower than their class: way id -> width (m). */
 const ONE_LANE = { 238171945: 4.5 };
@@ -108,7 +129,7 @@ const PIECE_LEN = 320;
 const POI_ROUTE_REACH = 250;
 const LOCALITY_REACH = 300;
 /** Widths (m) of the mountain rivers along the routes; the Soła is the reservoir here. */
-const RIVER_WIDTH = { Kocierzanka: 8, Isepnica: 6 };
+const RIVER_WIDTH = { Kocierzanka: 8, Isepnica: 6, Biała: 10, Żylica: 12, Straconka: 5 };
 /** Upper reservoir: the OSM water outline, and its level in metres above sea level (see bake-relief.mjs). */
 const UPPER_RESERVOIR_WAY = 26631540;
 
@@ -300,7 +321,13 @@ function joinLoose(list, ways, xz, lay) {
       grown = false;
       loose = loose.filter((r) => {
         // Streets that go on inside the basin rectangle are joined there
-        const atEdge = [r.points[0], r.points[r.points.length - 1]].some(([x, z]) => Math.abs(x - BASIN_BOUNDS.maxX) < 0.2 || Math.abs(z - BASIN_BOUNDS.minZ) < 0.2);
+        const atEdge = [r.points[0], r.points[r.points.length - 1]].some(
+          ([x, z]) =>
+            Math.abs(x - BASIN_BOUNDS.minX) < 0.2 ||
+            Math.abs(x - BASIN_BOUNDS.maxX) < 0.2 ||
+            Math.abs(z - BASIN_BOUNDS.minZ) < 0.2 ||
+            Math.abs(z - BASIN_BOUNDS.maxZ) < 0.2
+        );
         if (!atEdge && !r.meets && !net.some((n) => touch(r, n))) return true;
         net.push(r);
         grown = true;

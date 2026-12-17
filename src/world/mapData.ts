@@ -182,7 +182,7 @@ export const WORLD_BOUNDS = {
 
 /** Rectangle the streamed terrain tiles cover: the basin plus the mountains around the corridors. */
 export const TERRAIN_TILE_BOUNDS = {
-  minX: -5000,
+  minX: -9600,
   maxX: 12400,
   minZ: -10400,
   maxZ: WORLD_BOUNDS.maxZ + 400,

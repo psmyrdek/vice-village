@@ -218,36 +218,4 @@ function buildSummit(group: THREE.Group, colliders: ColliderBox[]): void {
     group.add(bench);
     addCollider(bx, bz, 0.9, 'Ławka');
   }
-
-  // Timber barrier across the far side of the pad: the drivable road ends at the pass
-  const railMat = woodMat;
-  const barrier = new THREE.Group();
-  const arcCount = 9;
-  const arcR = SUMMIT_PAD_RADIUS + 0.8;
-  let prev: THREE.Vector3 | null = null;
-  for (let k = 0; k < arcCount; k++) {
-    const a = -1.0 + (2.0 * k) / (arcCount - 1); // radians either side of straight ahead
-    const ox = Math.cos(a);
-    const oz = Math.sin(a);
-    const wx = sx + (fx * ox + rx * oz) * arcR;
-    const wz = sz + (fz * ox + rz * oz) * arcR;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.1, 7), darkWoodMat);
-    post.position.set(wx, y0 + 0.55, wz);
-    post.castShadow = true;
-    barrier.add(post);
-    addCollider(wx, wz, 0.45, 'Barierka');
-    const cur = new THREE.Vector3(wx, y0 + 0.85, wz);
-    if (prev) {
-      const len = cur.distanceTo(prev);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, len), railMat);
-      rail.position.copy(cur).add(prev).multiplyScalar(0.5);
-      rail.lookAt(cur);
-      barrier.add(rail);
-      // Fill the gap between posts so the car cannot slip through
-      const mid = rail.position;
-      addCollider(mid.x, mid.z, 0.6, 'Barierka');
-    }
-    prev = cur;
-  }
-  group.add(barrier);
 }

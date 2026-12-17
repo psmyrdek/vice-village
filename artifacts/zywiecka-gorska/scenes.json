@@ -1,0 +1,20 @@
+[
+  {
+    "name": "zywiecka-edge",
+    "pos": [-1200, 400],
+    "snap": true,
+    "yaw": 310,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "przegibek-pass",
+    "pos": [-3280, -8225],
+    "snap": true,
+    "yaw": 210,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  }
+]

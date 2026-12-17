@@ -240,6 +240,11 @@ export const RUNS: readonly RunDef[] = [
   trailRun('szus'),
   trailRun('agrafki'),
   trailRun('listonosz'),
+  // MTB, Elektropark on Góra Żar
+  trailRun('zwarcie'),
+  trailRun('wolty'),
+  trailRun('turbina'),
+  trailRun('iskra'),
 ];
 
 /** A run's gate and finish where they really stand, with ground heights. */

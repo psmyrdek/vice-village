@@ -1,8 +1,10 @@
 import TRAIL_DATA from './mtbTrails.json';
+import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 
 /**
- * MTB downhill trails from Przełęcz Przegibek ("Gibki Park"): the lines (laid over the terrain by
- * scripts/build-mtb-trails.mjs, src/world/mtbTrails.json) and the ground they make.
+ * MTB downhill trails of Gibki Park (Przełęcz Przegibek) and Elektropark (Góra Żar): the lines
+ * (laid over the terrain by scripts/build-mtb-trails.mjs, src/world/mtbTrails.json) and the ground
+ * they make.
  *
  * Like przegibekCorridor.ts this module has no dependency on mapData, so mapData can use it:
  * mapData calls initTrailSurfaces() with its terrain query once the terrain exists, reports the
@@ -24,6 +26,48 @@ import TRAIL_DATA from './mtbTrails.json';
 
 export type TrailLevel = 'green' | 'blue' | 'red' | 'black';
 export type TrailSurface = 'dirt' | 'wood';
+export type TrailParkId = 'przegibek' | 'zar';
+
+export interface MtbPark {
+  id: TrailParkId;
+  name: string;
+  boardName: string;
+  title: string;
+  roadAnchor: [number, number];
+  hub: [number, number];
+  spawn: { x: number; z: number; heading: number };
+  boardPos: [number, number];
+  corridorId: 'przegibek' | 'zar';
+}
+
+export const MTB_PARKS: readonly MtbPark[] = [
+  {
+    id: 'przegibek',
+    name: 'Gibki Park',
+    boardName: 'GIBKI PARK',
+    title: 'Gibki Park • Przełęcz Przegibek',
+    roadAnchor: [PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]],
+    hub: [PRZEGIBEK_SUMMIT[0] + 20, PRZEGIBEK_SUMMIT[1] - 2],
+    spawn: { x: PRZEGIBEK_SUMMIT[0] + 11, z: PRZEGIBEK_SUMMIT[1] - 2, heading: -Math.PI / 2 },
+    boardPos: [PRZEGIBEK_SUMMIT[0] + 23, PRZEGIBEK_SUMMIT[1] - 15],
+    corridorId: 'przegibek',
+  },
+  {
+    id: 'zar',
+    name: 'Elektropark',
+    boardName: 'ELEKTROPARK',
+    title: 'Elektropark • Góra Żar',
+    roadAnchor: [3735, -7392],
+    hub: [3735, -7380],
+    spawn: { x: 3735, z: -7392, heading: Math.PI },
+    boardPos: [3716, -7376],
+    corridorId: 'zar',
+  },
+];
+
+export function parkById(id: TrailParkId): MtbPark {
+  return MTB_PARKS.find((p) => p.id === id) ?? MTB_PARKS[0];
+}
 
 interface RawFeature {
   kind: 'berm' | 'roller' | 'table' | 'drop';
@@ -37,6 +81,7 @@ interface RawFeature {
 
 interface RawTrail {
   id: string;
+  park?: TrailParkId;
   name: string;
   level: TrailLevel;
   length: number;
@@ -63,6 +108,7 @@ const STEP = 0.5;
 
 export interface MtbTrail {
   id: string;
+  park: TrailParkId;
   name: string;
   level: TrailLevel;
   /** Difficulty colour as CSS. */
@@ -162,6 +208,7 @@ export const MTB_TRAILS: MtbTrail[] = RAW.map((t) => {
   }
   return {
     id: t.id,
+    park: t.park ?? 'przegibek',
     name: t.name,
     level: t.level,
     css: LEVEL_CSS[t.level],
@@ -458,8 +505,20 @@ export function forEachTrailSegment(fn: (ax: number, az: number, bx: number, bz:
   }
 }
 
-/** True on or beside the trails (their playable strip) or at the trailhead (Backspace there goes back up). */
+/** The trail park containing (x, z) (its trails' playable strip or within 90 m of its trailhead), or null. */
+export function parkAt(x: number, z: number): MtbPark | null {
+  const hit = nearestTrail(x, z, TRAIL_PLAY_HALF);
+  if (hit.trail) return parkById(hit.trail.park);
+  for (const p of MTB_PARKS) {
+    if (Math.hypot(p.spawn.x - x, p.spawn.z - z) < 90) return p;
+  }
+  for (const t of MTB_TRAILS) {
+    if (Math.hypot(t.xs[0] - x, t.zs[0] - z) < 90) return parkById(t.park);
+  }
+  return null;
+}
+
+/** True on or beside any park's trails (their playable strip) or at its trailhead (Backspace there goes back up). */
 export function isInTrailArea(x: number, z: number): boolean {
-  if (nearestTrail(x, z, TRAIL_PLAY_HALF).trail) return true;
-  return MTB_TRAILS.some((t) => Math.hypot(t.xs[0] - x, t.zs[0] - z) < 90);
+  return parkAt(x, z) !== null;
 }

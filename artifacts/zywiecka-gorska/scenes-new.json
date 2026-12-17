@@ -1,0 +1,38 @@
+[
+  {
+    "name": "gorska-junction",
+    "pos": [-8232, -8989],
+    "snap": true,
+    "yaw": 100,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "zywiecka-mid",
+    "pos": [-5300, -2300],
+    "snap": true,
+    "yaw": 330,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "gorska-climb",
+    "pos": [-5500, -8700],
+    "snap": true,
+    "yaw": 80,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "przegibek-west",
+    "pos": [-3350, -7970],
+    "snap": true,
+    "yaw": 15,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  }
+]

@@ -27,8 +27,9 @@ import { RELIEF_DIR } from './fetch-relief.mjs';
 import { sheetsFor } from './gugik-sheets.mjs';
 
 /** Relief lattice (game metres): TERRAIN_TILE_BOUNDS (mapData.ts) plus 100 m. */
-const R = { minX: -5100, minZ: -10500, cell: 25, cols: 705, rows: 567 };
-/** The EU-DEM datum is measured west of here, so a wider lattice leaves the horizon's heights alone. */
+const R = { minX: -9700, minZ: -10500, cell: 25, cols: 889, rows: 567 };
+/** The EU-DEM datum is measured inside this X band, so a wider lattice leaves the horizon's heights alone. */
+const DATUM_MIN_X = -5100;
 const DATUM_MAX_X = 5275;
 const QUANT = 0.2;
 const LC_CELL = 12.5;
@@ -96,7 +97,7 @@ const aff = { map: (x, z) => { const p = gameToPL(x, z); return [p.E, p.N]; } };
 // Datum offset EU-DEM → NMT over land the two share (median, robust to forest canopy in EU-DEM)
 const diffs = [];
 for (let z = R.minZ; z < R.minZ + R.rows * R.cell; z += 250) {
-  for (let x = R.minX; x < DATUM_MAX_X; x += 250) {
+  for (let x = DATUM_MIN_X; x < DATUM_MAX_X; x += 250) {
     const [E, N] = aff.map(x, z);
     const n = nmtAt(E, N);
     if (Number.isFinite(n)) diffs.push(n - eudemAt(x, z));
@@ -182,11 +183,15 @@ const M_LON = M_LAT * Math.cos((LAT0 * Math.PI) / 180);
 const toGame = (lat, lon) => [(lon - LON0) * M_LON, -(lat - LAT0) * M_LAT];
 
 const osm = JSON.parse(readFileSync(join(RELIEF_DIR, 'osm-landcover.json'), 'utf8'));
-// East of the first extract: only what it does not hold
-const eastPath = join(RELIEF_DIR, 'osm-landcover-east.json');
-if (existsSync(eastPath)) {
-  const have = new Set(osm.elements.map((e) => `${e.type}${e.id}`));
-  for (const e of JSON.parse(readFileSync(eastPath, 'utf8')).elements) if (!have.has(`${e.type}${e.id}`)) osm.elements.push(e);
+// East and west of the first extract: only what it does not hold
+const haveLc = new Set(osm.elements.map((e) => `${e.type}${e.id}`));
+for (const extra of ['osm-landcover-east.json', 'osm-landcover-west.json']) {
+  const extraPath = join(RELIEF_DIR, extra);
+  if (!existsSync(extraPath)) continue;
+  for (const e of JSON.parse(readFileSync(extraPath, 'utf8')).elements) {
+    const k = `${e.type}${e.id}`;
+    if (!haveLc.has(k)) { haveLc.add(k); osm.elements.push(e); }
+  }
 }
 /** Polygons as segment soups per class (even-odd fill needs no ring assembly). */
 const classes = { forest: [], field: [], built: [], scrub: [] };

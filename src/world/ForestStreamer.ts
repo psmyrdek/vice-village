@@ -21,7 +21,7 @@ import { CORRIDORS, SUMMITS } from './corridors';
 import { isOnSummitScenery } from './summitFootprints';
 import { signedUpperReservoirDistance } from './upperReservoir';
 import { basinRoadNetwork } from './roadNetwork';
-import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
+import { MTB_PARKS, TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 import { isOnDamStructure } from './tresnaDam';
 import { forEachRailSegment } from './railLine';
 import { loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
@@ -172,6 +172,7 @@ function clearSegmentsFor(x0: number, z0: number): number[] {
     // (the other corridors are chunk roads, in the network above)
     line(PRZEGIBEK_ROUTE, 11);
     for (const s of SUMMITS) if (s.id !== 'przegibek') all.push(s.x - 0.01, s.z, s.x + 0.01, s.z, s.radius + 5);
+    for (const p of MTB_PARKS) all.push(p.hub[0] - 0.01, p.hub[1], p.hub[0] + 0.01, p.hub[1], 32);
     for (const rv of BASIN_RIVERS) line(rv.points, rv.width * 0.6 + 4);
     forEachTrailSegment((ax, az, bx, bz) => all.push(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
     // Line 139's track bed, its embankment and the overhead line's masts, map-wide (railLine.ts)

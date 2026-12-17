@@ -204,7 +204,7 @@ export class HudManager {
   private mapConfirmTitleEl!: HTMLElement;
   private mapConfirmSubEl!: HTMLElement;
   private mapOpen = false;
-  private teleportTarget: { x: number; z: number; mtb?: boolean } | null = null;
+  private teleportTarget: { x: number; z: number; mtb?: string } | null = null;
   private mapFollow = true;
   private mapZoom = 0.45; // CSS pixels per world metre
   private mapCx = 0;
@@ -276,10 +276,10 @@ export class HudManager {
   public onRadioButton?: (button: number | 'power') => void;
   /** Confirmed teleport destination from double-clicking on the full-size map. */
   public onTeleportCar?: (x: number, z: number) => void;
-  /** Confirmed jump to the MTB trailhead at Przełęcz Przegibek (arrives on the MTB). */
-  public onTeleportTrails?: () => void;
-  /** Where that jump lands, and the name on its button (set by main.ts). */
-  public trailheadJump: { x: number; z: number; label: string; title: string } | null = null;
+  /** Confirmed jump to an MTB trailhead (arrives on the MTB). */
+  public onTeleportTrails?: (parkId?: string) => void;
+  /** Where each MTB park jump lands, and the name on its button (set by main.ts). */
+  public trailheadJumps: Array<{ id: string; x: number; z: number; label: string; title: string }> = [];
 
   constructor(private readonly locator: StreetLocator) {
     // Minimap canvases at device resolution so roads stay crisp on HiDPI screens
@@ -605,15 +605,25 @@ export class HudManager {
     }, complete ? 6500 : 4200);
   }
 
-  /** Shows the full map's jump to the MTB trailhead (an MTB pictogram and `label` on its button). */
-  public setTrailheadJump(jump: { x: number; z: number; label: string; title: string }): void {
-    this.trailheadJump = jump;
-    const btn = this.mapModal?.querySelector<HTMLElement>('[data-loc="trails"]');
-    if (!btn) return;
-    btn.innerHTML = `${moverIconSvg('mtb')}<span></span>`;
-    btn.querySelector('span')!.textContent = jump.label;
-    btn.classList.remove('hidden');
+  /** Shows the full map's jumps to the MTB trailheads (an MTB pictogram and `label` on each button). */
+  public setTrailheadJumps(jumps: Array<{ id: string; x: number; z: number; label: string; title: string }>): void {
+    this.trailheadJumps = jumps;
+    const group = this.mapModal?.querySelector<HTMLElement>('.map-shortcuts');
+    if (!group) return;
+    group.querySelectorAll('[data-trail-park]').forEach((el) => el.remove());
+    group.querySelector('[data-loc="trails"]')?.remove();
+    for (const j of jumps) {
+      const btn = document.createElement('button');
+      btn.className = 'map-shortcut map-shortcut-mtb';
+      btn.type = 'button';
+      btn.dataset.trailPark = j.id;
+      btn.innerHTML = `${moverIconSvg('mtb')}<span></span>`;
+      btn.querySelector('span')!.textContent = j.label;
+      btn.addEventListener('click', () => this.selectTrailheadJump?.(j));
+      group.appendChild(btn);
+    }
   }
+  private selectTrailheadJump?: (j: { id: string; x: number; z: number; label: string; title: string }) => void;
 
   /** Open run gates (and their best times); the maps redraw from this. */
   public setRunMarks(marks: readonly HudRunMark[]): void {
@@ -1465,7 +1475,7 @@ export class HudManager {
       const { x, z, mtb } = this.teleportTarget;
       clearTeleport();
       this.setMapOpen(false);
-      if (mtb) this.onTeleportTrails?.();
+      if (mtb) this.onTeleportTrails?.(mtb);
       else this.onTeleportCar?.(x, z);
     };
     modal.querySelector('[data-tp="cancel"]')!.addEventListener('click', clearTeleport);
@@ -1646,16 +1656,12 @@ export class HudManager {
       if (foot && summit) shortcuts[id] = { ...foot, label: `${summit.name} • start` };
       else modal.querySelector(`[data-loc="${id}"]`)?.remove();
     }
+    this.selectTrailheadJump = (j) => {
+      selectTeleportPoint(j.x, j.z, j.title, true);
+      if (this.teleportTarget) this.teleportTarget = { x: j.x, z: j.z, mtb: j.id };
+    };
     modal.querySelectorAll<HTMLElement>('[data-loc]').forEach((btn) =>
       btn.addEventListener('click', () => {
-        if (btn.dataset.loc === 'trails') {
-          // The MTB trailhead: no road snap, the jump brings the MTB (see main.ts)
-          const j = this.trailheadJump;
-          if (!j) return;
-          selectTeleportPoint(j.x, j.z, j.title, true);
-          if (this.teleportTarget) this.teleportTarget = { x: j.x, z: j.z, mtb: true };
-          return;
-        }
         const s = shortcuts[btn.dataset.loc ?? ''];
         if (s) selectTeleportPoint(s.x, s.z, s.label, true);
       })

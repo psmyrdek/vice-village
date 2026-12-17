@@ -87,7 +87,7 @@ for (const f of readdirSync(RAW_DIR)) {
 // Game → PL affine over the whole basin is ~7 m off at its corners; fit one per game tile instead
 const wanted = new Set();
 {
-  const coarse = fitAffine(-5000, 5200, -10500, 3600);
+  const coarse = fitAffine(-9700, 12500, -10500, 3600);
   // Invert the coarse affine to find candidate tiles, then refine per tile below
   const [a, b, c] = coarse.e;
   const [d, e, f] = coarse.n;

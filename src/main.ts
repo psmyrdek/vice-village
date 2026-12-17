@@ -72,9 +72,8 @@ import { MOVER_COLOR } from './hud/moverIcons';
 import { AchievementTracker } from './world/Achievements';
 import { AchievementsHud } from './hud/AchievementsHud';
 import { progress, type SavedSession } from './save/ProgressStore';
-import { TRAILHEAD_SPAWN } from './world/MtbTrailsBuilder';
 import { HoopGame } from './world/HoopGame';
-import { isInTrailArea } from './world/mtbTrails';
+import { MTB_PARKS, type TrailParkId, isInTrailArea, parkAt, parkById } from './world/mtbTrails';
 import { BluetoothTrainer, RIDER_KG } from './trainer/BluetoothTrainer';
 import { RideProfile } from './vehicle/rideProfile';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
@@ -613,8 +612,8 @@ class ViceVillageGame {
       snow: () => this.weather.snowOnGround,
     });
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
-    this.hud.onTeleportTrails = () => this.startTrailheadJump();
-    this.hud.setTrailheadJump({ x: TRAILHEAD_SPAWN.x, z: TRAILHEAD_SPAWN.z, label: 'Gibki Park', title: 'Gibki Park • Przełęcz Przegibek' });
+    this.hud.onTeleportTrails = (parkId) => this.startTrailheadJump(parkId as TrailParkId | undefined);
+    this.hud.setTrailheadJumps(MTB_PARKS.map((p) => ({ id: p.id, x: p.spawn.x, z: p.spawn.z, label: p.name, title: p.title })));
     this.audio.onRadioStatusChange = (status) => {
       this.hud.setRadioStatus(status);
     };
@@ -1312,7 +1311,7 @@ class ViceVillageGame {
         };
       },
       mapJump: (x: number, z: number) => this.startCarTeleport(x, z),
-      trailJump: () => this.startTrailheadJump(),
+      trailJump: (parkId?: TrailParkId) => this.startTrailheadJump(parkId),
       isJumping: () => this.relocation !== null,
       getJump: () => {
         const r = this.relocation;
@@ -2481,8 +2480,11 @@ class ViceVillageGame {
    * parked, the road bike stands on its stand, the boat drifts), and the MTB comes along from
    * wherever it was.
    */
-  private startTrailheadJump(): void {
+  private startTrailheadJump(parkId?: TrailParkId): void {
     if (!this.started) return;
+    const mp = this.mtbBikePhysics.state.position;
+    const park = parkId ? parkById(parkId) : (parkAt(mp.x, mp.z) ?? MTB_PARKS[0]);
+    const spawn = park.spawn;
     const t = this.clock.elapsedTime;
     if (this.activeVehicle === 'boat') {
       const bs = this.boatPhysics.state;
@@ -2504,13 +2506,13 @@ class ViceVillageGame {
     this.discoveries.noteJump();
     this.runs.noteJump('jump');
     this.achievements.noteRelocate();
-    const destY = getTerrainHeight(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + getRaisedSurfaceLift(TRAILHEAD_SPAWN.x, TRAILHEAD_SPAWN.z) + ROAD_SURFACE_LIFT.secondary;
+    const destY = getTerrainHeight(spawn.x, spawn.z) + getRaisedSurfaceLift(spawn.x, spawn.z) + ROAD_SURFACE_LIFT.secondary;
     this.relocate({
       kind: 'trails',
-      destX: TRAILHEAD_SPAWN.x,
-      destZ: TRAILHEAD_SPAWN.z,
+      destX: spawn.x,
+      destZ: spawn.z,
       destY,
-      destHeading: TRAILHEAD_SPAWN.heading,
+      destHeading: spawn.heading,
       // The MTB, whatever was active when the jump began (a jump can be retargeted mid-way)
       arrive: (r) => {
         if (this.activeVehicle !== 'mtb') this.setMode('mtb');

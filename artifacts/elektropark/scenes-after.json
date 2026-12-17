@@ -1,0 +1,38 @@
+[
+  {
+    "name": "elektropark-trailhead",
+    "vehicle": "mtb",
+    "pos": [3735, -7392],
+    "yaw": 180,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "elektropark-wolty",
+    "vehicle": "mtb",
+    "pos": [3676, -7068],
+    "yaw": 185,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "elektropark-turbina",
+    "vehicle": "mtb",
+    "pos": [3938, -6995],
+    "yaw": 200,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  },
+  {
+    "name": "elektropark-zwarcie",
+    "vehicle": "mtb",
+    "pos": [3600, -6994],
+    "yaw": 185,
+    "time": 15.3,
+    "weather": "clear",
+    "noUi": true
+  }
+]

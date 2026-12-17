@@ -1,5 +1,5 @@
-import { PRZEGIBEK_SUMMIT, clampToPlayableArea } from './mapData';
-import { MTB_TRAILS, TRAIL_HALF } from './mtbTrails';
+import { clampToPlayableArea } from './mapData';
+import { MTB_PARKS, MTB_TRAILS, TRAIL_HALF } from './mtbTrails';
 import { trafficGraph } from './trafficNetwork';
 
 /**
@@ -59,7 +59,6 @@ export interface RideSpot {
 const LINK_LEN = 12;
 /** A dead end shorter than this is a driveway mouth, not a way to go. */
 const STUB_LEN = 25;
-const TRAIL_NETWORK = 'Gibki Park';
 
 const isRing = (p: RidePath): boolean => p.oneWay && /^(ul\.\s*)?rondo\b/i.test(p.name.trim());
 export const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -175,18 +174,21 @@ export function rideNetwork(): readonly RidePath[] {
     add({ ...common, pts: [[at.x, at.z], ...path.pts.slice(at.seg + 1)], a: mid, b: path.b });
     return mid;
   };
-  // The start area lies just east of the summit pad, between the road and the start arches
-  const hub: RideNode = { x: PRZEGIBEK_SUMMIT[0] + 20, z: PRZEGIBEK_SUMMIT[1] - 2, ends: [] };
-  const gate = joinRoad(PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]);
+  // Each park's start area lies just off its corridor road, between the road and the start arches
   const trail = { width: TRAIL_HALF * 2, trail: true };
-  add({ ...trail, name: TRAIL_NETWORK, oneWay: false, link: Infinity, a: gate, b: hub, pts: [[gate.x, gate.z], [hub.x, hub.z]] });
-  for (const t of MTB_TRAILS) {
-    const n = t.xs.length;
-    const end = joinRoad(t.xs[n - 1], t.zs[n - 1]);
-    const pts: Pt[] = [[hub.x, hub.z]];
-    for (let i = 0; i < n; i++) pts.push([t.xs[i], t.zs[i]]);
-    pts.push([end.x, end.z]);
-    add({ ...trail, name: t.name, oneWay: true, link: Math.hypot(t.xs[0] - hub.x, t.zs[0] - hub.z), a: hub, b: end, pts });
+  for (const park of MTB_PARKS) {
+    const hub: RideNode = { x: park.hub[0], z: park.hub[1], ends: [] };
+    const gate = joinRoad(park.roadAnchor[0], park.roadAnchor[1]);
+    add({ ...trail, name: park.name, oneWay: false, link: Infinity, a: gate, b: hub, pts: [[gate.x, gate.z], [hub.x, hub.z]] });
+    for (const t of MTB_TRAILS) {
+      if (t.park !== park.id) continue;
+      const n = t.xs.length;
+      const end = joinRoad(t.xs[n - 1], t.zs[n - 1]);
+      const pts: Pt[] = [[hub.x, hub.z]];
+      for (let i = 0; i < n; i++) pts.push([t.xs[i], t.zs[i]]);
+      pts.push([end.x, end.z]);
+      add({ ...trail, name: t.name, oneWay: true, link: Math.hypot(t.xs[0] - hub.x, t.zs[0] - hub.z), a: hub, b: end, pts });
+    }
   }
   return (paths = list);
 }

@@ -24,7 +24,7 @@ export const RELIEF_DIR = join(ROOT, 'data-raw/relief');
 mkdirSync(RELIEF_DIR, { recursive: true });
 
 /** Streamed terrain tiles (mapData.ts TERRAIN_TILE_BOUNDS) plus a margin, game metres. */
-export const FINE_RECT = { minX: -5300, maxX: 12700, minZ: -10700, maxZ: 3850 };
+export const FINE_RECT = { minX: -9900, maxX: 12700, minZ: -10700, maxZ: 3850 };
 /** Fine block size in PL-1992 metres and the cell the WCS resamples to. */
 export const FINE_BLOCK = 1000;
 export const FINE_CELL = 25;
@@ -169,10 +169,11 @@ async function fetchHorizon() {
 }
 
 async function fetchLandcover() {
-  // The first extract reached x 5450; what lies east of it is a second file, so the first (and the
-  // land cover of the map it made) stays as it was. bake-relief.mjs reads both.
-  await fetchLandcoverRect('osm-landcover.json', { ...FINE_RECT, maxX: 5450 }, true);
+  // The first extract covered -5300..5450; what lies east or west of it is in its own file, so
+  // the earlier extracts (and the land cover of the map they made) stay as they were. bake-relief.mjs reads all.
+  await fetchLandcoverRect('osm-landcover.json', { ...FINE_RECT, minX: -5300, maxX: 5450 }, true);
   await fetchLandcoverRect('osm-landcover-east.json', { ...FINE_RECT, minX: 5000 }, false);
+  await fetchLandcoverRect('osm-landcover-west.json', { ...FINE_RECT, maxX: -5000 }, false);
 }
 
 async function fetchLandcoverRect(name, rect, woods) {

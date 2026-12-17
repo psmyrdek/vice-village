@@ -191,7 +191,7 @@ export interface DebugHost {
   /** Osiągnięcia (src/world/Achievements.ts): the tracker and its HUD. */
   achievements?: { tracker: AchievementTracker; hud: AchievementsHud };
   /** MTB trails: the full map's jump to the trailhead (arrives on the MTB), whether a map jump is still flying, the trails' scenery. */
-  trailJump?(): void;
+  trailJump?(parkId?: 'przegibek' | 'zar'): void;
   isJumping?(): boolean;
   /**
    * The jump under way (main.ts relocate()): kind, phase ('cover' | 'hold' | 'reveal'), veil 0..1,
@@ -1664,8 +1664,8 @@ export function installDebugApi(host: DebugHost) {
       };
     },
     /** The map jump to the MTB trailhead (as its button on the full map); resolves when the player has control again. */
-    trailJump: async () => {
-      host.trailJump?.();
+    trailJump: async (parkId?: 'przegibek' | 'zar') => {
+      host.trailJump?.(parkId);
       const t0 = performance.now();
       while (host.isJumping?.() && performance.now() - t0 < 15000) await frames(5);
       return { vehicle: host.getVehicle(), pos: [round(host.getState().position.x), round(host.getState().position.y), round(host.getState().position.z)], headingDeg: round(radToDeg(host.getState().heading), 1) };
