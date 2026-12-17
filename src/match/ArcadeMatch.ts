@@ -146,6 +146,8 @@ export class ArcadeMatch {
     this.az += (THREE.MathUtils.clamp(sim.ball.z, -8, 8) - this.az) * k;
   }
 
+  private readonly man = new THREE.Vector3();
+
   private get portrait(): boolean {
     return window.innerHeight > window.innerWidth;
   }
@@ -181,6 +183,12 @@ export class ArcadeMatch {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    // The player's man stays theirs when the ball, and the view with it, has gone elsewhere
+    const [mx, mz] = fp.toWorld(sim.active.x, sim.active.z);
+    camera.updateMatrixWorld();
+    const man = this.man.set(mx, fp.padY + 0.9, mz).applyMatrix4(camera.matrixWorldInverse);
+    const t = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(0.5, -man.z);
+    this.hud.pointTo(man.x / (t * camera.aspect), man.z < 0 ? man.y / t : -2);
   }
 
   /** For the debug API. */

@@ -15,6 +15,7 @@
     "test:trainer": "node scripts/check-trainer.mjs",
     "test:match": "node scripts/check-match.mjs",
     "test:hoops": "node scripts/check-hoops.mjs",
+    "test:return": "node scripts/check-return.mjs",
     "test:shore": "node scripts/check-shore.mjs",
     "test:roads": "node scripts/check-road-smoothness.mjs",
     "test:sky": "node scripts/check-sky-traffic.mjs",

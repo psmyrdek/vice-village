@@ -53,7 +53,12 @@
       last = q;
       vmax = Math.max(vmax, s.speedKmh);
       if (!s.onRoad) off++;
-      if (s.speedKmh < 2 && performance.now() - t0 > 8000) stops.push([Math.round(q[0]), Math.round(q[2])]);
+      if (s.speedKmh < 2 && performance.now() - t0 > 8000) {
+        // What stands there: the nearest NPC vehicles and people, distance and their speed
+        const near = vv.traffic().map((c) => [c.model, +Math.hypot(c.pos[0] - x, c.pos[2] - z).toFixed(1), c.speedKmh, c.waiting]).filter((c) => c[1] < 15).sort((m, k) => m[1] - k[1]).slice(0, 3);
+        const people = vv.villagers(x, z, 6).near.map((v) => [v.kind, v.mode, v.d]).slice(0, 3);
+        stops.push({ t: Math.round((performance.now() - t0) / 100) / 10, at: [+x.toFixed(1), +z.toFixed(1)], near, people });
+      }
       calls += s.render.calls;
       tris += s.render.triangles;
       callsMax = Math.max(callsMax, s.render.calls);
@@ -67,7 +72,7 @@
     out.push({
       ...d, done: p.done, s: Math.round(p.s), length: Math.round(p.length), unsticks: p.unsticks ?? null,
       sec: Math.round((performance.now() - t0) / 1000), vmax: Math.round(vmax), endY: +s.pos[1].toFixed(1), location: s.location,
-      offRoadSamples: off, samples: n, gradeJump: +jumpMax.toFixed(3), jumpAt, stopped: stops.length, stopAt: stops[0] ?? null,
+      offRoadSamples: off, samples: n, gradeJump: +jumpMax.toFixed(3), jumpAt, stopped: stops.length, stopAt: stops.filter((_, i) => i % 4 === 0).slice(0, 12),
       calls: Math.round(calls / n), callsMax, tris: Math.round(tris / n), trisMax, trafficMax: traffic, ridersMax: riders,
       nan: vv.nanCheck(), drift: vv.frozen().drift.length,
     });

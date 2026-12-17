@@ -1,3 +1,5 @@
+:root { color-scheme: only light; }
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -1160,12 +1162,17 @@ kbd {
   transform: scale(0.96);
 }
 
-/* Odkrycia progress line on the full map, above the scale bar and the jump hint */
-.map-discoveries {
+/* The counters on the full map (discoveries, achievements), side by side above the scale bar */
+.map-tallies {
   position: absolute;
   left: 12px;
-  bottom: 54px;
-  max-width: calc(100% - 90px);
+  bottom: 46px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.map-discoveries {
   padding: 6px 12px;
   border-radius: 14px;
   background: #fffaf0;
@@ -1737,7 +1744,7 @@ kbd {
 .map-paints {
   position: absolute;
   left: 12px;
-  bottom: 92px;
+  bottom: 84px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1793,9 +1800,7 @@ kbd {
 .ach-badge { position: absolute; right: -7px; bottom: -5px; font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 .ach-card .dcard-progress { display: flex; align-items: center; justify-content: center; }
 .map-ach {
-  position: absolute;
-  left: 12px;
-  bottom: 130px;
+  pointer-events: auto;
   padding: 6px 12px;
   border: 1px solid #f5b70088;
   border-radius: 14px;

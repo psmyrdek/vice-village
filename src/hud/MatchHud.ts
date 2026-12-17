@@ -9,6 +9,7 @@ import type { Fixture } from '../match/fixture';
 export class MatchHud {
   public onPass?: () => void;
   public onShoot?: () => void;
+  public onSwitch?: () => void;
   public onLeave?: () => void;
   public onAgain?: () => void;
   /** Thumb stick, screen space: x right, y up, length 0..1. */
@@ -20,6 +21,8 @@ export class MatchHud {
   private readonly knob: HTMLElement;
   private readonly pass: HTMLButtonElement;
   private readonly shoot: HTMLButtonElement;
+  private readonly swap: HTMLButtonElement;
+  private readonly arrow: HTMLElement;
   private thumb: number | null = null;
   private cx = 0;
   private cy = 0;
@@ -39,9 +42,11 @@ export class MatchHud {
       <div class="mh-touch">
         <div class="mh-zone" aria-label="Ruch"><div class="mh-pad"><div class="mh-knob"></div></div></div>
         <button class="mh-btn mh-shoot" type="button">Strzał</button>
+        <button class="mh-btn mh-swap" type="button">Zmień</button>
         <button class="mh-btn mh-pass" type="button">Odbiór</button>
       </div>
       <div class="mh-goal" hidden><span></span></div>
+      <div class="mh-man" hidden></div>
       <div class="mh-panel" hidden>
         <h2></h2>
         <div class="mh-result"><span></span><b></b><span></span></div>
@@ -52,6 +57,8 @@ export class MatchHud {
     this.knob = this.q('.mh-knob');
     this.pass = this.q('.mh-pass');
     this.shoot = this.q('.mh-shoot');
+    this.swap = this.q('.mh-swap');
+    this.arrow = this.q('.mh-man');
     const tap = (b: HTMLElement, run: () => void): void => {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -60,6 +67,7 @@ export class MatchHud {
     };
     tap(this.pass, () => this.onPass?.());
     tap(this.shoot, () => this.onShoot?.());
+    tap(this.swap, () => this.onSwitch?.());
     const click = (s: string, run: () => void): void => {
       const b = this.q(s);
       b.addEventListener('click', () => {
@@ -118,6 +126,22 @@ export class MatchHud {
     this.pad.classList.remove('held');
   }
 
+  /** An arrow at the edge towards the player's man while he is out of the view (-1..1 is the view). */
+  public pointTo(x: number, y: number): void {
+    const out = Math.abs(x) > 1 || Math.abs(y) > 1;
+    this.arrow.hidden = !out;
+    if (!out) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // Above the thumbs on a touch screen
+    const low = document.documentElement.classList.contains('touch-ui') && h > w ? 250 : 30;
+    const tx = ((x + 1) / 2) * w;
+    const ty = ((1 - y) / 2) * h;
+    const px = Math.min(w - 30, Math.max(30, tx));
+    const py = Math.min(h - low, Math.max(90, ty));
+    this.arrow.style.transform = `translate(${px}px, ${py}px) rotate(${Math.atan2(ty - py, tx - px)}rad)`;
+  }
+
   public show(f: Fixture): void {
     this.el.hidden = false;
     document.documentElement.classList.add('match-on');
@@ -162,6 +186,7 @@ export class MatchHud {
       this.ball = s.hasBall;
       this.pass.textContent = s.hasBall ? 'Podanie' : 'Odbiór';
       this.shoot.hidden = !s.hasBall;
+      this.swap.hidden = s.hasBall;
     }
   }
 }

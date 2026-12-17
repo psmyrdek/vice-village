@@ -121,6 +121,7 @@ function createPitchTexture(): THREE.CanvasTexture {
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.name = 'football-turf';
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;

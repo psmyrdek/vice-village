@@ -112,6 +112,7 @@ export interface DebugHost {
   getVehicle(): string;
   /** The turbo trainer (src/trainer/): pretend readings, the exit picked, and what it and the guide are doing. */
   trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; heart(bpm: number | null): void; choose(index: number): void; state(): Record<string, unknown> };
+  getVehicles(): Record<string, { x: number; z: number; off: number | null }>;
   getState(): CarState;
   isAirborne(): boolean;
   /** Where the tyres (front first) or the feet of the active mover touch, as drawn. */
@@ -528,6 +529,7 @@ export function installDebugApi(host: DebugHost) {
       ready: status.ready,
       intro: host.isIntro(),
       vehicle,
+      vehicles: host.getVehicles(),
       pose: vehicle === 'foot' ? host.getWalkerPose() : null,
       pos: [round(s.position.x), round(s.position.y), round(s.position.z)],
       headingDeg: round(radToDeg(s.heading), 1),

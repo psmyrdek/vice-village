@@ -69,6 +69,33 @@ const MOBILE: QualityTier = {
   veilTaps: 12,
 };
 
+/**
+ * A phone with little memory to spare: one whose system has just taken the game's graphics away
+ * (noteGraphicsLost()), or a browser inside another app (Messenger, Instagram...), which gets much
+ * less than the phone's own. The big buffers shrink; the world stays the same.
+ */
+const LEAN: QualityTier = { ...MOBILE, maxPixelRatio: 1.1, minPixelRatio: 0.75, nearShadowMapSize: 1024, farShadowMapSize: 512, mirrorSize: [256, 64] };
+const LEAN_KEY = 'vv-lean';
+
+/** The system took the graphics away: from the next start this phone gets the lighter buffers. */
+export function noteGraphicsLost(): void {
+  try {
+    window.localStorage.setItem(LEAN_KEY, '1');
+  } catch {
+    // no storage: the next start is as the last one
+  }
+}
+
+function isShortOfMemory(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  if (/FBAN|FBAV|FB_IAB|Messenger|Instagram|TikTok|musical_ly|Snapchat|LinkedInApp/i.test(navigator.userAgent)) return true;
+  try {
+    return window.localStorage.getItem(LEAN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function isHandheld(): boolean {
   if (typeof navigator === 'undefined' || typeof matchMedia === 'undefined') return false;
   const ua = navigator.userAgent;
@@ -88,7 +115,7 @@ function forcedTier(): QualityTier | null {
   return tier === 'mobile' ? MOBILE : tier === 'desktop' ? DESKTOP : null;
 }
 
-export const QUALITY: QualityTier = forcedTier() ?? (isHandheld() ? MOBILE : DESKTOP);
+export const QUALITY: QualityTier = forcedTier() ?? (isHandheld() ? (isShortOfMemory() ? LEAN : MOBILE) : DESKTOP);
 
 /**
  * three's PCFShadowMap reads the shadow map 17 times per light for every lit pixel
