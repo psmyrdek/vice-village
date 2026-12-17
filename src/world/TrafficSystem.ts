@@ -305,6 +305,8 @@ interface SpawnPiece {
   s0: number;
   s1: number;
   w: number;
+  /** Cumulative weight for cyclists (who also ride where cars may not go). */
+  ride: number;
 }
 
 export interface TrafficStats {
@@ -431,7 +433,7 @@ const RING_MAX = 700;
 /** Nearer than this a car never appears (even out of sight: it could be turned to at once). */
 const SPAWN_MIN = 45;
 const SPAWN_GAP = 18;
-/** Cyclists: few, most of them on the climb to Przegibek and round the dam. */
+/** Cyclists: few, most of them on the mountain roads and round the dam. */
 const RIDERS = QUALITY.name === 'mobile' ? 3 : 5;
 const RIDER_HALF_LENGTH = 0.9;
 const RIDER_HALF_WIDTH = 0.3;
@@ -442,7 +444,7 @@ const LOOK_AHEAD = 70;
 
 /**
  * NPC traffic on every road of the map: the Zarzecze core, the whole streamed basin (Tresna,
- * Oczków, Zadziele, Żywiec, Pietrzykowice) and the Przegibek corridor, one road graph
+ * Oczków, Zadziele, Żywiec, Pietrzykowice) and the mountain road corridors, one road graph
  * (trafficNetwork.ts) with real routes through the junctions.
  *
  * - Cars exist in a ring around the mover. How many depends on the real place: each road's class
@@ -459,7 +461,7 @@ const LOOK_AHEAD = 70;
  *   solid box for the movers (getDynamicColliders()).
  * - Now and then a cyclist (CyclistModel.ts, `rider`): in the same lanes by the same rules, but near
  *   the right-hand edge, at a speed the slope allows; cars overtake with a metre to spare when the
- *   other lane is clear. Few, most on the climb to Przegibek and round the dam (ridersWanted()).
+ *   other lane is clear. Few, most on the mountain roads and round the dam (ridersWanted()).
  * - The fleet is a fixed pool built at load (so its shaders are compiled with the rest): a phone
  *   has a smaller pool and ring, the density on the roads near the player is the same.
  */
@@ -527,6 +529,7 @@ export class TrafficSystem {
   private liveKm = 0;
   private readonly pieces: SpawnPiece[] = [];
   private piecesWeight = 0;
+  private piecesRide = 0;
   private readonly frustum = new THREE.Frustum();
   private readonly projView = new THREE.Matrix4();
   private frustumValid = false;
@@ -814,7 +817,7 @@ export class TrafficSystem {
     for (const c of this.cars) {
       if (c.rider) continue;
       const inBasin = c.x >= WORLD_BOUNDS.minX && c.x <= WORLD_BOUNDS.maxX && c.z >= WORLD_BOUNDS.minZ && c.z <= WORLD_BOUNDS.maxZ;
-      if (isBelowDam(c.x, c.z)) byArea.belowDam++;
+      if (isBelowDam(c.x, c.z) && c.x <= WORLD_BOUNDS.maxX) byArea.belowDam++;
       else if (!inBasin) byArea.corridor++;
       else if (Math.abs(c.x) < 1200 && Math.abs(c.z) < 1200) byArea.core++;
       else byArea.basin++;
@@ -934,14 +937,14 @@ export class TrafficSystem {
     for (const end of node.ends) {
       if (end.edge === e && end.atA === !p.fwd) continue;
       if (end.edge.oneWay && !end.atA) continue;
-      if (!isEdgeLive(end.edge)) continue;
+      if (!isEdgeLive(end.edge) || (end.edge.noCars && !car.rider)) continue;
       const lane = laneOf(end.edge, end.atA);
       const dot = inLane.ex * lane.sx + inLane.ez * lane.sz;
       const cross = inLane.ex * lane.sz - inLane.ez * lane.sx;
       const turn = dot > 0.82 ? 0 : dot < -0.85 ? 2 : cross > 0 ? 1 : -1;
       const far = end.atA ? end.edge.b : end.edge.a;
       let w = Math.pow(end.edge.density, 0.7) * (turn === 0 ? 2.6 : turn === 1 ? 1.2 : turn === -1 ? 1 : 0.05);
-      if (far.ends.length === 1) w *= car.rider ? 0.001 : 0.25; // a cyclist is out for a ride, not going home
+      if (far.ends.length === 1 || (!car.rider && far.ends.every((o) => o.edge === end.edge || o.edge.noCars))) w *= car.rider ? 0.001 : 0.25; // a cyclist is out for a ride, not going home
       total += w;
       cands.push({ edge: end.edge, fwd: end.atA, lane, turn, w });
     }
@@ -1071,7 +1074,7 @@ export class TrafficSystem {
             const d = Math.hypot((x1 + x2) / 2 - mx, (z1 + z2) / 2 - mz);
             if (d < R && l > 0.1) {
               const w = (l / 1000) * e.density * hourFactor;
-              buckets[Math.floor(d / 25)] += w;
+              if (!e.noCars) buckets[Math.floor(d / 25)] += w;
               raw.push({ edge: e, s0: acc, s1: acc + l, d, w });
             }
             acc += l;
@@ -1093,31 +1096,37 @@ export class TrafficSystem {
     this.desired = want;
     let km = 0;
     let total = 0;
+    let rideTotal = 0;
     for (const r of raw) {
       if (r.d > this.ringRadius) continue;
-      km += (r.s1 - r.s0) / 1000;
+      if (!r.edge.noCars) km += (r.s1 - r.s0) / 1000;
       if (r.d < SPAWN_MIN) continue;
-      total += r.w;
-      pieces.push({ edge: r.edge, s0: r.s0, s1: r.s1, w: total });
+      if (!r.edge.noCars) total += r.w;
+      // The quiet road closed to cars is the one the cyclists come for
+      rideTotal += r.edge.noCars ? Math.max(r.w, (r.s1 - r.s0) / 400) : r.w;
+      pieces.push({ edge: r.edge, s0: r.s0, s1: r.s1, w: total, ride: rideTotal });
     }
     this.liveKm = km;
     this.piecesWeight = total;
+    this.piecesRide = rideTotal;
   }
 
   private trySpawn(moverX: number, moverZ: number, free: boolean, cyclist = false): boolean {
     const pool = cyclist ? this.riderPool : this.pool;
-    if (!pool.length || this.piecesWeight <= 0) return false;
+    const weight = cyclist ? this.piecesRide : this.piecesWeight;
+    if (!pool.length || weight <= 0) return false;
     // A weighted road piece, a spot on it, a direction
-    const r = Math.random() * this.piecesWeight;
+    const r = Math.random() * weight;
     let lo = 0;
     let hi = this.pieces.length - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.pieces[mid].w < r) lo = mid + 1;
+      if ((cyclist ? this.pieces[mid].ride : this.pieces[mid].w) <= r) lo = mid + 1;
       else hi = mid;
     }
     const piece = this.pieces[lo];
     const e = piece.edge;
+    if (e.noCars && !cyclist) return false;
     if (cyclist && (e.a.ends.length === 1 || e.b.ends.length === 1)) return false;
     const fwd = e.oneWay ? true : Math.random() < 0.5;
     const s = piece.s0 + Math.random() * (piece.s1 - piece.s0);
@@ -1275,7 +1284,7 @@ export class TrafficSystem {
   }
 
   /**
-   * How many cyclists are about: a few on the road to Przegibek and round the dam, one somewhere
+   * How many cyclists are about: a few on the mountain roads and round the dam, one somewhere
    * else now and then; by day, and hardly anyone on a wet road.
    */
   private ridersWanted(x: number, z: number, ctx: TrafficContext): number {

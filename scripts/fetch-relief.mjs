@@ -8,16 +8,23 @@
 //               one request a second) over the mountains seen from the map, out to Skrzyczne,
 //               Klimczok, Pilsko and Babia Góra, including the Slovak side the NMT does not cover.
 //
-// Usage: node scripts/fetch-relief.mjs [fine] [horizon] [landcover]   (all when no argument is given)
+//   3. sheets:  the same 25 m blocks as `fine`, taken here from the 1 m sheets of the open data
+//               server (gugik-sheets.mjs): much faster when the WCS is busy. Only on request.
+//               The mean of the middle 9 m of a cell comes closest to what the WCS gives (on a
+//               block had both ways: mean 0.0 m, RMS 0.4 m, which is two surveys apart).
+//
+// Usage: node scripts/fetch-relief.mjs [sheets] [fine] [horizon] [landcover]   (all when no argument is given)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sheetsFor } from './gugik-sheets.mjs';
 import { ROOT, gameToLatLon, gameToPL } from './lidar-common.mjs';
+import { overpass } from './osm-common.mjs';
 
 export const RELIEF_DIR = join(ROOT, 'data-raw/relief');
 mkdirSync(RELIEF_DIR, { recursive: true });
 
 /** Streamed terrain tiles (mapData.ts TERRAIN_TILE_BOUNDS) plus a margin, game metres. */
-export const FINE_RECT = { minX: -5300, maxX: 5450, minZ: -10700, maxZ: 3850 };
+export const FINE_RECT = { minX: -5300, maxX: 12700, minZ: -10700, maxZ: 3850 };
 /** Fine block size in PL-1992 metres and the cell the WCS resamples to. */
 export const FINE_BLOCK = 1000;
 export const FINE_CELL = 25;
@@ -108,6 +115,29 @@ async function fetchFine() {
   await Promise.all(Array.from({ length: 8 }, worker));
 }
 
+async function fetchSheets() {
+  const todo = fineBlocks().filter((b) => !existsSync(join(RELIEF_DIR, `nmt25_${b.E}_${b.N}.json`)));
+  console.log(`sheets: ${todo.length} blocks to make`);
+  if (!todo.length) return;
+  const span = (k) => [Math.min(...todo.map((b) => b[k])), Math.max(...todo.map((b) => b[k])) + FINE_BLOCK];
+  const touches = (s) => todo.some((b) => s.maxE > b.E && s.minE < b.E + FINE_BLOCK && s.maxN > b.N && s.minN < b.N + FINE_BLOCK);
+  const sheets = await sheetsFor('NMT', ...span('E'), ...span('N'), { only: touches });
+  const n = FINE_BLOCK / FINE_CELL;
+  for (const b of todo) {
+    const heights = [];
+    let empty = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const v = sheets.mean(b.E + c * FINE_CELL + 8, b.N + FINE_BLOCK - (r + 1) * FINE_CELL + 8, 9);
+        if (!Number.isFinite(v)) empty++;
+        heights.push(Number.isFinite(v) ? Math.round(v * 100) / 100 : -9999);
+      }
+    }
+    writeFileSync(join(RELIEF_DIR, `nmt25_${b.E}_${b.N}.json`), JSON.stringify({ ncols: n, nrows: n, xll: b.E, yll: b.N, cell: FINE_CELL, nodata: -9999, source: 'sheets', heights }));
+    if (empty) console.log(`  ${b.E}_${b.N}: ${empty} of ${n * n} cells without data`);
+  }
+}
+
 async function fetchHorizon() {
   const file = join(RELIEF_DIR, 'horizon-eudem-250.json');
   const { minX, maxX, minZ, maxZ, step } = HORIZON;
@@ -139,51 +169,41 @@ async function fetchHorizon() {
 }
 
 async function fetchLandcover() {
-  const file = join(RELIEF_DIR, 'osm-landcover.json');
-  if (existsSync(file)) return console.log('landcover: on disk');
+  // The first extract reached x 5450; what lies east of it is a second file, so the first (and the
+  // land cover of the map it made) stays as it was. bake-relief.mjs reads both.
+  await fetchLandcoverRect('osm-landcover.json', { ...FINE_RECT, maxX: 5450 }, true);
+  await fetchLandcoverRect('osm-landcover-east.json', { ...FINE_RECT, minX: 5000 }, false);
+}
+
+async function fetchLandcoverRect(name, rect, woods) {
+  const file = join(RELIEF_DIR, name);
+  if (existsSync(file)) return console.log(`${name}: on disk`);
   const bbox = (r) => {
     const [lat0, lon0] = gameToLatLon(r.minX, r.maxZ);
     const [lat1, lon1] = gameToLatLon(r.maxX, r.minZ);
     return `${lat0.toFixed(5)},${lon0.toFixed(5)},${lat1.toFixed(5)},${lon1.toFixed(5)}`;
   };
   const wide = bbox(HORIZON);
-  const fine = bbox(FINE_RECT);
+  const fine = bbox(rect);
   const query = `[out:json][timeout:600][maxsize:1073741824];
 (
-  way["landuse"="forest"](${wide}); relation["landuse"="forest"](${wide});
-  way["natural"="wood"](${wide}); relation["natural"="wood"](${wide});
+  ${woods ? `way["landuse"="forest"](${wide}); relation["landuse"="forest"](${wide});
+  way["natural"="wood"](${wide}); relation["natural"="wood"](${wide});` : ''}
   way["landuse"~"^(farmland|meadow|grass|orchard|allotments|farmyard)$"](${fine});
   relation["landuse"~"^(farmland|meadow|grass|orchard)$"](${fine});
   way["natural"~"^(grassland|heath|scrub)$"](${fine});
   way["landuse"~"^(residential|commercial|industrial|retail)$"](${fine});
 );
 out geom;`;
-  // The main instance is often at capacity: try the public mirrors in turn
-  const servers = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-  let text = null;
-  for (let attempt = 0; attempt < 9 && text === null; attempt++) {
-    const url = servers[attempt % servers.length];
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'User-Agent': 'relief-bake/1.0', 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(query)}`,
-      });
-      if (res.ok) text = await res.text();
-      else console.log(`  ${url}: HTTP ${res.status}`);
-    } catch (err) {
-      console.log(`  ${url}: ${err.message}`);
-    }
-    if (text === null) await sleep(10_000);
-  }
-  if (text === null) throw new Error('Overpass: no server answered');
+  const text = JSON.stringify(await overpass(query));
   writeFileSync(file, text);
-  console.log(`landcover: ${(text.length / 1e6).toFixed(1)} MB`);
+  console.log(`${name}: ${(text.length / 1e6).toFixed(1)} MB`);
 }
 
 if (process.argv[1] && process.argv[1].endsWith('fetch-relief.mjs')) {
   const jobs = [];
   if (want('horizon')) jobs.push(fetchHorizon());
+  if (args.includes('sheets')) await fetchSheets();
   if (want('fine')) jobs.push(fetchFine());
   if (want('landcover')) jobs.push(fetchLandcover());
   await Promise.all(jobs);

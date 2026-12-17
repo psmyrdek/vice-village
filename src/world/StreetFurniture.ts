@@ -59,6 +59,7 @@ import {
 } from './RoadBuilder';
 import { type NetworkRoad, RoadLayout, basinRoadNetwork, coreRoadNetwork, roadEdgeOffset, roadShapeKey } from './roadNetwork';
 import { clearanceAt } from './roadClearance';
+import { summitPadY } from './corridors';
 import { type RoadAreas, asphaltTest, meshDraped, roadAreas } from './roadSurface';
 import { tagFeature } from '../debug/features';
 import streetPlan from './streetPlan.json';
@@ -734,6 +735,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
   const postOk = (x: number, z: number, minGap: number, solidMargin = 0.4): boolean => {
     if (isPointInLake(x, z) || signedLakeDistance(x, z) > -1.5) return false;
     if (getBridgeDeckHeight(x, z) !== null) return false;
+    // Not on the turning place at the end of a summit road
+    if (summitPadY(x, z, 1) !== null) return false;
     // Not on an MTB trail where it meets a road (riders come through there)
     if (getTrailSurface(x, z) !== null || getTrailSurface(x + 2, z) !== null || getTrailSurface(x - 2, z) !== null || getTrailSurface(x, z + 2) !== null || getTrailSurface(x, z - 2) !== null) return false;
     if (clearanceAt(x, z, 20).gap < minGap) return false;

@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import type { DebugHost } from './DebugApi';
-import { PRZEGIBEK_ROUTE } from '../world/przegibekCorridor';
+import { CORRIDORS, corridorById } from '../world/corridors';
 
-/** The Przegibek road from metre `from` to metre `to`, a point every 2 m. */
-export function przegibekStretch(from: number, to: number): Array<[number, number]> {
+/** The road of corridor `id` (przegibek, zar, kocierz) from metre `from` to metre `to`, a point every 2 m. */
+export function corridorStretch(id: string, from: number, to: number): Array<[number, number]> {
+  const route = corridorById(id)?.route;
+  if (!route) throw new Error(`No road "${id}" (${CORRIDORS.map((c) => c.id).join(', ')})`);
   const out: Array<[number, number]> = [];
   let s = 0;
   let next = from;
-  for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
-    const [ax, az] = PRZEGIBEK_ROUTE[i];
-    const [bx, bz] = PRZEGIBEK_ROUTE[i + 1];
+  for (let i = 0; i < route.length - 1; i++) {
+    const [ax, az] = route[i];
+    const [bx, bz] = route[i + 1];
     const l = Math.hypot(bx - ax, bz - az);
     while (next <= s + l && next <= to) {
       const t = (next - s) / l;
@@ -18,7 +20,7 @@ export function przegibekStretch(from: number, to: number): Array<[number, numbe
     }
     s += l;
   }
-  if (out.length < 2) throw new Error('That stretch of the Przegibek road is empty');
+  if (out.length < 2) throw new Error('That stretch of the road is empty');
   return out;
 }
 

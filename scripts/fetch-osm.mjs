@@ -184,7 +184,7 @@ async function overpass(query) {
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
-            'User-Agent': 'vice-village/1.0',
+            'User-Agent': 'osm-bake/1.0',
           },
           body: 'data=' + encodeURIComponent(query),
         });

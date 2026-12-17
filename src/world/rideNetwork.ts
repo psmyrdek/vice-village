@@ -4,7 +4,7 @@ import { trafficGraph } from './trafficNetwork';
 
 /**
  * Everything a bike on the turbo trainer can follow, as one graph: the roads NPC traffic drives
- * (`trafficGraph()`: core, streamed basin, Przegibek corridor) cut to the playable area, plus the
+ * (`trafficGraph()`: core, streamed basin, the mountain road corridors) cut to the playable area, plus the
  * MTB trails, joined to the road at the pass and where each of them comes out. The trails are for
  * the MTB only and one-way, downhill. Built once, on first use.
  */

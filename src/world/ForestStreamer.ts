@@ -18,6 +18,9 @@ import {
   signedLakeDistance,
 } from './mapData';
 import { CORRIDOR_HALF_WIDTH, PRZEGIBEK_ROUTE } from './przegibekCorridor';
+import { CORRIDORS, SUMMITS } from './corridors';
+import { isOnSummitScenery } from './summitFootprints';
+import { signedUpperReservoirDistance } from './upperReservoir';
 import { basinRoadNetwork } from './roadNetwork';
 import { TRAIL_PLAY_HALF, forEachTrailSegment } from './mtbTrails';
 import { isOnDamStructure } from './tresnaDam';
@@ -275,7 +278,9 @@ function clearSegmentsFor(x0: number, z0: number): number[] {
     for (const p of OSM_POLYLINES) line(p.points, p.width * 0.5 + 4.5);
     for (const r of RADAR_LOOP_ROADS) line(r.points, r.width * 0.5 + 4.5);
     for (const r of RADAR_LOCAL_ROADS) line(r.points, r.width * 0.5 + 4);
+    // (the other corridors are chunk roads, in the network above)
     line(PRZEGIBEK_ROUTE, 11);
+    for (const s of SUMMITS) if (s.id !== 'przegibek') all.push(s.x - 0.01, s.z, s.x + 0.01, s.z, s.radius + 5);
     for (const rv of BASIN_RIVERS) line(rv.points, rv.width * 0.6 + 4);
     forEachTrailSegment((ax, az, bx, bz) => all.push(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
     // Line 139's track bed, its embankment and the overhead line's masts, map-wide (railLine.ts)
@@ -470,7 +475,7 @@ export class ForestStreamer {
       const pad = CORRIDOR_HALF_WIDTH + 20;
       const touchesPlay =
         (x0 < WORLD_BOUNDS.maxX && x0 + UNIT > WORLD_BOUNDS.minX && z0 < WORLD_BOUNDS.maxZ && z0 + UNIT > WORLD_BOUNDS.minZ) ||
-        PRZEGIBEK_ROUTE.some(([x, z]) => x > x0 - pad && x < x0 + UNIT + pad && z > z0 - pad && z < z0 + UNIT + pad);
+        CORRIDORS.some((c) => c.route.some(([x, z]) => x > x0 - pad && x < x0 + UNIT + pad && z > z0 - pad && z < z0 + UNIT + pad));
       this.jobs.add(id);
       this.scheduler.add({
         id,
@@ -513,7 +518,7 @@ export class ForestStreamer {
     out.grid = grid;
   }
 
-  /** Where the movers can go within the unit (10 m cells): the basin rectangle, the corridor, the trails. */
+  /** Where the movers can go within the unit (10 m cells): the basin rectangle, the corridors, the trails. */
   private *playable(x0: number, z0: number, out: { grid: Uint8Array | null }): JobStep {
     const n = UNIT / PLAY_RES;
     const grid = new Uint8Array(n * n);
@@ -524,9 +529,11 @@ export class ForestStreamer {
         if (x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ) grid[r * n + c] = 1;
       }
     }
-    // Whole cells count: a tree in a cell that touches the corridor or a trail is solid
-    for (let i = 0; i < PRZEGIBEK_ROUTE.length - 1; i++) {
-      stampSegment(grid, n, PLAY_RES, x0, z0, PRZEGIBEK_ROUTE[i][0], PRZEGIBEK_ROUTE[i][1], PRZEGIBEK_ROUTE[i + 1][0], PRZEGIBEK_ROUTE[i + 1][1], CORRIDOR_HALF_WIDTH + PLAY_RES * 0.75);
+    // Whole cells count: a tree in a cell that touches a corridor or a trail is solid
+    for (const { route } of CORRIDORS) {
+      for (let i = 0; i < route.length - 1; i++) {
+        stampSegment(grid, n, PLAY_RES, x0, z0, route[i][0], route[i][1], route[i + 1][0], route[i + 1][1], CORRIDOR_HALF_WIDTH + PLAY_RES * 0.75);
+      }
     }
     yield;
     let k = 0;
@@ -579,6 +586,8 @@ export class ForestStreamer {
       const r = Math.floor((z - z0) / CLEAR_RES);
       if (c >= 0 && r >= 0 && c < cn && r < cn && clear[r * cn + c]) return true;
       if (isPointInLake(x, z) || signedLakeDistance(x, z) > -8) return true;
+      // The paved inner slope and the crest road of the reservoir on Żar
+      if (signedUpperReservoirDistance(x, z) > -14 || isOnSummitScenery(x, z, 2)) return true;
       if (isOnAnyJunction(x, z, 2.5) || isOnDamStructure(x, z)) return true;
       return false;
     };
@@ -708,7 +717,7 @@ export class ForestStreamer {
       cellGroup(tile.farCells, FAR_CELL, cellKey).add(mesh);
     }
 
-    // 4. Colliders: trees the movers can reach (playable area: basin rectangle, corridor, trails)
+    // 4. Colliders: trees the movers can reach (playable area: basin rectangle, corridors, trails)
     for (const t of trees) {
       const pc = Math.min(pn - 1, Math.max(0, Math.floor((t.x - x0) / PLAY_RES)));
       const pr = Math.min(pn - 1, Math.max(0, Math.floor((t.z - z0) / PLAY_RES)));

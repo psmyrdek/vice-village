@@ -1,4 +1,5 @@
-import { OSM_POLYLINES, getStreamedRoadSegments, getStreamedRoadsRevision } from './mapData';
+import { OSM_POLYLINES, getStreamedRoadSegments, getStreamedRoadsRevision, pointToSegmentDistance } from './mapData';
+import { closedToCars } from './corridors';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import basinRoadIndex from './basinRoadIndex.json';
 
@@ -65,6 +66,8 @@ export interface TrafficEdge {
   name: string;
   /** 0 two-way, 1 only a → b. */
   oneWay: 0 | 1;
+  /** Closed to cars in reality (corridors.ts), or reached only over such a road: cyclists only. */
+  noCars: boolean;
   /** Index into the basin's live table, or -1 for a core road (always live). */
   basinRoad: number;
   minX: number;
@@ -206,7 +209,7 @@ export function trafficGraph(): TrafficGraph {
     }
     return {
       id: edges.length, a, b, pts, len, width: s.width, rank: s.rank, density: CLASS_DENSITY[s.rank], name: s.name,
-      oneWay, basinRoad: s.basinRoad, minX, maxX, minZ, maxZ, lanes: [null, null],
+      oneWay, noCars: false, basinRoad: s.basinRoad, minX, maxX, minZ, maxZ, lanes: [null, null],
     };
   };
   const netOf: number[] = [];
@@ -397,10 +400,41 @@ export function trafficGraph(): TrafficGraph {
     else e.density *= 0.8 + 0.4 * town;
   }
   for (const n of nodes) n.ends = n.ends.filter((end) => end.edge.len > 0.5);
+  markClosedToCars(live);
 
   graph = { nodes: nodes.filter((n) => n.ends.length > 0), edges: live, grid };
   refreshLive();
   return graph;
+}
+
+/** Sets `noCars` along the stretches closed to cars and on whatever can only be reached over them. */
+function markClosedToCars(edges: TrafficEdge[]): void {
+  const lines = closedToCars();
+  if (!lines.length) return;
+  const onLine = (x: number, z: number): boolean =>
+    lines.some((l) => l.some((p, i) => i > 0 && pointToSegmentDistance(x, z, l[i - 1][0], l[i - 1][1], p[0], p[1]) < 4));
+  const gates = new Set<TrafficNode>();
+  for (const e of edges) {
+    const at = [0.2, 0.5, 0.8].map((t) => e.pts[Math.round(t * (e.pts.length - 1))]);
+    if (!at.every(([x, z]) => onLine(x, z)) || !onLine(e.a.x, e.a.z) || !onLine(e.b.x, e.b.z)) continue;
+    e.noCars = true;
+    gates.add(e.a).add(e.b);
+  }
+  // What hangs on it: a piece of the network without another way out (under 3 km of road)
+  for (const gate of gates) {
+    const seen = new Set<TrafficEdge>();
+    const todo = [gate];
+    let len = 0;
+    while (todo.length && len < 3000) {
+      for (const { edge } of todo.pop()!.ends) {
+        if (edge.noCars || seen.has(edge)) continue;
+        seen.add(edge);
+        len += edge.len;
+        todo.push(edge.a, edge.b);
+      }
+    }
+    if (len < 3000) for (const e of seen) e.noCars = true;
+  }
 }
 
 /** Lane offset from the centreline (m): the middle of the right-hand half. */

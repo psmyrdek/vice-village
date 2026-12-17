@@ -1,15 +1,20 @@
 // Downloads GUGiK open LiDAR (NMT terrain + NMPT surface, 1 m) and the RGB orthophoto (0.5 m)
 // for the Zarzecze core, and with --basin also for every 500 m tile of the lake basin that has
 // streamed buildings, into data-raw/lidar/ (gitignored). bake-lidar.mjs turns them into the
-// compact data the game ships. Re-running skips tiles already on disk.
+// compact data the game ships. Re-running skips tiles already on disk. --basin also takes every
+// tile within CORRIDOR_REACH of the added corridors' routes (lakeBasinMeta.json), houses or not.
 //
 //   node scripts/fetch-lidar.mjs            # Zarzecze core (TERRAIN_SIZE area)
 //   node scripts/fetch-lidar.mjs --basin    # + tiles with basin buildings (public/chunks)
+//   node scripts/fetch-lidar.mjs --corridors  # + only the added corridors and their buildings
+//   ... --sheets   # heights cut from whole open data sheets (gugik-sheets.mjs): a few GB, but
+//                  # much faster than the WCS when that is busy
 //
 // Endpoints: see lidar-common.mjs. The WCS is slow (~20–40 s per 500 m tile), so requests run
 // four at a time (LIDAR_CONCURRENCY) with retries.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sheetsFor } from './gugik-sheets.mjs';
 import { RAW_DIR, ROOT, TILE, tileKey, tilesForRect } from './lidar-common.mjs';
 
 const WSS = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK';
@@ -73,7 +78,7 @@ async function fetchRetry(url, kind) {
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 240_000);
-      const res = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'vice-village-bake/1.0' } });
+      const res = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'lidar-bake/1.0' } });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return kind === 'text' ? await res.text() : Buffer.from(await res.arrayBuffer());
@@ -119,25 +124,66 @@ async function fetchOrto(t) {
   return `${(buf.length / 1024).toFixed(0)} KB`;
 }
 
-function basinTiles() {
+function basinTiles(addedOnly) {
   const seen = new Map();
   const dir = join(ROOT, 'public/chunks');
   for (const f of readdirSync(dir)) {
     if (!/^c_-?\d+_-?\d+\.json$/.test(f)) continue;
     const c = JSON.parse(readFileSync(join(dir, f), 'utf8'));
     for (const b of c.buildings ?? []) {
+      if (addedOnly && !b.c) continue;
       for (const t of tilesForRect(b.x - 15, b.x + 15, b.z - 15, b.z + 15)) seen.set(tileKey(t), t);
+    }
+  }
+  for (const t of corridorTiles()) seen.set(tileKey(t), t);
+  return [...seen.values()];
+}
+
+/** Tiles along the roads to Góra Żar and Przełęcz Kocierska: the playable strip (150 m) and a margin. */
+const CORRIDOR_REACH = 200;
+function corridorTiles() {
+  const seen = new Map();
+  const meta = JSON.parse(readFileSync(join(ROOT, 'src/world/lakeBasinMeta.json'), 'utf8'));
+  for (const c of meta.corridors ?? []) {
+    for (const [x, z] of c.route) {
+      for (const t of tilesForRect(x - CORRIDOR_REACH, x + CORRIDOR_REACH, z - CORRIDOR_REACH, z + CORRIDOR_REACH)) seen.set(tileKey(t), t);
     }
   }
   return [...seen.values()];
 }
 
 const tiles = new Map(tilesForRect(...CORE_RECT).map((t) => [tileKey(t), t]));
-if (process.argv.includes('--basin')) for (const t of basinTiles()) tiles.set(tileKey(t), t);
+const corridorsOnly = process.argv.includes('--corridors');
+if (process.argv.includes('--basin') || corridorsOnly) for (const t of basinTiles(corridorsOnly)) tiles.set(tileKey(t), t);
+
+async function cutFromSheets(kind, model) {
+  const todo = [...tiles.values()].filter((t) => !existsSync(join(RAW_DIR, `${kind}_${tileKey(t)}.f32`)));
+  if (!todo.length) return;
+  const touches = (s) => todo.some((t) => s.maxE > t.E && s.minE < t.E + TILE && s.maxN > t.N && s.minN < t.N + TILE);
+  const lo = (k) => Math.min(...todo.map((t) => t[k]));
+  const hi = (k) => Math.max(...todo.map((t) => t[k])) + TILE;
+  const sheets = await sheetsFor(model, lo('E'), hi('E'), lo('N'), hi('N'), { only: touches });
+  for (const t of todo) {
+    const data = new Float32Array(TILE * TILE);
+    let empty = 0;
+    for (let r = 0; r < TILE; r++) {
+      for (let c = 0; c < TILE; c++) {
+        const v = sheets.mean(t.E + c, t.N + TILE - 1 - r, 1);
+        if (!Number.isFinite(v)) empty++;
+        data[r * TILE + c] = Number.isFinite(v) ? Math.round(v * 100) / 100 : -9999;
+      }
+    }
+    writeFileSync(join(RAW_DIR, `${kind}_${tileKey(t)}.json`), JSON.stringify({ ncols: TILE, nrows: TILE, xll: t.E, yll: t.N, cell: 1, nodata: -9999, source: 'sheets' }));
+    writeFileSync(join(RAW_DIR, `${kind}_${tileKey(t)}.f32`), Buffer.from(data.buffer));
+    console.log(`${kind} ${tileKey(t)} from sheets${empty ? `, ${empty} cells without data` : ''}`);
+  }
+}
 
 const jobs = [];
+const fromSheets = process.argv.includes('--sheets');
 for (const t of tiles.values()) {
-  jobs.push(['orto', t], ['dtm', t], ['dsm', t]);
+  jobs.push(['orto', t]);
+  if (!fromSheets) jobs.push(['dtm', t], ['dsm', t]);
 }
 if (process.env.LIDAR_REVERSE) jobs.reverse(); // a second process can work from the other end
 console.log(`${tiles.size} tiles of ${TILE} m, ${jobs.length} requests → ${RAW_DIR}`);
@@ -158,6 +204,8 @@ async function worker() {
   }
 }
 const CONCURRENCY = Number(process.env.LIDAR_CONCURRENCY ?? 4);
+const sheetJob = fromSheets ? cutFromSheets('dsm', 'NMPT').then(() => cutFromSheets('dtm', 'NMT')) : null;
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+await sheetJob;
 console.log(`done: ${done} ok, ${failed} failed`);
 if (failed) process.exitCode = 1;

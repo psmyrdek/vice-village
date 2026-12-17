@@ -40,6 +40,9 @@ import { basinRoadNetwork } from './roadNetwork';
 import { islandStandIns, roadIslands } from './roadIslands';
 import { RailTrackStreamer } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
+import { FunicularCars, zarAreas, zarWaterMaterial } from './ZarScenery';
+import { kocierzAreas } from './KocierzScenery';
+import { SummitScenery, summitMaterials, summitStandIns } from './summitParts';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
 import { TRAIL_LIPS } from './mtbTrails';
 import { buildZarzeczeEmbankment } from './EmbankmentBuilder';
@@ -100,6 +103,9 @@ export class ZarzeczeWorld {
   private lakeWaveUniform: { value: number } | null = null;
   private sailboats: Sailboat[] = [];
   private windowMaterials: THREE.MeshStandardMaterial[] = [];
+  /** Scenery of the two mountain roads' ends (ZarScenery.ts, KocierzScenery.ts) and the funicular's cars. */
+  public summits!: SummitScenery;
+  public funicular!: FunicularCars;
   private terrace: TavernTerrace | null = null;
   private terraceClock = 0;
   /** The school's courts and track (the basketball round swings its nets). */
@@ -168,6 +174,13 @@ export class ZarzeczeWorld {
     this.group.add(przegibek.group);
     this.streamer.registerStaticBatches(przegibek.group);
     this.colliders.push(...przegibek.colliders);
+    // Góra Żar and Przełęcz Kocierska: built when the mover comes near them (summitParts.ts)
+    this.summits = new SummitScenery(this.scheduler, [...zarAreas(), ...kocierzAreas()]);
+    this.funicular = new FunicularCars();
+    this.group.add(this.summits.group, this.funicular.group, summitStandIns(zarWaterMaterial()));
+    const lit = summitMaterials();
+    this.windowMaterials.push(lit.window);
+    this.streetLampBulbMats.push(lit.bulb);
     onProgress?.(0.2);
     await yieldFrame();
 
@@ -260,6 +273,8 @@ export class ZarzeczeWorld {
       this.streamer.group, // tiles and chunks come and go; each is frozen as it is built
       this.forest.group, // forest tiles likewise
       this.rail.group, // the railway's cells too (their barrier booms move)
+      this.summits.group, // areas are frozen as they are built
+      this.funicular.group, // its two cars run
       this.waterMesh,
       ...this.sailboats.map((b) => b.group), // bob on the waves
       ...this.streetPointLights, // the mobile tier moves them between lamps
@@ -289,6 +304,8 @@ export class ZarzeczeWorld {
     this.trails.collect(x, z, pad, out);
     this.forest.collect(x, z, pad, out);
     this.rail.collect(x, z, pad, out);
+    this.summits.collect(x, z, pad, out);
+    this.funicular.collect(x, z, pad, out);
     this.streamer.getStreamedColliders(x, z, out, pad);
     return out;
   }
@@ -842,6 +859,8 @@ export class ZarzeczeWorld {
       view,
       timeOfDayHours >= TERRACE_HOURS[0] && timeOfDayHours < TERRACE_HOURS[1]
     );
+    this.summits?.update(carPos.x, carPos.z, view.x, view.z);
+    this.funicular?.update(Math.min(0.1, Math.max(0, elapsedTime - this.terraceClock)), timeOfDayHours, view.x, view.z);
     this.terraceClock = elapsedTime;
 
     // 2. Bobbing sailboats
@@ -915,6 +934,8 @@ export class ZarzeczeWorld {
     for (const wm of this.windowMaterials) {
       wm.emissiveIntensity = 0.04 + nightGlow * 1.55;
     }
+    // Red aviation lights on the mast of Żar: a slow blink after dark
+    summitMaterials().beacon.emissiveIntensity = nightGlow * (1.2 + 1.8 * Math.max(0, Math.sin(elapsedTime * 2.2)));
     for (const bm of this.streetLampBulbMats) {
       bm.emissiveIntensity = 0.1 + nightGlow * 3.4;
     }

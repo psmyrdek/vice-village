@@ -26,11 +26,12 @@ import {
   isOnHalnyPier,
   isOnPavement,
   isPointInLake,
+  waterBodyAt,
   isOnJunctionArea,
   isPointInPlaza,
   pointToSegmentDistance,
 } from './mapData';
-import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
+import { summitNear } from './corridors';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
 import { forEachRailSegment } from './railLine';
 import { freezeStatic } from './sceneGraph';
@@ -45,7 +46,7 @@ import { LifePlace, hasLampSource, isBusStopSeat, lampsNear, lifePlacesRevision,
  * the pitch, stroll on the beaches and stand chatting outside the shops and churches and at the
  * village junctions (lifePlaces.ts). How many: as many as the houses around the mover suggest (a
  * town street, a hamlet, open country), fewer after dark (and only on lit streets), fewer in the
- * rain (under umbrellas or hurrying), a hiker or two near Przełęcz Przegibek, and nobody ever
+ * rain (under umbrellas or hurrying), a hiker or two near the passes and on Żar, and nobody ever
  * walks into the lake.
  *
  * They exist only around the player (spawned out of sight, dropped once far away). When fewer
@@ -1400,7 +1401,8 @@ export class VillagerSystem {
               }
             }
           }
-          if (best === Infinity) return out;
+          // Nobody bathes or fishes in the power station's reservoir on Żar
+          if (best === Infinity || waterBodyAt(sx, sz) === 'zar') return out;
           // back onto dry land
           let g = 0;
           while (isPointInLake(sx, sz) && g++ < 60) {
@@ -1592,10 +1594,10 @@ export class VillagerSystem {
     if (!this.placeAllowed(x, z, sunY < 0.02, u.lamps)) return;
     // People walk where people live: the more houses along this street, the likelier
     const houses = this.housesNear(x, z, 60);
-    const nearPass = Math.hypot(x - PRZEGIBEK_SUMMIT[0], z - PRZEGIBEK_SUMMIT[1]) < 900;
+    const nearPass = summitNear(x, z, 900) !== null;
     let kind: Kind;
     if (houses < 2 && nearPass) {
-      // Up at Przełęcz Przegibek: hikers, in daylight and dry weather
+      // Up at a pass or on Żar: hikers, in daylight and dry weather
       if (sunY < 0.05 || u.rain > 0.4) return;
       if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 3) return;
       kind = 'hiker';

@@ -24,9 +24,12 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { ROOT, LAT0, LON0, gameToPL } from './lidar-common.mjs';
 import { RELIEF_DIR } from './fetch-relief.mjs';
+import { sheetsFor } from './gugik-sheets.mjs';
 
 /** Relief lattice (game metres): TERRAIN_TILE_BOUNDS (mapData.ts) plus 100 m. */
-const R = { minX: -5100, minZ: -10500, cell: 25, cols: 415, rows: 567 };
+const R = { minX: -5100, minZ: -10500, cell: 25, cols: 705, rows: 567 };
+/** The EU-DEM datum is measured west of here, so a wider lattice leaves the horizon's heights alone. */
+const DATUM_MAX_X = 5275;
 const QUANT = 0.2;
 const LC_CELL = 12.5;
 
@@ -93,7 +96,7 @@ const aff = { map: (x, z) => { const p = gameToPL(x, z); return [p.E, p.N]; } };
 // Datum offset EU-DEM → NMT over land the two share (median, robust to forest canopy in EU-DEM)
 const diffs = [];
 for (let z = R.minZ; z < R.minZ + R.rows * R.cell; z += 250) {
-  for (let x = R.minX; x < R.minX + R.cols * R.cell; x += 250) {
+  for (let x = R.minX; x < DATUM_MAX_X; x += 250) {
     const [E, N] = aff.map(x, z);
     const n = nmtAt(E, N);
     if (Number.isFinite(n)) diffs.push(n - eudemAt(x, z));
@@ -179,6 +182,12 @@ const M_LON = M_LAT * Math.cos((LAT0 * Math.PI) / 180);
 const toGame = (lat, lon) => [(lon - LON0) * M_LON, -(lat - LAT0) * M_LAT];
 
 const osm = JSON.parse(readFileSync(join(RELIEF_DIR, 'osm-landcover.json'), 'utf8'));
+// East of the first extract: only what it does not hold
+const eastPath = join(RELIEF_DIR, 'osm-landcover-east.json');
+if (existsSync(eastPath)) {
+  const have = new Set(osm.elements.map((e) => `${e.type}${e.id}`));
+  for (const e of JSON.parse(readFileSync(eastPath, 'utf8')).elements) if (!have.has(`${e.type}${e.id}`)) osm.elements.push(e);
+}
 /** Polygons as segment soups per class (even-odd fill needs no ring assembly). */
 const classes = { forest: [], field: [], built: [], scrub: [] };
 const classOf = (t) => {
@@ -416,3 +425,27 @@ writeFileSync(
     profile: { step: STEP, length: Math.round(total * 10) / 10, heights: profile },
   })
 );
+
+// ---------------------------------------------------------------------------------------------
+// 5. The upper reservoir on Żar: the water level that fits its outline
+// ---------------------------------------------------------------------------------------------
+// The station moves the water up and down every day. The 1 m NMT was flown with it at 750 m, some
+// 17 m inside the OSM outline; the outline was drawn at a fuller reservoir, so the level is the
+// height of the paved slope under the outline (the crest is at 761.1 m, 7 m outside it).
+if (meta.upperReservoir) {
+  const ring = meta.upperReservoir.polygon.map(([x, z], i, all) => [[x, z], all[(i + 1) % all.length]]);
+  const pts = [];
+  for (const [[ax, az], [bx, bz]] of ring) {
+    const l = Math.hypot(bx - ax, bz - az);
+    for (let s = 0; s < l; s += 2) pts.push(gameToPL(ax + ((bx - ax) * s) / l, az + ((bz - az) * s) / l));
+  }
+  const E = pts.map((p) => p.E), N = pts.map((p) => p.N);
+  const nmt = await sheetsFor('NMT', Math.min(...E), Math.max(...E), Math.min(...N), Math.max(...N));
+  const edge = pts.map((p) => nmt.at(p.E, p.N) - WATER_M).filter(Number.isFinite).sort((a, b) => a - b);
+  const level = Math.round(edge[edge.length >> 1] * 10) / 10;
+  console.log(`Upper reservoir on Żar: ${level} m (${(level + WATER_M).toFixed(1)} m ASL), was ${meta.upperReservoir.level}`);
+  if (level !== meta.upperReservoir.level) {
+    meta.upperReservoir.level = level;
+    writeFileSync(join(ROOT, 'src/world/lakeBasinMeta.json'), JSON.stringify(meta));
+  }
+}

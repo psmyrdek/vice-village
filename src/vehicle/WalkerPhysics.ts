@@ -13,12 +13,12 @@ import {
   getStreamedRoadSegments,
   getTerrainHeight,
   getWaterFloorY,
-  isBelowDam,
   isOnHalnyPier,
   isOnJunctionArea,
   isPointInPlaza,
   pointToSegmentDistance,
   signedLakeDistance,
+  waterBodyAt,
 } from '../world/mapData';
 import { getWaterSurfaceY } from '../world/lakeWater';
 import { CarState } from './CarPhysics';
@@ -131,12 +131,12 @@ export class WalkerPhysics {
     const bridgeY = getBridgeDeckHeight(x, z, this.level);
     if (bridgeY !== null) return bridgeY;
     const ground = getTerrainHeight(x, z);
-    // Below Zapora w Tresnej the only water is Jezioro Międzybrodzkie, at its own lower level
-    // (a still surface 0.35 m under the nominal level, like the Jezioro Żywieckie plane)
-    const below = isBelowDam(x, z);
-    const lowerWater = below ? getWaterFloorY(x, z, 0.35) : -Infinity;
-    if (below ? lowerWater > -Infinity : signedLakeDistance(x, z) > 0) {
-      const water = below ? lowerWater : getWaterSurfaceY(x, z, t);
+    // Jezioro Międzybrodzkie and the reservoir on Żar lie at their own levels (a still surface
+    // 0.35 m under the nominal one, like the Jezioro Żywieckie plane)
+    const still = waterBodyAt(x, z) !== 'zywieckie';
+    const stillWater = still ? getWaterFloorY(x, z, 0.35) : -Infinity;
+    if (still ? stillWater > -Infinity : signedLakeDistance(x, z) > 0) {
+      const water = still ? stillWater : getWaterSurfaceY(x, z, t);
       const depth = water - ground;
       if (depth > SWIM_START_DEPTH) {
         this.sampledPose = 'swim';
@@ -240,7 +240,7 @@ export class WalkerPhysics {
     s.position.x += fwdX * this.speed * dt;
     s.position.z += fwdZ * this.speed * dt;
 
-    // Basin rectangle + the road corridor up to Przełęcz Przegibek
+    // Basin rectangle + the mountain road corridors
     clampToPlayableArea(s.position.x, s.position.z, s.position);
 
     this.resolveCollisions(colliders, circles, orientedBoxes);

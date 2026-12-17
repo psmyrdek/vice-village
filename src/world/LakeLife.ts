@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { getShoreXAtZ, getTerrainHeight, isPointInLake, signedLakeDistance } from './mapData';
+import { getShoreXAtZ, getTerrainHeight, isPointInLake, signedLakeDistance, waterBodyAt } from './mapData';
 import { getWaterSurfaceY } from './lakeWater';
-import { LOWER_LAKE_LEVEL, isBelowDam } from './przegibekCorridor';
+import { LOWER_LAKE_LEVEL } from './przegibekCorridor';
 import { WaterFx } from '../vehicle/WaterFx';
 import { CircleObstacle } from '../vehicle/WalkerPhysics';
 
@@ -62,7 +62,7 @@ interface Anchor {
 
 /** Water surface at (x, z): the animated plane of Jezioro Żywieckie, or Jezioro Międzybrodzkie's own level below the dam. */
 function waterY(x: number, z: number, t: number): number {
-  if (isBelowDam(x, z)) return LOWER_LAKE_LEVEL - 0.35 + Math.sin(x * 0.05 + t * 1.3) * 0.05 + Math.cos(z * 0.04 + t * 1.1) * 0.04;
+  if (waterBodyAt(x, z) === 'miedzybrodzkie') return LOWER_LAKE_LEVEL - 0.35 + Math.sin(x * 0.05 + t * 1.3) * 0.05 + Math.cos(z * 0.04 + t * 1.1) * 0.04;
   return getWaterSurfaceY(x, z, t);
 }
 
@@ -624,7 +624,7 @@ export class LakeLife {
       buoys: a.swim?.pts.length ?? 0,
       pedalos: a.floaters.length,
       near: a.near,
-      lower: isBelowDam(a.x, a.z),
+      lower: waterBodyAt(a.x, a.z) === 'miedzybrodzkie',
     }));
   }
 }
