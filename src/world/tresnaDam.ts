@@ -17,8 +17,14 @@ import { damNmtHeight } from './tresnaNmt';
 
 /** Crest road centreline: the Przegibek route from the spillway bridge's west end to the west abutment. */
 export const DAM_CREST_LINE: Array<[number, number]> = PRZEGIBEK_ROUTE.slice(1, 16);
-/** Half width of the level crest (road + verges) about the route centreline (the bed's NMT_FLAT_HALF). */
+/** Half width of the level crest (road + verges) about the route centreline. */
 export const DAM_CREST_HALF = 7;
+/**
+ * Where the upstream terrain slope starts dropping: one 5 m terrain cell past the parapet so
+ * every 5 m terrain triangle under the dam road, pavement and railing stays level (no aliasing
+ * waves along the straight crest).
+ */
+const DAM_FACE_START = DAM_CREST_HALF + 5;
 /** Guard rails stand just inside the crest edge, outside the verge villagers walk on. */
 export const DAM_RAIL_OFFSET = 7.3;
 /** Upstream face: falls 1 m per this many metres (1:2, as measured on the NMT above the water). */
@@ -86,31 +92,31 @@ function nearCrest(x: number, z: number): boolean {
 
 /** Offset from the crest line where the upstream face meets the reservoir surface. */
 function faceWaterlineD(): number {
-  return DAM_CREST_HALF + getDamCrestY() / FACE_SLOPE;
+  return DAM_FACE_START + getDamCrestY() / FACE_SLOPE;
 }
 
 /** Weight 0..1 of the paved upstream face at crest-frame (s, d): full along the crest, easing at its ends. */
 function upstreamFaceWeight(s: number, d: number): number {
-  const foot = DAM_CREST_HALF + (getDamCrestY() - FACE_FOOT_Y) / FACE_SLOPE;
+  const foot = DAM_FACE_START + (getDamCrestY() - FACE_FOOT_Y) / FACE_SLOPE;
   if (d < DAM_CREST_HALF || d > foot + 4) return 0;
   // Meets the spillway's abutment at the east end, runs out along the west shore at the other
   return smooth01(s / 5) * smooth01((DAM_CREST_LENGTH - s) / 14) * smooth01((foot + 4 - d) / 4);
 }
 
 /**
- * The terrain over the paved upstream face: a plane falling FACE_SLOPE from the crest edge to
- * FACE_FOOT_Y under the water, eased into `h` (the ground the NMT and the lake give) at its
- * ends and its foot. Everything standing on the face (the walker, a car rolling off the crest,
- * the paving mesh) reads this one surface.
+ * The terrain over the paved upstream face: flat out to DAM_FACE_START so the 5 m terrain grid
+ * keeps the carriageway, pavement and parapet level, then falling FACE_SLOPE to FACE_FOOT_Y under
+ * the water, eased into `h` at its ends and its foot. Everything standing on the face reads this
+ * one surface.
  */
 export function applyDamUpstreamFace(x: number, z: number, h: number): number {
   const crestY = getDamCrestY();
   if (crestY <= 0 || !nearCrest(x, z)) return h;
   const f = crestFrame(x, z);
-  if (!f.inside || f.d < DAM_CREST_HALF) return h;
+  if (!f.inside || f.d < DAM_FACE_START) return h;
   const w = upstreamFaceWeight(f.s, f.d);
   if (w <= 0) return h;
-  const y = Math.max(FACE_FOOT_Y, crestY - FACE_SLOPE * (f.d - DAM_CREST_HALF));
+  const y = Math.max(FACE_FOOT_Y, crestY - FACE_SLOPE * (f.d - DAM_FACE_START));
   return h + (y - h) * w;
 }
 
