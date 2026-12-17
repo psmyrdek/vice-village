@@ -65,18 +65,6 @@ export function warmTexture(tex: THREE.Texture | null | undefined): boolean {
   return true;
 }
 
-/**
- * For a large drawn texture that never changes and has no clones: once it is on the GPU its canvas
- * gives its memory back (on a phone the canvas counts as much as the texture).
- */
-export function freeCanvasOnceUploaded(tex: THREE.CanvasTexture): void {
-  tex.onUpdate = () => {
-    const canvas = tex.image as HTMLCanvasElement;
-    canvas.width = canvas.height = 0;
-    tex.onUpdate = () => undefined;
-  };
-}
-
 const noteValue = (value: unknown, out: Set<THREE.Texture>): void => {
   if (!value || typeof value !== 'object') return;
   if ((value as THREE.Texture).isTexture) out.add(value as THREE.Texture);

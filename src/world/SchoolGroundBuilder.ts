@@ -7,7 +7,6 @@ import {
 } from './schoolGround';
 import { dustWithSnow } from './SnowCover';
 import { QUALITY } from '../quality';
-import { freeCanvasOnceUploaded } from './textureWarm';
 
 /**
  * Draws the school's sports ground (schoolGround.ts): everything stands in its local frame
@@ -185,7 +184,6 @@ function courtTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.name = 'school-court';
-  freeCanvasOnceUploaded(tex);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
