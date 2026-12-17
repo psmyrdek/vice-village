@@ -242,6 +242,23 @@ export function clampToPlayableArea(
   return out;
 }
 
+const _edgeTmp = { x: 0, z: 0 };
+/**
+ * True when (x, z) is right against the outer boundary of the playable area (basin rectangle,
+ * road corridor or MTB trail strip).
+ */
+export function isAtPlayableEdge(x: number, z: number, margin = 10, eps = 0.75): boolean {
+  const rx = Math.min(WORLD_BOUNDS.maxX - margin - eps, Math.max(WORLD_BOUNDS.minX + margin + eps, x));
+  const rz = Math.min(WORLD_BOUNDS.maxZ - margin - eps, Math.max(WORLD_BOUNDS.minZ + margin + eps, z));
+  if (rx === x && rz === z) return false;
+  const near = nearestCorridorPoint(x, z);
+  if (near.d <= CORRIDOR_HALF_WIDTH - eps) return false;
+  const trail = nearestTrail(x, z, TRAIL_PLAY_HALF + 2);
+  if (trail.trail && trail.d <= TRAIL_PLAY_HALF - eps) return false;
+  clampToPlayableArea(x, z, _edgeTmp, margin);
+  return Math.hypot(_edgeTmp.x - x, _edgeTmp.z - z) <= eps;
+}
+
 export const CHUNK_SIZE: number = lakeBasinMeta.chunkSize;
 export const AVAILABLE_CHUNKS: Set<string> = new Set(lakeBasinMeta.availableChunks as string[]);
 export const LAKE_POLYGON: Array<[number, number]> = (lakeBasinMeta.lakePolygon as number[][]).map(
