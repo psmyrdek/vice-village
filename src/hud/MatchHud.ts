@@ -12,7 +12,6 @@ export class MatchHud {
   public onSwitch?: () => void;
   public onLeave?: () => void;
   public onAgain?: () => void;
-  public onKickOff?: () => void;
   /** Thumb stick, screen space: x right, y up, length 0..1. */
   public readonly stick = { x: 0, y: 0 };
 
@@ -27,6 +26,7 @@ export class MatchHud {
   private thumb: number | null = null;
   private cx = 0;
   private cy = 0;
+  private readonly keycaps: { el: HTMLElement; codes: string[] }[];
   private shown = '';
   private ball: boolean | null = null;
 
@@ -48,15 +48,14 @@ export class MatchHud {
       </div>
       <div class="mh-goal" hidden><span></span></div>
       <div class="mh-man" hidden></div>
-      <div class="mh-keys" role="dialog" aria-label="Sterowanie w meczu" hidden>
-        <dl>
-          <div><dt class="mh-move"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Ruch</dd></div>
-          <div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div>
-          <div><dt><kbd>E</kbd></dt><dd>Podanie / odbiór</dd></div>
-          <div><dt><kbd>Spacja</kbd></dt><dd>Strzał</dd></div>
-          <div><dt><kbd>Q</kbd></dt><dd>Zmiana zawodnika</dd></div>
-        </dl>
-        <button class="mh-start" type="button">Graj <kbd>Enter</kbd></button>
+      <div class="mh-keys mh-left" aria-hidden="true">
+        <div class="mh-wasd"><kbd data-k="KeyW ArrowUp">W</kbd><kbd data-k="KeyA ArrowLeft">A</kbd><kbd data-k="KeyS ArrowDown">S</kbd><kbd data-k="KeyD ArrowRight">D</kbd></div>
+        <div class="mh-key"><kbd data-k="ShiftLeft ShiftRight">Shift</kbd><span>Sprint</span></div>
+      </div>
+      <div class="mh-keys mh-right" aria-hidden="true">
+        <div class="mh-key mh-k-pass"><kbd data-k="KeyJ KeyE">J</kbd><span>Podanie</span></div>
+        <div class="mh-key mh-k-shoot"><kbd data-k="KeyK Space">K</kbd><span>Strzał</span></div>
+        <div class="mh-key mh-k-swap"><kbd data-k="KeyL KeyQ">L</kbd><span>Zmień</span></div>
       </div>
       <div class="mh-panel" hidden>
         <h2></h2>
@@ -70,6 +69,7 @@ export class MatchHud {
     this.shoot = this.q('.mh-shoot');
     this.swap = this.q('.mh-swap');
     this.arrow = this.q('.mh-man');
+    this.keycaps = [...this.el.querySelectorAll<HTMLElement>('[data-k]')].map((el) => ({ el, codes: el.dataset.k!.split(' ') }));
     const tap = (b: HTMLElement, run: () => void): void => {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -89,7 +89,6 @@ export class MatchHud {
     click('.mh-leave', () => this.onLeave?.());
     click('.mh-exit', () => this.onLeave?.());
     click('.mh-again', () => this.onAgain?.());
-    click('.mh-start', () => this.onKickOff?.());
 
     // The stick is wherever the left thumb lands
     const zone = this.q('.mh-zone');
@@ -169,9 +168,9 @@ export class MatchHud {
     this.update(f);
   }
 
-  /** The keys of the match, before the kick-off. */
-  public setControls(on: boolean): void {
-    this.q('.mh-keys').hidden = !on;
+  /** The keys on screen light up while they are held. */
+  public light(held: ReadonlySet<string>): void {
+    for (const { el, codes } of this.keycaps) el.classList.toggle('down', codes.some((c) => held.has(c)));
   }
 
   public hide(): void {
@@ -195,6 +194,7 @@ export class MatchHud {
       this.q('.mh-panel h2').textContent = s.phase === 'full' ? 'Koniec meczu' : 'Przerwa';
       this.q('.mh-result b').textContent = `${s.score[0]} : ${s.score[1]}`;
       this.q('.mh-touch').hidden = s.phase === 'full';
+      this.el.querySelectorAll<HTMLElement>('.mh-keys').forEach((k) => (k.hidden = s.phase === 'full'));
       const goal = this.q('.mh-goal');
       goal.hidden = s.celebrating === null;
       if (s.celebrating) goal.querySelector('span')!.textContent = 'Gol!';
@@ -204,6 +204,9 @@ export class MatchHud {
       this.pass.textContent = s.hasBall ? 'Podanie' : 'Odbiór';
       this.shoot.hidden = !s.hasBall;
       this.swap.hidden = s.hasBall;
+      this.q('.mh-k-pass span').textContent = this.pass.textContent;
+      this.q('.mh-k-shoot').classList.toggle('off', !s.hasBall);
+      this.q('.mh-k-swap').classList.toggle('off', s.hasBall);
     }
   }
 }

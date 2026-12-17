@@ -1528,14 +1528,17 @@ class ViceVillageGame {
     if (!this.started) return;
     this.audio.init();
     if (this.hoops.key(code)) return;
-    // The keys of the match are on show: either of these only starts it (Space is the shot afterwards)
-    if (this.match.waiting && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
-      this.kickOffMatch();
-      return;
-    }
     if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen) {
       const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
       if (step !== 0) this.rideGuide.shift(step, this.bikePhysics.state.forwardSpeed);
+    }
+    // The match: the left hand runs (WASD, Shift), the right one plays the ball. E, Space and Q do
+    // the same for whoever runs with the arrows.
+    if (this.matchPlays) {
+      const sim = this.match.current!.sim;
+      if (code === 'KeyJ' || code === 'KeyE') { sim.passOrTackle(); return; }
+      if (code === 'KeyK' || code === 'Space') { sim.shoot(); return; }
+      if (code === 'KeyL' || code === 'KeyQ') { sim.switchMan(); return; }
     }
     if (code === 'KeyM') { this.hud.toggleMap(); return; }
     if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
@@ -1589,10 +1592,6 @@ class ViceVillageGame {
     } else if (code === 'KeyF') {
       if (!this.match.active) this.interact();
       else if (this.match.over) this.playAgain();
-    } else if (code === 'KeyQ') {
-      if (this.matchPlays) this.match.current!.sim.switchMan();
-    } else if (code === 'KeyE' || code === 'Space') {
-      if (this.matchPlays) this.match.current!.sim[code === 'KeyE' ? 'passOrTackle' : 'shoot']();
     } else if (code === 'Escape') {
       if (this.match.active && !this.escapeTaken) this.leaveMatch();
     } else if (code === 'Backspace') {
@@ -2227,7 +2226,6 @@ class ViceVillageGame {
     this.match.hud.onSwitch = () => sim()?.switchMan();
     this.match.hud.onLeave = () => this.leaveMatch();
     this.match.hud.onAgain = () => this.playAgain();
-    this.match.hud.onKickOff = () => this.kickOffMatch();
     this.match.onEvent = (e) => {
       if (e === 'whistle') this.audio.playWhistle([0.35]);
       else if (e === 'half') this.audio.playWhistle([0.3, 0.6]);
@@ -2250,10 +2248,6 @@ class ViceVillageGame {
 
   /** The match is running and the player's keys belong to it. */
   private get matchPlays(): boolean {
-    return this.matchInFront && !this.match.waiting;
-  }
-
-  private get matchInFront(): boolean {
     return this.match.active && this.relocation === null && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.trainerHud.isOpen;
   }
 
@@ -2279,10 +2273,6 @@ class ViceVillageGame {
         this.placeActiveMover(r.destX, r.destZ, r.destHeading);
       },
     });
-  }
-
-  private kickOffMatch(): void {
-    if (this.matchInFront) this.match.kickOff();
   }
 
   private playAgain(): void {
@@ -2345,6 +2335,7 @@ class ViceVillageGame {
   /** A frame of the match: keys or the thumb stick go to the player's man; the walker, unseen, follows the play. */
   private updateMatch(dt: number): void {
     const plays = this.matchPlays;
+    this.match.hud.light(this.keys);
     const stick = this.match.hud.stick;
     const held = (a: string, b: string): number => (plays && (this.keys.has(a) || this.keys.has(b)) ? 1 : 0);
     let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
@@ -2390,7 +2381,7 @@ class ViceVillageGame {
           const [tx, tz] = this.match.exitSpot();
           this.walker.reset(tx, tz, FOOTBALL_PITCH.rot, this.clock.elapsedTime);
         }
-        this.startMatch({ controls: false, ...opts });
+        this.startMatch(opts);
         this.finishRelocation();
       }
       if (auto !== undefined) this.match.current!.sim.auto = auto;

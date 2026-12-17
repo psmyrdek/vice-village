@@ -18,8 +18,6 @@ export interface MatchOptions {
   /** Seconds played in that half. */
   clock?: number;
   score?: [number, number];
-  /** Show the keys and wait for the player before the kick-off (not on touch screens). Default true. */
-  controls?: boolean;
 }
 
 export interface MatchControls {
@@ -37,7 +35,6 @@ export class ArcadeMatch {
   private acc = 0;
   private elapsed = 0;
   private lastOpponent = -1;
-  private held = false;
   /** What the camera follows, and where the streaming and the near shadows are centred (pitch frame). */
   private fx = 0;
   private fz = 0;
@@ -64,16 +61,6 @@ export class ArcadeMatch {
     return this.fixture?.sim.phase === 'full';
   }
 
-  /** The keys are on show: nothing moves until kickOff(). Touch screens have their buttons instead. */
-  public get waiting(): boolean {
-    return this.active && this.held && !document.documentElement.classList.contains('touch-ui');
-  }
-
-  public kickOff(): void {
-    this.held = false;
-    this.hud.setControls(false);
-  }
-
   /** A new draw. (x, z): where the player stands, in the world. */
   public start(x: number, z: number, opts: MatchOptions = {}): void {
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -93,9 +80,6 @@ export class ArcadeMatch {
     this.view.group.visible = true;
     this.view.update(f.sim, 1, 0, 0);
     this.hud.show(f);
-    // Another match straight after one: the player knows the keys
-    this.held = !again && opts.controls !== false;
-    this.hud.setControls(this.held);
   }
 
   /** Debug switch `match`: the players are not drawn. */
@@ -106,7 +90,6 @@ export class ArcadeMatch {
   public stop(): void {
     if (!this.fixture) return;
     this.fixture = null;
-    this.kickOff();
     this.view.group.visible = false;
     this.hud.hide();
   }
@@ -216,7 +199,7 @@ export class ArcadeMatch {
     const r = (v: number): number => Math.round(v * 100) / 100;
     return {
       seed: f.seed, home: f.names[0], away: f.names[1], kits: f.kits,
-      score: [...s.score], shots: [...s.shots], half: s.half, clock: r(s.clock), phase: s.phase, waiting: this.waiting, dir: s.dir(0),
+      score: [...s.score], shots: [...s.shots], half: s.half, clock: r(s.clock), phase: s.phase, dir: s.dir(0),
       hasBall: s.hasBall, active: s.active.n, owner: s.owner ? [s.owner.team, s.owner.n] : null,
       ball: [r(s.ball.x), r(s.ball.y), r(s.ball.z)],
       players: s.players.map((p) => [p.team, p.n, r(p.x), r(p.z)]),

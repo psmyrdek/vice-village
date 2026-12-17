@@ -68,7 +68,7 @@ export interface DebugInput {
 }
 
 /** `false` ends the match; see `__vv.match()`. */
-export type ArcadeMatchCommand = false | { opponent?: number; seed?: number; half?: 1 | 2; clock?: number; score?: [number, number]; auto?: boolean; controls?: boolean };
+export type ArcadeMatchCommand = false | { opponent?: number; seed?: number; half?: 1 | 2; clock?: number; score?: [number, number]; auto?: boolean };
 
 /** What the game lets the debug API touch (built by ViceVillageGame.createDebugHost()). */
 export interface DebugHost {
@@ -1068,7 +1068,6 @@ export function installDebugApi(host: DebugHost) {
      * players), or null. `match({ opponent: 0..9, seed, half, clock, score: [h, a] })` starts one
      * at once, wherever the player was (clock: seconds played in the half); `match({ clock: 170 })`
      * on a running match moves its clock; `auto: true` lets both teams play by themselves;
-     * `controls: true` opens on the keys as a player's own start does (else it plays at once).
      * `match(false)` ends it. Keyboard events drive it as a player does.
      */
     match: (cmd?: ArcadeMatchCommand) => host.arcadeMatch(cmd),
