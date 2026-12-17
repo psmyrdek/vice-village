@@ -26,11 +26,18 @@ import { ROOT, LAT0, LON0, gameToPL } from './lidar-common.mjs';
 import { RELIEF_DIR } from './fetch-relief.mjs';
 import { sheetsFor } from './gugik-sheets.mjs';
 
-/** Relief lattice (game metres): TERRAIN_TILE_BOUNDS (mapData.ts) plus 100 m. */
-const R = { minX: -9700, minZ: -10500, cell: 25, cols: 889, rows: 567 };
+/** Relief lattice (game metres): TERRAIN_TILE_BOUNDS (src/world/worldBounds.json) plus 100 m. */
+const WB = JSON.parse(readFileSync(join(ROOT, 'src/world/worldBounds.json'), 'utf8'));
+const R = {
+  minX: WB.terrainTile.minX - 100,
+  minZ: WB.terrainTile.minZ - 100,
+  cell: 25,
+  cols: Math.round((WB.terrainTile.maxX - WB.terrainTile.minX + 200) / 25) + 1,
+  rows: Math.round((WB.terrainTile.maxZ - WB.terrainTile.minZ + 200) / 25) + 1,
+};
 /** The EU-DEM datum is measured inside this X band, so a wider lattice leaves the horizon's heights alone. */
-const DATUM_MIN_X = -5100;
-const DATUM_MAX_X = 5275;
+const DATUM_MIN_X = WB.datumBand.minX;
+const DATUM_MAX_X = WB.datumBand.maxX;
 const QUANT = 0.2;
 const LC_CELL = 12.5;
 

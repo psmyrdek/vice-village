@@ -1,6 +1,7 @@
 import { buildPolygonDistanceGrid, pointToSegmentDistance, samplePolyDistGrid, SHORE_DIST_CLAMP } from './shoreDistance';
 export { pointToSegmentDistance } from './shoreDistance';
 import osmData from './osmZarzecze.json';
+import worldBounds from './worldBounds.json';
 import lakeBasinMeta from './lakeBasinMeta.json';
 import basinRailways from './basinRailways.json';
 import { coreNmtWeight, sampleDemHeight } from './elevation';
@@ -172,21 +173,10 @@ interface RawOsmLandmark {
  * Przełęcz Kocierska, corridors.ts): clamp movers with clampToPlayableArea(), not with this
  * rectangle alone.
  */
-export const WORLD_BOUNDS = {
-  minX: -1250,
-  maxX: 4750,
-  minZ: -3550,
-  maxZ: 3150,
-  shoreX: 430,
-};
+export const WORLD_BOUNDS = { ...worldBounds.world };
 
 /** Rectangle the streamed terrain tiles cover: the basin plus the mountains around the corridors. */
-export const TERRAIN_TILE_BOUNDS = {
-  minX: -9600,
-  maxX: 12400,
-  minZ: -10400,
-  maxZ: WORLD_BOUNDS.maxZ + 400,
-};
+export const TERRAIN_TILE_BOUNDS = { ...worldBounds.terrainTile };
 
 /**
  * Keeps (x, z) inside the playable area: the basin rectangle (inset by `margin`) or within

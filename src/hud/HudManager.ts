@@ -18,22 +18,18 @@ import {
   RADAR_LOOP_ROADS,
   ROADS,
   SHORELINE,
-  clampToPlayableArea,
-  findNearestRoadPoint,
   getStreamedRoadsRevision,
-  getTerrainHeight,
-  isPointInLake,
 } from '../world/mapData';
-import { climbStart, corridorById } from '../world/corridors';
 import { UPPER_RESERVOIR_POLYGON } from '../world/upperReservoir';
 import { SCHOOL, drawSchoolGroundOnMap } from '../world/schoolGround';
 import type { PlayerLocation, StreetLocator } from '../world/StreetLocator';
 import { streetNameForms } from '../world/streetNames';
 import { PlateNameFitter } from './plateNameFit';
-import { drawMoverIcon, moverCss, moverIconSvg, type MoverKind } from './moverIcons';
+import { drawMoverIcon, moverCss, type MoverKind } from './moverIcons';
 import { MEDAL_CSS } from './RunsHud';
 import { formatRunTime, type Medal } from '../world/Runs';
 import { MTB_TRAILS } from '../world/mtbTrails';
+import { FullMapModal, type TrailheadJump } from './FullMapModal';
 
 // Minimap geometry, in CSS pixels
 /** Touch rev bar: segments (matches --segments in mobile.css) and the bikes' full-bar speed. */
@@ -193,40 +189,13 @@ export class HudManager {
   private lastRadarX = NaN;
   private lastRadarZ = NaN;
   private lastRadarHeading = NaN;
-  // Full-size map dialog (see buildFullMap)
-  private mapModal!: HTMLElement;
-  private mapCanvas!: HTMLCanvasElement;
-  private mapCtx!: CanvasRenderingContext2D;
-  private mapPlaceEl!: HTMLElement;
-  private mapScaleBar!: HTMLElement;
-  private mapScaleText!: HTMLElement;
-  private mapConfirmEl!: HTMLElement;
-  private mapConfirmTitleEl!: HTMLElement;
-  private mapConfirmSubEl!: HTMLElement;
-  private mapOpen = false;
-  private teleportTarget: { x: number; z: number; mtb?: string } | null = null;
-  private mapFollow = true;
-  private mapZoom = 0.45; // CSS pixels per world metre
-  private mapCx = 0;
-  private mapCz = 0;
-  private mapDirty = false;
+  // Full-size map dialog (delegated to FullMapModal)
+  private fullMap!: FullMapModal;
   // Last HUD text values, so the DOM is only touched when something actually changed
   private location: PlayerLocation | null = null;
   private lastPlaceKey = '';
   private lastClockText = '';
   private lastSpeedText = '';
-  // Offscreen sheet the full map is painted into and then panned from (see drawFullMap)
-  private mapSheet = document.createElement('canvas');
-  private mapSheetCtx = this.mapSheet.getContext('2d', { alpha: false })!;
-  private sheetCx = 0;
-  private sheetCz = 0;
-  private sheetK = 0;
-  private sheetStale = false;
-  private mapZoomedAt = 0;
-  private sheetPaintedAt = 0;
-  private mapCarX = NaN;
-  private mapCarZ = NaN;
-  private mapCarHeading = NaN;
   // Compact outer-basin building footprints [x, z, w, d, rot] lazy-loaded for the map
   private outerBuildings: Array<[number, number, number, number, number]> = [];
   private gauge = new SkylineGauge(document.getElementById('hud-gauge') as HTMLCanvasElement);
@@ -249,11 +218,10 @@ export class HudManager {
   private dCardNameEl = document.getElementById('dcard-name')!;
   private dCardProgressEl = document.getElementById('dcard-progress')!;
   private dCardTimer: number | null = null;
-  private mapDiscoveriesEl!: HTMLElement;
   private discoveryMarks: readonly HudDiscoveryMark[] = [];
   private loopTarget?: { x: number; z: number; radius: number };
   public setLoopTarget(p: typeof this.loopTarget): void {
-    if (this.loopTarget !== p) this.mapDirty = true;
+    if (this.loopTarget !== p) this.fullMap.markDirty();
     this.loopTarget = p;
   }
   private discoveryTargetId: string | null = null;
@@ -279,13 +247,25 @@ export class HudManager {
   /** Confirmed jump to an MTB trailhead (arrives on the MTB). */
   public onTeleportTrails?: (parkId?: string) => void;
   /** Where each MTB park jump lands, and the name on its button (set by main.ts). */
-  public trailheadJumps: Array<{ id: string; x: number; z: number; label: string; title: string }> = [];
+  public trailheadJumps: TrailheadJump[] = [];
 
   constructor(private readonly locator: StreetLocator) {
     // Minimap canvases at device resolution so roads stay crisp on HiDPI screens
     this.radarCanvas.width = this.radarCanvas.height = Math.round(RADAR_SIZE * this.radarDpr);
     this.mapCache.width = this.mapCache.height = Math.round(CACHE_SIZE * this.radarDpr);
-    this.buildFullMap();
+    this.fullMap = new FullMapModal({
+      locator: this.locator,
+      dpr: this.radarDpr,
+      landColor: MAP.land,
+      radarWrap: this.radarCanvas.parentElement!,
+      canToggleWithKey: () => !this.hudEl.classList.contains('hidden') && !this.hudEl.classList.contains('intro-active'),
+      showToast: (text, ms) => this.showToast(text, ms),
+      paintMap: (ctx, w, h, cx, cz, k, dpr) => this.paintMap(ctx, w, h, cx, cz, k, dpr, true),
+      drawOverlays: (ctx, w, h, cx, cz, k, dpr) => this.drawFullMapOverlays(ctx, w, h, cx, cz, k, dpr),
+      drawPlayerDot: (ctx, angle) => this.drawPlayerDot(ctx, angle),
+      onTeleportCar: (x, z) => this.onTeleportCar?.(x, z),
+      onTeleportTrails: (parkId) => this.onTeleportTrails?.(parkId),
+    });
 
     fetch(assetUrl('chunks/map-buildings.json'))
       .then((res) => (res.ok ? (res.json() as Promise<Array<[number, number, number, number, number]>>) : []))
@@ -293,8 +273,7 @@ export class HudManager {
         if (!Array.isArray(rows) || rows.length === 0) return;
         this.outerBuildings = rows;
         this.cacheX = NaN;
-        this.sheetK = 0;
-        this.mapDirty = true;
+        this.fullMap.markDirty(true);
       })
       .catch(() => {});
 
@@ -330,22 +309,14 @@ export class HudManager {
   }
 
   public get inputBlocked(): boolean {
-    return this.mapOpen || !document.getElementById('help-modal')!.classList.contains('hidden');
+    return this.fullMap.isOpen || !document.getElementById('help-modal')!.classList.contains('hidden');
   }
 
-  public toggleMap(): void { this.setMapOpen(!this.mapOpen); }
+  public toggleMap(): void { this.fullMap.toggle(); }
 
   /** Debug / captures: opens or closes the full map, optionally at a zoom (CSS px per metre) and centre. */
   public setMapView(open: boolean, zoom?: number, cx?: number, cz?: number): void {
-    this.setMapOpen(open);
-    if (!open) return;
-    if (zoom !== undefined) this.mapZoom = zoom;
-    if (cx !== undefined && cz !== undefined) {
-      this.mapFollow = false;
-      this.mapCx = cx;
-      this.mapCz = cz;
-    }
-    this.mapDirty = true;
+    this.fullMap.setView(open, zoom, cx, cz);
   }
 
   public setIntroActive(active: boolean): void {
@@ -548,11 +519,9 @@ export class HudManager {
     this.dcTotalEl.textContent = String(marks.length);
     const complete = marks.length > 0 && found === marks.length;
     this.discoveryChipEl.classList.toggle('complete', complete);
-    this.mapDiscoveriesEl.textContent = `★ ${found} / ${marks.length}`;
-    this.mapDiscoveriesEl.classList.toggle('complete', complete);
+    this.fullMap.setDiscoveryTally(found, marks.length, complete);
     // Both maps paint markers over their cached street map: make them draw again
     this.lastRadarX = NaN;
-    this.mapDirty = true;
   }
 
   /**
@@ -564,7 +533,7 @@ export class HudManager {
     if (id !== this.discoveryTargetId) {
       this.discoveryTargetId = id;
       this.lastRadarX = NaN;
-      this.mapDirty = true;
+      this.fullMap.markDirty();
     }
     this.dcTargetEl.classList.toggle('hidden', !target);
     if (!target) return;
@@ -606,30 +575,16 @@ export class HudManager {
   }
 
   /** Shows the full map's jumps to the MTB trailheads (an MTB pictogram and `label` on each button). */
-  public setTrailheadJumps(jumps: Array<{ id: string; x: number; z: number; label: string; title: string }>): void {
+  public setTrailheadJumps(jumps: TrailheadJump[]): void {
     this.trailheadJumps = jumps;
-    const group = this.mapModal?.querySelector<HTMLElement>('.map-shortcuts');
-    if (!group) return;
-    group.querySelectorAll('[data-trail-park]').forEach((el) => el.remove());
-    group.querySelector('[data-loc="trails"]')?.remove();
-    for (const j of jumps) {
-      const btn = document.createElement('button');
-      btn.className = 'map-shortcut map-shortcut-mtb';
-      btn.type = 'button';
-      btn.dataset.trailPark = j.id;
-      btn.innerHTML = `${moverIconSvg('mtb')}<span></span>`;
-      btn.querySelector('span')!.textContent = j.label;
-      btn.addEventListener('click', () => this.selectTrailheadJump?.(j));
-      group.appendChild(btn);
-    }
+    this.fullMap.setTrailheadJumps(jumps);
   }
-  private selectTrailheadJump?: (j: { id: string; x: number; z: number; label: string; title: string }) => void;
 
   /** Open run gates (and their best times); the maps redraw from this. */
   public setRunMarks(marks: readonly HudRunMark[]): void {
     this.runMarks = marks;
     this.lastRadarX = NaN;
-    this.mapDirty = true;
+    this.fullMap.markDirty();
   }
 
   /** Called every frame; the maps are redrawn only when a vehicle moved, appeared or was taken. */
@@ -641,7 +596,7 @@ export class HudManager {
     if (same) return;
     this.vehicleMarks = marks.map((m) => ({ ...m }));
     this.lastRadarX = NaN;
-    this.mapDirty = true;
+    this.fullMap.markDirty();
   }
 
   /** The finish of the run being timed, or null. */
@@ -649,7 +604,7 @@ export class HudManager {
     if (finish === this.runFinish) return;
     this.runFinish = finish;
     this.lastRadarX = NaN;
-    this.mapDirty = true;
+    this.fullMap.markDirty();
   }
 
   /** Id of the route the maps draw as the active one, or null (debug state). */
@@ -660,7 +615,7 @@ export class HudManager {
   /** Every run's route (the full map draws them faintly, so the starts and where they lead show). */
   public setRunRoutes(routes: readonly HudRunRoute[]): void {
     this.runRoutes = routes;
-    this.mapDirty = true;
+    this.fullMap.markDirty();
   }
 
   /**
@@ -680,7 +635,7 @@ export class HudManager {
       this.activeCp = null;
     }
     this.lastRadarX = NaN;
-    this.mapDirty = true;
+    this.fullMap.markDirty();
   }
 
   /**
@@ -779,15 +734,15 @@ export class HudManager {
   }
 
   /** The vehicles on the full map; ones standing together (the bike rack) are drawn side by side. */
-  private drawVehiclesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+  private drawVehiclesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, k: number, dpr: number): void {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const size = 11;
     const gap = size * 2 + 3;
     const placed: Array<[number, number]> = [];
     for (const m of this.vehicleMarks) {
-      let px = (w / 2 + (m.x - this.mapCx) * k) / dpr;
-      const py = (h / 2 + (m.z - this.mapCz) * k) / dpr;
+      let px = (w / 2 + (m.x - cx) * k) / dpr;
+      const py = (h / 2 + (m.z - cz) * k) / dpr;
       if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
       for (let i = 0; i < placed.length; i++) {
         const hit = placed.find(([x, y]) => Math.abs(x - px) < gap - 0.5 && Math.abs(y - py) < gap - 0.5);
@@ -827,7 +782,7 @@ export class HudManager {
   }
 
   /** Gates (with best times) and the finish on the full map. */
-  private drawRunsOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+  private drawRunsOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, k: number, dpr: number): void {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = `800 ${12}px system-ui, -apple-system, "Segoe UI", sans-serif`;
@@ -837,8 +792,8 @@ export class HudManager {
     // moves down or up a line until it clears the ones already written
     const labels: Array<[number, number, number]> = [];
     for (const mark of this.runMarks) {
-      const px = (w / 2 + (mark.x - this.mapCx) * k) / dpr;
-      const py = (h / 2 + (mark.z - this.mapCz) * k) / dpr;
+      const px = (w / 2 + (mark.x - cx) * k) / dpr;
+      const py = (h / 2 + (mark.z - cz) * k) / dpr;
       if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
       this.drawRunMark(ctx, px, py, mark.mover, 10);
       if (mark.best !== null) {
@@ -860,8 +815,8 @@ export class HudManager {
     }
     const f = this.runFinish;
     if (f) {
-      const px = (w / 2 + (f.x - this.mapCx) * k) / dpr;
-      const py = (h / 2 + (f.z - this.mapCz) * k) / dpr;
+      const px = (w / 2 + (f.x - cx) * k) / dpr;
+      const py = (h / 2 + (f.z - cz) * k) / dpr;
       const reach = f.radius * (k / dpr);
       if (reach > 12) {
         ctx.beginPath();
@@ -925,15 +880,15 @@ export class HudManager {
     ctx.restore();
   }
 
-  /** Discovery markers on the full map (north-up, k canvas px per metre, centred on mapCx / mapCz). */
-  private drawDiscoveriesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, k: number, dpr: number): void {
+  /** Discovery markers on the full map (north-up, k canvas px per metre, centred on cx / cz). */
+  private drawDiscoveriesOnMap(ctx: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, k: number, dpr: number): void {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = `700 ${12}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.lineJoin = 'round';
     for (const mark of this.discoveryMarks) {
-      const px = (w / 2 + (mark.x - this.mapCx) * k) / dpr;
-      const py = (h / 2 + (mark.z - this.mapCz) * k) / dpr;
+      const px = (w / 2 + (mark.x - cx) * k) / dpr;
+      const py = (h / 2 + (mark.z - cz) * k) / dpr;
       if (px < -60 || py < -20 || px > w / dpr + 60 || py > h / dpr + 20) continue;
       // A landmark pin with its own label already names most of these places: the marker
       // then sits on that pin (the label starts just right of it) and adds no second label
@@ -957,7 +912,7 @@ export class HudManager {
         ctx.setLineDash([]);
       }
       if (pin) {
-        this.drawDiscoveryMark(ctx, (w / 2 + (pin.x - this.mapCx) * k) / dpr, (h / 2 + (pin.z - this.mapCz) * k) / dpr, mark, 6.5);
+        this.drawDiscoveryMark(ctx, (w / 2 + (pin.x - cx) * k) / dpr, (h / 2 + (pin.z - cz) * k) / dpr, mark, 6.5);
         continue;
       }
       this.drawDiscoveryMark(ctx, px, py, mark, 8);
@@ -1025,7 +980,7 @@ export class HudManager {
 
     this.streetFit.tick();
     this.drawRadar(car);
-    if (this.mapOpen) this.drawFullMap(car);
+    this.fullMap.draw(car, this.location, this.loopTarget);
   }
 
   /**
@@ -1412,468 +1367,33 @@ export class HudManager {
     ctx.restore();
   }
 
-  // ---- full-size map ---------------------------------------------------------
+  // ---- full-size map overlays (dialog and pan/zoom live in FullMapModal.ts) --
 
-  /** Builds the full-size map dialog (opened by clicking the minimap or pressing M). */
-  private buildFullMap(): void {
-    const modal = document.createElement('div');
-    modal.className = 'map-modal hidden';
-    modal.innerHTML = `
-      <div class="map-card" role="dialog" aria-label="Mapa">
-        <canvas class="map-canvas"></canvas>
-        <div class="map-place"><span class="map-place-dot"></span><span class="map-place-name"></span></div>
-        <div class="map-shortcuts" role="group" aria-label="Szybkie lokalizacje">
-          <button class="map-shortcut" type="button" data-loc="osp">OSP Zarzecze</button>
-          <button class="map-shortcut" type="button" data-loc="pitch">Boisko</button>
-          <button class="map-shortcut" type="button" data-loc="przegibek">Passo di Przegibek</button>
-          <button class="map-shortcut" type="button" data-loc="zar">Góra Żar</button>
-          <button class="map-shortcut" type="button" data-loc="kocierz">Przełęcz Kocierska</button>
-          <button class="map-shortcut map-shortcut-mtb hidden" type="button" data-loc="trails"></button>
-        </div>
-        <button class="map-btn map-close" type="button" aria-label="Zamknij mapę" title="Zamknij (Esc)">✕</button>
-        <div class="map-zoom">
-          <button class="map-btn" type="button" data-zoom="1.5" aria-label="Przybliż">+</button>
-          <button class="map-btn" type="button" data-zoom="0.6667" aria-label="Oddal">−</button>
-        </div>
-        <button class="map-btn map-locate" type="button" aria-label="Moja pozycja" title="Moja pozycja">
-          <span class="map-locate-icon"></span>
-        </button>
-        <div class="map-teleport-confirm hidden" role="alertdialog" aria-label="Potwierdź przeskok">
-          <div class="map-teleport-info">
-            <div class="map-teleport-title"></div>
-            <div class="map-teleport-sub"></div>
-          </div>
-          <div class="map-teleport-actions">
-            <button class="map-teleport-btn" type="button" data-tp="cancel">Anuluj</button>
-            <button class="map-teleport-btn primary" type="button" data-tp="confirm">Przeskocz tutaj</button>
-          </div>
-        </div>
-        <div class="map-tallies"><div class="map-discoveries"></div></div>
-        <div class="map-scale"><span class="map-scale-bar"></span><span class="map-scale-text"></span></div>
-      </div>`;
-    document.body.appendChild(modal);
-    this.mapModal = modal;
-    this.mapCanvas = modal.querySelector('.map-canvas') as HTMLCanvasElement;
-    this.mapCtx = this.mapCanvas.getContext('2d', { alpha: false })!;
-    this.mapPlaceEl = modal.querySelector('.map-place-name') as HTMLElement;
-    this.mapScaleBar = modal.querySelector('.map-scale-bar') as HTMLElement;
-    this.mapScaleText = modal.querySelector('.map-scale-text') as HTMLElement;
-    this.mapConfirmEl = modal.querySelector('.map-teleport-confirm') as HTMLElement;
-    this.mapConfirmTitleEl = modal.querySelector('.map-teleport-title') as HTMLElement;
-    this.mapConfirmSubEl = modal.querySelector('.map-teleport-sub') as HTMLElement;
-    this.mapDiscoveriesEl = modal.querySelector('.map-discoveries') as HTMLElement;
-    const locateBtn = modal.querySelector('.map-locate') as HTMLElement;
-
-    const clearTeleport = () => {
-      if (!this.teleportTarget) return;
-      this.teleportTarget = null;
-      this.mapConfirmEl.classList.add('hidden');
-      this.mapDirty = true;
-    };
-    const confirmTeleport = () => {
-      if (!this.teleportTarget) return;
-      const { x, z, mtb } = this.teleportTarget;
-      clearTeleport();
-      this.setMapOpen(false);
-      if (mtb) this.onTeleportTrails?.(mtb);
-      else this.onTeleportCar?.(x, z);
-    };
-    modal.querySelector('[data-tp="cancel"]')!.addEventListener('click', clearTeleport);
-    modal.querySelector('[data-tp="confirm"]')!.addEventListener('click', confirmTeleport);
-
-    const radarWrap = this.radarCanvas.parentElement!;
-    radarWrap.title = 'Otwórz mapę (M)';
-    radarWrap.addEventListener('click', () => this.setMapOpen(true));
-    // On touch screens the minimap is hidden behind this icon; it opens the same dialog
-    const mapOpenBtn = document.getElementById('map-open-btn') as HTMLButtonElement | null;
-    mapOpenBtn?.addEventListener('click', () => {
-      this.setMapOpen(true);
-      mapOpenBtn.blur(); // keep Space / Enter for driving, not for re-pressing the button
-    });
-    modal.querySelector('.map-close')!.addEventListener('click', () => this.setMapOpen(false));
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) this.setMapOpen(false);
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape') {
-        if (this.mapOpen && this.teleportTarget) clearTeleport();
-        else this.setMapOpen(false);
-      } else if (e.code === 'Enter' && this.mapOpen && this.teleportTarget) {
-        e.preventDefault();
-        confirmTeleport();
-      } else if (e.code === 'KeyM' && !e.repeat && !this.hudEl.classList.contains('hidden') && !this.hudEl.classList.contains('intro-active')) {
-        this.setMapOpen(!this.mapOpen);
-      }
-    });
-
-    const zoomAt = (factor: number, px?: number, py?: number) => {
-      const rect = this.mapCanvas.getBoundingClientRect();
-      const next = Math.min(4, Math.max(0.04, this.mapZoom * factor));
-      // Zooming with the wheel keeps the world point under the cursor where it is
-      if (px !== undefined && py !== undefined) {
-        const ox = px - rect.width / 2;
-        const oy = py - rect.height / 2;
-        this.mapCx += ox / this.mapZoom - ox / next;
-        this.mapCz += oy / this.mapZoom - oy / next;
-        this.mapFollow = false;
-      }
-      this.mapZoom = next;
-      this.mapZoomedAt = performance.now();
-      this.sheetStale = true;
-      this.mapDirty = true;
-    };
-    modal.querySelectorAll<HTMLElement>('[data-zoom]').forEach((btn) =>
-      btn.addEventListener('click', () => zoomAt(Number(btn.dataset.zoom)))
-    );
-    this.mapCanvas.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const rect = this.mapCanvas.getBoundingClientRect();
-        // (a trackpad's pinch comes as a wheel with Ctrl and small steps)
-        zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - rect.left, e.clientY - rect.top);
-      },
-      { passive: false }
-    );
-    locateBtn.addEventListener('click', () => {
-      this.mapFollow = true;
-      this.mapDirty = true;
-    });
-
-    // Drag to pan, two fingers to pan and zoom about the point between them; on touch screens
-    // also recognise double-tap (iOS Safari does not fire dblclick reliably on a canvas with
-    // touch-action: none and pointer capture).
-    let drag: { id: number; x: number; y: number; dist: number } | null = null;
-    const fingers = new Map<number, { x: number; y: number }>();
-    let lastDragDist = 0;
-    let lastTouchTap = { t: 0, x: 0, y: 0 };
-    let handledTouchDoubleTapAt = 0;
-    this.mapCanvas.addEventListener('pointerdown', (e) => {
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      this.mapCanvas.setPointerCapture(e.pointerId);
-      this.mapCanvas.classList.add('dragging');
-      // A second finger makes it a pinch: neither of them is a tap any more
-      if (fingers.size > 1) {
-        drag = null;
-        lastDragDist = Infinity;
-        lastTouchTap.t = 0;
-      } else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
-    });
-    this.mapCanvas.addEventListener('pointermove', (e) => {
-      const finger = fingers.get(e.pointerId);
-      if (finger && fingers.size === 2) {
-        const [other] = [...fingers].filter(([id]) => id !== e.pointerId).map(([, f]) => f);
-        const before = Math.hypot(finger.x - other.x, finger.y - other.y);
-        const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
-        // The middle of the two moved by half of what this one did
-        this.mapCx -= (e.clientX - finger.x) / 2 / this.mapZoom;
-        this.mapCz -= (e.clientY - finger.y) / 2 / this.mapZoom;
-        finger.x = e.clientX;
-        finger.y = e.clientY;
-        const rect = this.mapCanvas.getBoundingClientRect();
-        zoomAt(after / Math.max(24, before), (finger.x + other.x) / 2 - rect.left, (finger.y + other.y) / 2 - rect.top);
-        return;
-      }
-      if (finger) {
-        finger.x = e.clientX;
-        finger.y = e.clientY;
-      }
-      if (!drag || drag.id !== e.pointerId) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      drag.dist += Math.hypot(dx, dy);
-      this.mapCx -= dx / this.mapZoom;
-      this.mapCz -= dy / this.mapZoom;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-      this.mapFollow = false;
-      this.mapDirty = true;
-    });
-    const endDrag = (e: PointerEvent) => {
-      if (drag && drag.id === e.pointerId) {
-        lastDragDist = drag.dist;
-        if (e.type === 'pointerup' && e.pointerType !== 'mouse' && drag.dist < 10) {
-          const now = performance.now();
-          if (
-            now - lastTouchTap.t < 360 &&
-            Math.hypot(e.clientX - lastTouchTap.x, e.clientY - lastTouchTap.y) < 42
-          ) {
-            lastTouchTap.t = 0;
-            handledTouchDoubleTapAt = now;
-            const rect = this.mapCanvas.getBoundingClientRect();
-            const rawX = this.mapCx + (e.clientX - rect.left - rect.width / 2) / this.mapZoom;
-            const rawZ = this.mapCz + (e.clientY - rect.top - rect.height / 2) / this.mapZoom;
-            selectTeleportPoint(rawX, rawZ);
-          } else {
-            lastTouchTap = { t: now, x: e.clientX, y: e.clientY };
-          }
-        }
-        drag = null;
-      }
-      // One finger of a pinch stays down: it pans on from where it is, and is no tap
-      if (fingers.delete(e.pointerId) && fingers.size === 1) {
-        const [[id, f]] = fingers;
-        drag = { id, x: f.x, y: f.y, dist: Infinity };
-      }
-      if (fingers.size === 0) this.mapCanvas.classList.remove('dragging');
-    };
-    this.mapCanvas.addEventListener('pointerup', endDrag);
-    this.mapCanvas.addEventListener('pointercancel', endDrag);
-
-    const selectTeleportPoint = (rawX: number, rawZ: number, label?: string, panTo = false) => {
-      const clamped = clampToPlayableArea(rawX, rawZ, { x: rawX, z: rawZ }, 14);
-      if (isPointInLake(clamped.x, clamped.z)) {
-        this.showToast('Nie można przeskoczyć na wodę', 2000);
-        return;
-      }
-      const road = findNearestRoadPoint(clamped.x, clamped.z);
-      this.teleportTarget = { x: road.x, z: road.z };
-      if (panTo) {
-        this.mapCx = road.x;
-        this.mapCz = road.z;
-        this.mapFollow = false;
-      }
-      const dist = Number.isFinite(this.mapCarX)
-        ? Math.hypot(road.x - this.mapCarX, road.z - this.mapCarZ)
-        : 0;
-      const distText = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} m`;
-      const loc = this.locator.locate(road.x, road.z);
-      this.mapConfirmTitleEl.textContent = label ?? (loc.detail ? `${loc.title} • ${loc.detail}` : loc.title);
-      this.mapConfirmSubEl.textContent = `Odległość: ${distText}`;
-      this.mapConfirmEl.classList.remove('hidden');
-      this.mapDirty = true;
-    };
-
-    const shortcuts: Record<string, { x: number; z: number; label: string }> = {
-      osp: { x: -235, z: 247, label: 'OSP Zarzecze' },
-      pitch: { x: -418, z: 686, label: 'Boisko • ul. Sportowa' },
-      przegibek: { x: 1335, z: -7569, label: 'Passo di Przegibek • start (ul. Bielska)' },
-    };
-    // The other mountain roads, like Przegibek's: to the foot of the climb
-    for (const id of ['zar', 'kocierz']) {
-      const foot = climbStart(id, getTerrainHeight);
-      const summit = corridorById(id)?.summit;
-      if (foot && summit) shortcuts[id] = { ...foot, label: `${summit.name} • start` };
-      else modal.querySelector(`[data-loc="${id}"]`)?.remove();
-    }
-    this.selectTrailheadJump = (j) => {
-      selectTeleportPoint(j.x, j.z, j.title, true);
-      if (this.teleportTarget) this.teleportTarget = { x: j.x, z: j.z, mtb: j.id };
-    };
-    modal.querySelectorAll<HTMLElement>('[data-loc]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const s = shortcuts[btn.dataset.loc ?? ''];
-        if (s) selectTeleportPoint(s.x, s.z, s.label, true);
-      })
-    );
-
-    // Double-click (desktop mouse) to snap a target pin to the nearest road and ask for confirmation
-    this.mapCanvas.addEventListener('dblclick', (e) => {
-      if (lastDragDist > 6 || performance.now() - handledTouchDoubleTapAt < 450) return;
-      const rect = this.mapCanvas.getBoundingClientRect();
-      const rawX = this.mapCx + (e.clientX - rect.left - rect.width / 2) / this.mapZoom;
-      const rawZ = this.mapCz + (e.clientY - rect.top - rect.height / 2) / this.mapZoom;
-      selectTeleportPoint(rawX, rawZ);
-    });
-
-    // The card is sized by CSS from the viewport; keep the canvas backing store in step
-    new ResizeObserver(() => {
-      const rect = this.mapCanvas.getBoundingClientRect();
-      const w = Math.max(1, Math.round(rect.width * this.radarDpr));
-      const h = Math.max(1, Math.round(rect.height * this.radarDpr));
-      if (w !== this.mapCanvas.width || h !== this.mapCanvas.height) {
-        this.mapCanvas.width = w;
-        this.mapCanvas.height = h;
-        this.sheetK = 0; // repaint the sheet for the new size
-        this.mapDirty = true;
-      }
-    }).observe(this.mapCanvas);
-  }
-
-  private setMapOpen(open: boolean): void {
-    if (open === this.mapOpen) return;
-    this.mapOpen = open;
-    this.mapModal.classList.toggle('hidden', !open);
-    if (open) {
-      this.mapFollow = true;
-      this.mapZoom = 0.45;
-      this.mapDirty = true;
-    } else {
-      this.teleportTarget = null;
-      this.mapConfirmEl.classList.add('hidden');
-    }
-  }
-
-  /**
-   * Draws the open full-size map. As in a tiled web map, the vector map is painted into an
-   * offscreen sheet larger than the view, and panning only slides that sheet (one image copy
-   * per frame). The sheet is repainted when the view reaches its edge; while zooming, the old
-   * sheet is stretched for instant feedback and repainted sharp once the zoom settles.
-   */
-  private drawFullMap(car: CarState): void {
-    const x = car.position.x;
-    const z = car.position.z;
-    const moved =
-      Math.abs(x - this.mapCarX) > 0.2 ||
-      Math.abs(z - this.mapCarZ) > 0.2 ||
-      Math.abs(car.heading - this.mapCarHeading) > 0.01;
-    const now = performance.now();
-    const settle = this.sheetStale && now - this.mapZoomedAt > 140;
-    if (!this.mapDirty && !moved && !settle) return;
-    this.mapDirty = false;
-    this.mapCarX = x;
-    this.mapCarZ = z;
-    this.mapCarHeading = car.heading;
-    if (this.mapFollow) {
-      this.mapCx = x;
-      this.mapCz = z;
-    }
-
-    const ctx = this.mapCtx;
-    const dpr = this.radarDpr;
-    const w = this.mapCanvas.width;
-    const h = this.mapCanvas.height;
-    const k = this.mapZoom * dpr;
-
-    // Does the sheet still cover the view, at the right zoom?
-    const sheet = this.mapSheet;
-    const covers =
-      this.sheetK > 0 &&
-      Math.abs(this.mapCx - this.sheetCx) * this.sheetK + (w / 2) * (this.sheetK / k) <= sheet.width / 2 &&
-      Math.abs(this.mapCz - this.sheetCz) * this.sheetK + (h / 2) * (this.sheetK / k) <= sheet.height / 2;
-    const zoomChanged = Math.abs(this.sheetK - k) > 1e-6;
-    if (zoomChanged && !this.sheetStale) {
-      this.sheetStale = true;
-      this.mapZoomedAt = now;
-    }
-    // Mid-zoom the view can outgrow the sheet on every wheel tick: repaint at most ~8x a second
-    const midZoom = zoomChanged && now - this.mapZoomedAt <= 140;
-    const repaint = midZoom ? !covers && now - this.sheetPaintedAt > 120 : !covers || zoomChanged || settle;
-    if (repaint) {
-      this.sheetPaintedAt = now;
-      const sw = Math.round(w * 1.5);
-      const sh = Math.round(h * 1.5);
-      if (sheet.width !== sw || sheet.height !== sh) {
-        sheet.width = sw;
-        sheet.height = sh;
-      }
-      this.paintMap(this.mapSheetCtx, sw, sh, this.mapCx, this.mapCz, k, dpr, true);
-      this.sheetCx = this.mapCx;
-      this.sheetCz = this.mapCz;
-      this.sheetK = k;
-      this.sheetStale = false;
-    }
-
-    // Slide (and, mid-zoom, stretch) the sheet into place
-    const r = k / this.sheetK;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (r !== 1) {
-      ctx.fillStyle = MAP.land;
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.drawImage(
-      sheet,
-      w / 2 - (sheet.width / 2 + (this.mapCx - this.sheetCx) * this.sheetK) * r,
-      h / 2 - (sheet.height / 2 + (this.mapCz - this.sheetCz) * this.sheetK) * r,
-      sheet.width * r,
-      sheet.height * r
-    );
-
+  private drawFullMapOverlays(ctx: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, k: number, dpr: number): void {
     // Routes of the runs: all faint, the one being run bold with how far along it the player is
-    {
-      const map = (wx: number, wz: number): [number, number] => [w / 2 + (wx - this.mapCx) * k, h / 2 + (wz - this.mapCz) * k];
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const r of this.runRoutes) {
-        if (r.id === this.activeRoute?.id) continue;
-        ctx.beginPath();
-        this.traceRoute(ctx, r, 0, Infinity, map);
-        ctx.strokeStyle = moverCss(r.mover);
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 3 * dpr;
-        ctx.setLineDash([2 * dpr, 5 * dpr]);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-      this.drawActiveRoute(ctx, map, 5 * dpr);
-      ctx.restore();
-    }
-    this.drawDiscoveriesOnMap(ctx, w, h, k, dpr);
-    this.drawRunsOnMap(ctx, w, h, k, dpr);
-    this.drawVehiclesOnMap(ctx, w, h, k, dpr);
-
-    if (this.loopTarget) {
-      const p = this.loopTarget;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(w/2 + (p.x-this.mapCx)*k, h/2 + (p.z-this.mapCz)*k, Math.max(13*dpr,p.radius*k), 0, Math.PI*2);
-      ctx.strokeStyle = '#10263b';
-      ctx.lineWidth = 6*dpr;
-      ctx.stroke();
-      ctx.strokeStyle = '#d5ff78';
-      ctx.lineWidth = 3*dpr;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Pending teleport route line & destination pin
-    if (this.teleportTarget) {
-      const px = w / 2 + (x - this.mapCx) * k;
-      const pz = h / 2 + (z - this.mapCz) * k;
-      const tx = w / 2 + (this.teleportTarget.x - this.mapCx) * k;
-      const tz = h / 2 + (this.teleportTarget.z - this.mapCz) * k;
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.strokeStyle = 'rgba(26, 115, 232, 0.72)';
-      ctx.lineWidth = 2.5 * dpr;
-      ctx.setLineDash([7 * dpr, 6 * dpr]);
-      ctx.beginPath();
-      ctx.moveTo(px, pz);
-      ctx.lineTo(tx, tz);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Target pin (halo + teardrop marker)
-      ctx.setTransform(dpr, 0, 0, dpr, tx, tz);
-      ctx.fillStyle = 'rgba(234, 67, 53, 0.22)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 5;
-      ctx.fillStyle = '#ea4335';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-10, -10, -11, -24, 0, -24);
-      ctx.bezierCurveTo(11, -24, 10, -10, 0, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(0, -15, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.setTransform(dpr, 0, 0, dpr, w / 2 + (x - this.mapCx) * k, h / 2 + (z - this.mapCz) * k);
-    this.drawPlayerDot(ctx, -car.heading); // north-up map: the cone shows which way you face
+    const map = (wx: number, wz: number): [number, number] => [w / 2 + (wx - cx) * k, h / 2 + (wz - cz) * k];
+    ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const r of this.runRoutes) {
+      if (r.id === this.activeRoute?.id) continue;
+      ctx.beginPath();
+      this.traceRoute(ctx, r, 0, Infinity, map);
+      ctx.strokeStyle = moverCss(r.mover);
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 3 * dpr;
+      ctx.setLineDash([2 * dpr, 5 * dpr]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    this.drawActiveRoute(ctx, map, 5 * dpr);
+    ctx.restore();
 
-    const here = this.location;
-    this.mapPlaceEl.textContent = here ? (here.detail ? `${here.title} • ${here.detail}` : here.title) : '';
-    // Scale bar: a round distance close to 90 px wide
-    const target = 90 / this.mapZoom;
-    const pow = Math.pow(10, Math.floor(Math.log10(target)));
-    const metres = [1, 2, 5, 10].map((m) => m * pow).filter((m) => m <= target).pop() ?? pow;
-    this.mapScaleBar.style.width = `${(metres * this.mapZoom).toFixed(1)}px`;
-    this.mapScaleText.textContent = metres >= 1000 ? `${metres / 1000} km` : `${metres} m`;
+    this.drawDiscoveriesOnMap(ctx, w, h, cx, cz, k, dpr);
+    this.drawRunsOnMap(ctx, w, h, cx, cz, k, dpr);
+    this.drawVehiclesOnMap(ctx, w, h, cx, cz, k, dpr);
   }
 
   /**

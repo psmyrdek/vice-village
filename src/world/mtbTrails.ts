@@ -1,5 +1,4 @@
 import TRAIL_DATA from './mtbTrails.json';
-import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 
 /**
  * MTB downhill trails of Gibki Park (Przełęcz Przegibek) and Elektropark (Góra Żar): the lines
@@ -26,7 +25,7 @@ import { PRZEGIBEK_SUMMIT } from './przegibekCorridor';
 
 export type TrailLevel = 'green' | 'blue' | 'red' | 'black';
 export type TrailSurface = 'dirt' | 'wood';
-export type TrailParkId = 'przegibek' | 'zar';
+export type TrailParkId = string;
 
 export interface MtbPark {
   id: TrailParkId;
@@ -37,33 +36,10 @@ export interface MtbPark {
   hub: [number, number];
   spawn: { x: number; z: number; heading: number };
   boardPos: [number, number];
-  corridorId: 'przegibek' | 'zar';
+  corridorId: string;
 }
 
-export const MTB_PARKS: readonly MtbPark[] = [
-  {
-    id: 'przegibek',
-    name: 'Gibki Park',
-    boardName: 'GIBKI PARK',
-    title: 'Gibki Park • Przełęcz Przegibek',
-    roadAnchor: [PRZEGIBEK_SUMMIT[0], PRZEGIBEK_SUMMIT[1]],
-    hub: [PRZEGIBEK_SUMMIT[0] + 20, PRZEGIBEK_SUMMIT[1] - 2],
-    spawn: { x: PRZEGIBEK_SUMMIT[0] + 11, z: PRZEGIBEK_SUMMIT[1] - 2, heading: -Math.PI / 2 },
-    boardPos: [PRZEGIBEK_SUMMIT[0] + 23, PRZEGIBEK_SUMMIT[1] - 15],
-    corridorId: 'przegibek',
-  },
-  {
-    id: 'zar',
-    name: 'Elektropark',
-    boardName: 'ELEKTROPARK',
-    title: 'Elektropark • Góra Żar',
-    roadAnchor: [3735, -7392],
-    hub: [3735, -7380],
-    spawn: { x: 3735, z: -7392, heading: Math.PI },
-    boardPos: [3716, -7376],
-    corridorId: 'zar',
-  },
-];
+export const MTB_PARKS: readonly MtbPark[] = (TRAIL_DATA as unknown as { parks: MtbPark[] }).parks;
 
 export function parkById(id: TrailParkId): MtbPark {
   return MTB_PARKS.find((p) => p.id === id) ?? MTB_PARKS[0];

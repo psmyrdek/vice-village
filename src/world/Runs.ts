@@ -223,7 +223,9 @@ const def = (id: string, mover: RunMover, finishName: string, gateRadius: number
 /** An MTB trail as a run: same id, its name on the panel, a gate where it leaves the trailhead. */
 const trailRun = (id: string): RunDef => def(id, 'mtb', MTB_TRAILS.find((t) => t.id === id)?.name ?? id, 5, id);
 
-// Ids are the save keys (a route that changed keeps its id: only its best time is dropped)
+// Ids are the save keys (a route that changed keeps its id: only its best time is dropped).
+// Every MTB trail in mtbTrails.json becomes a timed run automatically (maslo stays third for UI order).
+const FEATURED_TRAIL = MTB_TRAILS.find((t) => t.id === 'maslo');
 export const RUNS: readonly RunDef[] = [
   // Car: from Żywiec round Rondo Jänicha, over the Soła, through the village streets of
   // Pietrzykowice to the train stop (south of the railway all the way)
@@ -231,20 +233,13 @@ export const RUNS: readonly RunDef[] = [
   // Road bike: the hairpins of the Przegibek road, the last 2.4 km up to the pass
   def('przegibek', 'roadbike', 'Przełęcz Przegibek', 6),
   // MTB: the flowing blue trail from Przełęcz Przegibek down to the road in the valley
-  trailRun('maslo'),
+  ...(FEATURED_TRAIL ? [trailRun(FEATURED_TRAIL.id)] : []),
   // On foot: the dance hall to the end of the Halny pier
   def('pomost', 'foot', 'Pomost', 5),
   // Boat: from the Halny pier down the western shore, round the marks, to the mouth of the Soła
   def('zapora', 'boat', 'Ujście Soły', 12),
-  // MTB, more trails from the pass: steep and straight, tight switchbacks, over the hairpins
-  trailRun('szus'),
-  trailRun('agrafki'),
-  trailRun('listonosz'),
-  // MTB, Elektropark on Góra Żar
-  trailRun('zwarcie'),
-  trailRun('wolty'),
-  trailRun('turbina'),
-  trailRun('iskra'),
+  // Every remaining MTB downhill trail across all parks
+  ...MTB_TRAILS.filter((t) => t.id !== FEATURED_TRAIL?.id).map((t) => trailRun(t.id)),
 ];
 
 /** A run's gate and finish where they really stand, with ground heights. */

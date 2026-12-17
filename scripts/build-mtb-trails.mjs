@@ -138,6 +138,14 @@ function smooth(pts, iters, fixed) {
 const PARKS = [
   {
     id: 'przegibek',
+    name: 'Gibki Park',
+    boardName: 'GIBKI PARK',
+    title: 'Gibki Park • Przełęcz Przegibek',
+    corridorId: 'przegibek',
+    roadAnchor: [M.PRZEGIBEK_SUMMIT[0], M.PRZEGIBEK_SUMMIT[1]],
+    hub: [M.PRZEGIBEK_SUMMIT[0] + 20, M.PRZEGIBEK_SUMMIT[1] - 2],
+    spawn: { x: M.PRZEGIBEK_SUMMIT[0] + 11, z: M.PRZEGIBEK_SUMMIT[1] - 2, heading: -Math.PI / 2 },
+    boardPos: [M.PRZEGIBEK_SUMMIT[0] + 23, M.PRZEGIBEK_SUMMIT[1] - 15],
     grid: { X0: -3420, X1: -1880, Z0: -8820, Z1: -7940 },
     route: M.PRZEGIBEK_ROUTE,
     chunks: ['-5_-11', '-4_-11', '-3_-11', '-3_-10', '-2_-10', '-4_-12', '-5_-12', '-4_-10', '-5_-10', '-3_-12'],
@@ -193,6 +201,14 @@ const PARKS = [
   },
   {
     id: 'zar',
+    name: 'Elektropark',
+    boardName: 'ELEKTROPARK',
+    title: 'Elektropark • Góra Żar',
+    corridorId: 'zar',
+    roadAnchor: [3735, -7392],
+    hub: [3735, -7380],
+    spawn: { x: 3735, z: -7392, heading: Math.PI },
+    boardPos: [3716, -7376],
     grid: { X0: 3420, X1: 4220, Z0: -7430, Z1: -6440 },
     route: M.corridorById('zar').route,
     chunks: ['4_-10', '4_-9', '4_-8', '5_-10', '5_-9', '5_-8'],
@@ -259,7 +275,23 @@ const PARKS = [
 ];
 
 const allSpecs = PARKS.flatMap((p) => p.trails);
-const out = { version: 2, roadHalf: ROAD_HALF, trails: [], keepOut: [] };
+const out = {
+  version: 2,
+  roadHalf: ROAD_HALF,
+  parks: PARKS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    boardName: p.boardName,
+    title: p.title,
+    roadAnchor: p.roadAnchor,
+    hub: p.hub,
+    spawn: p.spawn,
+    boardPos: p.boardPos,
+    corridorId: p.corridorId,
+  })),
+  trails: [],
+  keepOut: [],
+};
 
 for (const park of PARKS) {
   const { X0, X1, Z0, Z1 } = park.grid;

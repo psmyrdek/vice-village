@@ -1,5 +1,5 @@
 import { OSM_POLYLINES, getStreamedRoadSegments, getStreamedRoadsRevision, pointToSegmentDistance } from './mapData';
-import { closedToCars, corridorById } from './corridors';
+import { closedToCars, trafficBoostCorridors } from './corridors';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import basinRoadIndex from './basinRoadIndex.json';
 
@@ -93,22 +93,30 @@ export const cellKey = (cx: number, cz: number): number => (cx + 4096) * 8192 + 
 /** Cars per km by road class at a busy hour (both directions). */
 const CLASS_DENSITY = [0.6, 2.1, 2.9, 6.1, 8, 10];
 const RANK_BY_HIGHWAY: Record<string, number> = {
+  motorway: 5,
+  motorway_link: 5,
+  trunk: 5,
+  trunk_link: 5,
   primary: 5,
+  primary_link: 5,
   secondary: 4,
+  secondary_link: 4,
   tertiary: 3,
+  tertiary_link: 3,
   unclassified: 2,
   residential: 1,
   living_street: 0,
   service: 0,
 };
 
-/** Basin roads carry no class tag in the index: their real width (fetch-basin-osm.mjs) gives it. */
-function rankByRawWidth(w: number): number {
-  if (w >= 9.5) return 5;
-  if (w >= 9) return 4;
-  if (w >= 8.5) return 3;
-  if (w >= 6.5) return 2;
-  if (w >= 6) return 1;
+/** Decodes the OSM road rank from basinRoadIndex flags (bits 4..6 when bit 7 is set). */
+function rankFromIndex(flags: number, rawW: number): number {
+  if ((flags & 128) !== 0) return (flags >> 4) & 7;
+  if (rawW >= 9.5) return 5;
+  if (rawW >= 9) return 4;
+  if (rawW >= 8.5) return 3;
+  if (rawW >= 6.5) return 2;
+  if (rawW >= 6) return 1;
   return 0;
 }
 
@@ -169,7 +177,7 @@ export function trafficGraph(): TrafficGraph {
     const r = basin.roads[i];
     const expressway = (flags & 8) !== 0;
     const flow: 0 | 1 | -1 = (flags & 4) !== 0 ? 1 : r.oneway ? (r.flow ?? 1) : 0;
-    sources.push({ pts, width: r.width, rank: expressway ? 5 : rankByRawWidth(rawW), name, basinRoad: i, net: 1, flow, expressway });
+    sources.push({ pts, width: r.width, rank: expressway ? 5 : rankFromIndex(flags, rawW), name, basinRoad: i, net: 1, flow, expressway });
   });
 
   // ---- nodes: shared vertices and way ends
@@ -404,26 +412,25 @@ export function trafficGraph(): TrafficGraph {
     if (e.rank >= 3) e.density *= 0.65 + 0.7 * town;
     else e.density *= 0.8 + 0.4 * town;
   }
-  // Main arterial to Bielsko-Biała (ul. Żywiecka, DW 945 / DW 942 / DK 52 up to ul. Górska):
-  // much busier than lakeside rural roads, and one-way splitter carriageways keep secondary rank
-  const zywieckaRoute = corridorById('zywiecka')?.route;
-  if (zywieckaRoute && zywieckaRoute.length >= 2) {
-    const onZywiecka = (x: number, z: number): boolean => {
-      for (let i = 1; i < zywieckaRoute.length; i++) {
-        if (pointToSegmentDistance(x, z, zywieckaRoute[i - 1][0], zywieckaRoute[i - 1][1], zywieckaRoute[i][0], zywieckaRoute[i][1]) < 14) return true;
+  // Arterial corridors configured with boosted NPC traffic (e.g. ul. Żywiecka to Bielsko-Biała)
+  for (const { corridor, boost } of trafficBoostCorridors()) {
+    const route = corridor.route;
+    const onRoute = (x: number, z: number): boolean => {
+      for (let i = 1; i < route.length; i++) {
+        if (pointToSegmentDistance(x, z, route[i - 1][0], route[i - 1][1], route[i][0], route[i][1]) < 14) return true;
       }
       return false;
     };
     for (const e of live) {
-      if (e.name !== 'ul. Żywiecka' && e.rank < 4) continue;
+      if ((boost.roadName ? e.name !== boost.roadName : true) && e.rank < boost.minRank) continue;
       const mid = e.pts[Math.floor(e.pts.length / 2)];
-      if (!onZywiecka(mid[0], mid[1]) || !onZywiecka(e.a.x, e.a.z) || !onZywiecka(e.b.x, e.b.z)) continue;
-      if (e.rank < 4) {
-        e.rank = 4;
-        e.a.rank = Math.max(e.a.rank, 4);
-        e.b.rank = Math.max(e.b.rank, 4);
+      if (!onRoute(mid[0], mid[1]) || !onRoute(e.a.x, e.a.z) || !onRoute(e.b.x, e.b.z)) continue;
+      if (e.rank < boost.minRank) {
+        e.rank = boost.minRank;
+        e.a.rank = Math.max(e.a.rank, boost.minRank);
+        e.b.rank = Math.max(e.b.rank, boost.minRank);
       }
-      e.density = Math.max(e.density * 2.8, 20);
+      e.density = Math.max(e.density * boost.scale, boost.minDensity);
     }
   }
   // Expressway S1: busy fast arterial (~22 cars/km per one-way carriageway, ~12 on ramps)

@@ -345,7 +345,7 @@ function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
 }
 
 /** The park's corridor road inside a rectangle (for the board's map). */
-function nearestRouteSample(corridorId: 'przegibek' | 'zar', x0: number, x1: number, z0: number, z1: number): Array<[number, number]> {
+function nearestRouteSample(corridorId: string, x0: number, x1: number, z0: number, z1: number): Array<[number, number]> {
   const route = corridorById(corridorId)?.route ?? [];
   return route.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= z0 && p[1] <= z1);
 }

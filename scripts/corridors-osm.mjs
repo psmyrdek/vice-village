@@ -170,11 +170,16 @@ const bboxOf = (b) => {
 };
 const isAdded = (id) => /^co[rs]-/.test(id);
 
-async function cached(name, query) {
+async function cached(name, query, bboxKey = '') {
   const dir = join(root, 'data-raw/osm');
   const file = join(dir, `${name}.json`);
-  if (existsSync(file) && !process.argv.includes('--refresh')) return JSON.parse(readFileSync(file, 'utf8'));
+  if (existsSync(file) && !process.argv.includes('--refresh')) {
+    const prev = JSON.parse(readFileSync(file, 'utf8'));
+    if (!bboxKey || !prev._bbox || prev._bbox === bboxKey) return prev;
+    console.log(`  cache ${name}.json bbox changed (${prev._bbox} → ${bboxKey}), re-fetching...`);
+  }
   const json = await overpass(query);
+  if (bboxKey) json._bbox = bboxKey;
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, JSON.stringify(json));
   return json;
@@ -718,14 +723,16 @@ out skel qt;`
 
   // ---- Localities the new roads run through ----------------------------------------------------
   const all = { minX: Math.min(...CORRIDORS.map((c) => c.bbox.minX)), maxX: Math.max(...CORRIDORS.map((c) => c.bbox.maxX)), minZ: Math.min(...CORRIDORS.map((c) => c.bbox.minZ)), maxZ: Math.max(...CORRIDORS.map((c) => c.bbox.maxZ)) };
+  const allBbox = bboxOf(all);
   const dLoc = await cached(
     'corridor-localities',
     `[out:json][timeout:120];
 (
-  relation["boundary"="administrative"]["admin_level"="8"](${bboxOf(all)});
-  node["place"~"^(town|village|suburb)$"](${bboxOf(all)});
+  relation["boundary"="administrative"]["admin_level"="8"](${allBbox});
+  node["place"~"^(town|village|suburb)$"](${allBbox});
 );
-out geom;`
+out geom;`,
+    allBbox
   );
   const anyDist = (x, z) => Math.min(...corridors.map((c) => distToLine(x, z, c.route)));
   const hadArea = new Set(meta.localities.areas.map((a) => a.name));

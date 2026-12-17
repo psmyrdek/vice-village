@@ -23,8 +23,9 @@ import { overpass } from './osm-common.mjs';
 export const RELIEF_DIR = join(ROOT, 'data-raw/relief');
 mkdirSync(RELIEF_DIR, { recursive: true });
 
-/** Streamed terrain tiles (mapData.ts TERRAIN_TILE_BOUNDS) plus a margin, game metres. */
-export const FINE_RECT = { minX: -9900, maxX: 12700, minZ: -10700, maxZ: 3850 };
+/** Streamed terrain tiles (src/world/worldBounds.json) plus a 300 m margin, game metres. */
+const WB = JSON.parse(readFileSync(join(ROOT, 'src/world/worldBounds.json'), 'utf8')).terrainTile;
+export const FINE_RECT = { minX: WB.minX - 300, maxX: WB.maxX + 300, minZ: WB.minZ - 300, maxZ: WB.maxZ + 300 };
 /** Fine block size in PL-1992 metres and the cell the WCS resamples to. */
 export const FINE_BLOCK = 1000;
 export const FINE_CELL = 25;

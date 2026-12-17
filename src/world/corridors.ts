@@ -33,8 +33,40 @@ export interface Summit {
   radius: number;
 }
 
-const SUMMIT_DETAIL: Record<string, string> = { zar: '761 m n.p.m.', kocierz: '718 m n.p.m.' };
-const ROAD_NAME: Record<string, string> = { zar: 'Droga na Żar', kocierz: 'Droga na Kocierz' };
+export interface CorridorTrafficBoost {
+  /** Optional road name included in the boost even if its OSM rank is lower (e.g. one-way splitter). */
+  roadName?: string;
+  /** Minimum road rank promoted on this corridor's arterial carriageway. */
+  minRank: number;
+  /** Multiplier applied to edge traffic density. */
+  scale: number;
+  /** Floor density (cars/km) on matched edges. */
+  minDensity: number;
+}
+
+interface CorridorRule {
+  roadName?: string;
+  summitDetail?: string;
+  /** Where the road is closed to cars in reality (OSM motor_vehicle=private) from here to its end. */
+  closedToCarsFrom?: [number, number];
+  /** Higher NPC traffic density along a major arterial corridor. */
+  trafficBoost?: CorridorTrafficBoost;
+}
+
+const CORRIDOR_RULES: Record<string, CorridorRule> = {
+  zar: {
+    roadName: 'Droga na Żar',
+    summitDetail: '761 m n.p.m.',
+    closedToCarsFrom: [4541.3, -7633.2],
+  },
+  kocierz: {
+    roadName: 'Droga na Kocierz',
+    summitDetail: '718 m n.p.m.',
+  },
+  zywiecka: {
+    trafficBoost: { roadName: 'ul. Żywiecka', minRank: 4, scale: 2.8, minDensity: 20 },
+  },
+};
 
 const RAW = (lakeBasinMeta as unknown as { corridors?: Array<{ id: string; name: string; route: number[][]; summit?: number[] }> }).corridors ?? [];
 
@@ -45,12 +77,15 @@ export const CORRIDORS: readonly Corridor[] = [
     route: PRZEGIBEK_ROUTE,
     summit: { id: 'przegibek', name: 'Przełęcz Przegibek', detail: '663 m n.p.m.', x: PRZEGIBEK_SUMMIT[0], z: PRZEGIBEK_SUMMIT[1], radius: SUMMIT_PAD_RADIUS },
   },
-  ...RAW.filter((c) => c.route.length >= 2).map((c): Corridor => ({
-    id: c.id,
-    name: ROAD_NAME[c.id] ?? c.name,
-    route: c.route.map((p): [number, number] => [p[0], p[1]]),
-    summit: c.summit && { id: c.id, name: c.name, detail: SUMMIT_DETAIL[c.id] ?? '', x: c.summit[0], z: c.summit[1], radius: SUMMIT_PAD_RADIUS },
-  })),
+  ...RAW.filter((c) => c.route.length >= 2).map((c): Corridor => {
+    const rule = CORRIDOR_RULES[c.id];
+    return {
+      id: c.id,
+      name: rule?.roadName ?? c.name,
+      route: c.route.map((p): [number, number] => [p[0], p[1]]),
+      summit: c.summit && { id: c.id, name: c.name, detail: rule?.summitDetail ?? '', x: c.summit[0], z: c.summit[1], radius: SUMMIT_PAD_RADIUS },
+    };
+  }),
 ];
 
 export const SUMMITS: readonly Summit[] = CORRIDORS.flatMap((c) => c.summit ?? []);
@@ -74,18 +109,11 @@ export function climbStart(id: string, height: (x: number, z: number) => number)
   return { x: c.route[i][0], z: c.route[i][1] };
 }
 
-/**
- * Where a road is closed to cars in reality (OSM motor_vehicle=private) from here to its end: ul.
- * Górska, the last 1.2 km up to the top of Żar. NPC cars keep off it and cyclists do not; the player
- * may drive it.
- */
-const CLOSED_TO_CARS_FROM: Record<string, [number, number]> = { zar: [4541.3, -7633.2] };
-
 /** The stretches of the corridors closed to cars, as polylines. */
 export function closedToCars(): Array<Array<[number, number]>> {
   const out: Array<Array<[number, number]>> = [];
   for (const c of CORRIDORS) {
-    const from = CLOSED_TO_CARS_FROM[c.id];
+    const from = CORRIDOR_RULES[c.id]?.closedToCarsFrom;
     if (!from) continue;
     let k = 0;
     let best = Infinity;
@@ -97,6 +125,16 @@ export function closedToCars(): Array<Array<[number, number]>> {
       }
     });
     if (best < 30) out.push(c.route.slice(k));
+  }
+  return out;
+}
+
+/** Corridors whose main arterial carriageway carries higher NPC traffic density. */
+export function trafficBoostCorridors(): Array<{ corridor: Corridor; boost: CorridorTrafficBoost }> {
+  const out: Array<{ corridor: Corridor; boost: CorridorTrafficBoost }> = [];
+  for (const c of CORRIDORS) {
+    const boost = CORRIDOR_RULES[c.id]?.trafficBoost;
+    if (boost && c.route.length >= 2) out.push({ corridor: c, boost });
   }
   return out;
 }

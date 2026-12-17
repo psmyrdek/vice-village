@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "shot": "node scripts/shot.mjs",
     "frames": "node scripts/frames.mjs",
+    "bake:corridors": "node scripts/bake-corridors.mjs",
     "test:physics": "node scripts/check-physics.mjs",
     "test:vehicles": "node scripts/check-vehicles.mjs",
     "test:trainer": "node scripts/check-trainer.mjs",

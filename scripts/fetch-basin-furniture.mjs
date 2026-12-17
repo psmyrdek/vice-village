@@ -225,8 +225,17 @@ const [north, east] = toLatLon(maxX + 400, minZ - 400);
 const BBOX = `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`;
 
 let raw;
-if (existsSync(rawPath) && !process.argv.includes('--refresh')) {
-  raw = JSON.parse(readFileSync(rawPath, 'utf8'));
+const cachedMatch = (path) => {
+  if (!existsSync(path) || process.argv.includes('--refresh')) return null;
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  if (data._bbox && data._bbox !== BBOX) {
+    console.log(`Cache ${path} bbox changed (${data._bbox} → ${BBOX}), re-fetching...`);
+    return null;
+  }
+  return data;
+};
+raw = cachedMatch(rawPath);
+if (raw) {
   console.log(`Overpass data from ${rawPath}`);
 } else {
   console.log(`Fetching street furniture from Overpass (${BBOX})...`);
@@ -244,6 +253,7 @@ if (existsSync(rawPath) && !process.argv.includes('--refresh')) {
   way["footway"="sidewalk"](${BBOX});
 );
 out tags geom;`);
+  raw._bbox = BBOX;
   mkdirSync(rawDir, { recursive: true });
   writeFileSync(rawPath, JSON.stringify(raw));
 }
@@ -251,14 +261,13 @@ out tags geom;`);
 // Locality boundaries (admin_level 8: Zarzecze, Bierna, Tresna, Żywiec...): a town sign carries
 // the name of the locality its road is in
 const placesPath = join(rawDir, corridorsOnly ? 'localities-corridors.json' : 'localities.json');
-let localityRaw;
-if (existsSync(placesPath) && !process.argv.includes('--refresh')) {
-  localityRaw = JSON.parse(readFileSync(placesPath, 'utf8'));
-} else {
+let localityRaw = cachedMatch(placesPath);
+if (!localityRaw) {
   console.log('Fetching locality boundaries from Overpass...');
   localityRaw = await overpass(`[out:json][timeout:180];
 relation["boundary"="administrative"]["admin_level"="8"](${BBOX});
 out geom;`);
+  localityRaw._bbox = BBOX;
   mkdirSync(rawDir, { recursive: true });
   writeFileSync(placesPath, JSON.stringify(localityRaw));
 }
