@@ -1,4 +1,3 @@
-import { dustWithSnow } from './SnowCover';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { freezeStatic, unfreeze } from './sceneGraph';
@@ -28,17 +27,20 @@ import { forEachRailSegment } from './railLine';
 import { loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
 import {
   TreeInstance,
-  TreeSpecies,
   pickTreeSpecies,
-  treeMaterial,
   treeVariantGeometry,
-  treeScale,
-  treeVariantOf,
   treeVariants,
-  writeTreeInstance,
 } from './TreeBuilder';
+import {
+  TREE_FAR_R,
+  TREE_NEAR_R,
+  TreeLodSet,
+  buildTreeLodSetSliced,
+  createTreeLodPrewarm,
+  isConiferSpecies,
+  updateTreeLodVisibility,
+} from './TreeLod';
 import { type JobStep, StreamScheduler } from './StreamScheduler';
-import { QUALITY } from '../quality';
 
 /**
  * Trees everywhere outside the Zarzecze core (which has its own LiDAR trees, ZarzeczeWorld):
@@ -61,15 +63,11 @@ import { QUALITY } from '../quality';
  * The mobile tier draws the same trees with shorter LOD radii.
  */
 
-const MOBILE = QUALITY.name === 'mobile';
-export const FOREST_NEAR_R = MOBILE ? 170 : 260;
-export const FOREST_FAR_R = MOBILE ? 680 : 950;
-const THIN_R = MOBILE ? 320 : 460;
+export const FOREST_NEAR_R = TREE_NEAR_R;
+export const FOREST_FAR_R = TREE_FAR_R;
 const SPACING = 7.5;
-const NEAR_CELL = 200;
 /** One build job: a 400 m square (a quarter of a terrain tile), its far crowns one mesh per class. */
 const UNIT = 400;
-const FAR_CELL = UNIT;
 const PLAY_RES = 10;
 const CORE_HALF = 1200;
 const CLEAR_RES = 2; // m per clearance cell
@@ -125,116 +123,9 @@ function parseBasinTrees(buf: ArrayBuffer): BasinTreesFile {
 
 interface ForestTile {
   key: string;
-  group: THREE.Group;
-  nearCells: Array<{ cx: number; cz: number; group: THREE.Group }>;
-  farCells: Array<{ cx: number; cz: number; group: THREE.Group }>;
+  lod: TreeLodSet;
   colliders: Map<number, ColliderBox[]>;
-  trees: number;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Materials and the far LOD geometry
-// ---------------------------------------------------------------------------------------------
-const lodUniforms = {
-  uNearR: { value: FOREST_NEAR_R },
-  uThinR: { value: THIN_R },
-};
-
-/** `near`: drop instances past uNearR; `far`: drop them inside it, thin them past uThinR. */
-function lodMaterial(base: THREE.MeshStandardMaterial, mode: 'near' | 'far', key: string): THREE.MeshStandardMaterial {
-  const mat = base.clone();
-  // Far proxies are already smaller than the leaf pattern. Match its mean tint.
-  if (mode === 'far') {
-    mat.map = null;
-    mat.alphaTest = 0;
-    mat.color.setRGB(0.49, 0.44, 0.52);
-  }
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lodUniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uNearR;\nuniform float uThinR;')
-      .replace(
-        '#include <begin_vertex>',
-        mode === 'near'
-          ? /* glsl */ `#include <begin_vertex>
-#ifdef USE_INSTANCING
-{
-  vec3 vvTree = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
-  if ( distance( vvTree.xz, cameraPosition.xz ) > uNearR ) transformed = vec3( 0.0 );
-}
-#endif`
-          : /* glsl */ `#include <begin_vertex>
-#ifdef USE_INSTANCING
-{
-  vec3 vvTree = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
-  float vvD = distance( vvTree.xz, cameraPosition.xz );
-  float vvPick = fract( sin( dot( vvTree.xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-  if ( vvD < uNearR || ( vvD > uThinR && vvPick < 0.5 ) ) transformed = vec3( 0.0 );
-  else if ( vvD > uThinR ) transformed.xz *= 1.3;
-}
-#endif`
-      );
-  };
-  mat.customProgramCacheKey = () => key;
-  dustWithSnow(mat);
-  return mat;
-}
-
-let nearMat: THREE.MeshStandardMaterial | null = null;
-let farMat: THREE.MeshStandardMaterial | null = null;
-function materials(): { near: THREE.MeshStandardMaterial; far: THREE.MeshStandardMaterial } {
-  if (!nearMat) nearMat = lodMaterial(treeMaterial(), 'near', 'vv-forest-near');
-  if (!farMat) farMat = lodMaterial(treeMaterial(), 'far', 'vv-forest-far');
-  return { near: nearMat, far: farMat };
-}
-
-function rampColors(geo: THREE.BufferGeometry, low: string, high: string): THREE.BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  const pos = g.attributes.position;
-  const a = new THREE.Color(low);
-  const b = new THREE.Color(high);
-  const c = new THREE.Color();
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    c.copy(a).lerp(b, THREE.MathUtils.clamp(pos.getY(i), 0, 1));
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Far crowns in unit size: instance scale = (crown radius, height, crown radius). */
-let farGeos: { conifer: THREE.BufferGeometry; broad: THREE.BufferGeometry } | null = null;
-function farGeometry(): { conifer: THREE.BufferGeometry; broad: THREE.BufferGeometry } {
-  if (farGeos) return farGeos;
-  const lower = new THREE.ConeGeometry(1, 0.62, 6, 1);
-  lower.translate(0, 0.12 + 0.31, 0);
-  const upper = new THREE.ConeGeometry(0.66, 0.5, 6, 1);
-  upper.translate(0, 0.5 + 0.25, 0);
-  const merged = new THREE.BufferGeometry();
-  const a = lower.toNonIndexed();
-  const b = upper.toNonIndexed();
-  const pos = new Float32Array(a.attributes.position.array.length + b.attributes.position.array.length);
-  pos.set(a.attributes.position.array as Float32Array, 0);
-  pos.set(b.attributes.position.array as Float32Array, a.attributes.position.array.length);
-  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const conifer = rampColors(merged, '#163f27', '#3a7a4c');
-  const ball = new THREE.IcosahedronGeometry(1, 0);
-  ball.scale(1, 0.5, 1);
-  ball.translate(0, 0.6, 0);
-  const broad = rampColors(ball, '#2f6a2b', '#78ac48');
-  for (const g of [conifer, broad]) {
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
-  }
-  farGeos = { conifer, broad };
-  return farGeos;
-}
-
-const isConiferSpecies = (s: TreeSpecies) => s === 'spruce' || s === 'pine';
 
 // ---------------------------------------------------------------------------------------------
 
@@ -350,27 +241,13 @@ export class ForestStreamer {
   private lastCamX = Number.NaN;
   private lastCamZ = Number.NaN;
   /** Hidden stand-ins for the programs the forest draws with (compiled by the boot prewarm). */
-  private readonly prewarm = new THREE.Group();
+  private readonly prewarm: THREE.Group;
 
   constructor(private readonly scheduler: StreamScheduler) {
     this.group.name = 'forest';
     // The clearance index once, behind the loading screen
     clearSegmentsFor(0, 0);
-    const { near, far } = materials();
-
-    for (const [mat, shadow] of [[near, true], [far, false]] as const) {
-      for (const receive of [true, false]) {
-        // The near shader needs crown UVs and both variants use instance tint.
-        const geo = shadow ? treeVariantGeometry('spruce', 0) : farGeometry().conifer;
-        const m = new THREE.InstancedMesh(geo, mat, 1);
-        m.setColorAt(0, WHITE);
-        m.castShadow = shadow;
-        m.receiveShadow = receive;
-        this.prewarm.add(m);
-      }
-    }
-    this.prewarm.visible = false;
-    this.prewarm.name = 'forest-prewarm';
+    this.prewarm = createTreeLodPrewarm();
     this.group.add(this.prewarm);
     void Promise.all([
       loadBasinLandcover(),
@@ -395,8 +272,8 @@ export class ForestStreamer {
     let trees = 0;
     let meshes = 0;
     for (const t of this.tiles.values()) {
-      trees += t.trees;
-      t.group.traverse((o) => {
+      trees += t.lod.trees;
+      t.lod.group.traverse((o) => {
         if ((o as THREE.InstancedMesh).isInstancedMesh) meshes++;
       });
     }
@@ -453,9 +330,9 @@ export class ForestStreamer {
     }
     for (const [key, t] of [...this.tiles.entries()]) {
       if (wanted.has(key)) continue;
-      this.group.remove(t.group);
-      unfreeze(t.group);
-      t.group.traverse((o) => {
+      this.group.remove(t.lod.group);
+      unfreeze(t.lod.group);
+      t.lod.group.traverse((o) => {
         if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
       });
       this.tiles.delete(key);
@@ -495,10 +372,7 @@ export class ForestStreamer {
   }
 
   private showCells(t: ForestTile, camX: number, camZ: number): void {
-    const dist = (cx: number, cz: number, size: number) =>
-      Math.hypot(Math.max(cx - camX, 0, camX - (cx + size)), Math.max(cz - camZ, 0, camZ - (cz + size)));
-    for (const c of t.nearCells) c.group.visible = dist(c.cx, c.cz, NEAR_CELL) < FOREST_NEAR_R + 20;
-    for (const c of t.farCells) c.group.visible = dist(c.cx, c.cz, FAR_CELL) < FOREST_FAR_R;
+    updateTreeLodVisibility(t.lod, camX, camZ);
   }
 
   /** Clearance raster of the unit (2 m): roads, the Przegibek road, rivers, the MTB trails, the railway, buildings. */
@@ -642,80 +516,10 @@ export class ForestStreamer {
       yield;
     }
 
-    // 3. Meshes: near species models per 200 m cell, far crowns per 400 m cell
-    const tile: ForestTile = { key, group: new THREE.Group(), nearCells: [], farCells: [], colliders: new Map(), trees: trees.length };
-    tile.group.name = `forest-${key}`;
-    const { near, far } = materials();
-    const fg = farGeometry();
-    const nearBuckets = new Map<string, TreeInstance[]>();
-    const farBuckets = new Map<string, TreeInstance[]>();
-    for (const t of trees) {
-      const nc = `${Math.floor((t.x - x0) / NEAR_CELL)}_${Math.floor((t.z - z0) / NEAR_CELL)}`;
-      const nk = `${nc}|${t.species}|${treeVariantOf(t.species, t.x, t.z)}`;
-      (nearBuckets.get(nk) ?? nearBuckets.set(nk, []).get(nk)!).push(t);
-      const fk = `${Math.floor((t.x - x0) / FAR_CELL)}_${Math.floor((t.z - z0) / FAR_CELL)}|${isConiferSpecies(t.species) ? 'c' : 'b'}`;
-      (farBuckets.get(fk) ?? farBuckets.set(fk, []).get(fk)!).push(t);
-    }
-    yield;
-    const cellGroup = (list: ForestTile['nearCells'], size: number, cellKey: string): THREE.Group => {
-      const [ci, cj] = cellKey.split('_').map(Number);
-      const gx = x0 + ci * size;
-      const gz = z0 + cj * size;
-      let c = list.find((e) => e.cx === gx && e.cz === gz);
-      if (!c) {
-        c = { cx: gx, cz: gz, group: new THREE.Group() };
-        c.group.visible = false;
-        list.push(c);
-        tile.group.add(c.group);
-      }
-      return c.group;
-    };
-    let k = 0;
-    for (const [bk, items] of nearBuckets) {
-      const [cellKey, species, variant] = bk.split('|');
-      const mesh = new THREE.InstancedMesh(treeVariantGeometry(species as TreeSpecies, Number(variant)), near, items.length);
-      mesh.name = `trees-forest-${species}`;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      for (let i = 0; i < items.length; i++) {
-        writeTreeInstance(mesh, i, items[i]);
-        if (++k % 200 === 0) yield;
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      cellGroup(tile.nearCells, NEAR_CELL, cellKey).add(mesh);
-    }
-    const dummy = new THREE.Object3D();
-    const tint = new THREE.Color();
-    for (const [bk, items] of farBuckets) {
-      const [cellKey, cls] = bk.split('|');
-      const mesh = new THREE.InstancedMesh(cls === 'c' ? fg.conifer : fg.broad, far, items.length);
-      mesh.name = 'trees-forest-far';
-      mesh.castShadow = false;
-      mesh.receiveShadow = true;
-      for (let i = 0; i < items.length; i++) {
-        const t = items[i];
-        // The same size as its near model (treeScale), so the switch keeps its proportions
-        const geo = treeVariantGeometry(t.species, treeVariantOf(t.species, t.x, t.z));
-        const bb = geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox!);
-        const { sxz, sy } = treeScale(t, geo);
-        const crown = ((bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4) * sxz;
-        const h = bb.max.y * sy;
-        dummy.position.set(t.x, t.y - 0.3, t.z);
-        dummy.rotation.set(0, hash(t.x, t.z, 33) * Math.PI * 2, 0);
-        dummy.scale.set(crown, h, crown);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        tint.setHSL(0.27 + (hash(t.x, t.z, 33) - 0.5) * 0.1, 0.22, 0.78 + hash(t.x, t.z, 31) * 0.2).lerp(WHITE, 0.45);
-        mesh.setColorAt(i, tint);
-        if (++k % 400 === 0) yield;
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      cellGroup(tile.farCells, FAR_CELL, cellKey).add(mesh);
-    }
+    // 3. Meshes: unified TreeLod (near species models per 200 m cell, far crowns per 400 m cell)
+    const lodOut: { set: TreeLodSet | null } = { set: null };
+    yield* buildTreeLodSetSliced(trees, `forest-${key}`, 'trees-forest', x0, z0, lodOut);
+    const tile: ForestTile = { key, lod: lodOut.set!, colliders: new Map() };
 
     // 4. Colliders: trees the movers can reach (playable area: basin rectangle, corridors, trails)
     for (const t of trees) {
@@ -729,13 +533,12 @@ export class ForestStreamer {
     }
 
     this.jobs.delete(id);
-    freezeStatic(tile.group);
-    this.group.add(tile.group);
+    freezeStatic(tile.lod.group);
+    this.group.add(tile.lod.group);
     this.tiles.set(key, tile);
     if (Number.isFinite(this.lastCamX)) this.showCells(tile, this.lastCamX, this.lastCamZ);
   }
 }
 
-const WHITE = new THREE.Color(1, 1, 1);
 // Keep every species' geometry ready before the first tile (and for the prewarm)
 for (const [species, variants] of treeVariants()) for (let v = 0; v < variants; v++) treeVariantGeometry(species, v);

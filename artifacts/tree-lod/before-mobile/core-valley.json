@@ -1,0 +1,157 @@
+{
+  "scene": {
+    "pos": [
+      -10,
+      50
+    ],
+    "snap": true,
+    "cam": [
+      -18,
+      28,
+      72
+    ],
+    "look": [
+      -220,
+      35,
+      -350
+    ],
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      -28.57,
+      15.36,
+      32.65
+    ],
+    "headingDeg": 316.9,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 15.26,
+    "location": "ul. Beskidzka",
+    "place": {
+      "kind": "street",
+      "title": "ul. Beskidzka",
+      "detail": "Mini Market • Zarzecze"
+    },
+    "time": 14.5,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -18,
+        28,
+        72
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 18,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 4,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      390,
+      844,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 20,
+      "desired": 19.7,
+      "ringRadius": 600,
+      "perKm": 1.99,
+      "byArea": {
+        "core": 20,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 27.4,
+      "jsMs": 6.3,
+      "jsMsMax": 11.2,
+      "frame": 32,
+      "calls": 352,
+      "triangles": 969600,
+      "geometries": 468,
+      "textures": 108
+    }
+  }
+}

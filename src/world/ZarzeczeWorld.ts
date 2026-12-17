@@ -54,7 +54,8 @@ import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBu
 import { WorldStreamer } from './WorldStreamer';
 import { StreamScheduler } from './StreamScheduler';
 import { createTerrainMaterial } from './TerrainMaterial';
-import { TreeInstance, buildTreeMeshes, pickTreeSpecies } from './TreeBuilder';
+import { TreeInstance, pickTreeSpecies } from './TreeBuilder';
+import { TreeLodSet, buildTreeLodSet, updateTreeLodVisibility } from './TreeLod';
 import { createWaterMaterial } from './ProceduralSurfaces';
 import { registerLakeWaterPlane } from './lakeWater';
 import { terrainData } from './terrainData';
@@ -138,6 +139,10 @@ export class ZarzeczeWorld {
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private skyline!: DistantReliefResult;
   private forest!: ForestStreamer;
+  /** Unified LOD tree set for the Zarzecze core (same pipeline as ForestStreamer). */
+  private coreTrees: TreeLodSet | null = null;
+  private lastCoreTreeCamX = Number.NaN;
+  private lastCoreTreeCamZ = Number.NaN;
   /** Camera position of the frame (forest levels of detail); the mover's until main.ts sets it. */
   public readonly viewPos = new THREE.Vector3(Number.NaN, 0, 0);
   private streamer!: WorldStreamer;
@@ -771,10 +776,9 @@ export class ZarzeczeWorld {
       }
     }
 
-    // One instanced mesh per species variant (spruce, pine, birch, oak, lime, poplar, willow, apple)
-    for (const mesh of buildTreeMeshes(trees)) {
-      this.group.add(mesh);
-    }
+    // Unified TreeLod (same near/far dithered LOD and 200 m / 400 m cells as ForestStreamer)
+    this.coreTrees = buildTreeLodSet(trees, 'trees-core', 'trees-core');
+    this.group.add(this.coreTrees.group);
   }
 
   /**
@@ -846,6 +850,11 @@ export class ZarzeczeWorld {
     this.streamer.update(carPos.x, carPos.z);
     const view = Number.isFinite(this.viewPos.x) ? this.viewPos : carPos;
     this.forest?.update(carPos.x, carPos.z, view.x, view.z);
+    if (this.coreTrees && !(Math.hypot(view.x - this.lastCoreTreeCamX, view.z - this.lastCoreTreeCamZ) < 15)) {
+      this.lastCoreTreeCamX = view.x;
+      this.lastCoreTreeCamZ = view.z;
+      updateTreeLodVisibility(this.coreTrees, view.x, view.z);
+    }
     this.rail?.update(carPos.x, carPos.z);
     this.riversAndBridges.update(elapsedTime);
 

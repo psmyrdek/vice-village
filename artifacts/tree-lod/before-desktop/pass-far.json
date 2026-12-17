@@ -1,0 +1,157 @@
+{
+  "scene": {
+    "pos": [
+      3714.9,
+      -6630.1
+    ],
+    "snap": true,
+    "cam": [
+      3700,
+      210,
+      -6610
+    ],
+    "look": [
+      3150,
+      150,
+      -7200
+    ],
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "pose": null,
+    "pos": [
+      3714.9,
+      185.02,
+      -6630.1
+    ],
+    "headingDeg": 30.7,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 184.92,
+    "location": "ul. Górska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Górska",
+      "detail": "Międzybrodzie Żywieckie"
+    },
+    "time": 14.5,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        3700,
+        210,
+        -6610
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 18,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 13,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 10,
+      "desired": 10.5,
+      "ringRadius": 700,
+      "perKm": 1.73,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 10
+      }
+    },
+    "render": {
+      "fps": 20,
+      "jsMs": 6.7,
+      "jsMsMax": 7.3,
+      "frame": 238,
+      "calls": 425,
+      "triangles": 1993465,
+      "geometries": 604,
+      "textures": 115
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { dustWithSnow } from './SnowCover';
+import { LOD_DISTANCES, applyDistanceFade } from './DistanceLod';
 import { foliageMap, softenCrown } from './Foliage';
 import * as THREE from 'three';
 import { freezeStatic } from './sceneGraph';
@@ -400,6 +401,10 @@ export class MtbTrailsScenery {
       polygonOffsetUnits: -2,
     });
     this.dirtMat.name = 'mtb-trail-dirt';
+    const treeFade = { start: LOD_DISTANCES.treeFar - LOD_DISTANCES.treeFarFade, end: LOD_DISTANCES.treeFar };
+    applyDistanceFade(this.trunkMat, { ...treeFade, key: 'mtb-trunk' });
+    applyDistanceFade(this.spruceMat, { ...treeFade, key: 'mtb-spruce' });
+    applyDistanceFade(this.beechMat, { ...treeFade, key: 'mtb-beech' });
     for (const mat of [this.dirtMat, this.spruceMat, this.beechMat, this.woodMat, this.darkWoodMat]) dustWithSnow(mat);
     this.trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 3.2, 5, 1, true);
     this.trunkGeo.translate(0, 1.3, 0);

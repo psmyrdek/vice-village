@@ -186,6 +186,7 @@ interface Villager {
   avoidTimer: number;
   waitTime: number;
   crossCooldown: number;
+  jaywalkCooldown: number;
   crossFrom: number;
   crossTo: number;
   spot: Spot | null;
@@ -1056,9 +1057,14 @@ export class VillagerSystem {
     this.sunY = sunY;
     const daylight = THREE.MathUtils.clamp((sunY + 0.15) / 0.35, 0.16, 1);
     const rainF = 1 - 0.65 * THREE.MathUtils.clamp(u.rain, 0, 1);
-    // As many people as live here: the houses around the mover (a hiker or two in open country)
+    // As many people as live here: the houses around the mover; high up the mountain passes
+    // (Przegibek, Żar, Kocierz) pedestrians taper off to at most a lone summit hiker in dry daylight
+    const alt = getTerrainHeight(u.moverX, u.moverZ);
+    const mountainF = 1 - THREE.MathUtils.smoothstep(alt, 120, 220);
     const placeF = THREE.MathUtils.clamp(this.housesNearMover / HOUSES_FULL, 0.08, 1.15);
-    this.desired = Math.min(CROWD.max, Math.round(CROWD.base * daylight * rainF * placeF));
+    const baseDesired = Math.round(CROWD.base * daylight * rainF * placeF * mountainF);
+    const summitHiker = mountainF < 0.1 && sunY >= 0.1 && u.rain < 0.25 && summitNear(u.moverX, u.moverZ, 350) !== null ? 1 : 0;
+    this.desired = Math.min(CROWD.max, Math.max(baseDesired, summitHiker));
 
     // Fewer wanted than are out (dusk, rain, a quieter street): that many go home, walking off
     // to a front door or away down the street, never vanishing in front of the player
@@ -1594,12 +1600,13 @@ export class VillagerSystem {
     if (!this.placeAllowed(x, z, sunY < 0.02, u.lamps)) return;
     // People walk where people live: the more houses along this street, the likelier
     const houses = this.housesNear(x, z, 60);
-    const nearPass = summitNear(x, z, 900) !== null;
+    const highMountain = getTerrainHeight(x, z) > 160;
+    const nearPass = summitNear(x, z, 350) !== null;
     let kind: Kind;
-    if (houses < 2 && nearPass) {
-      // Up at a pass or on Żar: hikers, in daylight and dry weather
-      if (sunY < 0.05 || u.rain > 0.4) return;
-      if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 3) return;
+    if (highMountain || (houses < 2 && nearPass)) {
+      // High mountain roads (Przegibek, Żar, Kocierz): at most one lone hiker near the summit in dry daylight
+      if (!nearPass || sunY < 0.1 || u.rain > 0.25) return;
+      if (this.villagers.filter((v) => v.look.kind === 'hiker').length >= 1) return;
       kind = 'hiker';
     } else {
       if (Math.random() > THREE.MathUtils.clamp(houses / 6, 0.12, 1)) return;
@@ -1615,11 +1622,12 @@ export class VillagerSystem {
     v.side = side;
     v.mode = 'walk';
     v.heading = Math.atan2(-seg.ux * dir, -seg.uz * dir);
-    v.crossCooldown = rand(8, 60);
+    v.crossCooldown = rand(2, 8);
+    v.jaywalkCooldown = rand(45, 120);
     this.villagers.push(v);
 
-    // Some are out together: a couple, friends, a child with a grown-up
-    if (this.villagers.length >= this.desired || Math.random() > (kind === 'kid' ? 0.7 : 0.22)) return;
+    // Some are out together: a couple, friends, a child with a grown-up (not a lone mountain hiker)
+    if (highMountain || kind === 'hiker' || this.villagers.length >= this.desired || Math.random() > (kind === 'kid' ? 0.7 : 0.22)) return;
     const bx = x - seg.uz * side * 0.62;
     const bz = z + seg.ux * side * 0.62;
     if (this.solidAt(bx, bz, 0.3) || isPointInLake(bx, bz)) return;
@@ -1643,6 +1651,7 @@ export class VillagerSystem {
       const d = Math.hypot(spot.x - u.moverX, spot.z - u.moverZ);
       if (d < minR || d > CROWD.spawnMax) continue;
       if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
+      if (getTerrainHeight(spot.x, spot.z) > 160) continue;
       if (onRailway(spot.x, spot.z)) continue;
       // A meeting point at a junction is one only where people live
       if (spot.group.startsWith('jn') && this.housesNear(spot.x, spot.z, 50) < 4) continue;
@@ -1704,7 +1713,8 @@ export class VillagerSystem {
       blocked: false,
       avoidTimer: Math.random() * 0.2,
       waitTime: 0,
-      crossCooldown: 30,
+      crossCooldown: 6,
+      jaywalkCooldown: rand(45, 120),
       crossFrom: 0,
       crossTo: 0,
       spot: null,
@@ -1973,7 +1983,7 @@ export class VillagerSystem {
     else v.gaze = Math.max(0, v.gaze - dt);
     if (v.act || v.mode === 'dodge' || u.masked) return;
     const d = Math.hypot(u.moverX - v.x, u.moverZ - v.z);
-    if (d > 16) return;
+    if (d > 11) return;
 
     if (u.moverKind === 'foot') {
       // Someone on foot: a look, and often a greeting, from those they come face to face with
@@ -1993,7 +2003,7 @@ export class VillagerSystem {
     if (!this.canStop(v) || !this.sees(v, u.moverX, u.moverZ)) return;
     if (v.mode === 'sit' && Math.abs(this.bearing(v, u.moverX, u.moverZ)) > 0.9) return;
     if (Math.random() < 0.6) this.lookAt(v, u.moverX, u.moverZ, rand(1.5, 4));
-    if (this.actGap > 0 || d > 13) return;
+    if (this.actGap > 0 || d > 8.5) return;
     const likes = this.moverInTheWay && v.likes === 'none' && v.look.kind !== 'kid' ? 'angry' : v.likes;
     if (likes === 'none') {
       if (v.look.kind === 'kid' && Math.random() < 0.4) this.gesture(v, 'wave', 2, true);
@@ -2255,8 +2265,9 @@ export class VillagerSystem {
     const seg = near.seg;
     const lat = (v.x - seg.x1 - seg.ux * near.s) * -seg.uz + (v.z - seg.z1 - seg.uz * near.s) * seg.ux;
     const latSide: 1 | -1 = lat >= 0 ? 1 : -1;
-    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-    const side = pavOn(seg, latSide) ? latSide : pickSide(seg, dir);
+    // Stay on the side of the street they are already on (never cut across the asphalt to rejoin)
+    const side: 1 | -1 = latSide;
+    const dir: 1 | -1 = pavOn(seg, side) ? (Math.random() < 0.5 ? 1 : -1) : (-side as 1 | -1);
     // The way onto the walking line (a little ahead, where they will join it) must be open
     const probe = { ...v, latSeg: null } as Villager;
     probe.side = side;
@@ -2279,7 +2290,8 @@ export class VillagerSystem {
     v.detourTarget = 0;
     v.mode = 'walk';
     v.stuck = 0;
-    v.crossCooldown = rand(10, 40);
+    v.crossCooldown = rand(4, 12);
+    v.jaywalkCooldown = rand(45, 120);
     return true;
   }
 
@@ -2432,29 +2444,77 @@ export class VillagerSystem {
     // Held back by a solid: the walking line waits for them (it never runs on ahead of the body)
     if (cur === seg && v.speed > 0.05 && Math.hypot(v.x - x0, v.z - z0) < v.speed * dt * 0.3) v.s = THREE.MathUtils.clamp(sBefore, 0, seg.len);
 
-    // Crossing: at a zebra crossing whenever one comes up, elsewhere now and then on quiet streets
+    // Crossing: mostly at zebra crossings; rarely away from one, and only on quiet unpaved side
+    // lanes with no zebra crossing nearby
     v.crossCooldown -= dt;
-    if (v.crossCooldown <= 0 && !v.blocked && !atGate) {
-      v.crossCooldown = 1;
-      let atZebra = false;
-      for (const c of PEDESTRIAN_CROSSINGS) {
-        if (Math.abs(c.x - v.x) < c.roadWidth && Math.abs(c.z - v.z) < c.roadWidth && Math.abs((v.x - c.x) * c.ux + (v.z - c.z) * c.uz) < 1.2) {
-          atZebra = Math.abs(c.ux * cur.ux + c.uz * cur.uz) > 0.8;
-          break;
+    v.jaywalkCooldown -= dt;
+    if (!v.blocked && !atGate && !v.leaving) {
+      if (v.crossCooldown <= 0) {
+        const zebra = this.zebraAt(v.x, v.z, cur);
+        if (zebra) {
+          if (Math.random() < 0.55) {
+            const cs = THREE.MathUtils.clamp((zebra.x - cur.x1) * cur.ux + (zebra.z - cur.z1) * cur.uz, 0, cur.len);
+            const from = this.baseLat(v, cur, cs);
+            const [ax, az] = this.segPoint(cur, cs, -from);
+            if (!isPointInLake(ax, az) && this.pathClear(v.x, v.z, ax, az)) {
+              v.s = cs;
+              v.mode = 'waitCross';
+              v.crossFrom = from;
+              v.crossTo = -from;
+              v.waitTime = 0;
+            } else {
+              v.crossCooldown = 5;
+            }
+          } else {
+            v.crossCooldown = 5;
+          }
+        } else {
+          v.crossCooldown = 0.25;
         }
       }
-      if ((atZebra ? Math.random() < 0.6 : !cur.main && Math.random() < 0.06) && !v.leaving) {
-        // Only where the way across is open (no guardrail, post or island in between)
-        const from = this.baseLat(v, cur, v.s);
-        const [ax, az] = this.segPoint(cur, v.s, -from);
-        if (this.pathClear(v.x, v.z, ax, az)) {
-          v.mode = 'waitCross';
-          v.crossFrom = from;
-          v.crossTo = -from;
-          v.waitTime = 0;
+      if (v.mode === 'walk' && v.jaywalkCooldown <= 0 && v.crossCooldown <= 0.25) {
+        v.jaywalkCooldown = rand(35, 90);
+        if (
+          !cur.main &&
+          !(cur.pavP && cur.pavN) &&
+          getBridgeDeckHeight(v.x, v.z, v.y) === null &&
+          !this.zebraNear(v.x, v.z, 80) &&
+          Math.random() < 0.15
+        ) {
+          const from = this.baseLat(v, cur, v.s);
+          const [ax, az] = this.segPoint(cur, v.s, -from);
+          if (!isPointInLake(ax, az) && this.pathClear(v.x, v.z, ax, az)) {
+            v.mode = 'waitCross';
+            v.crossFrom = from;
+            v.crossTo = -from;
+            v.waitTime = 0;
+          }
         }
       }
     }
+  }
+
+  /** A painted zebra crossing aligned with `seg` right at (x, z), if any. */
+  private zebraAt(x: number, z: number, seg: WalkSeg): (typeof PEDESTRIAN_CROSSINGS)[number] | null {
+    for (const c of PEDESTRIAN_CROSSINGS) {
+      if (Math.abs(c.ux * seg.ux + c.uz * seg.uz) <= 0.8) continue;
+      const dx = x - c.x;
+      const dz = z - c.z;
+      if (Math.abs(dx) > c.roadWidth + 4 || Math.abs(dz) > c.roadWidth + 4) continue;
+      if (Math.abs(dx * c.ux + dz * c.uz) < 1.5 && Math.abs(dx * c.uz - dz * c.ux) < c.roadWidth / 2 + 3.5) return c;
+    }
+    return null;
+  }
+
+  /** Is there a painted zebra crossing within `r` m of (x, z)? */
+  private zebraNear(x: number, z: number, r: number): boolean {
+    const r2 = r * r;
+    for (const c of PEDESTRIAN_CROSSINGS) {
+      const dx = c.x - x;
+      const dz = c.z - z;
+      if (Math.abs(dx) < r && Math.abs(dz) < r && dx * dx + dz * dz < r2) return true;
+    }
+    return false;
   }
 
   private nextSegment(v: Villager): void {
@@ -2488,7 +2548,6 @@ export class VillagerSystem {
     v.dir = best.end === 0 ? 1 : -1;
     v.s = best.end === 0 ? Math.min(over, best.seg.len) : Math.max(0, best.seg.len - over);
     v.side = (rel * v.dir) as 1 | -1;
-    if (!pavOn(best.seg, v.side)) v.side = pickSide(best.seg, v.dir); // to the pavement, or keep left
     v.detour = 0;
     v.detourTarget = 0;
   }
@@ -2689,13 +2748,14 @@ export class VillagerSystem {
       v.waitTime = 0;
       // The player has stopped to let them over: a hand raised in thanks
       const d = Math.hypot(u.moverX - v.x, u.moverZ - v.z);
-      if (u.moverKind !== 'foot' && u.moverKind !== 'boat' && d < 18 && this.moverStill > 0 && this.moverStill < 15 && Math.random() < 0.8) this.gesture(v, 'thanks', 1.8);
+      if (u.moverKind !== 'foot' && u.moverKind !== 'boat' && d < 12 && this.moverStill > 0 && this.moverStill < 15 && Math.random() < 0.8) this.gesture(v, 'thanks', 1.8);
       return;
     }
     if (v.waitTime > 12) {
       v.mode = 'walk';
       v.headTarget = 0;
       v.crossCooldown = rand(20, 50);
+      v.jaywalkCooldown = rand(60, 140);
     }
   }
 
@@ -2719,6 +2779,7 @@ export class VillagerSystem {
       // Nobody lets them over: back to the kerb they came from
       v.mode = 'walk';
       v.crossCooldown = rand(20, 50);
+      v.jaywalkCooldown = rand(60, 140);
       return;
     }
     v.speed += (speed - v.speed) * Math.min(1, dt * 8);
@@ -2728,6 +2789,7 @@ export class VillagerSystem {
       v.stuck = 0;
       v.mode = 'walk';
       v.crossCooldown = rand(20, 50);
+      v.jaywalkCooldown = rand(60, 140);
       return;
     }
     const remaining = v.crossTo - lat;
@@ -2740,7 +2802,8 @@ export class VillagerSystem {
       v.detour = 0;
       v.detourTarget = 0;
       v.mode = 'walk';
-      v.crossCooldown = rand(40, 140);
+      v.crossCooldown = rand(30, 90);
+      v.jaywalkCooldown = rand(60, 160);
       return;
     }
     const [tx, tz] = this.segPoint(seg, v.s, v.crossTo);
@@ -2760,15 +2823,16 @@ export class VillagerSystem {
     const px = v.x - u.moverX;
     const pz = v.z - u.moverZ;
     const dist = Math.hypot(px, pz);
-    if (dist > sp * 1.6 + 6) return;
+    const maxDist = u.moverKind === 'foot' ? 5 : Math.min(sp * 0.75 + 2.5, 13);
+    if (dist > maxDist) return;
     const t = (px * u.moverVX + pz * u.moverVZ) / (sp * sp);
-    if (t < 0 || t > 1.4) return;
+    if (t < 0 || t > 0.75) return;
     const cx = px - u.moverVX * t;
     const cz = pz - u.moverVZ * t;
     const miss = Math.hypot(cx, cz);
-    const reach = u.moverKind === 'foot' ? 0.6 : u.moverHalfWidth + 0.9;
-    if (miss > reach + 0.6) return;
-    if (miss < 2.4 && u.moverKind !== 'foot') v.startle = 1;
+    const reach = u.moverKind === 'foot' ? 0.55 : u.moverHalfWidth + 0.4;
+    if (miss > reach + 0.45) return;
+    if (u.moverKind !== 'foot' && dist < Math.min(sp * 0.55 + 2, 10)) v.startle = 1;
     if (miss > reach) return;
     // Away from the vehicle's line, the shorter way first
     const vx = u.moverVX / sp;
@@ -2781,7 +2845,7 @@ export class VillagerSystem {
     }
     const onPier = isOnHalnyPier(v.x, v.z);
     const ok = (x: number, z: number): boolean => (onPier ? isOnHalnyPier(x, z) && Math.abs(z - HALNY_PIER.z) < HALNY_PIER.halfWidth - 0.3 : !isPointInLake(x, z));
-    const jump = reach - miss + 0.7;
+    const jump = reach - miss + 0.55;
     let tx = v.x + nx * jump;
     let tz = v.z + nz * jump;
     if (!ok(tx, tz)) {

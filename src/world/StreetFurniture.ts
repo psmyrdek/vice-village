@@ -22,6 +22,7 @@ import { assetUrl } from '../assetUrl';
  * lamp spots. A streamed chunk's build is released with the chunk (releaseFurniture()).
  */
 import * as THREE from 'three';
+import { LOD_DISTANCES, applyDistanceFade } from './DistanceLod';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BRIDGE_BARRIERS,
@@ -367,6 +368,9 @@ function getKit(): Kit {
     townBody,
     bumpGeo,
   };
+  applyDistanceFade(kit.body, { ...LOD_DISTANCES.furniture, key: 'furn-body', instanced: false });
+  applyDistanceFade(kit.faces, { ...LOD_DISTANCES.furniture, key: 'furn-faces', instanced: false });
+  applyDistanceFade(kit.bump, { ...LOD_DISTANCES.furniture, key: 'furn-bump', instanced: false });
   return kit;
 }
 

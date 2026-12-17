@@ -1,4 +1,5 @@
 import { dustWithSnow, snowCover } from './SnowCover';
+import { LOD_DISTANCES, applyDistanceFade } from './DistanceLod';
 import { foliageMap, softenCrown } from './Foliage';
 import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
@@ -69,8 +70,8 @@ const GRASS_REACH = QUALITY.name === 'mobile' ? 90 : 95;
 const WIN_RECENTRE = GRASS_WIN / 2 - GRASS_REACH - 25;
 /** Bushes and reeds: built per VEG_CELL cell within VEG_RADIUS of the camera, dropped VEG_DROP beyond. */
 const VEG_CELL = 300;
-const VEG_RADIUS = QUALITY.name === 'mobile' ? 420 : 600;
-const VEG_DROP = 150;
+const VEG_RADIUS = LOD_DISTANCES.bush.end + 60;
+const VEG_DROP = 120;
 const CELL_MARGIN = 10;
 const CELL_PPM = QUALITY.name === 'mobile' ? 1024 / 2400 : 2048 / 2400;
 /**
@@ -1262,9 +1263,11 @@ export class Vegetation {
 
   constructor(scene: THREE.Scene, private readonly scheduler: StreamScheduler | null = null) {
     this.group.name = 'vegetation';
+    applyDistanceFade(this.bushMat, { ...LOD_DISTANCES.bush, key: 'bush' });
     dustWithSnow(this.bushMat);
     scene.add(this.group);
     this.reedMat = createReedMaterial(this.uniforms);
+    applyDistanceFade(this.reedMat, { ...LOD_DISTANCES.reed, key: 'reed' });
     this.grass = createGrass(this.win, this.uniforms);
     this.grass.visible = false;
     this.group.add(this.grass);
@@ -1349,7 +1352,7 @@ export class Vegetation {
     if (!this.src || !this.group.visible) return;
     const at = focus ?? cameraPos;
     this.planWindow(at.x, at.z, elapsed);
-    this.planCells(at.x, at.z);
+    this.planCells(at.x, at.z, cameraPos.x, cameraPos.z);
     // Streamed buildings arrive after the masks were drawn: redraw what they now stand in
     if (elapsed - this.lastSolidsCheck > 2) {
       this.lastSolidsCheck = elapsed;
@@ -1468,17 +1471,18 @@ export class Vegetation {
 
   // ---- Bush & reed cells ---------------------------------------------------------------------
 
-  private planCells(x: number, z: number): void {
+  private planCells(x: number, z: number, camX: number, camZ: number): void {
     const r = VEG_RADIUS;
     const c0 = Math.floor((x - r) / VEG_CELL);
     const c1 = Math.floor((x + r) / VEG_CELL);
     const r0 = Math.floor((z - r) / VEG_CELL);
     const r1 = Math.floor((z + r) / VEG_CELL);
-    const dist = (cx: number, cz: number) => {
-      const dx = Math.max(cx * VEG_CELL - x, 0, x - (cx + 1) * VEG_CELL);
-      const dz = Math.max(cz * VEG_CELL - z, 0, z - (cz + 1) * VEG_CELL);
+    const distFrom = (cx: number, cz: number, px: number, pz: number) => {
+      const dx = Math.max(cx * VEG_CELL - px, 0, px - (cx + 1) * VEG_CELL);
+      const dz = Math.max(cz * VEG_CELL - pz, 0, pz - (cz + 1) * VEG_CELL);
       return Math.hypot(dx, dz);
     };
+    const dist = (cx: number, cz: number) => distFrom(cx, cz, x, z);
     for (let cz = r0; cz <= r1; cz++) {
       for (let cx = c0; cx <= c1; cx++) {
         const key = `${cx}_${cz}`;
@@ -1489,11 +1493,19 @@ export class Vegetation {
         this.queueCell(key, cx, cz);
       }
     }
+    const bushLim = LOD_DISTANCES.bush.end + 16;
+    const reedLim = LOD_DISTANCES.reed.end + 16;
     for (const [key, cell] of this.cells) {
-      if (dist(cell.cx, cell.cz) <= r + VEG_DROP) continue;
-      this.scheduler?.cancel(`vegetation:cell:${key}`);
-      this.disposeCell(cell);
-      this.cells.delete(key);
+      if (dist(cell.cx, cell.cz) > r + VEG_DROP) {
+        this.scheduler?.cancel(`vegetation:cell:${key}`);
+        this.disposeCell(cell);
+        this.cells.delete(key);
+        continue;
+      }
+      const dCam = distFrom(cell.cx, cell.cz, camX, camZ);
+      for (const m of cell.meshes) {
+        m.visible = dCam < (m.material === this.reedMat ? reedLim : bushLim);
+      }
     }
   }
 

@@ -11,6 +11,7 @@ import {
   deckLevelAt,
   getBridgeDeckHeight,
   getRoadSurfaceHeight,
+  getTerrainHeight,
   getWheelSurfaceY,
   isPointInLake,
 } from './mapData';
@@ -1093,7 +1094,9 @@ export class TrafficSystem {
       want += buckets[b];
     }
     this.ringRadius = Math.max(150, radius);
-    this.desired = want;
+    // Upper mountain passes (Przegibek, Żar, Kocierz): light traffic rather than valley density
+    const mountainCap = THREE.MathUtils.lerp(FLEET, 5, THREE.MathUtils.smoothstep(getTerrainHeight(mx, mz), 140, 230));
+    this.desired = Math.min(want, mountainCap);
     let km = 0;
     let total = 0;
     let rideTotal = 0;

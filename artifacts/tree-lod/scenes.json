@@ -1,0 +1,32 @@
+[
+  {
+    "name": "core-valley",
+    "pos": [-10, 50],
+    "snap": true,
+    "cam": [-18, 28, 72],
+    "look": [-220, 35, -350],
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "slope-mid",
+    "pos": [-1305.9, -7549.1],
+    "snap": true,
+    "cam": [-1285, 95, -7530],
+    "look": [-1650, 140, -7820],
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "pass-far",
+    "pos": [3714.9, -6630.1],
+    "snap": true,
+    "cam": [3700, 210, -6610],
+    "look": [3150, 150, -7200],
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  }
+]
