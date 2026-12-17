@@ -78,12 +78,13 @@ const UNDER_EASE = 14;
 const HASH_CELL = 32;
 /**
  * Nodes of two ways closer than this (m), or than their carriageways' half widths plus
- * LATERAL_GAP (edges less than that apart: one paved area, a kerb at most between them), lie at
- * one height across (see "side by side").
+ * LATERAL_GAP (one 5 m terrain cell diagonal, so two roads sharing a terrain triangle cannot
+ * diverge into a cliff that tilts the asphalt into sawtooth waves), are coupled across.
  */
 const LATERAL_REACH = 7;
-const LATERAL_GAP = 2.5;
+const LATERAL_GAP = 7.5;
 const LATERAL_GRADE = 0.05;
+const LATERAL_VERGE_SLOPE = 0.12;
 
 interface WayRec {
   /** Node ids along the way and their arc length. */
@@ -511,7 +512,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
     // terrain cells cannot draw. Never a deck and what passes under it.
     const lat: number[][] = Array.from({ length: N }, () => []);
     {
-      const CELL = 13;
+      const CELL = 18;
       const grid = new Map<number, number[]>();
       for (let i = 0; i < N; i++) {
         const k = hashKey(Math.floor(nx[i] / CELL), Math.floor(nz[i] / CELL));
@@ -581,7 +582,12 @@ export function initRoadGrading(input: RoadGradingInput): void {
         const l = Math.hypot(nx[i] - nx[j], nz[i] - nz[j]);
         nbr[o] = j;
         nbrInvL2[o] = 1 / Math.max(9, l * l);
-        nbrCap[o] = (isAdj ? Math.min(nGrade[i], nGrade[j]) : LATERAL_GRADE) * l;
+        if (isAdj) {
+          nbrCap[o] = Math.min(nGrade[i], nGrade[j]) * l;
+        } else {
+          const gap = Math.max(0, l - nHalf[i] - nHalf[j]);
+          nbrCap[o] = gap <= 2.5 ? LATERAL_GRADE * l : LATERAL_GRADE * (l - gap + 2.5) + LATERAL_VERGE_SLOPE * (gap - 2.5);
+        }
       }
     }
     const locked = Uint8Array.from(fixed);
