@@ -162,6 +162,41 @@ export class CarPhysics {
   private bounceOffset = 0;
   private bounceVelocity = 0;
   private bumpCooldown = 0;
+  private airHeight = 0;
+  private airVelocity = 0;
+
+  public get airborne(): boolean { return this.airHeight > 0; }
+
+  /** Parking and resets end both kinds of hop, including the spring rebound. */
+  public settleSuspension(): void {
+    this.state.position.y -= Math.max(this.airHeight, this.state.suspensionBounce);
+    this.state.suspensionBounce = this.airHeight = this.airVelocity = 0;
+    this.bounceOffset = this.bounceVelocity = this.bumpCooldown = 0;
+  }
+
+  /** Read the underlying hill over metres, never a one-frame change in tyre
+   * height (a kerb, paving seam or deck edge). Require asphalt across the crest. */
+  private crestVelocity(fx: number, fz: number, speed: number, ground: number): number {
+    const { x, z } = this.state.position;
+    const span = 6;
+    const rise = ground - getTerrainHeight(x - span * fx, z - span * fz);
+    if (rise < 0.14 || rise > 0.9) return 0;
+    const drop = ground - getTerrainHeight(x + span * fx, z + span * fz);
+    if (drop < 0.1 || drop > 0.9 || (rise + drop) * speed / span < 3) return 0;
+    for (let d = -span; d <= span; d += 2) {
+      const px = x + d * fx, pz = z + d * fz;
+      if (!this.asphalt.lift(px, pz) || getRaisedSurfaceLift(px, pz) > 0 ||
+          this.isOnPier(px, pz) || getBridgeDeckHeight(px, pz, this.level) !== null ||
+          isPointInLake(px, pz) || isPointInPlaza(px, pz)) return 0;
+    }
+    // A diagonal crossing can put one tyre on the kerb while the centre is clear.
+    for (const [ahead, right] of CAR_CONTACTS) {
+      const px = x + ahead * fx - right * fz, pz = z + ahead * fz + right * fx;
+      if (!this.asphalt.lift(px, pz) || getRaisedSurfaceLift(px, pz) > 0) return 0;
+    }
+    return Math.min(2.6, speed * rise / span);
+  }
+
   /** Speed-bump hops so far, and the speed (km/h) of the last one (read by the achievements). */
   public bumpHops = 0;
   public bumpHopKmh = 0;
@@ -248,9 +283,7 @@ export class CarPhysics {
     const bridgeY = getBridgeDeckHeight(x, z, this.level);
     const baseY = bridgeY !== null ? bridgeY : getTerrainHeight(x, z);
     this.surfaceOffset = groundY - baseY;
-    this.bounceOffset = 0;
-    this.bounceVelocity = 0;
-    this.bumpCooldown = 0;
+    this.settleSuspension();
     this.rumblePhase = 0;
     this.state.position.set(x, groundY, z);
     this.state.heading = heading;
@@ -522,8 +555,10 @@ export class CarPhysics {
     // World velocity with this step's throttle / brake applied, still in the old heading basis.
     // It is kept as-is while the body yaws below, so turning produces a real slip angle
     // instead of the velocity being glued to the nose.
-    const wvx = fwdX * vFwd + rightX * vLat;
-    const wvz = fwdZ * vFwd + rightZ * vLat;
+    // With no tyre contact only air drag changes horizontal momentum.
+    const airDrag = this.airborne ? Math.max(0, 1 - AERO_DRAG * Math.hypot(s.vx, s.vz) * dt) : 1;
+    const wvx = this.airborne ? s.vx * airDrag : fwdX * vFwd + rightX * vLat;
+    const wvz = this.airborne ? s.vz * airDrag : fwdZ * vFwd + rightZ * vLat;
     const speedNow = Math.hypot(wvx, wvz);
 
     // Rear-axle grip: the handbrake locks the rear wheels and drops it almost at once; it then
@@ -561,7 +596,7 @@ export class CarPhysics {
     const targetYawRate =
       steer * 2.45 * speedFactor * highSpeedDamp * (1 + 0.4 * slide) * reverseSign;
     const yawResponse = THREE.MathUtils.lerp(2.6, 12, this.rearGrip);
-    this.yawVel = THREE.MathUtils.lerp(this.yawVel, targetYawRate, Math.min(1, dt * yawResponse));
+    this.yawVel = this.airborne ? 0 : THREE.MathUtils.lerp(this.yawVel, targetYawRate, Math.min(1, dt * yawResponse));
     const yawRate = this.yawVel;
     s.heading += yawRate * dt;
 
@@ -576,7 +611,7 @@ export class CarPhysics {
     // Lateral grip: tyres pull the velocity back in line with the car. Gripping tyres redirect
     // the momentum (speed is kept); sliding tyres scrub it off.
     const surfaceGripFactor = onRoadNow ? 1.0 : 0.66;
-    const lateralGrip =
+    const lateralGrip = this.airborne ? 0 :
       THREE.MathUtils.lerp(0.75, 14, this.rearGrip) * surfaceGripFactor * this.surfaceGrip;
     const latBefore = vLat;
     vLat *= Math.max(0, 1 - lateralGrip * dt);
@@ -731,7 +766,7 @@ export class CarPhysics {
     const totalSpeed = Math.hypot(s.vx, s.vz);
 
     // Speed bump hop impulse
-    if (speedBumps && speedBumps.length > 0 && this.bumpCooldown <= 0 && totalSpeed > 3.5) {
+    if (!this.airborne && speedBumps && speedBumps.length > 0 && this.bumpCooldown <= 0 && totalSpeed > 3.5) {
       for (const bump of speedBumps) {
         const dist = Math.hypot(s.position.x - bump.x, s.position.z - bump.z);
         if (dist < bump.radius + 0.85) {
@@ -805,7 +840,24 @@ export class CarPhysics {
     // The easing above is the springs' work: the wheels themselves are never in the ground. A hop
     // takes them off it, a squat only lowers the body (suspensionBounce below 0, see main.ts)
     s.bodySag = floating ? 0 : holdAboveGround(CAR_CONTACTS, s.position, s.groundNormal, s.heading, (x, z) => this.surfaceTargetY(x, z, onPier));
-    s.position.y += Math.max(0, s.suspensionBounce);
+    // Integrate in world space so a rising road catches the tyres early. Keep
+    // the wheel support calculated above as the floor throughout the flight.
+    if (this.airborne) {
+      const gravity = 19.5; // same short arc as the MTB
+      const flightY = this.level + (this.airVelocity - gravity * dt * 0.5) * dt;
+      this.airVelocity -= gravity * dt;
+      this.airHeight = floating || s.inWater ? 0 : Math.max(0, flightY - s.position.y);
+      if (!this.airborne) {
+        this.bumpCooldown = 0.55;
+        this.bounceVelocity = -Math.min(2, Math.abs(this.airVelocity) * 0.3);
+      }
+    } else if (vFwd > 40 && Math.abs(vLat) < 2 && !input.handbrake && !impactStrength &&
+        this.bumpCooldown <= 0 && this.evenSurface && s.isOnRoad && !s.inWater &&
+        !onPier && !floating && bridgeY === null && dt > 0) {
+      this.airVelocity = this.crestVelocity(nFwdX, nFwdZ, vFwd, baseY);
+      if (this.airVelocity > 0) this.airHeight = 0.02;
+    }
+    s.position.y += Math.max(this.airHeight, s.suspensionBounce);
 
     // Telemetry
     s.forwardSpeed = s.vx * nFwdX + s.vz * nFwdZ;
@@ -814,7 +866,7 @@ export class CarPhysics {
     s.isBraking = braking;
     s.isReversing = s.forwardSpeed < -0.5;
     // A real slide: the car is travelling more than ~12 degrees off where it points
-    s.isDrifting =
+    s.isDrifting = !this.airborne &&
       Math.abs(s.lateralSpeed) > 3.2 &&
       Math.abs(s.lateralSpeed) > totalSpeed * 0.21 &&
       totalSpeed > 7.5 &&

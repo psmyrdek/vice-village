@@ -1,0 +1,37 @@
+[
+  {
+    "name": "ride",
+    "vehicle": "roadbike",
+    "pos": [
+      3600,
+      -7510
+    ],
+    "snap": true,
+    "eval": "__vv.progress('flush').doc.session",
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "parking",
+    "reload": true,
+    "eval": "(async()=>{const v=__vv, start=v.state(); v.mapJump(-812,682); const until=performance.now()+30000; while(v.isJumping() && performance.now()<until) await new Promise(requestAnimationFrame); if(v.isJumping()) throw Error('jump timeout'); await v.apply({cam:[-814,14,677],look:[-808,11,678]}); let car; v.scene.traverse(o=>{if(o.material?.name==='paint-0') car=o}); while(car && car.parent!==v.scene) car=car.parent; return {vehicle:start.vehicle,from:start.pos,to:v.state().pos,car:car?.position.toArray()}})()",
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "speed",
+    "vehicle": "car",
+    "cam": null,
+    "pos": [
+      -808,
+      678,
+      315
+    ],
+    "eval": "(()=>{const v=__vv; v.pause(true); v.rollingStart(53); v.advance(14,60); return {mode:v.state().camera.mode,speed:v.state().speedKmh,lines:v.scene.getObjectByName('speed-lines-fx')?.visible??false}})()",
+    "time": 15,
+    "weather": "clear",
+    "ui": false
+  }
+]

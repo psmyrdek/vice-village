@@ -63,7 +63,6 @@ import { installHeightFog } from './world/heightFog';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
 import { HudDiscoveryMark, HudDiscoveryTarget, HudRunFinish, HudRunMark, HudRunRoute, HudVehicleMark } from './hud/HudManager';
-import { SpeedLinesFx } from './hud/SpeedLinesFx';
 import { CAR_PAINTS, RUN_SITES, RunTracker, START_HOLD_S, markerBaseY, type RunSite } from './world/Runs';
 import { BEACON_GOLD, PlaceBeacons } from './world/PlaceBeacons';
 import { RunGuide } from './world/RunGuide';
@@ -278,7 +277,6 @@ class ViceVillageGame {
   private wasInWater = false;
   private audio!: AudioManager;
   private hud!: HudManager;
-  private speedLines!: SpeedLinesFx;
   /** Odkrycia: places found so far (saved), and the same list as the maps draw it. */
   private readonly discoveries = new DiscoveryTracker();
   /** "Where am I": computed once a frame for the active mover, read by the HUD and the debug state. */
@@ -603,7 +601,6 @@ class ViceVillageGame {
       ].map(({ s, ...size }) => ({ x: s.position.x, z: s.position.z, heading: s.heading, ...size })),
       snow: () => this.weather.snowOnGround,
     });
-    this.speedLines = new SpeedLinesFx(this.scene, QUALITY.name === 'mobile');
     this.hud.onTeleportCar = (x, z) => this.startCarTeleport(x, z);
     this.hud.onTeleportTrails = () => this.startTrailheadJump();
     this.hud.setTrailheadJump({ x: TRAILHEAD_SPAWN.x, z: TRAILHEAD_SPAWN.z, label: 'Gibki Park', title: 'Gibki Park • Przełęcz Przegibek' });
@@ -947,9 +944,6 @@ class ViceVillageGame {
       this.setMode('foot');
     } else {
       this.carPhysics.reset(x, z, h);
-      const cs = this.carPhysics.state;
-      this.carModel.root.position.copy(cs.position);
-      this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
       this.setMode('car');
     }
 
@@ -993,10 +987,12 @@ class ViceVillageGame {
    */
   public async prepareFirstFrame(): Promise<void> {
     this.restoredSession = this.restoreSavedSession();
+    // A resumed bike, walk or boat trip leaves the car parked. Only a driven car
+    // syncs its model each frame, so place it at its collider before the first draw.
+    const cs = this.carPhysics.state;
+    this.carModel.root.position.copy(cs.position);
+    this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
     if (!this.restoredSession) {
-      const cs = this.carPhysics.state;
-      this.carModel.root.position.copy(cs.position);
-      this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
       this.introCinema = Boolean(LEVEL_CROSSINGS[0]);
       this.introCamElapsed = 0;
       // Prime camera parameters to the exact opening hero perspective so frame 1 never cuts
@@ -1175,7 +1171,7 @@ class ViceVillageGame {
         },
       },
       getState: () => this.getActiveState(),
-      isAirborne: () => this.isOnBike() && this.bikePhysics.airborne,
+      isAirborne: () => this.activeVehicle === 'car' ? this.carPhysics.airborne : this.isOnBike() && this.bikePhysics.airborne,
       getContacts: () => {
         if (this.isOnBike()) return this.getActiveBikeModel().tyreContacts();
         if (this.activeVehicle !== 'car') return [this.getActiveState().position.clone()];
@@ -1216,7 +1212,6 @@ class ViceVillageGame {
         this.camHeading = h;
         this.look.reset();
         this.camCollision.reset();
-        this.speedLines.reset();
         this.discoveries.noteRelocate();
         this.achievements.noteRelocate();
       },
@@ -1338,7 +1333,7 @@ class ViceVillageGame {
         traffic: this.traffic, skyTraffic: this.skyTraffic, lakeLife: this.lakeLife, villagers: this.villagers, crossing: this.crossing,
         vegetation: this.vegetation, weather: this.weather, envIbl: this.envIbl, mood: this.mood,
         carModel: this.carModel, tireSmoke: this.tireSmoke, mudSpray: this.mudSpray, waterFx: this.waterFx,
-        speedLines: this.speedLines, match: this.match, hud: this.hud, audio: this.audio,
+        match: this.match, hud: this.hud, audio: this.audio,
         movers: { car: this.carPhysics, roadbike: this.roadBikePhysics, mtb: this.mtbBikePhysics, foot: this.walker, boat: this.boatPhysics },
       }),
     };
@@ -1599,7 +1594,6 @@ class ViceVillageGame {
     this.keys.clear();
     this.look.reset();
     this.mobile.setMode(mode);
-    this.speedLines.reset();
     this.activeVehicle = mode;
     this.camCollision.reset();
     this.hud.setVehicleMode(mode);
@@ -2025,8 +2019,7 @@ class ViceVillageGame {
     // Nobody on the pedals: the rear tyres stop spinning and the body settles on its springs
     // (the car's physics is not stepped while it stands empty, so nothing else would end these)
     this.carPhysics.burnout = 0;
-    carState.position.y -= Math.max(0, carState.suspensionBounce);
-    carState.suspensionBounce = 0;
+    this.carPhysics.settleSuspension();
     carState.bodySag = 0;
     this.carModel.root.position.y = carState.position.y;
     this.carModel.bodyGroup.position.y = 0;
@@ -2500,7 +2493,6 @@ class ViceVillageGame {
     this.keys.clear();
     this.mobile.setJumping(true);
     this.mobile.reset();
-    this.speedLines.reset();
     const flight = (spec.kind === 'jump' || spec.kind === 'trails') && QUALITY.name === 'desktop';
     const cur = this.relocation;
     if (cur) {
@@ -2843,7 +2835,7 @@ class ViceVillageGame {
   private updateTireSmoke(dt: number, cs: CarState, emitting: boolean): void {
     const slide = THREE.MathUtils.clamp((Math.abs(cs.lateralSpeed) - 2.5) / 7, 0.25, 1);
     // Rubber only smokes on a hard surface: nothing on grass, gravel or in the water
-    const contact = emitting && !cs.inWater && cs.suspensionBounce < 0.09;
+    const contact = emitting && !this.carPhysics.airborne && !cs.inWater && cs.suspensionBounce < 0.09;
     const powder = this.weather.snowOnGround;
     const onTarmac = contact && cs.isOnRoad && !powder;
     const burn = onTarmac ? this.carPhysics.burnout : 0;
@@ -4022,14 +4014,6 @@ class ViceVillageGame {
         this.camera.setViewOffset(viewWidth, viewHeight, 0, viewOffset, viewWidth, viewHeight);
       }
     } else if (currentView?.enabled) this.camera.clearViewOffset();
-    this.speedLines.update(
-      dt,
-      live && this.activeVehicle === 'car' && !this.hud.inputBlocked && !s.isReversing && !s.inWater,
-      s.speedKmh,
-      s.steerAngle,
-      this.isDark(),
-      this.weather.fogDensity
-    );
     this.mood.update(dt, elapsed, this.timeOfDayHours, this.weather);
     // While a jump holds, the frosted frame drawn last stays on screen: the GPU and the frame's
     // time go to building the destination (a resize clears the canvas: draw once then)

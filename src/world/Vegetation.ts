@@ -468,7 +468,7 @@ interface GrassLayer {
 }
 
 // Every vertex of every tuft goes through the vertex shader each frame (hashes, four noise
-// lookups, texture reads, wind), whether it ends up on screen or not, so the vertex count is
+// lookups, texture reads), whether it ends up on screen or not, so the vertex count is
 // the cost. Grass is drawn as two instanced meshes over the same rings: blade tufts in every
 // ring, and the meadow plants (seed stalks and wildflowers) only in the inner rings
 // (`plants`), where they can be told apart; farther out a flower is a dot of a few pixels.
@@ -510,7 +510,7 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
   const rnd = mulberry32(4242);
 
   const indices: number[] = [];
-  // A blade shares its upward normal, kind and wind inputs at the two seams.
+  // A blade shares its upward normal, kind and colour inputs at the two seams.
   // Keep the triangle winding and reuse those vertices in the post-transform cache.
   const blades = parts.blades;
   // Fewer blades than the tier's tuft once had (9 desktop, 6 mobile): each a little wider,
@@ -626,8 +626,6 @@ attribute vec3 aLayer;  // fade start, radius, salt
 attribute float aKind;  // 0 blade, 1 flower blossom, 2 seed stalk
 uniform vec2 uCam;
 uniform vec2 uGrassAhead; // view direction on the ground * share of the ring radius
-uniform vec2 uWind;
-uniform float uTime;
 uniform sampler2D uHeight;
 uniform sampler2D uMask;
 uniform vec3 uWin;
@@ -748,22 +746,10 @@ vGrassColor = vec3(0.0);
     float y = lp.y * H;
     float hf = clamp(lp.y, 0.0, 1.2);
 
-    // Wind: rolling travelling waves + lively high-frequency blade flutter
-    float windLen = length(uWind);
-    vec2 wdir = windLen > 0.01 ? uWind / windLen : vec2(0.8, 0.6);
-    float wavePhase = dot(wp, wdir) * 0.26 - uTime * (1.55 + windLen * 0.14);
-    float gust = sin(wavePhase + macro * 2.4) * 0.5 + 0.5;
-    gust = gust * 0.7 + (sin(wavePhase * 2.1 + dot(wp, vec2(-wdir.y, wdir.x)) * 0.18) * 0.5 + 0.5) * 0.3;
-    float amp = clamp(0.06 + windLen * 0.032, 0.06, 0.56);
-    vec2 bend = wdir * amp * (0.3 + 0.7 * gust) * H;
-    bend += vec2(sin(uTime * 2.6 + h.x * 40.0), cos(uTime * 2.1 + h.y * 40.0)) * 0.03 * H;
-    xz += bend * hf * hf;
-    y -= dot(bend, bend) * hf * hf * 0.48 / max(H, 0.05);
-
     float ground = vvTerrainHeight(wp);
     transformed = vec3(wp.x + xz.x, ground - 0.04 + y, wp.y + xz.y);
 
-    // Rich vertical gradient: shaded root AO -> vibrant sunlit meadow tips + wind-wave sheen
+    // Rich vertical gradient: shaded root AO -> vibrant sunlit meadow tips
     vec3 meadowTip = mix(uMeadowTipA, uMeadowTipB, clamp(macro * 0.75 + h.x * 0.35, 0.0, 1.0));
     meadowTip = mix(meadowTip, uMeadowDryTip, smoothstep(0.62, 0.92, macro) * 0.55);
     vec3 base = mix(uMeadowBase, uWoodBase, wood);
@@ -773,8 +759,7 @@ vGrassColor = vec3(0.0);
 
     float ao = 0.58 + 0.42 * smoothstep(0.0, 0.65, hf);
     vec3 col = mix(base, tip, smoothstep(0.05, 0.98, hf)) * ao * (0.85 + 0.3 * h2.y);
-    // Sunlit translucent sheen on tips as wind waves pass
-    col += vec3(0.07, 0.085, 0.015) * gust * hf * hf * (1.0 - wood * 0.6);
+    col += vec3(0.07, 0.085, 0.015) * 0.5 * hf * hf * (1.0 - wood * 0.6);
 
     // Golden-tan seed stalks
     vec3 seedCol = mix(tip * 0.95, uFieldTip * 1.08, smoothstep(0.55, 1.05, hf));

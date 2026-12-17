@@ -1,0 +1,1 @@
+[{"name":"field","vehicle":"foot","pos":[-810,665,0],"time":15,"weather":"clear","ui":false,"eval":"(async()=>{const v=__vv,[x,y,z]=v.state().pos;await v.apply({cam:[x+2,y+0.65,z],look:[x+2,y,z-4]});return v.state().camera})()"}]

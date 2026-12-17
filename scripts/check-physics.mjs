@@ -29,6 +29,21 @@ for (const hz of [30, 60, 120]) {
   const launch = samples.findIndex(s => s.airborne) / hz;
   assert(launch > 0.35 && launch < 0.7 && !sample.airborne, `Szus launch and landing at ${hz} Hz`);
 
+  // A real asphalt crest outside Zarzecze. Same line at ordinary speed stays grounded.
+  for (const speed of [110, 173]) {
+    const crest = parseScenario(new URLSearchParams({
+      vehicle: 'car', pos: '1346.31,-3025.79,-53.2', speed, hz, tick: hz * 2,
+    }));
+    const { samples } = simulate(world, crest);
+    const flights = samples.filter((s, i) => s.airborne && !samples[i - 1]?.airborne);
+    assert.equal(flights.length, speed === 173 ? 1 : 0, 'Unexpected car launch count at ' + hz + ' Hz');
+    assert(!samples.at(-1).airborne && samples.every(s => s.sunk <= 0.002), 'Car landing at ' + hz + ' Hz');
+    if (speed === 173) {
+      const height = Math.max(...samples.map(s => s.gap));
+      assert(height > 0.3 && height < 1, 'Car crest height at ' + hz + ' Hz');
+    }
+  }
+
   for (const { pos } of drives.filter(r => r.vehicle === 'car' && (r.name === 'uphill' || r.name === 'downhill'))) {
     const hold = parseScenario(new URLSearchParams({ vehicle: 'car', pos, hz, tick: hz, handbrake: 1 }));
     const stopped = simulate(world, hold);
@@ -47,18 +62,24 @@ for (let i = 0; i < 16; i++) {
 const suite = [];
 const sweepStart = performance.now();
 for (const vehicle of vehicles) {
-  for (const speed of [5, 10, 15, 20, 25, 30]) {
+  const speeds = [5, 10, 15, 20, 25, 30];
+  if (vehicle === 'car') speeds.push(160, 210);
+  for (const speed of speeds) {
     for (const angle of [15, 30, 45, 90]) {
       const heading = -85.3 + angle;
       const a = heading * Math.PI / 180;
       const pos = [167 + 0.4 * Math.sin(a), hi + 0.4 * Math.cos(a), heading];
       for (const weather of ['clear', 'storm']) {
         for (const hz of [30, 60, 120]) {
-          const params = new URLSearchParams({ vehicle, pos, weather, speed, hz, tick: hz });
+          const ticks = speed > 30 ? Math.ceil(hz * 0.2) : hz;
+          const params = new URLSearchParams({ vehicle, pos, weather, speed, hz, tick: ticks });
           const { samples } = simulate(world, parseScenario(params));
           const hit = samples.findIndex(s => s.pavement);
           const peak = samples.reduce((a, b) => a.gap > b.gap ? a : b);
-          const jumped = samples.some(s => s.airborne) || peak.gap >= 0.2;
+          // At speed the centre can clear the verge while the rear tyres are
+          // still on the kerb. Negative sunk measures the closest tyre's gap.
+          const jumped = samples.some(s => s.airborne) ||
+            (speed > 30 ? samples.some(s => s.sunk < -0.1) : peak.gap >= 0.2);
           const valid = hit > 0 && samples[0].road && samples.every(s => Number.isFinite(s.gap) && !s.water);
           const tick = jumped ? samples.indexOf(peak) : Math.max(0, hit);
           params.set('tick', tick);
@@ -69,10 +90,10 @@ for (const vehicle of vehicles) {
     }
   }
 }
-assert.equal(suite.length, 432);
+assert.equal(suite.length, 480);
 const invalid = suite.filter(r => !r.valid).length;
 const jumps = suite.filter(r => r.valid && r.jumped);
-console.log(`432 kerb crossings in ${Math.round(performance.now() - sweepStart)} ms. ${invalid} missed or invalid, ${jumps.length} launches.`);
+console.log(`${suite.length} kerb crossings in ${Math.round(performance.now() - sweepStart)} ms. ${invalid} missed or invalid, ${jumps.length} launches.`);
 for (const vehicle of vehicles) {
   const issues = jumps.filter(r => r.vehicle === vehicle);
   if (issues.length) console.log(vehicle, issues.length, 'launches, worst', Math.max(...issues.map(r => r.peakCm)), 'cm');

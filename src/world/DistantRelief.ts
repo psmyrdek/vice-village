@@ -316,12 +316,16 @@ export function buildDistantRelief(): DistantReliefResult {
 
   // Góra Żar (761 m): the lamps round the pumped-storage reservoir, seen from afar at night (near by
   // the summit draws its own)
+  // Transparent meshes draw after the horizon depth clear, even with a negative
+  // renderOrder. Keep additive blending in the opaque pass and dim RGB directly.
+  // Leave depth writes enabled for the marker’s clearDepth immediately after these lamps.
+  const lampColor = new THREE.Color(0xffd27d);
   const zarMats: THREE.MeshBasicMaterial[] = [];
   const zarLights = new THREE.Group();
   zarLights.position.copy(zarTop());
   for (const [dx, dz, s] of [[-40, 10, 4], [0, 0, 5], [36, -12, 4]]) {
     const m = farLayerMaterial(
-      new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      new THREE.MeshBasicMaterial({ color: 0, blending: THREE.AdditiveBlending, fog: false }),
       mastUniforms,
       'vv-far-zar-light'
     );
@@ -371,7 +375,10 @@ export function buildDistantRelief(): DistantReliefResult {
     const blink = THREE.MathUtils.smoothstep(Math.sin(elapsedTime * Math.PI * 1.5), -0.15, 0.45);
     beaconMat.color.copy(beaconDim).lerp(beaconOn, blink * (0.4 + 0.6 * night)).multiplyScalar(1 - veiled);
     const zarVis = THREE.MathUtils.smoothstep(night, 0.15, 0.75) * (1 - veiled);
-    zarMats.forEach((m, i) => (m.opacity = zarVis * 0.85 * (0.85 + 0.15 * Math.sin(elapsedTime * 2.1 + i * 2.3))));
+    zarMats.forEach((m, i) => {
+      const flicker = 0.85 + 0.15 * Math.sin(elapsedTime * 2.1 + i * 2.3);
+      m.color.copy(lampColor).multiplyScalar(zarVis * 0.85 * flicker);
+    });
   };
 
   /** Thick fog or rain hides the far relief entirely (the haze reaches 100 % well before it). */

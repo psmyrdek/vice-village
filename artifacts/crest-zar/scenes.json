@@ -1,0 +1,5 @@
+[
+{"name":"ridge","pos":[1346,-3026],"snap":true,"cam":[1346,92,-3026],"look":[3646,428,-7642],"fov":14,"time":22,"weather":"clear","ui":false},
+{"name":"summit","pos":[1346,-3026],"cam":[1346,320,-3026],"look":[3646,428,-7642],"fov":10,"time":22,"weather":"clear","ui":false},
+{"name":"crest","vehicle":"car","pos":[1346.31,-3025.79,-53.2],"cam":[1358,90.8,-3026],"look":[1359,90.3,-3035],"time":15,"weather":"clear","ui":false,"eval":"(()=>{const v=__vv;v.pause(true);v.rollingStart(48);v.advance(21,60);return v.ride()})()"}
+]

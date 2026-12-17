@@ -48,7 +48,6 @@ export const FEATURE_DEFS = [
   { name: 'tyreSmoke', what: 'tyre smoke particles' },
   { name: 'mud', what: 'mud clods thrown by tyres' },
   { name: 'waterFx', what: 'spray, foam and wakes on the water' },
-  { name: 'speedLines', what: 'speed lines at high speed' },
   { name: 'match', what: 'arcade football match: simulation and players (a running match freezes, hidden)' },
   { name: 'loops', what: 'Free-route races and compass' },
   { name: 'hoops', what: 'basketball round on the school court (HoopGame)' },

@@ -26,7 +26,6 @@ import type { NissanSkyline } from '../vehicle/NissanSkyline';
 import type { TireSmoke } from '../vehicle/TireSmoke';
 import type { MudSpray } from '../vehicle/MudSpray';
 import type { WaterFx } from '../vehicle/WaterFx';
-import type { SpeedLinesFx } from '../hud/SpeedLinesFx';
 import type { ArcadeMatch } from '../match/ArcadeMatch';
 import type { HudManager } from '../hud/HudManager';
 import type { AudioManager } from '../audio/AudioManager';
@@ -52,7 +51,6 @@ export interface GameFeatureTargets {
   tireSmoke: TireSmoke;
   mudSpray: MudSpray;
   waterFx: WaterFx;
-  speedLines: SpeedLinesFx;
   match: ArcadeMatch;
   hud: HudManager;
   audio: AudioManager;
@@ -233,9 +231,6 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.waterFx, 'update', { section: 'waterFx', feature: 'waterFx' });
   for (const m of ['emitSpray', 'emitFoam', 'splash']) hook(t.waterFx, m, { feature: 'waterFx', off: nothing });
   toggleVisible('waterFx', () => [t.waterFx.group]);
-
-  hook(t.speedLines, 'update', { section: 'speedLines', feature: 'speedLines' });
-  toggleVisible('speedLines', () => [t.speedLines.mesh]);
 
   // ---- outside the scene
   hook(t.hud, 'update', { section: 'hud', feature: 'hud' });
