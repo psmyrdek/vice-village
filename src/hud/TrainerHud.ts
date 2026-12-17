@@ -53,6 +53,8 @@ export class TrainerHud {
   /** Three steps shown before the browser's device list opens, with the button that opens it. */
   private readonly steps = el('div', 'trainer-steps');
   private readonly devices = el('div');
+  /** The third step: how to steer, which differs between a keyboard and a touch screen. */
+  private readonly steerStep = el('li');
   private readonly heartStatus = el('p', 'trainer-status');
   private readonly heartAction = el('button');
   private readonly time = el('b', '', '0:00');
@@ -86,8 +88,7 @@ export class TrainerHud {
     close.setAttribute('aria-label', 'Zamknij');
     this.devices.append(device('Trenażer', this.status, this.action), device('Tętno', this.heartStatus, this.heartAction), this.live, this.ridesBox);
     const list = el('ol');
-    for (const step of ['Podłącz trenażer', 'Poczekaj, aż przeglądarka go wykryje, i wybierz go z listy', 'Zacznij jechać: skręcasz myszką albo klawiszami A / D'])
-      list.append(el('li', '', step));
+    list.append(el('li', '', 'Podłącz trenażer'), el('li', '', 'Poczekaj, aż przeglądarka go wykryje, i wybierz go z listy'), this.steerStep);
     const search = el('button', '', 'SZUKAJ TRENAŻERA');
     search.type = 'button';
     this.steps.append(list, el('p', 'trainer-go', 'Startujemy, jak zaczniesz kręcić'), search);
@@ -153,7 +154,12 @@ export class TrainerHud {
     this.refresh();
   }
 
+  private static get touch(): boolean {
+    return document.documentElement.classList.contains('touch-ui');
+  }
+
   private showSteps(show: boolean): void {
+    this.steerStep.textContent = TrainerHud.touch ? 'Zacznij jechać: skręcasz strzałkami na ekranie' : 'Zacznij jechać: skręcasz myszką albo klawiszami A / D';
     this.steps.hidden = !show;
     this.devices.hidden = show;
   }
@@ -164,7 +170,7 @@ export class TrainerHud {
     const supported = BluetoothTrainer.supported;
     const picking = [this.trainer, this.heart].some((d) => d.state === 'choosing' || d.state === 'connecting');
     const show = ({ state, name, error, paired }: BluetoothTrainer | HeartRateMonitor, status: HTMLElement, action: HTMLElement): void => {
-      const text = !supported ? 'Bluetooth działa w Chrome i Edge'
+      const text = !supported ? (TrainerHud.touch ? 'Bluetooth działa w Chrome na Androidzie' : 'Bluetooth działa w Chrome i Edge')
         : state === 'choosing' ? 'Szukam…'
         : state === 'connecting' ? `Łączę: ${name}`
         : state === 'lost' ? `Wznawiam: ${name}`
@@ -255,6 +261,8 @@ export class TrainerHud {
       this.shownExits = exits;
       this.shownChosen = -1;
       this.turns.hidden = exits === null;
+      // On a phone the exits take the place of the button to get off
+      document.documentElement.classList.toggle('trainer-choosing', exits !== null);
       this.turns.replaceChildren(...(exits ?? []).map((exit, i) => {
         const b = el('button', 'trainer-turn');
         b.type = 'button';

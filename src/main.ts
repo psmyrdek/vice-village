@@ -79,6 +79,7 @@ import { RideProfile } from './vehicle/rideProfile';
 import { RideGuide, RIDE_REACH } from './vehicle/RideGuide';
 import { HeartRateMonitor } from './trainer/HeartRateMonitor';
 import { RideRecorder } from './trainer/RideRecorder';
+import { keepAwake } from './trainer/wakeLock';
 import { TrainerHud } from './hud/TrainerHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
@@ -1558,6 +1559,7 @@ class ViceVillageGame {
     }
     if (code === 'KeyM') { this.hud.toggleMap(); return; }
     if (code === 'Help') { document.getElementById('help-btn')!.click(); return; }
+    if (code === 'Trainer') { this.trainerHud.setOpen(true); return; }
     if (code === 'KeyR') {
       const st = this.audio.cycleRadio();
       this.hud.setRadioStatus(st);
@@ -2102,10 +2104,12 @@ class ViceVillageGame {
   }
 
   private startBrake: RunSite | null = null;
+  /** The touch arrow held on the trainer the frame before (+1 left, -1 right), to tell a new tap. */
+  private trainerTouchSteer = 0;
 
   /** The bike under the player is ridden on the turbo trainer. */
   private get onTrainer(): boolean {
-    return this.trainer.paired && this.isOnBike() && !this.mobile.isEnabled;
+    return this.trainer.paired && this.isOnBike();
   }
 
   private bindTrainer(): void {
@@ -2118,7 +2122,11 @@ class ViceVillageGame {
     this.rideRecorder.onChange = () => this.trainerHud.refreshRides();
     this.rideRecorder.onUnsaved = () => this.hud.showToast('Jazda nie zapisuje się w przeglądarce', 6000);
     this.trainerHud.onFileFailed = () => this.hud.showToast('Nie udało się pobrać jazdy');
-    this.trainer.onChange = this.heart.onChange = () => this.trainerHud.refresh();
+    this.trainer.onChange = () => {
+      keepAwake(this.trainer.paired);
+      this.trainerHud.refresh();
+    };
+    this.heart.onChange = () => this.trainerHud.refresh();
     this.trainer.onConnected = () => {
       // Open a moment longer for a rider who has the heart rate still to pair
       if (this.heart.paired) this.trainerHud.setOpen(false);
@@ -2130,7 +2138,7 @@ class ViceVillageGame {
 
   /** A trainer has just been paired: onto a bike, on the nearest road, ready to pedal. */
   private startTrainerRide(): void {
-    if (!this.started || this.mobile.isEnabled) return;
+    if (!this.started) return;
     if (this.introCinema) this.endIntro(false);
     const from = this.getActiveState();
     const mode: BikeMode = this.activeVehicle === 'mtb' ? 'mtb' : 'roadbike';
@@ -2164,7 +2172,7 @@ class ViceVillageGame {
    * Controls of a bike on the trainer: the rider's watts, steering and braking by the guide. Off
    * the roads and trails the rider steers with A / D. S brakes everywhere.
    */
-  private readTrainerInput(dt: number): BikeInput {
+  private readTrainerInput(dt: number, touch: BikeInput): BikeInput {
     const { state, grade } = this.bikePhysics;
     const phase = this.runs.currentPhase;
     const run = (phase === 'armed' || phase === 'running') && this.runs.currentSite?.run.mover === this.activeVehicle ? this.runs.currentSite.run : null;
@@ -2174,11 +2182,15 @@ class ViceVillageGame {
     this.trainerGrade += (grade - this.trainerGrade) * Math.min(1, dt * 1.5);
     this.trainer.setGrade(this.trainerGrade);
     const typing = this.hud.inputBlocked || this.trainerHud.isOpen;
-    const held = !typing && this.keys.has('KeyS');
+    const held = !typing && (this.keys.has('KeyS') || touch.brake > 0);
+    // A tap on an arrow picks the next exit, as A / D do on a keyboard; held off the paths, it steers
+    const tap = Math.sign(touch.steer);
+    if (tap !== 0 && tap !== this.trainerTouchSteer) this.rideGuide.shift(tap > 0 ? -1 : 1, state.forwardSpeed);
+    this.trainerTouchSteer = tap;
     const brake = Math.max(held ? 1 : 0, ride?.brake ?? 0);
     const watts = this.trainer.power;
     const steer = ride ? ride.steer : typing ? 0
-      : (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) - (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0);
+      : THREE.MathUtils.clamp((this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) - (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) + touch.steer, -1, 1);
     return {
       throttle: watts > 0 && brake === 0 && (ride?.drive ?? true) ? 1 : 0,
       brake, steer, handbrake: false, sprint: false,
@@ -2868,7 +2880,7 @@ class ViceVillageGame {
     // The debug autopilot (DebugApi.autopilot) drives with the same controls
     const pilot = this.debug?.input?.(dt);
     if (pilot) return pilot;
-    if (trainer) return this.readTrainerInput(dt);
+    if (trainer) return this.readTrainerInput(dt, touch);
 
     // WSAD drives everything. The arrows double as driving keys except on a bike, where
     // up / down shift the rider's weight instead: down leans back (wheelie), up leans
@@ -4028,6 +4040,7 @@ class ViceVillageGame {
         this.play.update(s.position.x, s.position.z, this.camHeading + this.look.yaw, live && FEATURES.loops && this.runs.currentPhase === 'idle');
       }
       const onTrainer = this.onTrainer;
+      this.mobile.setTrainer(onTrainer);
       this.trainerHud.update(onTrainer, onTrainer && live ? this.rideGuide.choice(s.forwardSpeed) : null, this.effectiveCameraMode() === 'interior');
       if (onTrainer && live) this.rideRecorder.roll(s.forwardSpeed * dt);
       if (!onTrainer) {
