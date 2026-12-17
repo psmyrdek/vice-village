@@ -938,7 +938,7 @@ export class TrafficSystem {
     for (const end of node.ends) {
       if (end.edge === e && end.atA === !p.fwd) continue;
       if (end.edge.oneWay && !end.atA) continue;
-      if (!isEdgeLive(end.edge) || (end.edge.noCars && !car.rider)) continue;
+      if (!isEdgeLive(end.edge) || (end.edge.noCars && !car.rider) || (end.edge.expressway && car.rider)) continue;
       const lane = laneOf(end.edge, end.atA);
       const dot = inLane.ex * lane.sx + inLane.ez * lane.sz;
       const cross = inLane.ex * lane.sz - inLane.ez * lane.sx;
@@ -1105,8 +1105,8 @@ export class TrafficSystem {
       if (!r.edge.noCars) km += (r.s1 - r.s0) / 1000;
       if (r.d < SPAWN_MIN) continue;
       if (!r.edge.noCars) total += r.w;
-      // The quiet road closed to cars is the one the cyclists come for
-      rideTotal += r.edge.noCars ? Math.max(r.w, (r.s1 - r.s0) / 400) : r.w;
+      // The quiet road closed to cars is the one the cyclists come for; expressways are off-limits to bikes
+      if (!r.edge.expressway) rideTotal += r.edge.noCars ? Math.max(r.w, (r.s1 - r.s0) / 400) : r.w;
       pieces.push({ edge: r.edge, s0: r.s0, s1: r.s1, w: total, ride: rideTotal });
     }
     this.liveKm = km;
@@ -1130,7 +1130,7 @@ export class TrafficSystem {
     const piece = this.pieces[lo];
     const e = piece.edge;
     if (e.noCars && !cyclist) return false;
-    if (cyclist && (e.a.ends.length === 1 || e.b.ends.length === 1)) return false;
+    if (cyclist && (e.expressway || e.a.ends.length === 1 || e.b.ends.length === 1)) return false;
     const fwd = e.oneWay ? true : Math.random() < 0.5;
     const s = piece.s0 + Math.random() * (piece.s1 - piece.s0);
     const lane = laneOf(e, fwd);
@@ -1165,7 +1165,7 @@ export class TrafficSystem {
     car.distance = Math.min(sl, 10);
     car.active = true;
     car.temper = makeTemper();
-    car.cruiseSpeed = (9.2 + Math.random() * 1.6) * car.temper.pace * (e.rank >= 3 ? 1.25 : e.rank >= 2 ? 1.05 : 0.95);
+    car.cruiseSpeed = (9.2 + Math.random() * 1.6) * car.temper.pace * (e.expressway && e.width >= 7 ? 2.15 : e.rank >= 3 ? 1.25 : e.rank >= 2 ? 1.05 : 0.95);
     if (car.rider) {
       car.rider.flat = 7 + Math.random() * 2;
       car.rider.slopeIn = 0;

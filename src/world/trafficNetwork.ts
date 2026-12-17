@@ -68,6 +68,8 @@ export interface TrafficEdge {
   oneWay: 0 | 1;
   /** Closed to cars in reality (corridors.ts), or reached only over such a road: cyclists only. */
   noCars: boolean;
+  /** Expressway carriageway or ramp (S1): higher speed & density, no cyclists. */
+  expressway: boolean;
   /** Index into the basin's live table, or -1 for a core road (always live). */
   basinRoad: number;
   minX: number;
@@ -119,6 +121,7 @@ interface SourceRoad {
   net: 0 | 1;
   /** One carriageway of a pair round a splitter island (roadNetwork.ts lane model): +1 traffic flows along the points, -1 against them, 0 two-way. */
   flow: 0 | 1 | -1;
+  expressway?: boolean;
 }
 
 let graph: TrafficGraph | null = null;
@@ -159,12 +162,14 @@ export function trafficGraph(): TrafficGraph {
   const basin = basinRoadNetwork();
   const index = basinRoadIndex as unknown as Array<[string, number, number[][], number?]>;
   basin.layout.centrelines.forEach((pts, i) => {
-    const [name, rawW, raw] = index[i];
+    const [name, rawW, raw, flags = 0] = index[i];
     basinFirstSegKey[i] = segKey(raw[0][0], raw[0][1], raw[1][0], raw[1][1]);
     basinLive[i] = false;
     if (pts.length < 2) return;
     const r = basin.roads[i];
-    sources.push({ pts, width: r.width, rank: rankByRawWidth(rawW), name, basinRoad: i, net: 1, flow: r.oneway ? (r.flow ?? 1) : 0 });
+    const expressway = (flags & 8) !== 0;
+    const flow: 0 | 1 | -1 = (flags & 4) !== 0 ? 1 : r.oneway ? (r.flow ?? 1) : 0;
+    sources.push({ pts, width: r.width, rank: expressway ? 5 : rankByRawWidth(rawW), name, basinRoad: i, net: 1, flow, expressway });
   });
 
   // ---- nodes: shared vertices and way ends
@@ -209,7 +214,7 @@ export function trafficGraph(): TrafficGraph {
     }
     return {
       id: edges.length, a, b, pts, len, width: s.width, rank: s.rank, density: CLASS_DENSITY[s.rank], name: s.name,
-      oneWay, noCars: false, basinRoad: s.basinRoad, minX, maxX, minZ, maxZ, lanes: [null, null],
+      oneWay, noCars: false, expressway: Boolean(s.expressway), basinRoad: s.basinRoad, minX, maxX, minZ, maxZ, lanes: [null, null],
     };
   };
   const netOf: number[] = [];
@@ -420,6 +425,11 @@ export function trafficGraph(): TrafficGraph {
       }
       e.density = Math.max(e.density * 2.8, 20);
     }
+  }
+  // Expressway S1: busy fast arterial (~22 cars/km per one-way carriageway, ~12 on ramps)
+  for (const e of live) {
+    if (!e.expressway) continue;
+    e.density = e.width >= 7 ? 22 : 12;
   }
   for (const n of nodes) n.ends = n.ends.filter((end) => end.edge.len > 0.5);
   markClosedToCars(live);

@@ -2180,6 +2180,7 @@ export function basinRoads(): Omit<BasinRoadNetwork, 'layout'> {
       painted: (flags & 1) !== 0,
       name,
       ring: isRingName(name),
+      ...((flags & 4) !== 0 ? { oneway: true, flow: 1 as const } : {}),
     });
     bridge.push((flags & 2) !== 0);
   }

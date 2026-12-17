@@ -134,6 +134,7 @@ export function rideNetwork(): readonly RidePath[] {
     return Math.hypot(c.x - x, c.z - z) < 0.01;
   };
   for (const e of trafficGraph().edges) {
+    if (e.expressway) continue;
     const a = node(e.a, e.a.x, e.a.z);
     const b = node(e.b, e.b.x, e.b.z);
     const common = { width: e.width, name: e.name, oneWay: e.oneWay === 1, trail: false, link: 0 };
