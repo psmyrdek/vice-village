@@ -41,7 +41,7 @@ function play(seed, { auto = true, grip = 1, snow = false, drive } = {}) {
     s.step(drive ? drive(s, steps) : none);
     if (s.half === half) halves[half - 1] += s.ticks - before;
     if (ends[s.half - 1] === undefined) ends[s.half - 1] = s.dir(0);
-    for (const t of [0, 1]) assert.equal(s.players.filter((p) => p.team === t).length, 7);
+    for (const t of [0, 1]) assert.equal(s.players.filter((p) => p.team === t).length, 11);
     for (const p of s.players) {
       assert(Number.isFinite(p.x + p.z + p.vx + p.vz + p.face), `NaN player, match ${seed}`);
       assert(Math.abs(p.x) < 48 && Math.abs(p.z) < 30, `player off the pitch at ${p.x}, ${p.z}, match ${seed}`);
@@ -155,4 +155,40 @@ for (const [name, drive] of [['quick player', scripted], ['ordinary player', ord
   else if (name === 'ordinary player') assert(w > n * 0.35 && l > 0, 'too hard for most, or no contest');
   else assert(l > w, 'the match wins itself');
 }
+// The ball goes where it is kicked: the shot pointed at the touchline and the pass pointed out
+// with nobody that way both go straight there (out, unless someone is in the way); pointed at
+// the goal, the shot is a shot.
+for (const [kick, side] of [['shoot', 1], ['shoot', -1], ['pass', 1], ['goal', 0]]) {
+  let outs = 0, shots = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const s = M.drawFixture(300 + seed).sim;
+    s.auto = false;
+    let n = 0;
+    while (!(s.hasBall && s.phase === 'play') && ++n < 60 * 120) s.step(none);
+    assert(s.hasBall, `the player's man never gets the ball, seed ${seed}`);
+    if (kick === 'pass') {
+      // Ten metres from the touchline, nobody near
+      s.active.z = s.active.pz = side * 18;
+      for (const p of s.players) if (p !== s.active && Math.hypot(p.x - s.active.x, p.z - s.active.z) < 8) p.z = p.pz = -side * 10;
+      for (let i = 0; i < 20; i++) s.step(none);
+      assert(s.hasBall, `lost the ball on the way to the touchline, seed ${seed}`);
+    }
+    const before = s.shots[0];
+    const aim = kick === 'goal' ? { x: s.dir(0), z: 0, sprint: false } : { x: 0, z: side, sprint: false };
+    s.step(aim);
+    if (kick === 'pass') {
+      // Only out when there is no man that way: move ours off that side first
+      for (const p of s.players) if (p.team === 0 && p !== s.active && (p.z - s.active.z) * side > 0) p.z = s.active.z - side * 3;
+      s.passOrTackle();
+    } else s.shoot();
+    shots += s.shots[0] - before;
+    const { vx, vz } = s.ball;
+    if (kick !== 'goal') assert(vz * side > 10 && Math.abs(vx) < Math.abs(vz) * 0.15, `${kick} pointed across went ${vx.toFixed(1)}, ${vz.toFixed(1)}, seed ${seed}`);
+    for (let i = 0; i < 150 && s.phase === "play"; i++) s.step(none);
+    if (s.phase === 'dead' && Math.abs(s.ball.z) >= 27.5) outs++;
+  }
+  if (kick === 'goal') assert(shots === 12, `pointed at the goal, only ${shots} of 12 were shots`);
+  else assert(outs >= 8, `${kick} towards the touchline went out only ${outs} of 12 times`);
+}
+console.log('Kicks go where they are pointed.');
 console.log('Match checks passed.');

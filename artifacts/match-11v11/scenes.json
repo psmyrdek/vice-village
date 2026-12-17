@@ -1,0 +1,6 @@
+[
+  { "name": "kickoff", "pos": [-418, 720], "vehicle": "foot", "time": 15.5, "weather": "clear",
+    "eval": "(async () => { __vv.match({ opponent: 3, seed: 7, half: 1, clock: 0 }); await new Promise(r => setTimeout(r, 900)); const m = __vv.match(); return { players: m.players.length, home: m.players.filter(p => p[0] === 0).length }; })()" },
+  { "name": "formations-above", "cam": [-418, 125, 752], "look": [-418, 0, 750], "fov": 55, "ui": false },
+  { "name": "midgame", "cam": null, "ui": true, "eval": "(async () => { __vv.match({ opponent: 3, seed: 7, half: 1, clock: 40 }); await new Promise(r => setTimeout(r, 9000)); return __vv.match(); })()" }
+]

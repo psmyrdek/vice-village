@@ -10,9 +10,9 @@ import { FOOTBALL_PITCH } from '../world/mapData';
 import { skipMatricesWhileHidden } from '../world/sceneGraph';
 import type { Kit } from './kits';
 import { makeRng } from './rng';
-import type { MatchPlayer, MatchSim } from './MatchSim';
+import { SQUAD, type MatchPlayer, type MatchSim } from './MatchSim';
 
-const PLAYERS = 14;
+const PLAYERS = SQUAD * 2;
 const LIMBS = 10;
 const BALLS = 8;
 const THIGH = 0.45;
@@ -103,8 +103,8 @@ export class MatchView {
     const col = new THREE.Color();
     const pick = (list: number[]): number => list[Math.floor(rng() * list.length)];
     for (let i = 0; i < PLAYERS; i++) {
-      const kit = kits[i < 7 ? 0 : 1];
-      const keeper = i % 7 === 0;
+      const kit = kits[i < SQUAD ? 0 : 1];
+      const keeper = i % SQUAD === 0;
       const shirt = keeper ? kit.keeper : kit.shirt;
       const skin = pick(SKIN);
       const boots = pick(BOOTS);

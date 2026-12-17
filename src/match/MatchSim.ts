@@ -1,5 +1,5 @@
 /**
- * The arcade match: 7 v 7, two halves of exactly 180 s, stepped at a fixed 60 Hz from a seed.
+ * The arcade match: 11 v 11 (LKS Zarzecze in a 4-4-2, the visitors in a 4-2-3-1), two halves of exactly 180 s, stepped at a fixed 60 Hz from a seed.
  * No three.js and no DOM, so scripts/check-match.mjs plays whole matches in node.
  *
  * Pitch frame in metres: x along the length (goals at ±46), z across (touchlines at ±28), y up.
@@ -57,15 +57,47 @@ export interface MatchPlayer {
   tried: number;
 }
 
-/** 1-2-3-1 as fractions of half the length and half the width, attacking towards +x. */
-const FORMATION: ReadonlyArray<readonly [number, number]> = [
-  [-0.96, 0], [-0.56, -0.34], [-0.56, 0.34], [-0.16, -0.68], [-0.24, 0], [-0.16, 0.68], [0.22, 0],
+/** Men a side. */
+export const SQUAD = 11;
+/** Keeper, the back line, the midfield, the men up front. */
+type Role = 'gk' | 'def' | 'mid' | 'fwd';
+interface Place {
+  /** Fractions of half the length and half the width, attacking towards +x. */
+  readonly x: number;
+  readonly z: number;
+  readonly role: Role;
+  /** How far up the pitch he may go (fraction of half the length). */
+  readonly top: number;
+}
+const at = (x: number, z: number, role: Role, top = role === 'def' ? 0.35 : 0.86): Place => ({ x, z, role, top });
+const BACK_FOUR = [at(-0.6, -0.68, 'def'), at(-0.68, -0.22, 'def', 0.2), at(-0.68, 0.22, 'def', 0.2), at(-0.6, 0.68, 'def')];
+/** The home side, 4-4-2: two banks of four and two up front. */
+const FOUR_FOUR_TWO: readonly Place[] = [
+  at(-0.96, 0, 'gk'), ...BACK_FOUR,
+  at(-0.2, -0.7, 'mid'), at(-0.3, -0.22, 'mid', 0.6), at(-0.3, 0.22, 'mid', 0.6), at(-0.2, 0.7, 'mid'),
+  at(0.18, -0.18, 'fwd'), at(0.22, 0.16, 'fwd'),
 ];
+/** The visitors, 4-2-3-1: two holding midfielders, three behind the lone striker. */
+const FOUR_TWO_THREE_ONE: readonly Place[] = [
+  at(-0.96, 0, 'gk'), ...BACK_FOUR,
+  at(-0.4, -0.22, 'mid', 0.45), at(-0.4, 0.22, 'mid', 0.45),
+  at(-0.04, -0.68, 'mid'), at(-0.06, 0, 'mid'), at(-0.04, 0.68, 'mid'),
+  at(0.24, 0, 'fwd'),
+];
+const FORMATIONS: readonly [readonly Place[], readonly Place[]] = [FOUR_FOUR_TWO, FOUR_TWO_THREE_ONE];
+/** Who takes the kick-off (the last man, a striker on both sides). */
+const STRIKER = SQUAD - 1;
 
 const RUN = 6.3;
+/** Pointed off the pitch, a pass goes there unless a man is within ~45° of the aim. */
+const AIM_CONE = 0.7;
+/** How near the line the aim must cross for that (m). */
+const OUT_REACH = 14;
+/** A shot goes for the goal only when the player points within ~35° of it. */
+const SHOT_CONE = 0.82;
 const SPRINT = 8.3;
 /** How good the other side is against someone at the controls (1, and 0.62 to win a challenge: as good as ours). */
-const RIVAL = { speed: 0.93, challenge: 0.4, think: 1.55, spread: 1.5, shoot: 0.65 };
+const RIVAL = { speed: 0.9, challenge: 0.3, think: 1.55, spread: 1.5, shoot: 0.65 };
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -112,14 +144,14 @@ export class MatchSim {
   constructor(seed: number) {
     this.rng = makeRng(seed);
     for (const team of [0, 1] as const) {
-      for (let n = 0; n < 7; n++) {
+      for (let n = 0; n < SQUAD; n++) {
         this.players.push({
           team, n, x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, face: 0, kick: 0, lunge: 0, dive: 0, diveSide: 1,
           stun: 0, cool: 0, think: this.rng() * 0.3, tried: -1,
         });
       }
     }
-    this.active = this.players[6];
+    this.active = this.players[STRIKER];
     this.firstKick = this.rng() < 0.5 ? 0 : 1;
     this.lineUp(this.firstKick);
   }
@@ -162,7 +194,7 @@ export class MatchSim {
 
   public shoot(): void {
     if (this.phase !== 'play') return;
-    if (this.hasBall) this.shot(this.active, this.wantX, this.wantZ);
+    if (this.hasBall) this.shot(this.active, this.wantX, this.wantZ, true);
     else if (this.owner === null) this.buffer = { act: 'shoot', t: 0.45 };
   }
 
@@ -213,7 +245,8 @@ export class MatchSim {
     if (this.owner) this.ownT += STEP;
     this.pickActive();
     // Neither team always gets its challenge in first
-    for (let i = 0; i < 14; i++) this.movePlayer(this.players[this.ticks & 1 ? i : 13 - i], input.sprint, mag);
+    const all = this.players.length;
+    for (let i = 0; i < all; i++) this.movePlayer(this.players[this.ticks & 1 ? i : all - 1 - i], input.sprint, mag);
     this.separate();
     this.moveBall();
     if (this.phase === 'play') {
@@ -222,7 +255,7 @@ export class MatchSim {
         const act = this.buffer.act;
         this.buffer = null;
         if (act === 'pass') this.pass(this.active, this.aim(this.active));
-        else this.shot(this.active, this.wantX, this.wantZ);
+        else this.shot(this.active, this.wantX, this.wantZ, true);
       }
       this.keepMoving();
     } else if (this.phase === 'dead') this.deadBall();
@@ -260,16 +293,23 @@ export class MatchSim {
     this.restart = null;
     this.receiver = null;
     this.shotAt = null;
-    this.give(this.players[team * 7 + 6], 1.2);
-    this.active = team === 0 ? this.players[6] : this.players[4];
+    this.give(this.players[team * SQUAD + STRIKER], 1.2);
+    // Without the kick-off the player starts on a central midfielder
+    this.active = team === 0 ? this.players[STRIKER] : this.players[6];
   }
 
   private kickOffSpot(p: MatchPlayer, team: Team): [number, number] {
     const d = this.dir(p.team);
-    if (p.n === 6 && p.team === team) return [-0.7 * d, 0];
-    const [fx, fz] = FORMATION[p.n];
-    // The others stay out of the centre circle
-    return [Math.min(p.n === 6 ? -0.24 : fx * 0.9, p.team === team ? -0.08 : -0.22) * HALF_L * d, fz * HALF_W * 0.9 * d];
+    if (p.n === STRIKER && p.team === team) return [-0.7 * d, 0];
+    const f = this.place(p);
+    // The others stay in their own half and out of the centre circle
+    const x = Math.min(f.role === 'fwd' ? -0.06 : f.x * 0.9, p.team === team ? -0.04 : -0.22);
+    const z = Math.abs(f.z) < 0.25 && x > -0.22 ? Math.sign(f.z || 1) * 0.36 : f.z;
+    return [x * HALF_L * d, z * HALF_W * 0.9 * d];
+  }
+
+  private place(p: MatchPlayer): Place {
+    return FORMATIONS[p.team][p.n];
   }
 
   private give(p: MatchPlayer, immune = 0.45): void {
@@ -335,9 +375,9 @@ export class MatchSim {
   // ------------------------------------------------------------ who does what
 
   private nearest(team: Team, x: number, z: number, outfield: boolean, skip?: MatchPlayer): MatchPlayer {
-    let best = this.players[team * 7 + 1];
+    let best = this.players[team * SQUAD + 1];
     let bd = Infinity;
-    for (let i = team * 7 + (outfield ? 1 : 0); i < team * 7 + 7; i++) {
+    for (let i = team * SQUAD + (outfield ? 1 : 0); i < team * SQUAD + SQUAD; i++) {
       const p = this.players[i];
       if (p === skip) continue;
       const d = Math.hypot(p.x - x, p.z - z) + p.stun * 6;
@@ -413,26 +453,47 @@ export class MatchSim {
   }
 
   /** Best man to pass to: towards `aim` when the player points somewhere, else the most useful one. */
-  private findMate(p: MatchPlayer, aim: { x: number; z: number } | null): { mate: MatchPlayer; score: number } {
-    let best = { mate: this.players[p.team * 7 + (p.n === 4 ? 1 : 4)], score: -Infinity };
-    for (let i = p.team * 7 + (p.n === 0 || aim ? 1 : 0); i < p.team * 7 + 7; i++) {
+  private findMate(p: MatchPlayer, aim: { x: number; z: number } | null): { mate: MatchPlayer | null; score: number } {
+    const out = aim !== null && this.toLine(aim) < OUT_REACH;
+    let best: { mate: MatchPlayer | null; score: number } = { mate: aim ? null : this.players[p.team * SQUAD + (p.n === 6 ? 7 : 6)], score: -Infinity };
+    for (let i = p.team * SQUAD + (p.n === 0 || aim ? 1 : 0); i < p.team * SQUAD + SQUAD; i++) {
       const m = this.players[i];
       if (m === p || m.stun > 0) continue;
       const dx = m.x - p.x;
       const dz = m.z - p.z;
       const d = Math.hypot(dx, dz) || 1;
       const open = Math.min(this.openness(p, m.x, m.z), 5);
+      const along = aim ? (dx * aim.x + dz * aim.z) / d : 0;
+      if (aim && out && along < AIM_CONE) continue;
       const score = aim
-        ? ((dx * aim.x + dz * aim.z) / d) * 10 - Math.abs(d - 14) * 0.09 + open * 0.35
+        ? along * 10 - Math.abs(d - 14) * 0.09 + open * 0.35
         : dx * this.dir(p.team) * 0.14 + open * 1.1 - Math.abs(d - 15) * 0.12 - (m.n === 0 ? 5 : 0);
       if (score > best.score) best = { mate: m, score };
     }
     return best;
   }
 
+  /** Metres from the ball to the touchline or goal line, along `aim`. */
+  private toLine(aim: { x: number; z: number }): number {
+    const b = this.ball;
+    const tx = aim.x > 1e-3 ? (HALF_L - b.x) / aim.x : aim.x < -1e-3 ? (-HALF_L - b.x) / aim.x : Infinity;
+    const tz = aim.z > 1e-3 ? (HALF_W - b.z) / aim.z : aim.z < -1e-3 ? (-HALF_W - b.z) / aim.z : Infinity;
+    return Math.min(tx, tz);
+  }
+
   private pass(p: MatchPlayer, aim: { x: number; z: number } | null): void {
     const m = this.findMate(p, aim).mate;
     const b = this.ball;
+    if (!m) {
+      // Pointed out of play with nobody that way: out it goes
+      const v = 15 + this.rng() * 2;
+      const a = Math.atan2(aim!.z, aim!.x) + (this.rng() - 0.5) * 0.06;
+      this.kickBall(p, Math.cos(a) * v, 1.2, Math.sin(a) * v);
+      this.receiver = null;
+      this.shotAt = null;
+      this.events.push('kick');
+      return;
+    }
     const roll = this.friction();
     const d0 = Math.hypot(m.x - b.x, m.z - b.z);
     const v = clamp(Math.sqrt(70 + 2 * roll * d0) * 1.04, 10, 25);
@@ -447,10 +508,10 @@ export class MatchSim {
     this.events.push('kick');
   }
 
-  private shot(p: MatchPlayer, wantX: number, wantZ: number): void {
+  private shot(p: MatchPlayer, wantX: number, wantZ: number, byHand = false): void {
     const b = this.ball;
     const gx = HALF_L * this.dir(p.team);
-    const keeper = this.players[(1 - p.team) * 7];
+    const keeper = this.players[(1 - p.team) * SQUAD];
     const dist = Math.hypot(gx - b.x, b.z);
     // The side the player holds, else away from the keeper
     const side = Math.abs(wantZ) > 0.35 && Math.abs(wantZ) > Math.abs(wantX) * 0.4 ? Math.sign(wantZ) : Math.sign(-keeper.z) || (this.rng() < 0.5 ? -1 : 1);
@@ -458,8 +519,29 @@ export class MatchSim {
     const foe = this.nearest((1 - p.team) as Team, p.x, p.z, true);
     const hurried = Math.hypot(foe.x - p.x, foe.z - p.z) < 2.2 ? 1.7 : 1;
     const spread = (this.rng() + this.rng() - 1) * (1.3 + dist * 0.085) * hurried * (p.team === 1 && this.eased ? RIVAL.spread : 1);
-    const tz = side * (2.1 + this.rng() * 0.9) + spread;
+    let tz = side * (2.1 + this.rng() * 0.9) + spread;
     const v = 22 + this.rng() * 4;
+    if (byHand && Math.hypot(wantX, wantZ) <= 0.3) {
+      // Nothing held: the way he faces
+      wantX = Math.cos(p.face);
+      wantZ = Math.sin(p.face);
+    }
+    const m = Math.hypot(wantX, wantZ);
+    if (byHand) {
+      // The player's man kicks it where he is pointed: at the goal only when he points at it
+      const toward = ((gx - b.x) * wantX + -b.z * wantZ) / (dist * m || 1);
+      if (toward < SHOT_CONE) {
+        const a = Math.atan2(wantZ, wantX) + (this.rng() - 0.5) * 0.08;
+        this.kickBall(p, Math.cos(a) * v, 2 + this.rng() * 3, Math.sin(a) * v);
+        this.receiver = null;
+        this.shotAt = null;
+        this.events.push('kick');
+        return;
+      }
+      // Where the stick points on the goal line, only half pulled to the corner he leans to
+      const line = (gx - b.x) / (wantX || 1e-6);
+      tz = (b.z + wantZ * line) * 0.5 + tz * 0.5;
+    }
     const t = dist / v;
     const h = 0.3 + this.rng() * 1.5 + Math.max(0, (this.rng() - 0.55) * dist * 0.09);
     const a = Math.atan2(tz - b.z, gx - b.x);
@@ -584,15 +666,16 @@ export class MatchSim {
     const d = this.dir(p.team);
     const b = this.ball;
     const mine = (this.owner?.team ?? this.lastTouch) === p.team;
-    const [fx, fz] = FORMATION[p.n];
+    const f = this.place(p);
     const push = (b.x * d) / HALF_L;
-    let x = fx + push * 0.62 + (mine ? 0.13 : -0.07);
-    let z = fz * (mine ? 1 : 0.72) + (b.z / HALF_W) * 0.28 * d;
-    if (p.n === 6) {
+    let x = f.x + push * 0.62 + (mine ? 0.13 : -0.07);
+    let z = f.z * (mine ? 1 : 0.72) + (b.z / HALF_W) * 0.28 * d;
+    if (f.role === 'fwd') {
+      // Up front they stay on the last line, apart from each other
       x = Math.max(x, push + (mine ? 0.2 : 0));
-      z = fz - (b.z / HALF_W) * 0.22 * d;
+      z = f.z * 1.4 + (b.z / HALF_W) * 0.16 * d;
     }
-    x = clamp(x, -0.86, p.n <= 2 ? 0.35 : 0.86);
+    x = clamp(x, -0.86, f.top);
     return [x * HALF_L * d, clamp(z, -0.9, 0.9) * HALF_W * d];
   }
 
@@ -849,7 +932,7 @@ export class MatchSim {
         return;
       }
       if (this.lastTouch === defender) this.out((1 - defender) as Team, side * (HALF_L - 0.3), Math.sign(b.z || 1) * (HALF_W - 0.3));
-      else this.out(defender, side * (HALF_L - 5), Math.sign(b.z || 1) * 4, this.players[defender * 7]);
+      else this.out(defender, side * (HALF_L - 5), Math.sign(b.z || 1) * 4, this.players[defender * SQUAD]);
       return;
     }
     if (Math.abs(b.z) > HALF_W) this.out((1 - this.lastTouch) as Team, clamp(b.x, -HALF_L + 1, HALF_L - 1), Math.sign(b.z) * HALF_W);
