@@ -211,7 +211,7 @@
             <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> lub strzałki</div>
             <div>Jazda, chód, pływanie i skręt</div>
             <div><kbd>F</kbd></div>
-            <div>Wsiądź / wysiądź (auto, rower, łódź)</div>
+            <div>Wsiądź / wysiądź (auto, rower, łódź, kolejka na Żar)</div>
             <div><kbd>↓</kbd> / <kbd>↑</kbd> na rowerze</div>
             <div>Wheelie / stoppie</div>
             <div><kbd>Shift</kbd></div>
@@ -246,6 +246,7 @@
             <p><strong>Prawy kciuk — gaz i hamulec.</strong> Przytrzymaj pedał, żeby przyspieszać. Puść, żeby odjąć gaz. Hamulec zatrzymuje pojazd, a potem włącza wsteczny.</p>
             <p><strong>Przycisk środkowy</strong> to ręczny w aucie (P), a poza autem przyspieszenie (błyskawica): sprint na rowerze, bieg i szybsze pływanie. Na rowerze strzałki w górę i w dół nad skrętem przenoszą ciężar ciała do przodu i do tyłu.</p>
             <p><strong>W meczu</strong> lewy kciuk biega, a prawy podaje, strzela i odbiera piłkę.</p>
+            <p><strong>Kolej na Żar.</strong> Podejdź pieszo do stacji i dotknij przycisku kolejki. Na drugiej stacji wysiądziesz automatycznie.</p>
             <p><strong>Kamera.</strong> Przeciągnij palcem po widoku, żeby się rozejrzeć.</p>
             <p>Dotknij ikony mapy, żeby zobaczyć całą okolicę. Dwoma palcami przybliżasz i oddalasz mapę. W menu ••• znajdziesz radio, światła, pogodę i powrót.</p>
           </div>
@@ -254,6 +255,10 @@
       </div>
 
       <!-- Interaction hint (F: wsiądź ...) -->
+      <div id="funicular-trip">
+        <span id="funicular-destination"></span><span id="funicular-time"></span>
+        <div><i id="funicular-progress"></i></div>
+      </div>
       <div id="hud-prompt" class="hud-prompt hidden"></div>
 
       <!-- Toast notification -->

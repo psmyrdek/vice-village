@@ -9,6 +9,7 @@ import { NissanSkyline } from './vehicle/NissanSkyline';
 import { CAR_CONTACTS, CarPhysics, CarState } from './vehicle/CarPhysics';
 import { Bicycle, restoreBikeReflections } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
+import { STATIONS, type Station } from './world/ZarScenery';
 import { ZarzeczeWorld } from './world/ZarzeczeWorld';
 import { TERRACE_HOURS, TERRACE_PLAYER_SEATS, TERRACE_SCREEN, tavernToWorld, terraceSeatNear } from './world/tavernTerrace';
 import { TrafficSystem, type TrafficPlayer } from './world/TrafficSystem';
@@ -437,7 +438,7 @@ class ViceVillageGame {
     root.appendChild(this.renderer.domElement);
     this.installCrashHandler();
     this.look = new CameraLook(this.renderer.domElement, () =>
-      this.started && !this.introCinema && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.relocation && !this.footActions.current());
+      this.started && !this.introCinema && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.relocation && (this.world.funicular.aboard || !this.footActions.current()));
 
     this.scene = new THREE.Scene();
     // An auto-updated root forces every descendant to recompute its world matrix,
@@ -964,7 +965,7 @@ class ViceVillageGame {
 
   /** Persists the active vehicle & world position into the versioned save (every ~7 s & on exit). */
   private saveSession(flushNow = false): void {
-    if (this.savingSession || !this.started || this.introCinema || this.relocation) return;
+    if (this.savingSession || !this.started || this.introCinema || this.relocation || this.world.funicular.aboard) return;
     const s = this.getActiveState();
     const prev = this.lastSavedSession;
     if (
@@ -1144,6 +1145,7 @@ class ViceVillageGame {
         removed: this.villagers.debugRemoved(),
       }),
       clearVillagers: () => this.villagers.clear(),
+      funicular: (clock) => this.world.funicular.state(clock),
       matchGoal: () => this.world.matchScreen?.goal(0),
       arcadeMatch: (cmd) => this.debugMatch(cmd),
       hoops: (o) => {
@@ -1184,7 +1186,7 @@ class ViceVillageGame {
       step: (dt, draw) => this.frame(dt, draw),
       resetVisuals: () => (this.isOnBike() ? this.getActiveBikeModel() : this.carModel).resetVisuals(),
       getWalkerPose: () => this.walker.pose,
-      getCameraMode: () => this.effectiveCameraMode(),
+      getCameraMode: () => this.world.funicular.aboard ? 'funicular' : this.effectiveCameraMode(),
       getTime: () => this.timeOfDayHours,
       isDark: () => this.isDark(),
       setWeather: (state: WeatherState) => this.weather.forceState(state),
@@ -1518,6 +1520,7 @@ class ViceVillageGame {
       const pct = this.audio.adjustRadioVolume(0.1);
       this.hud.showToast(`Głośność radia: ${pct}%`, 1400);
     } else if (code === 'KeyC') {
+      if (this.world.funicular.aboard) { this.look.reset(); return; }
       if (this.match.active) return; // the match has its own camera
       const order = CAMERA_MODES[this.activeVehicle];
       const current = order.indexOf(this.effectiveCameraMode());
@@ -1705,6 +1708,21 @@ class ViceVillageGame {
       start: () => this.boardBoat(),
     },
     {
+      id: 'funicular',
+      reach: () => this.nearStation() === null ? null : 8,
+      label: () => {
+        const line = this.world.funicular;
+        if (line.aboard) return 'F: Wysiądź';
+        if (!line.open(this.timeOfDayHours)) return 'F: Rozkład kolejki';
+        if (line.moving) return 'F: Poczekaj na wagonik';
+        return this.nearStation() === 0 ? 'F: Wjedź na Żar' : 'F: Zjedź kolejką';
+      },
+      start: () => this.useFunicular(),
+      active: () => this.world.funicular.aboard,
+      toggles: true,
+      end: () => this.leaveFunicular(),
+    },
+    {
       // A bench on the Tawerna's terrace, while the match is on the screen
       id: 'watch',
       reach: () => {
@@ -1768,6 +1786,88 @@ class ViceVillageGame {
   private readonly watchEye = new THREE.Vector3();
   private readonly watchLook = new THREE.Vector3();
   private readonly watchQuat = new THREE.Quaternion();
+
+  private nearStation(): Station | null {
+    const p = this.walker.state.position;
+    return this.world.funicular.station(p.x, p.z);
+  }
+
+  private useFunicular(): void {
+    if (this.hud.inputBlocked || this.mobile.menuOpen || this.trainerHud.isOpen) return;
+    const line = this.world.funicular;
+    if (line.aboard) {
+      if (!line.moving) this.leaveFunicular();
+      return;
+    }
+    const from = this.nearStation();
+    if (from === null) return;
+    if (!line.open(this.timeOfDayHours)) {
+      this.hud.showToast('Kolej na Żar kursuje od 8:00 do 20:00');
+      return;
+    }
+    if (line.moving) {
+      line.wait();
+      return;
+    }
+    // A reload mid-ride returns to the entrance, never to the fenced track.
+    this.saveSession(true);
+    this.runs.abort('exit');
+    this.loopRace.start(null);
+    this.achievements.noteRelocate();
+    this.keys.clear();
+    this.look.reset();
+    this.camViewOffset = 0;
+    this.mobile.setSeated(true);
+    const s = this.walker.state;
+    this.walker.reset(s.position.x, s.position.z, s.heading, this.clock.elapsedTime);
+    s.forwardSpeed = 0;
+    this.pedestrian.root.visible = false;
+    line.board(from);
+    document.documentElement.classList.add('on-funicular');
+    this.hud.showToast(this.mobile.isEnabled
+      ? 'Przesuń palcem, żeby się rozejrzeć'
+      : 'Przytrzymaj prawy przycisk myszy, żeby się rozejrzeć', 3200);
+  }
+
+  private leaveFunicular(arrived = false): void {
+    const line = this.world.funicular;
+    const trip = line.trip();
+    if (!trip) return;
+    line.leave();
+    const station = STATIONS[arrived ? trip.dest : trip.from];
+    const { heading } = station;
+    const [x, z] = this.findStepOutSpot(station.x, station.z, heading, [[0, 0], [1.5, 0], [-1.5, 0], [0, 2]]);
+    this.walker.reset(x, z, heading, this.clock.elapsedTime);
+    this.pedestrian.root.position.copy(this.walker.state.position);
+    this.pedestrian.root.rotation.y = heading;
+    this.pedestrian.root.visible = true;
+    this.camHeading = heading;
+    this.camera.fov = this.camFov;
+    this.camera.updateProjectionMatrix();
+    this.look.reset();
+    this.camCollision.reset();
+    this.keys.clear();
+    this.mobile.setSeated(false);
+    this.achievements.noteRelocate();
+    document.documentElement.classList.remove('on-funicular');
+    if (arrived) {
+      this.saveSession(true);
+      this.hud.showToast(station.name, 2400);
+    }
+  }
+
+  private updateFunicular(): void {
+    const line = this.world.funicular;
+    const trip = line.trip();
+    if (!trip) return;
+    if (trip.arrived || !FEATURES.summits) {
+      this.leaveFunicular(trip.arrived);
+      return;
+    }
+    const s = this.walker.state;
+    this.camHeading = s.heading = line.follow(s.position);
+    this.hud.setFunicular(STATIONS[trip.dest].name, trip.moving, trip.seconds, trip.progress);
+  }
 
   private sitDown(): void {
     const p = this.walker.state.position;
@@ -3480,8 +3580,9 @@ class ViceVillageGame {
     const elapsed = this.clock.elapsedTime;
 
     // Gentle real-time day/night progression (~1 game hour per 25 seconds)
-    // (slower during a match: an afternoon game ends in the afternoon)
-    this.timeOfDayHours = (this.timeOfDayHours + dt * (this.match.active ? 0.0055 : 0.04)) % 24;
+    // A match slows the day, and the four-minute funicular trip uses real time.
+    const hoursPerSecond = this.world.funicular.aboard ? 1 / 3600 : this.match.active ? 0.0055 : 0.04;
+    this.timeOfDayHours = (this.timeOfDayHours + dt * hoursPerSecond) % 24;
     if (this.debug && this.debug.time !== null) this.timeOfDayHours = this.debug.time;
 
     // Light sensor: headlights come on by themselves whenever it is actually dark (dusk to
@@ -3522,7 +3623,9 @@ class ViceVillageGame {
       obstacles: railObstacles,
     });
     const trainSound = this.crossing.getTrainSound();
-    if (trainSound) {
+    if (this.world.funicular.aboard) {
+      this.audio.setTrainRumble(this.world.funicular.moving ? 0.18 : 0, 0);
+    } else if (trainSound) {
       const { gain, pan } = this.soundAt(trainSound.x, trainSound.z, 38);
       this.audio.setTrainRumble(gain, pan);
     } else {
@@ -3627,7 +3730,7 @@ class ViceVillageGame {
       }
     } else if (this.activeVehicle === 'foot') {
       if (this.hoops.active) this.hoops.update(dt, elapsed, this.hud.inputBlocked || this.mobile.menuOpen);
-      else this.updateOnFoot(dt, input, allColliders, elapsed);
+      else if (!this.world.funicular.aboard) this.updateOnFoot(dt, input, allColliders, elapsed);
     } else if (this.activeVehicle === 'boat') {
       // Engine handled with the idle boat below
     } else {
@@ -3696,8 +3799,8 @@ class ViceVillageGame {
     // Odkrycia: wherever the player is, in whatever they move (not during the opening or a map jump)
     const live = this.started && !this.introCinema && this.relocation === null && !this.match.active;
     this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
-    this.updateRuns(dt, elapsed, s, live);
-    this.updateAchievements(dt, s, live);
+    this.updateRuns(dt, elapsed, s, live && !this.world.funicular.aboard);
+    this.updateAchievements(dt, s, live && !this.world.funicular.aboard);
     if (live) {
       this.sessionSaveTimer += dt;
       if (this.sessionSaveTimer >= 7) {
@@ -3734,8 +3837,8 @@ class ViceVillageGame {
     // held mover reads as stopped, but nobody gets in or out of it until the jump ends
     const jumping = this.relocation !== null;
     this.mobile.setJumping(jumping);
-    this.mobile.setSeated(this.watching !== null);
-    const interactionPrompt = jumping ? null
+    this.mobile.setSeated(this.watching !== null || this.world.funicular.aboard);
+    const interactionPrompt = jumping || (this.world.funicular.aboard && this.world.funicular.moving) ? null
       : this.activeVehicle === 'foot' ? this.footActions.find()?.label() ?? null
       : this.activeVehicle === 'boat' ? this.boatExitHint : null;
     // Touch: the button to get out appears once the vehicle has come to rest and goes again
@@ -3773,6 +3876,7 @@ class ViceVillageGame {
     // World & audio & HUD updates
     this.world.viewPos.copy(this.camera.position);
     this.world.update(elapsed, this.timeOfDayHours, s.position);
+    if (this.world.funicular.aboard) this.updateFunicular();
     // Streaming work (StreamScheduler): its own small budget, a large one while a jump holds the
     // view frosted (nothing else is drawn then); solid work is not forced while movers are held
     this.world.trails.holdForcing = moverHeld;
@@ -3870,6 +3974,9 @@ class ViceVillageGame {
     if (this.relocation) {
       this.updateRelocation(this.jumpFrozen ? 0 : dt, elapsed, allColliders);
       this.mood.setVeil(this.relocation?.veil ?? 0, this.veilColor());
+    } else if (this.world.funicular.aboard) {
+      this.look.update(dt, false, Infinity);
+      this.world.funicular.film(this.camera, this.look.yaw, this.look.pitch);
     } else {
       this.updateCamera(dt, elapsed, allColliders);
       this.applyCameraFeel(dt, elapsed);
@@ -3898,7 +4005,7 @@ class ViceVillageGame {
     // and damp smoothly so switching modes or leaving the intro never jolts vertically.
     const viewWidth = window.innerWidth, viewHeight = window.innerHeight;
     const cameraMode = this.effectiveCameraMode();
-    const targetViewOffset = this.mobile.isEnabled && viewHeight > viewWidth && !this.relocation?.flight && !this.match.active
+    const targetViewOffset = !this.world.funicular.aboard && this.mobile.isEnabled && viewHeight > viewWidth && !this.relocation?.flight && !this.match.active
       && (cameraMode === 'chase' || cameraMode === 'close')
       ? Math.round(viewHeight * (viewHeight < 700 ? .14 : .06)) : 0;
     if (!this.started || this.match.active) {

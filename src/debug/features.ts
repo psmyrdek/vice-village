@@ -28,7 +28,7 @@ export const FEATURE_DEFS = [
   { name: 'trees', what: 'tree meshes, core, chunks and MTB forest (drawing only: trunks stay solid)' },
   { name: 'buildings', what: 'house meshes, core and chunks (drawing only: walls stay solid)' },
   { name: 'furniture', what: 'street furniture meshes, core and chunks: pavements, lamps, signs, stops, guardrails (drawing only: all stays solid)' },
-  { name: 'summits', what: 'scenery of Góra Żar and Przełęcz Kocierska: reservoir, funicular and its cars, hotel (drawing only, but the cars are not solid either)' },
+  { name: 'summits', what: 'scenery of Góra Żar and Przełęcz Kocierska: reservoir, hotel and funicular (including boarding and car collisions)' },
   { name: 'chunks', what: 'streamed outer-basin content: roads, houses, trees, bridges, signs and their colliders' },
   { name: 'chunkCull', what: 'skip scenery batches beyond the view and shadow cameras' },
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },

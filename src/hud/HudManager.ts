@@ -410,6 +410,17 @@ export class HudManager {
     this.speedPanelEl.classList.toggle('cockpit-hidden', this.cockpitHidden || this.vehicleMode === 'foot');
   }
 
+  private readonly cableDest = document.getElementById('funicular-destination')!;
+  private readonly cableClock = document.getElementById('funicular-time')!;
+  private readonly cableProgress = document.getElementById('funicular-progress')!;
+
+  public setFunicular(destination: string, moving: boolean, seconds: number, progress: number): void {
+    if (this.cableDest.textContent !== destination) this.cableDest.textContent = destination;
+    const label = moving ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : `Odjazd za ${seconds} s`;
+    if (this.cableClock.textContent !== label) this.cableClock.textContent = label;
+    this.cableProgress.style.transform = `scaleX(${progress.toFixed(3)})`;
+  }
+
   /** Context hint for the interaction key (e.g. "F: wsiądź"); null hides it. */
   public setPrompt(text: string | null): void {
     const next = text ?? '';
