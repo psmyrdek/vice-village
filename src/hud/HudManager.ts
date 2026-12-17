@@ -1632,7 +1632,8 @@ export class HudManager {
     // The other mountain roads, like Przegibek's: to the foot of the climb
     for (const id of ['zar', 'kocierz']) {
       const foot = climbStart(id, getTerrainHeight);
-      if (foot) shortcuts[id] = { ...foot, label: `${corridorById(id)!.summit.name} • start` };
+      const summit = corridorById(id)?.summit;
+      if (foot && summit) shortcuts[id] = { ...foot, label: `${summit.name} • start` };
       else modal.querySelector(`[data-loc="${id}"]`)?.remove();
     }
     modal.querySelectorAll<HTMLElement>('[data-loc]').forEach((btn) =>

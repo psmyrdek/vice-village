@@ -4,7 +4,8 @@ import { CORRIDOR_HALF_WIDTH, PRZEGIBEK_ROUTE, PRZEGIBEK_SUMMIT, SUMMIT_PAD_RADI
 /**
  * Every playable road outside the Jezioro Żywieckie basin rectangle: the one to Przełęcz Przegibek
  * (which keeps its own bed, przegibekCorridor.ts), the one up Góra Żar and the one to Przełęcz
- * Kocierska (ordinary chunk roads, graded by roadGrading.ts). Whatever is true of "any corridor"
+ * Kocierska (ordinary chunk roads, graded by roadGrading.ts), and the second way up to Kocierska, ul.
+ * Turystyczna and ul. Widokowa, which meet the rest of the map at both ends. Whatever is true of "any corridor"
  * (the playable area, solid trees, hikers at the top, maps, names) asks this module; only what is
  * about the Przegibek road itself reads przegibekCorridor.ts.
  *
@@ -16,7 +17,8 @@ export interface Corridor {
   name: string;
   /** From where it leaves the rest of the map up to its end. */
   route: Array<[number, number]>;
-  summit: Summit;
+  /** None where the road goes on into another one instead of ending at the top. */
+  summit?: Summit;
 }
 
 /** Where a corridor's road ends: a level, paved turnaround. */
@@ -34,7 +36,7 @@ export interface Summit {
 const SUMMIT_DETAIL: Record<string, string> = { zar: '761 m n.p.m.', kocierz: '718 m n.p.m.' };
 const ROAD_NAME: Record<string, string> = { zar: 'Droga na Żar', kocierz: 'Droga na Kocierz' };
 
-const RAW = (lakeBasinMeta as unknown as { corridors?: Array<{ id: string; name: string; route: number[][]; summit: number[] }> }).corridors ?? [];
+const RAW = (lakeBasinMeta as unknown as { corridors?: Array<{ id: string; name: string; route: number[][]; summit?: number[] }> }).corridors ?? [];
 
 export const CORRIDORS: readonly Corridor[] = [
   {
@@ -47,11 +49,11 @@ export const CORRIDORS: readonly Corridor[] = [
     id: c.id,
     name: ROAD_NAME[c.id] ?? c.name,
     route: c.route.map((p): [number, number] => [p[0], p[1]]),
-    summit: { id: c.id, name: c.name, detail: SUMMIT_DETAIL[c.id] ?? '', x: c.summit[0], z: c.summit[1], radius: SUMMIT_PAD_RADIUS },
+    summit: c.summit && { id: c.id, name: c.name, detail: SUMMIT_DETAIL[c.id] ?? '', x: c.summit[0], z: c.summit[1], radius: SUMMIT_PAD_RADIUS },
   })),
 ];
 
-export const SUMMITS: readonly Summit[] = CORRIDORS.map((c) => c.summit);
+export const SUMMITS: readonly Summit[] = CORRIDORS.flatMap((c) => c.summit ?? []);
 
 export function corridorById(id: string): Corridor | undefined {
   return CORRIDORS.find((c) => c.id === id);

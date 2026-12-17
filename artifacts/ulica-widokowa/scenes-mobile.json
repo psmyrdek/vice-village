@@ -1,0 +1,25 @@
+[
+ {
+  "name": "middle",
+  "pos": [
+   10435,
+   -5032,
+   290
+  ],
+  "time": 14,
+  "weather": "clear",
+  "ui": true
+ },
+ {
+  "name": "turystyczna",
+  "pos": [
+   10499,
+   -4614,
+   310
+  ],
+  "time": 14,
+  "weather": "clear",
+  "ui": true,
+  "vehicle": "car"
+ }
+]
