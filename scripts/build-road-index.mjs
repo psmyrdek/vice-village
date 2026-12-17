@@ -18,7 +18,8 @@ for (const file of readdirSync(chunksDir).sort()) {
   const bridgeWays = new Set((data.bridges ?? []).filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
   for (const r of data.roads ?? []) {
     if (!r.points || r.points.length < 2) continue;
-    const flags = (r.isMain ? 1 : 0) | (bridgeWays.has(/^(?:basin|co[rs])-(\d+)-/.exec(r.id)?.[1] ?? '') ? 2 : 0);
+    const isExp = r.highway === 'motorway' || r.highway === 'motorway_link';
+    const flags = (r.isMain ? 1 : 0) | (bridgeWays.has(/^(?:basin|co[rs])-(\d+)-/.exec(r.id)?.[1] ?? '') ? 2 : 0) | (r.oneway ? 4 : 0) | (isExp ? 8 : 0);
     roads.push([r.name ?? '', r.width, r.points.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]), flags]);
   }
 }
