@@ -225,6 +225,9 @@ function computeBeskidzkaSpawn(): SpawnPose {
   };
 }
 
+/** A bike this near (m) to a rack slot counts as standing in it. */
+const BIKE_SLOT_REACH = 1.2;
+
 class ViceVillageGame {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -1553,6 +1556,11 @@ class ViceVillageGame {
     if (!this.started) return;
     this.audio.init();
     if (this.hoops.key(code)) return;
+    // The keys of the match are on show: either of these only starts it (Space is the shot afterwards)
+    if (this.match.waiting && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
+      this.kickOffMatch();
+      return;
+    }
     if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen) {
       const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
       if (step !== 0) this.rideGuide.shift(step, this.bikePhysics.state.forwardSpeed);
@@ -1960,8 +1968,27 @@ class ViceVillageGame {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The rack slot a point stands in or right by, or undefined. */
+  private bikeSlotAt(x: number, z: number): BikeSlot | undefined {
+    const d = (s: BikeSlot): number => Math.hypot(x - s.x, z - s.z);
+    const near = this.bikeSlots.filter((s) => d(s) <= BIKE_SLOT_REACH);
+    return near.sort((a, b) => d(a) - d(b))[0];
+  }
+
+  /** Where riding starts from a rack slot: bikes stand nose to the wall, a rider sets off from the yard, facing the road, far enough out for the camera to stand behind them. */
+  private rideOutPose(slot: BikeSlot): BikeSlot {
+    const heading = slot.heading + Math.PI;
+    const [x, z] = this.findStepOutSpot(slot.x, slot.z, heading, [[0, 4.6], [0, 1.1], [0, 0.6], [0, 0]]);
+    return { x, z, heading };
+  }
+
   private mountBike(bike: BikeMode): void {
-    const { model } = this.bikeParts(bike);
+    const { model, physics } = this.bikeParts(bike);
+    const slot = this.bikeSlotAt(physics.state.position.x, physics.state.position.z);
+    if (slot) {
+      const out = this.rideOutPose(slot);
+      physics.reset(out.x, out.z, out.heading);
+    }
     model.setRiderVisible(true);
     model.bodyGroup.rotation.set(0, 0, 0);
     if (this.isDark()) model.setHeadlights(true);
@@ -2024,7 +2051,7 @@ class ViceVillageGame {
       let racked = false;
       for (let i = 0; i < this.bikeSlots.length; i++) {
         const slot = this.bikeSlots[i];
-        if (Math.hypot(bs.position.x - slot.x, bs.position.z - slot.z) > 1.2) continue;
+        if (Math.hypot(bs.position.x - slot.x, bs.position.z - slot.z) > BIKE_SLOT_REACH) continue;
         const other = this.bikeParts(bike === 'roadbike' ? 'mtb' : 'roadbike').physics.state.position;
         if (Math.hypot(other.x - slot.x, other.z - slot.z) < 0.5) continue;
         physics.reset(slot.x, slot.z, slot.heading);
@@ -2228,6 +2255,7 @@ class ViceVillageGame {
     this.match.hud.onSwitch = () => sim()?.switchMan();
     this.match.hud.onLeave = () => this.leaveMatch();
     this.match.hud.onAgain = () => this.playAgain();
+    this.match.hud.onKickOff = () => this.kickOffMatch();
     this.match.onEvent = (e) => {
       if (e === 'whistle') this.audio.playWhistle([0.35]);
       else if (e === 'half') this.audio.playWhistle([0.3, 0.6]);
@@ -2250,6 +2278,10 @@ class ViceVillageGame {
 
   /** The match is running and the player's keys belong to it. */
   private get matchPlays(): boolean {
+    return this.matchInFront && !this.match.waiting;
+  }
+
+  private get matchInFront(): boolean {
     return this.match.active && this.relocation === null && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.trainerHud.isOpen;
   }
 
@@ -2275,6 +2307,10 @@ class ViceVillageGame {
         this.placeActiveMover(r.destX, r.destZ, r.destHeading);
       },
     });
+  }
+
+  private kickOffMatch(): void {
+    if (this.matchInFront) this.match.kickOff();
   }
 
   private playAgain(): void {
@@ -2382,7 +2418,7 @@ class ViceVillageGame {
           const [tx, tz] = this.match.exitSpot();
           this.walker.reset(tx, tz, FOOTBALL_PITCH.rot, this.clock.elapsedTime);
         }
-        this.startMatch(opts);
+        this.startMatch({ controls: false, ...opts });
         this.finishRelocation();
       }
       if (auto !== undefined) this.match.current!.sim.auto = auto;
@@ -2820,7 +2856,7 @@ class ViceVillageGame {
     } else if (mover === 'roadbike' || mover === 'mtb') {
       const slot = this.bikeSlots[mover === 'roadbike' ? 0 : 1];
       const cur = this.bikePhysics.state;
-      ({ x, z, heading: h } = slot ?? { x: cur.position.x, z: cur.position.z, heading: cur.heading });
+      ({ x, z, heading: h } = slot ? this.rideOutPose(slot) : { x: cur.position.x, z: cur.position.z, heading: cur.heading });
     } else if (mover === 'boat') {
       ({ x, z, heading: h } = this.boatMooring);
     } else {

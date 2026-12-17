@@ -34,7 +34,23 @@
 .mh-actions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; }
 .mh-actions button { pointer-events: auto; min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; background: #ffffff1f; color: inherit; }
 .mh-actions .mh-again { background: #ffe14a; color: #12202e; }
-.mh-leave:focus-visible, .mh-actions button:focus-visible, .mh-btn:focus-visible { outline: 3px solid #bdfb72; outline-offset: 3px; }
+.mh-leave:focus-visible, .mh-actions button:focus-visible, .mh-btn:focus-visible, .mh-start:focus-visible { outline: 3px solid #bdfb72; outline-offset: 3px; }
+
+/* The keys before the kick-off: a keyboard's only, touch screens show their buttons */
+.mh-keys { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 32px)); padding: 26px 30px 28px; border-radius: 14px; background: #0a1828f2; box-shadow: 0 16px 60px #0009; }
+.touch-ui .mh-keys { display: none; }
+.mh-keys dl { margin: 0; display: grid; gap: 14px; }
+.mh-keys dl > div { display: grid; grid-template-columns: 138px 1fr; align-items: center; gap: 22px; }
+.mh-keys dt { display: flex; justify-content: center; }
+.mh-keys dd { margin: 0; font-size: 19px; font-weight: 700; }
+.mh-keys kbd { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 13px; border: 0; border-radius: 8px; background: #f4f8ff; color: #12202e; box-shadow: 0 3px 0 #8fa3b8; font: inherit; font-size: 16px; font-weight: 800; }
+.mh-move { display: grid !important; grid-template-columns: repeat(3, 40px); gap: 6px; }
+.mh-move kbd { padding: 0; }
+.mh-move kbd:first-child { grid-column: 2; }
+.mh-move kbd:nth-child(2) { grid-column: 1; }
+.mh-start { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 26px; border: 0; border-radius: 10px; background: #ffe14a; color: #12202e; font: inherit; font-size: 19px; font-weight: 800; cursor: pointer; }
+.mh-start:hover { background: #ffea80; }
+.mh-start kbd { height: 28px; min-width: 0; padding: 0 9px; font-size: 13px; background: #12202e22; box-shadow: none; }
 
 /* Thumbs: the stick appears under the left one, the two buttons sit in the right one's arc */
 .mh-touch { display: none; }
