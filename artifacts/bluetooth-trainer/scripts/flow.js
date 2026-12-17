@@ -4,12 +4,14 @@
   const out = {};
   const T = () => __vv.trainer();
   const btn = document.querySelector('.trainer-btn'), act = document.querySelector('.trainer-device button'), card = document.querySelector('.trainer-modal');
+  // PARUJ shows the three steps first; their button opens the browser's list
+  const pair = () => { act.click(); document.querySelector('.trainer-steps button').click(); };
   // closing the browser's list is not an error
-  __kickr.cancel = true; btn.click(); act.click(); out.choosing = T().state; await until(() => T().state === 'idle');
+  __kickr.cancel = true; btn.click(); pair(); out.choosing = T().state; await until(() => T().state === 'idle');
   out.cancelled = { state: T().state, error: T().error, button: act.textContent, open: !card.classList.contains('hidden') };
-  __kickr.cancel = false; __kickr.refuse = true; act.click(); await until(() => T().state === 'idle' && T().error);
+  __kickr.cancel = false; __kickr.refuse = true; pair(); await until(() => T().state === 'idle' && T().error);
   out.refused = T().error;
-  __kickr.refuse = false; act.click(); await until(() => T().state === 'connected');
+  __kickr.refuse = false; pair(); await until(() => T().state === 'connected');
   out.paired = { name: T().name, controllable: T().controllable, open: !card.classList.contains('hidden') };
   await until(() => !__vv.isJumping() && __vv.state().vehicle === 'roadbike');
   await wait(500);

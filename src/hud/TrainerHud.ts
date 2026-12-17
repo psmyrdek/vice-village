@@ -50,6 +50,9 @@ export class TrainerHud {
   private readonly status = el('p', 'trainer-status');
   private readonly live = el('div', 'trainer-live');
   private readonly action = el('button');
+  /** Three steps shown before the browser's device list opens, with the button that opens it. */
+  private readonly steps = el('div', 'trainer-steps');
+  private readonly devices = el('div');
   private readonly heartStatus = el('p', 'trainer-status');
   private readonly heartAction = el('button');
   private readonly time = el('b', '', '0:00');
@@ -67,10 +70,9 @@ export class TrainerHud {
   constructor(private readonly trainer: BluetoothTrainer, private readonly heart: HeartRateMonitor, private readonly rides: RideRecorder) {
     this.button.type = this.action.type = this.heartAction.type = 'button';
     this.button.innerHTML = MEDAL;
-    this.button.append(this.pulse);
+    this.button.append(el('span', 'trainer-label', 'Trening'), this.pulse);
     this.pulse.hidden = true;
-    this.button.title = 'Trener';
-    this.button.setAttribute('aria-label', 'Trener');
+    this.button.title = 'Trening';
     document.querySelector('.hud-top-right')!.append(this.button);
 
     const device = (label: string, status: HTMLElement, action: HTMLElement): HTMLElement => {
@@ -82,7 +84,15 @@ export class TrainerHud {
     const close = el('button', 'trainer-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Zamknij');
-    card.append(close, el('h3', '', 'TRENER'), device('Trenażer', this.status, this.action), device('Tętno', this.heartStatus, this.heartAction), this.live, this.ridesBox);
+    this.devices.append(device('Trenażer', this.status, this.action), device('Tętno', this.heartStatus, this.heartAction), this.live, this.ridesBox);
+    const list = el('ol');
+    for (const step of ['Podłącz trenażer', 'Poczekaj, aż przeglądarka go wykryje, i wybierz go z listy', 'Zacznij jechać: skręcasz myszką albo klawiszami A / D'])
+      list.append(el('li', '', step));
+    const search = el('button', '', 'SZUKAJ TRENAŻERA');
+    search.type = 'button';
+    this.steps.append(list, el('p', 'trainer-go', 'Startujemy, jak zaczniesz kręcić'), search);
+    this.steps.hidden = true;
+    card.append(close, el('h3', '', 'TRENING'), this.steps, this.devices);
     const strava = el('a', '', 'Strava ↗');
     strava.href = 'https://www.strava.com/upload/select';
     strava.target = '_blank';
@@ -91,7 +101,7 @@ export class TrainerHud {
     head.append(el('b', '', 'Jazdy'), strava);
     this.ridesBox.append(head, this.ridesList);
     card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-label', 'Trener');
+    card.setAttribute('aria-label', 'Trening');
     this.modal.append(card);
     const hud = document.getElementById('hud')!;
     hud.append(this.modal, this.turns);
@@ -111,7 +121,11 @@ export class TrainerHud {
       if (trainer.paired) {
         trainer.disconnect();
         rides.finish();
-      } else void trainer.pair();
+      } else this.showSteps(true);
+    });
+    search.addEventListener('click', () => {
+      this.showSteps(false);
+      void trainer.pair();
     });
     this.heartAction.addEventListener('click', () => {
       if (heart.paired) heart.disconnect();
@@ -133,9 +147,15 @@ export class TrainerHud {
 
   public setOpen(open: boolean): void {
     this.modal.classList.toggle('hidden', !open);
+    if (!open) this.showSteps(false);
     if (!open && (this.heart.state === 'choosing' || this.heart.state === 'connecting')) this.heart.disconnect();
     if (!open && (this.trainer.state === 'choosing' || this.trainer.state === 'connecting')) this.trainer.disconnect();
     this.refresh();
+  }
+
+  private showSteps(show: boolean): void {
+    this.steps.hidden = !show;
+    this.devices.hidden = show;
   }
 
   /** The panel and the button follow the trainer's state. */
