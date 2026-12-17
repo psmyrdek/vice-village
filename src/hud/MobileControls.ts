@@ -140,6 +140,16 @@ export class MobileControls {
     if (on) this.reset();
   }
 
+  private trainer = false;
+
+  /** Riding on the turbo trainer: the legs drive, so the pedal, the sprint and leaning are not offered. */
+  public setTrainer(on: boolean): void {
+    if (on === this.trainer) return;
+    this.trainer = on;
+    this.root.classList.toggle('trainer', on);
+    this.reset();
+  }
+
   /** What the touch layer offers now, for the debug API. */
   public get offered(): { jumping: boolean; drive: boolean; interact: string | null } {
     return { jumping: this.jumping, drive: this.enabled && !this.jumping && !this.seated, interact: this.enabled && !this.jumping && this.interactionLabel ? this.interactionLabel : null };

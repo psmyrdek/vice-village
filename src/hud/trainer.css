@@ -1,5 +1,5 @@
-/* Turbo trainer: desktop only */
-.touch-ui .trainer-btn, .touch-ui .trainer-modal, .touch-ui .trainer-turns, .touch-ui .trainer-data { display: none !important; }
+/* Turbo trainer. On a phone it opens from the menu, not from a button on the HUD (see the end) */
+.touch-ui .trainer-btn { display: none !important; }
 
 .trainer-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; }
 .trainer-pulse { font-size: 16px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: #ff9c9c; padding-right: 6px; }
@@ -70,3 +70,32 @@
 .trainer-steps li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 12px; padding: 9px 0; font-size: 15px; font-weight: 700; color: #f8fafc; }
 .trainer-steps li::before { content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #26384b; color: #d5ff78; font-weight: 900; }
 .trainer-go { margin: 14px 0 18px; font-size: 14px; font-weight: 800; color: #d5ff78; }
+
+/* Phones: the panel over the game without a blur (WebKit re-blurs it every frame), buttons for a thumb */
+.touch-ui .trainer-modal { z-index: 30; backdrop-filter: none; background: rgba(4, 9, 14, 0.8); }
+.touch-ui .trainer-card { width: min(360px, 94vw); max-height: 88dvh; overflow-y: auto; padding: 18px 18px 20px; }
+.touch-ui .trainer-card button { min-height: 44px; }
+.touch-ui .help-card .trainer-close { width: 44px; height: 44px; top: 6px; right: 6px; }
+/* Watts, cadence and heart rate in one line under the speed */
+.touch-ui .trainer-data:not([hidden]) { display: flex; grid-column: 1 / -1; gap: 12px; margin-top: 6px; }
+.touch-ui .trainer-data span { flex-direction: row; align-items: baseline; gap: 3px; padding: 0; border: none; border-radius: 0; background: none; color: #fff; text-shadow: 0 1px 3px #000c; }
+.touch-ui .trainer-data b { font-size: 17px; font-style: italic; }
+.touch-ui .trainer-data i { font-size: 9px; font-style: italic; letter-spacing: 0.1em; color: #dbe7f3; }
+/* Compact while riding on the trainer: smaller thumb keys and exits, low on the screen, so the road stays in view */
+#mobile-controls.trainer #mobile-throttle, #mobile-controls.trainer #mobile-aux, #mobile-controls.trainer .mobile-lean { display: none; }
+#mobile-controls.trainer .mobile-steer-keys { gap: 8px; }
+#mobile-controls.trainer .mobile-steer-keys button, #mobile-controls.trainer #mobile-brake { width: 54px; height: 58px; border-radius: 16px; }
+#mobile-controls.trainer .mobile-steering, #mobile-controls.trainer .mobile-pedals { bottom: calc(var(--touch-bottom) + 6px); }
+#mobile-controls.trainer .mobile-drive::before { height: 100px; }
+#mobile-controls.trainer .mobile-interact { bottom: calc(var(--touch-bottom) + 76px); min-height: 40px; padding: 10px 18px; }
+/* The exits: just above the thumbs (portrait), or between them (landscape); the arrows below pick them too */
+.touch-ui .trainer-turns, .touch-ui .trainer-turns.over-bars { bottom: calc(var(--touch-bottom) + 74px); left: var(--touch-edge); right: var(--touch-right); transform: none; width: auto; max-width: none; gap: 6px; }
+.touch-ui .trainer-turn { flex: 1 1 0; grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; min-width: 0; max-width: 150px; padding: 6px 8px 6px 5px; border-radius: 12px; border-width: 1.5px; }
+.touch-ui .trainer-turn svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.touch-ui .trainer-turn b { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.touch-ui .trainer-turn small { font-size: 10px; }
+@media (orientation: landscape) {
+  .touch-ui .trainer-turns, .touch-ui .trainer-turns.over-bars { bottom: calc(var(--touch-bottom) + 6px); left: calc(var(--touch-edge) + 128px); right: calc(var(--touch-right) + 66px); }
+  .touch-ui .trainer-turn { min-height: 58px; }
+}
+.touch-ui.trainer-choosing .mobile-interact { display: none; }

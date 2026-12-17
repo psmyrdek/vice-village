@@ -1,5 +1,5 @@
 import { OSM_POLYLINES, getStreamedRoadSegments, getStreamedRoadsRevision, pointToSegmentDistance } from './mapData';
-import { closedToCars } from './corridors';
+import { closedToCars, corridorById } from './corridors';
 import { basinRoadNetwork, coreRoadNetwork } from './roadNetwork';
 import basinRoadIndex from './basinRoadIndex.json';
 
@@ -398,6 +398,28 @@ export function trafficGraph(): TrafficGraph {
     const town = Math.max(0, Math.min(1, (street - 2500) / 5000));
     if (e.rank >= 3) e.density *= 0.65 + 0.7 * town;
     else e.density *= 0.8 + 0.4 * town;
+  }
+  // Main arterial to Bielsko-Biała (ul. Żywiecka, DW 945 / DW 942 / DK 52 up to ul. Górska):
+  // much busier than lakeside rural roads, and one-way splitter carriageways keep secondary rank
+  const zywieckaRoute = corridorById('zywiecka')?.route;
+  if (zywieckaRoute && zywieckaRoute.length >= 2) {
+    const onZywiecka = (x: number, z: number): boolean => {
+      for (let i = 1; i < zywieckaRoute.length; i++) {
+        if (pointToSegmentDistance(x, z, zywieckaRoute[i - 1][0], zywieckaRoute[i - 1][1], zywieckaRoute[i][0], zywieckaRoute[i][1]) < 14) return true;
+      }
+      return false;
+    };
+    for (const e of live) {
+      if (e.name !== 'ul. Żywiecka' && e.rank < 4) continue;
+      const mid = e.pts[Math.floor(e.pts.length / 2)];
+      if (!onZywiecka(mid[0], mid[1]) || !onZywiecka(e.a.x, e.a.z) || !onZywiecka(e.b.x, e.b.z)) continue;
+      if (e.rank < 4) {
+        e.rank = 4;
+        e.a.rank = Math.max(e.a.rank, 4);
+        e.b.rank = Math.max(e.b.rank, 4);
+      }
+      e.density = Math.max(e.density * 2.8, 20);
+    }
   }
   for (const n of nodes) n.ends = n.ends.filter((end) => end.edge.len > 0.5);
   markClosedToCars(live);
