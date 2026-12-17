@@ -1787,8 +1787,28 @@ kbd {
 /* Start countdown: a ring round the icon fills while the mover stands still in the gate */
 .rp-icon { position: relative; }
 .run-panel[data-state='armed'] .rp-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--mover) var(--hold, 0deg), rgba(255, 255, 255, 0.14) 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
-.run-panel[data-state='armed'] .rp-time { font-size: 24px; color: var(--mover); }
-.run-panel.holding .rp-time { color: #ffffff; }
+/* The start countdown of every run: as large as the screen allows, the world still seen behind it */
+#run-count { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+#run-count b {
+  font-size: min(74vh, 105vw);
+  font-size: min(74dvh, 105vw);
+  line-height: 1;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  -webkit-text-stroke: 0.022em #0a1828;
+  paint-order: stroke fill;
+  text-shadow: 0 0.025em 0 var(--mover), 0 0.04em 0.14em rgba(10, 24, 40, 0.6);
+  animation: run-count 1s ease-out both;
+}
+#run-count b.go { font-size: min(44vh, 25vw); animation: run-go 0.9s ease-out both; }
+@keyframes run-count { 0% { opacity: 0; transform: scale(1.35); } 16% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0.5; transform: scale(0.94); } }
+@keyframes run-go { 0% { opacity: 0; transform: scale(0.7); } 18% { opacity: 1; transform: scale(1); } 60% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  #run-count b { animation: none; }
+  #run-count b.go { animation: rp-out 0.9s linear both; }
+}
 
 /* Osiągnięcia: the card (the discovery card's look) and the list on the full map */
 .ach-icon, .ach-card-icon { position: relative; display: inline-grid; place-items: center; flex: none; }

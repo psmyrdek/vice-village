@@ -12,6 +12,7 @@ export class MatchHud {
   public onSwitch?: () => void;
   public onLeave?: () => void;
   public onAgain?: () => void;
+  public onKickOff?: () => void;
   /** Thumb stick, screen space: x right, y up, length 0..1. */
   public readonly stick = { x: 0, y: 0 };
 
@@ -47,6 +48,16 @@ export class MatchHud {
       </div>
       <div class="mh-goal" hidden><span></span></div>
       <div class="mh-man" hidden></div>
+      <div class="mh-keys" role="dialog" aria-label="Sterowanie w meczu" hidden>
+        <dl>
+          <div><dt class="mh-move"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Ruch</dd></div>
+          <div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div>
+          <div><dt><kbd>E</kbd></dt><dd>Podanie / odbiór</dd></div>
+          <div><dt><kbd>Spacja</kbd></dt><dd>Strzał</dd></div>
+          <div><dt><kbd>Q</kbd></dt><dd>Zmiana zawodnika</dd></div>
+        </dl>
+        <button class="mh-start" type="button">Graj <kbd>Enter</kbd></button>
+      </div>
       <div class="mh-panel" hidden>
         <h2></h2>
         <div class="mh-result"><span></span><b></b><span></span></div>
@@ -78,6 +89,7 @@ export class MatchHud {
     click('.mh-leave', () => this.onLeave?.());
     click('.mh-exit', () => this.onLeave?.());
     click('.mh-again', () => this.onAgain?.());
+    click('.mh-start', () => this.onKickOff?.());
 
     // The stick is wherever the left thumb lands
     const zone = this.q('.mh-zone');
@@ -155,6 +167,11 @@ export class MatchHud {
     this.shown = '';
     this.ball = null;
     this.update(f);
+  }
+
+  /** The keys of the match, before the kick-off. */
+  public setControls(on: boolean): void {
+    this.q('.mh-keys').hidden = !on;
   }
 
   public hide(): void {

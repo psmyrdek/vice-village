@@ -106,6 +106,8 @@ function turnGlyph(cue: TurnCue): string {
 const distStep = (m: number): number => (m <= 0 ? -2 : m >= 1000 ? 100000 + Math.round(m / 100) : Math.max(1, Math.round(m / 10)));
 const fmtDist = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
 
+const GO = 'START';
+
 export class RunsHud {
   private readonly el: HTMLElement;
   private readonly iconEl: HTMLElement;
@@ -134,6 +136,9 @@ export class RunsHud {
   private lastOff = false;
   private holdUntil = 0;
   private lastFill = -1;
+  /** The start countdown across the middle of the screen: 5 to 1, then START. */
+  private readonly countEl: HTMLElement;
+  private lastCount = '';
   /** The finish name needs fitting (new name, resize, or the panel had no layout yet). */
   private destPending = false;
 
@@ -153,7 +158,10 @@ export class RunsHud {
         <span class="rp-head"><span class="rp-dest"></span><span class="rp-dist"></span></span>
         <span class="rp-body"><span class="rp-time"></span><span class="rp-tag"></span><span class="rp-ladder">${MEDALS.map((m) => `<span class="rp-medal" data-medal="${m}"><i></i><b></b></span>`).join('')}</span></span>
       </span>`;
-    hud.append(this.el);
+    this.countEl = document.createElement('div');
+    this.countEl.id = 'run-count';
+    this.countEl.setAttribute('aria-live', 'assertive');
+    hud.append(this.el, this.countEl);
     const q = (sel: string) => this.el.querySelector(sel) as HTMLElement;
     this.iconEl = q('.rp-icon');
     this.turnEl = q('.rp-turn');
@@ -258,6 +266,20 @@ export class RunsHud {
     this.el.dataset.state = state;
   }
 
+  /** What stands in the middle of the screen; '' clears it. A new element each time plays the pop again. */
+  private setCount(text: string): void {
+    if (text === this.lastCount) return;
+    this.lastCount = text;
+    if (!text) {
+      this.countEl.replaceChildren();
+      return;
+    }
+    const b = document.createElement('b');
+    b.textContent = text;
+    b.classList.toggle('go', text === GO);
+    this.countEl.replaceChildren(b);
+  }
+
   private setTime(text: string): void {
     if (text === this.lastTime) return;
     this.lastTime = text;
@@ -287,20 +309,24 @@ export class RunsHud {
   /** The gate near the player (not timing): destination, best time, medal times. */
   public showNear(run: RunDef, best: number | null, medal: Medal | null, armed: boolean, hold: number): void {
     const now = performance.now();
+    // Before the check below: the count also runs while the last result is still on show
+    const counting = armed && hold > 0;
+    this.countEl.style.setProperty('--mover', moverCss(run.mover));
+    this.setCount(counting ? String(Math.max(1, Math.ceil(START_HOLD_S - hold))) : '');
     if (this.holding(now) && run.id === this.runId) return;
     this.setRun(run);
     this.setState(armed ? 'armed' : 'near');
     this.fitDest();
     this.distEl.textContent = '';
     this.lastDist = '';
-    // Armed: the start countdown (whole seconds) and a ring round the icon filling with it
-    this.setTime(armed ? String(Math.max(1, Math.ceil(START_HOLD_S - hold))) : best !== null ? formatRunTime(best) : '–:––');
+    // Armed: a ring round the icon fills with the countdown
+    this.setTime(best !== null ? formatRunTime(best) : '–:––');
     const fill = armed ? Math.round((hold / START_HOLD_S) * 40) / 40 : 0;
     if (fill !== this.lastFill) {
       this.lastFill = fill;
       this.el.style.setProperty('--hold', `${fill * 360}deg`);
     }
-    this.el.classList.toggle('holding', armed && hold > 0);
+    this.el.classList.toggle('holding', counting);
     this.setTag('', null);
     this.timeEl.style.color = !armed && medal ? MEDAL_CSS[medal] : '';
     this.setLadder(medal, null, run);
@@ -308,6 +334,7 @@ export class RunsHud {
 
   /** Nothing to show (no gate near, nothing running). A result stays up until its time is out. */
   public hide(): void {
+    this.setCount('');
     if (this.holding(performance.now())) return;
     this.setState('hidden');
     this.runId = '';
@@ -318,6 +345,8 @@ export class RunsHud {
    * along the route. `off`: the mover is off the route (the indicator turns warning red).
    */
   public showRunning(run: RunDef, seconds: number, remaining: number, cue: TurnCue, off: boolean, split: string): void {
+    // Only straight out of the count: it fades by itself (style.css) and stays until the state changes
+    if (this.lastCount) this.setCount(GO);
     this.setRun(run);
     this.setState('running');
     this.fitDest();
