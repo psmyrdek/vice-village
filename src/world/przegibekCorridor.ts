@@ -168,8 +168,8 @@ for (let i = 0; i < SEG_COUNT; i++) {
 }
 export const PRZEGIBEK_ROUTE_LENGTH = segS[SEG_COUNT];
 
-/** Carriageway half width the bed is level across (widest route road 9 m + shoulders). */
-const FLAT_HALF = 8;
+/** Carriageway half width the bed is level across (5 m half-width + 7.5 m 5 m-cell buffer). */
+const FLAT_HALF = 12.5;
 /** Width (m) of the cut / fill slope easing the bed back into the natural ground. */
 const BLEND = 30;
 const REACH = FLAT_HALF + BLEND;
@@ -183,9 +183,10 @@ const MAX_GRADE = 0.11;
 const DAM_CREST_MIN_Y = 6;
 /**
  * Inside the dam's LiDAR grid (damNmtWeight) the natural ground already holds the real road
- * benches, cuttings and embankments: the bed only levels the carriageway and its verges.
+ * benches, cuttings and embankments: the bed keeps a 12 m flat bench so the 5 m terrain cells
+ * under the carriageway, pavement and crest railings never alias into waves.
  */
-const NMT_FLAT_HALF = 7;
+const NMT_FLAT_HALF = 12;
 const NMT_BLEND = 8;
 /** Summit pad: flat radius, then the same cut / fill blend. */
 const PAD_BLEND = 26;

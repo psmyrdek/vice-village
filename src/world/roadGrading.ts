@@ -831,10 +831,15 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
     const y = nodeY[a] + (nodeY[b] - nodeY[a]) * u;
     const d = Math.sqrt(d2);
     minEdge = Math.min(minEdge, d - w.half);
+    // On steep cuttings / embankments, widen the flat verge to 7.5 m (> 5 m terrain cell diagonal
+    // 7.07 m) so the 5 m terrain triangles under the carriageway never tilt into sawtooth waves
+    const dh = Math.abs(y - h);
+    const steepT = dh <= 1.5 ? 0 : dh >= 3.0 ? 1 : (dh - 1.5) / 1.5;
+    const halfFlat = w.halfFlat + 2.5 * steepT * steepT * (3 - 2 * steepT);
     let f = 1;
-    if (d > w.halfFlat) {
-      const blend = Math.max(MIN_BLEND, Math.min(MAX_BLEND, 3 + 2 * Math.abs(y - h)));
-      const q = (d - w.halfFlat) / blend;
+    if (d > halfFlat) {
+      const blend = Math.max(MIN_BLEND, Math.min(MAX_BLEND, 3 + 2 * dh));
+      const q = (d - halfFlat) / blend;
       if (q >= 1) continue;
       f = 1 - q * q * (3 - 2 * q);
     }
