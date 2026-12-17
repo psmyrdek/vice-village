@@ -1,0 +1,43 @@
+[
+  {
+    "name": "kocierska-beskidzka",
+    "pos": [8755, -4328],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "przegibek-bielska",
+    "pos": [-2689, -8974],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "zar-gorska",
+    "pos": [3517, -6078],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "zywiec-moszczanicka",
+    "pos": [4190, 1200],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false
+  },
+  {
+    "name": "core-beskidzka-check",
+    "pos": [272, -510],
+    "snap": true,
+    "time": 14.5,
+    "weather": "clear",
+    "ui": false,
+    "eval": "({ nan: __vv.nanCheck(), drift: __vv.frozen().drift.length, trees: __vv.treeCheck(0, 0, 1700) })"
+  }
+]
