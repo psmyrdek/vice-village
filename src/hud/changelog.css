@@ -1,0 +1,21 @@
+/* Versioned changelog button & modal (desktop only, sits under the trainer button) */
+.touch-ui .changelog-btn { display: none !important; }
+
+.changelog-btn { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.changelog-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.changelog-label { font-size: 12px; font-weight: 700; }
+
+.changelog-card { position: relative; width: min(460px, 92vw); max-height: 78vh; display: flex; flex-direction: column; text-align: left; }
+.changelog-card h3 { text-align: center; margin-bottom: 14px; }
+.help-card .changelog-close { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; background: none; font-size: 22px; line-height: 1; color: #cbd5e1; }
+.help-card .changelog-close:hover { color: #f8fafc; }
+
+.changelog-body { overflow-y: auto; padding-right: 4px; }
+.changelog-status { margin: 18px 0; text-align: center; font-size: 13px; color: #a9bccd; }
+.changelog-status.bad { color: #fca5a5; }
+
+.changelog-release { padding: 12px 0; }
+.changelog-release + .changelog-release { border-top: 1px solid rgba(148, 163, 184, 0.2); }
+.changelog-ver { display: inline-block; padding: 2px 9px; border-radius: 999px; background: rgba(125, 211, 252, 0.14); border: 1px solid rgba(125, 211, 252, 0.32); color: #7dd3fc; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 8px; }
+.changelog-list { margin: 0; padding: 0 0 0 18px; color: #e2e8f0; font-size: 13px; line-height: 1.5; }
+.changelog-list li + li { margin-top: 5px; }

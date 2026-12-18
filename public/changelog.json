@@ -1,0 +1,45 @@
+[
+  {
+    "version": "v119",
+    "items": [
+      "Grywalny system kolizji samochodu: znaki drogowe, tabliczki ulic, tablice miejscowości, słupki U-1a i latarnie przewracają się przy uderzeniu bez blokowania jazdy, a zderzenia z budynkami wzbijają pył, odłamki i parę spod maski.",
+      "Wersjonowany changelog pod przyciskiem Trening na desktopie."
+    ]
+  },
+  {
+    "version": "v118",
+    "items": [
+      "Poprawione wczytywanie dźwięku silnika w Safari 15 oraz stabilniejszy start gry na starszym iOS i po słabszym połączeniu sieciowym."
+    ]
+  },
+  {
+    "version": "v117",
+    "items": [
+      "Czytelniejsza pełna mapa po oddaleniu: widoczne tylko główne miejsca i punkty orientacyjne bez natłoku drobnych etykiet."
+    ]
+  },
+  {
+    "version": "v116",
+    "items": [
+      "Sterowanie prawą ręką w meczu piłkarskim (J podanie/odbiór, K strzał, L zmiana zawodnika) ze stałą podpowiedzią klawiszy na ekranie."
+    ]
+  },
+  {
+    "version": "v113",
+    "items": [
+      "Rowery przy stojaku OSP ustawione przodem do drogi, duże odliczanie przed startem Odcinków oraz podpowiedź klawiszy meczu."
+    ]
+  },
+  {
+    "version": "v112",
+    "items": [
+      "Dodana droga ekspresowa S1 (Rybarzowice ↔ Mikuszowice) oraz większy ruch samochodowy na S1 i ul. Żywieckiej."
+    ]
+  },
+  {
+    "version": "v111",
+    "items": [
+      "Obsługa trenażera Bluetooth i czujnika tętna również na telefonach."
+    ]
+  }
+]

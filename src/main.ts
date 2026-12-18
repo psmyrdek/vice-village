@@ -81,6 +81,7 @@ import { HeartRateMonitor } from './trainer/HeartRateMonitor';
 import { RideRecorder } from './trainer/RideRecorder';
 import { keepAwake } from './trainer/wakeLock';
 import { TrainerHud } from './hud/TrainerHud';
+import { ChangelogHud } from './hud/ChangelogHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
 import { DownloadMeter } from './boot/DownloadMeter';
@@ -294,6 +295,7 @@ class ViceVillageGame {
   private readonly pathAhead = new RideGuide();
   private readonly rideProfile = new RideProfile();
   private trainerHud!: TrainerHud;
+  private changelogHud!: ChangelogHud;
   private rideRecorder!: RideRecorder;
   private trainerGrade = 0;
   private started = false;
@@ -1511,7 +1513,7 @@ class ViceVillageGame {
 
     // Escape closes the map, the help or the menu first; only then does it leave a match
     window.addEventListener('keydown', () => {
-      this.escapeTaken = this.hud.inputBlocked || this.mobile.menuOpen || this.trainerHud.isOpen;
+      this.escapeTaken = this.hud.inputBlocked || this.mobile.menuOpen || this.trainerHud.isOpen || this.changelogHud.isOpen;
     }, true);
     window.addEventListener('keydown', (e) => {
       if (this.started) {
@@ -1538,7 +1540,7 @@ class ViceVillageGame {
     if (!this.started) return;
     this.audio.init();
     if (this.hoops.key(code)) return;
-    if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen) {
+    if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen && !this.changelogHud.isOpen) {
       const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
       if (step !== 0) this.rideGuide.shift(step, this.bikePhysics.state.forwardSpeed);
     }
@@ -1837,7 +1839,7 @@ class ViceVillageGame {
   }
 
   private useFunicular(): void {
-    if (this.hud.inputBlocked || this.mobile.menuOpen || this.trainerHud.isOpen) return;
+    if (this.hud.inputBlocked || this.mobile.menuOpen || this.trainerHud.isOpen || this.changelogHud.isOpen) return;
     const line = this.world.funicular;
     if (line.aboard) {
       if (!line.moving) this.leaveFunicular();
@@ -2127,6 +2129,7 @@ class ViceVillageGame {
       return { x, y, z, watts: this.trainer.power, cadence: this.trainer.cadence, hr: this.heart.bpm };
     });
     this.trainerHud = new TrainerHud(this.trainer, this.heart, this.rideRecorder);
+    this.changelogHud = new ChangelogHud();
     this.rideRecorder.onChange = () => this.trainerHud.refreshRides();
     this.rideRecorder.onUnsaved = () => this.hud.showToast('Jazda nie zapisuje się w przeglądarce', 6000);
     this.trainerHud.onFileFailed = () => this.hud.showToast('Nie udało się pobrać jazdy');
@@ -2189,7 +2192,7 @@ class ViceVillageGame {
     // The slope the trainer is asked for: eased, so a kerb or a bump is not a wall
     this.trainerGrade += (grade - this.trainerGrade) * Math.min(1, dt * 1.5);
     this.trainer.setGrade(this.trainerGrade);
-    const typing = this.hud.inputBlocked || this.trainerHud.isOpen;
+    const typing = this.hud.inputBlocked || this.trainerHud.isOpen || this.changelogHud.isOpen;
     const held = !typing && (this.keys.has('KeyS') || touch.brake > 0);
     // A tap on an arrow picks the next exit, as A / D do on a keyboard; held off the paths, it steers
     const tap = Math.sign(touch.steer);
@@ -2258,7 +2261,7 @@ class ViceVillageGame {
 
   /** The match is running and the player's keys belong to it. */
   private get matchPlays(): boolean {
-    return this.match.active && this.relocation === null && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.trainerHud.isOpen;
+    return this.match.active && this.relocation === null && !this.hud.inputBlocked && !this.mobile.menuOpen && !this.trainerHud.isOpen && !this.changelogHud.isOpen;
   }
 
   /** F at the pitch: behind the veil the teams come out and the camera goes to the touchline. */
@@ -2678,7 +2681,7 @@ class ViceVillageGame {
   private readInput(dt: number): BikeInput {
     const trainer = this.onTrainer;
     // On the trainer the ride goes on behind the map or the help: the legs do not stop
-    const blocked = !this.started || this.relocation !== null || (!trainer && (this.hud.inputBlocked || this.trainerHud.isOpen || this.mobile.menuOpen));
+    const blocked = !this.started || this.relocation !== null || (!trainer && (this.hud.inputBlocked || this.trainerHud.isOpen || this.changelogHud.isOpen || this.mobile.menuOpen));
     const touch = this.mobile.readInput(dt, blocked);
     if (this.startBrake?.run.mover === this.activeVehicle) {
       return { throttle: 0, brake: this.isOnBike() ? 1 : 0, steer: 0, handbrake: this.activeVehicle === 'car', sprint: false };
