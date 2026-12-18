@@ -55,18 +55,35 @@ export function setTerrainData(d: TerrainData): void {
   data = d;
 }
 
+/** Waits between attempts: a phone waking a tab or switching networks drops the first requests. */
+const RETRY_DELAYS_MS = [600, 2000, 5000];
+
+/** One file, retried on network errors and server errors (not on 404: that will not change). */
+async function fetchTerrainFile(k: keyof TerrainData): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    let status = 0;
+    try {
+      const res = await fetch(assetUrl(TERRAIN_FILES[k]));
+      status = res.status;
+      if (res.ok) return await res.json();
+      if (OPTIONAL.has(k)) return null;
+      if (status < 500 || attempt >= RETRY_DELAYS_MS.length) throw new Error(`${TERRAIN_FILES[k]}: HTTP ${status}`);
+    } catch (error) {
+      // Safari: "Load failed", Chrome: "Failed to fetch", Firefox: "NetworkError…" (all TypeError)
+      if (!(error instanceof TypeError) || attempt >= RETRY_DELAYS_MS.length) {
+        if (OPTIONAL.has(k)) return null;
+        throw error;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+  }
+}
+
 /** Fetches every file in TERRAIN_FILES (once). */
 export async function loadTerrainData(): Promise<void> {
   if (data) return;
   const keys = Object.keys(TERRAIN_FILES) as Array<keyof TerrainData>;
-  const values = await Promise.all(
-    keys.map(async (k) => {
-      const res = await fetch(assetUrl(TERRAIN_FILES[k]));
-      if (!res.ok && OPTIONAL.has(k)) return null;
-      if (!res.ok) throw new Error(`${TERRAIN_FILES[k]}: HTTP ${res.status}`);
-      return res.json();
-    })
-  );
+  const values = await Promise.all(keys.map(fetchTerrainFile));
   const d = {} as Record<keyof TerrainData, unknown>;
   keys.forEach((k, i) => (d[k] = values[i]));
   data = d as unknown as TerrainData;
@@ -82,7 +99,8 @@ if (typeof window !== 'undefined') {
   try {
     await loadTerrainData();
   } catch (error) {
-    reportCrash('boot', error);
+    // A page left open across a deployment: reload into the current release instead.
+    if (!(await window.__vvCheckRelease?.())) reportCrash('boot', error);
     throw error;
   }
 }

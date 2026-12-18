@@ -17,17 +17,22 @@ export interface CrashContext {
   describe?: () => string[];
   /** Called once, when the dialog opens: stop sound, release inputs. */
   onCrash?: (kind: CrashKind) => void;
-  graphicsState?: () => { phase: 'boot' | 'play'; tier: string; recentlyResized: boolean };
+  graphicsState?: () => { phase: 'boot' | 'play'; tier: string; recentlyResized: boolean; pixelRatio: number; megapixels: number };
   restoreGraphics?: () => void;
 }
 
-export type CrashKind = 'frame' | 'boot' | 'graphics';
+export type CrashKind = 'frame' | 'boot' | 'graphics' | 'unsupported';
 
 const TEXT: Record<CrashKind, string> = {
   frame: 'Gra się zatrzymała przez błąd.',
   boot: 'Gry nie udało się uruchomić.',
   graphics: 'Przeglądarka przerwała wyświetlanie gry.',
+  unsupported: 'Ta przeglądarka nie udostępnia grafiki 3D (WebGL 2), której gra potrzebuje.',
 };
+
+/** three.js throws this when the browser gives no WebGL 2 context: no restart will change that. */
+const isMissingWebGL = (error: unknown): boolean =>
+  error instanceof Error && /^Error creating WebGL context/.test(error.message);
 
 const STYLE = `
 #vv-crash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: #040c16d9; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #f4f8ff; }
@@ -91,7 +96,8 @@ export function installCrashHandler(canvas: HTMLCanvasElement, ctx: CrashContext
 }
 
 /** Opens the crash dialog (once; later reports are logged only). */
-export function reportCrash(kind: CrashKind, error: unknown): void {
+export function reportCrash(reported: CrashKind, error: unknown): void {
+  const kind: CrashKind = reported === 'boot' && isMissingWebGL(error) ? 'unsupported' : reported;
   console.error(`[crash:${kind}]`, error);
   if (crashed) return;
   crashed = true;
@@ -101,6 +107,8 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
     graphics_tier: graphics.tier,
     graphics_hidden: String(document.hidden),
     graphics_recent_resize: String(graphics.recentlyResized),
+    graphics_dpr: graphics.pixelRatio.toFixed(2),
+    graphics_mpx: graphics.megapixels.toFixed(1),
   });
 
   // Take the picture first: after this task the drawing buffer is cleared
@@ -140,7 +148,9 @@ export function reportCrash(kind: CrashKind, error: unknown): void {
   title.id = 'vv-crash-title';
   title.textContent = 'Coś poszło nie tak';
   const text = document.createElement('p');
-  text.textContent = `${TEXT[kind]} Zrób zrzut, żeby pokazać, co się stało, i uruchom grę ponownie.`;
+  text.textContent = kind === 'unsupported'
+    ? `${TEXT[kind]} Włącz akcelerację sprzętową w ustawieniach przeglądarki albo otwórz grę w innej przeglądarce.`
+    : `${TEXT[kind]} Zrób zrzut, żeby pokazać, co się stało, i uruchom grę ponownie.`;
   const details = document.createElement('pre');
   details.textContent = message.split('\n').slice(0, 6).join('\n');
   const actions = document.createElement('div');
