@@ -800,7 +800,7 @@ export class SummitScenery {
     // Its lamps and raised strips join the street furniture's (lamp light pool, movers' heights)
     const live: FurnitureBuild = {
       owner: `summit:${s.area.id}`, group, colliders: [], strips: parts.strips, lamps: parts.lamps,
-      busStops: [], crossings: [], bumps: [], barriers: [], disposables: [], live: false,
+      busStops: [], crossings: [], bumps: [], barriers: [], breakables: [], disposables: [], live: false,
       stats: { pavementM: 0, lamps: parts.lamps.length, crossings: 0, busStops: 0, townSigns: 0, delineators: 0, guardrailM: 0, bumps: 0 },
     };
     goLiveFurniture(live);

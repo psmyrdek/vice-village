@@ -302,6 +302,7 @@ export class ZarzeczeWorld {
     const pad = 160;
     out.length = 0;
     for (const c of this.colliders) {
+      if (c.disabled) continue;
       if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) {
         out.push(c);
       }
@@ -801,6 +802,7 @@ export class ZarzeczeWorld {
     this.group.add(built.mesh);
     this.colliders.push(...built.colliders);
     this.streetSigns = built.info;
+    built.goLive('core');
   }
 
   private isTooCloseToRail(x: number, z: number, minClearance: number): boolean {

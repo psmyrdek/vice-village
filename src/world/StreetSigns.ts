@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three';
 import { ColliderBox, getRaisedSurfaceLift, getTerrainHeight } from './mapData';
+import { breakableProps } from './BreakableProps';
 import { BASIN_ROADS, clearanceAt } from './roadClearance';
 import { StreetName, splitStreetName, streetNameForms } from './streetNames';
 
@@ -422,6 +423,8 @@ export interface StreetSignBuild {
   mesh: THREE.Mesh;
   colliders: ColliderBox[];
   info: StreetSignInfo[];
+  /** Registers this build's posts as breakable under `owner` when the build goes live. */
+  goLive(owner: string): void;
   /** Frees the geometry, material and atlas (streamed chunks call this on unload). */
   dispose(): void;
 }
@@ -502,7 +505,10 @@ export function buildStreetSigns(spots: SignSpot[]): StreetSignBuild | null {
 
   const colliders: ColliderBox[] = [];
   const info: StreetSignInfo[] = [];
+  const postSlices: Array<{ x: number; y: number; z: number; collider: ColliderBox; vStart: number; vCount: number; iStart: number; iCount: number }> = [];
   for (const s of spots) {
+    const vStart = pos.length / 3;
+    const iStart = idx.length;
     const gy = getTerrainHeight(s.x, s.z) + getRaisedSurfaceLift(s.x, s.z);
     const postH = PLATE_Y[0] + PLATE_H / 2 + 0.08;
     // Post: a six-sided tube
@@ -525,7 +531,8 @@ export function buildStreetSigns(spots: SignSpot[]): StreetSignBuild | null {
       [0, 1, 0],
       metal
     );
-    colliders.push({ minX: s.x - 0.15, maxX: s.x + 0.15, minZ: s.z - 0.15, maxZ: s.z + 0.15, label: 'Słupek z nazwą ulicy' });
+    const col: ColliderBox = { minX: s.x - 0.15, maxX: s.x + 0.15, minZ: s.z - 0.15, maxZ: s.z + 0.15, label: 'Słupek z nazwą ulicy' };
+    colliders.push(col);
     info.push({ x: Math.round(s.x * 10) / 10, z: Math.round(s.z * 10) / 10, names: s.plates.map((p) => p.name.full) });
 
     const levels = plateLevels(s.plates);
@@ -558,6 +565,16 @@ export function buildStreetSigns(spots: SignSpot[]): StreetSignBuild | null {
       quad([P(-hw, -hh, -t), P(hw, -hh, -t), P(hw, -hh, t), P(-hw, -hh, t)], [0, -1, 0], metal);
       quad([P(hw, -hh, t), P(hw, -hh, -t), P(hw, hh, -t), P(hw, hh, t)], [ax, 0, az], metal);
     });
+    postSlices.push({
+      x: s.x,
+      y: gy,
+      z: s.z,
+      collider: col,
+      vStart,
+      vCount: pos.length / 3 - vStart,
+      iStart,
+      iCount: idx.length - iStart,
+    });
   }
 
   const geo = new THREE.BufferGeometry();
@@ -584,11 +601,31 @@ export function buildStreetSigns(spots: SignSpot[]): StreetSignBuild | null {
   mesh.name = 'street-signs';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  let liveOwner: string | null = null;
   return {
     mesh,
     colliders,
     info,
+    goLive: (owner: string) => {
+      if (liveOwner) return;
+      liveOwner = `signs:${owner}`;
+      for (const p of postSlices) {
+        breakableProps.register({
+          owner: liveOwner,
+          kind: 'sign',
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          colliders: [p.collider],
+          slices: [{ mesh, vStart: p.vStart, vCount: p.vCount, iStart: p.iStart, iCount: p.iCount }],
+        });
+      }
+    },
     dispose: () => {
+      if (liveOwner) {
+        breakableProps.unregisterOwner(liveOwner);
+        liveOwner = null;
+      }
       liveMaterials.delete(mat);
       geo.dispose();
       mat.dispose();

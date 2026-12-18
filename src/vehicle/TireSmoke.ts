@@ -263,6 +263,75 @@ export class TireSmoke {
     e.z = z;
   }
 
+  /**
+   * One-shot burst of puffs for collisions:
+   *  - 'plaster': warm pale grey-beige masonry/dust cloud when hitting a building
+   *  - 'dust': light roadside dust puff (poles, trees, ground)
+   *  - 'smoke': rising white-grey radiator steam/smoke from a car hood
+   */
+  public burst(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    nz: number,
+    count: number,
+    kind: 'plaster' | 'dust' | 'smoke',
+    intensity: number
+  ): void {
+    const r = Math.random;
+    const str = Math.max(0.15, Math.min(1, intensity));
+    for (let k = 0; k < count; k++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % this.max;
+      const i3 = i * 3;
+      const spread = kind === 'smoke' ? 0.35 : 0.65;
+      this.groundY[i] = y - 0.6;
+      this.pos[i3] = x + (r() - 0.5) * spread;
+      this.pos[i3 + 1] = y + (r() - 0.25) * (kind === 'smoke' ? 0.25 : 0.6);
+      this.pos[i3 + 2] = z + (r() - 0.5) * spread;
+
+      const side = (r() - 0.5) * 2.2;
+      if (kind === 'smoke') {
+        this.vel[i3] = nx * 0.6 + (r() - 0.5) * 0.9;
+        this.vel[i3 + 1] = 1.6 + r() * 1.4;
+        this.vel[i3 + 2] = nz * 0.6 + (r() - 0.5) * 0.9;
+        this.maxLife[i] = 1.4 + r() * 1.2;
+        this.size0[i] = 0.45 + r() * 0.3;
+        this.size1[i] = 2.0 + r() * 1.5;
+        this.peakAlpha[i] = (0.34 + r() * 0.16) * str;
+        const v = 0.78 + r() * 0.2;
+        this.colorAttr[i3] = v;
+        this.colorAttr[i3 + 1] = v;
+        this.colorAttr[i3 + 2] = v * 1.03;
+      } else {
+        const push = (1.4 + r() * 3.4) * (0.5 + 0.5 * str);
+        this.vel[i3] = (nx - nz * side) * push;
+        this.vel[i3 + 1] = 0.9 + r() * 2.4 * (0.5 + 0.5 * str);
+        this.vel[i3 + 2] = (nz + nx * side) * push;
+        this.maxLife[i] = (kind === 'plaster' ? 1.8 : 1.1) + r() * 1.1;
+        this.size0[i] = (kind === 'plaster' ? 0.75 : 0.45) + r() * 0.35;
+        this.size1[i] = (kind === 'plaster' ? 3.2 : 1.9) + r() * 1.6 * str;
+        this.peakAlpha[i] = (kind === 'plaster' ? 0.48 : 0.32) * (0.65 + 0.35 * str);
+        const v = 0.8 + r() * 0.22;
+        if (kind === 'plaster') {
+          this.colorAttr[i3] = 0.76 * v;
+          this.colorAttr[i3 + 1] = 0.72 * v;
+          this.colorAttr[i3 + 2] = 0.65 * v;
+        } else {
+          this.colorAttr[i3] = 0.62 * v;
+          this.colorAttr[i3 + 1] = 0.55 * v;
+          this.colorAttr[i3 + 2] = 0.44 * v;
+        }
+      }
+      this.life[i] = 0;
+      this.paramAttr[i * 2] = Math.floor(r() * ATLAS_TILES * ATLAS_TILES);
+      this.paramAttr[i * 2 + 1] = 0;
+      this.rotAttr[i] = r() * Math.PI * 2;
+      this.rotVel[i] = (r() - 0.5) * 2.2;
+    }
+  }
+
   private spawn(
     x: number,
     y: number,

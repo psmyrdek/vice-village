@@ -296,6 +296,7 @@ export class WalkerPhysics {
     const r = this.radius;
     for (let pass = 0; pass < 2; pass++) {
       for (const box of colliders) {
+        if (box.disabled) continue;
         const cx = THREE.MathUtils.clamp(p.x, box.minX, box.maxX);
         const cz = THREE.MathUtils.clamp(p.z, box.minZ, box.maxZ);
         const dx = p.x - cx;

@@ -126,6 +126,8 @@ export interface OsmBridge {
   points: Array<[number, number]>;
 }
 
+export type ColliderMaterial = 'building' | 'metal' | 'wood' | 'vehicle' | 'other';
+
 export interface ColliderBox {
   minX: number;
   maxX: number;
@@ -137,6 +139,16 @@ export interface ColliderBox {
    * itself out of walls; movers ignore it, and boxes without it are invisible to the camera.
    */
   topY?: number;
+  /** True once a breakable prop owning this box has been knocked down (skipped by all movers). */
+  disabled?: boolean;
+  /** ID of a registered BreakableProp; cars above breakSpeed knock it over without stopping. */
+  breakableId?: number;
+  /** Minimum car speed (m/s) required to knock this breakable prop over. */
+  breakSpeed?: number;
+  /** Fractional velocity loss (0..1) applied to the car when knocking this prop over. */
+  breakDrag?: number;
+  /** Surface material for impact dust, debris, sparks and audio. */
+  hitMaterial?: ColliderMaterial;
 }
 
 export interface Landmark {

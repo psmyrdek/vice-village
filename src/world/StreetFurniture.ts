@@ -63,6 +63,7 @@ import { clearanceAt } from './roadClearance';
 import { summitPadY } from './corridors';
 import { type RoadAreas, asphaltTest, meshDraped, roadAreas } from './roadSurface';
 import { tagFeature } from '../debug/features';
+import { type BreakableRegistration, breakableProps } from './BreakableProps';
 import streetPlan from './streetPlan.json';
 import coreFurniture from './coreFurniture.json';
 
@@ -153,6 +154,15 @@ export function getLampSpots(): readonly THREE.Vector3[] {
 /** Changes whenever lamps come or go (a chunk loads or unloads). */
 export function getLampRevision(): number {
   return lampRevision;
+}
+
+/** Extinguishes a single knocked-down street lamp from the light pool. */
+export function removeLampSpot(spot: THREE.Vector3): void {
+  const idx = lampSpots.indexOf(spot);
+  if (idx >= 0) {
+    lampSpots.splice(idx, 1);
+    indexLamps();
+  }
 }
 
 /** Street-lamp light spots within `r` m of (x, z), into `out` (cleared first). */
@@ -391,14 +401,15 @@ class FurnitureBatch {
     return this.pos.length === 0;
   }
 
-  /** `t` at (x, y, z) turned `rot` about +Y. */
-  add(t: THREE.BufferGeometry, x: number, y: number, z: number, rot: number): void {
+  /** `t` at (x, y, z) turned `rot` about +Y. Returns the vertex slice in this batch. */
+  add(t: THREE.BufferGeometry, x: number, y: number, z: number, rot: number): { vStart: number; vCount: number } {
     this.q.setFromAxisAngle(FurnitureBatch.UP, rot);
     this.m.compose(this.v.set(x, y, z), this.q, FurnitureBatch.ONE);
     this.nm.getNormalMatrix(this.m);
     const p = t.getAttribute('position');
     const n = t.getAttribute('normal');
     const e = t.getAttribute(this.kind === 'color' ? 'color' : 'uv');
+    const vStart = this.pos.length / 3;
     const w = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       w.fromBufferAttribute(p, i).applyMatrix4(this.m);
@@ -408,6 +419,7 @@ class FurnitureBatch {
       if (this.kind === 'color') this.extra.push(e.getX(i), e.getY(i), e.getZ(i));
       else this.extra.push(e.getX(i), e.getY(i));
     }
+    return { vStart, vCount: p.count };
   }
 
   /** Raw triangles already in world space (guardrail beams), one colour. */
@@ -637,6 +649,7 @@ export interface FurnitureBuild {
   crossings: PedestrianCrossing[];
   bumps: SpeedBump[];
   barriers: BridgeBarrierSegment[];
+  breakables: BreakableRegistration[];
   /** Per-owner GPU resources (the town-sign atlas). */
   disposables: Array<{ dispose(): void }>;
   live: boolean;
@@ -730,10 +743,11 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
     for (const c of l) if (x > c.minX - m && x < c.maxX + m && z > c.minZ - m && z < c.maxZ + m) return true;
     return false;
   };
-  const postCollider = (x: number, z: number, half: number, label: string) => {
+  const postCollider = (x: number, z: number, half: number, label: string): ColliderBox => {
     const c: ColliderBox = { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, label };
     out.colliders.push(c);
     addSolid(c);
+    return c;
   };
   /** Ground for a post beside a road: dry land, off every carriageway, track and river, clear of solids. */
   const postOk = (x: number, z: number, minGap: number, solidMargin = 0.4): boolean => {
@@ -765,7 +779,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
 
   // ---- 1. Zebra crossings (P-10) with D-6 signs on both approaches -----------------------
   const stripes = new GeoAccumulator();
-  const d6Spots: Array<{ x: number; z: number; y: number; rot: number }> = [];
+  const d6Spots: Array<{ x: number; z: number; y: number; rot: number; collider: ColliderBox }> = [];
   for (const c of ctx.file.crossings) {
     const pi = resolve(c.k);
     if (pi === undefined) continue;
@@ -823,8 +837,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       // side +1 is on the right of travel along +u: that driver comes along +u, the face looks back at him
       const fx = -ux * side;
       const fz = -uz * side;
-      d6Spots.push({ x: sx, z: sz, y: 0, rot: Math.atan2(fx, fz) });
-      postCollider(sx, sz, 0.1, 'Znak D-6');
+      const col = postCollider(sx, sz, 0.1, 'Znak D-6');
+      d6Spots.push({ x: sx, z: sz, y: 0, rot: Math.atan2(fx, fz), collider: col });
     }
   }
   if (!stripes.isEmpty) {
@@ -871,7 +885,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
   yield;
 
   // ---- 4. Street lamps ----------------------------------------------------------------------
-  const lampPosts: Array<{ x: number; z: number; y: number; rot: number }> = [];
+  const lampPosts: Array<{ x: number; z: number; y: number; rot: number; collider: ColliderBox; spot: THREE.Vector3 }> = [];
   const osmLamps: Array<[number, number]> = [];
   const tryLamp = (pi: number, s: number, side: 1 | -1, slide: boolean): boolean => {
     const g = roadGeo(set, pi);
@@ -890,9 +904,10 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       if (!postOk(x, z, 0.5)) continue;
       const y = groundAt(x, z);
       // The arm reaches back over the road: towards -n
-      lampPosts.push({ x, z, y, rot: Math.atan2(-nx, -nz) });
-      out.lamps.push(new THREE.Vector3(x - nx * (LAMP_ARM + 0.05), y + LAMP_H - 0.45, z - nz * (LAMP_ARM + 0.05)));
-      postCollider(x, z, 0.16, 'Latarnia');
+      const spot = new THREE.Vector3(x - nx * (LAMP_ARM + 0.05), y + LAMP_H - 0.45, z - nz * (LAMP_ARM + 0.05));
+      out.lamps.push(spot);
+      const col = postCollider(x, z, 0.16, 'Latarnia');
+      lampPosts.push({ x, z, y, rot: Math.atan2(-nx, -nz), collider: col, spot });
       return true;
     }
     return false;
@@ -926,7 +941,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
 
   // ---- 5. Bus stops: shelter (unless mapped without one), bench, D-15 ---------------------
   const shelters: Array<{ x: number; z: number; y: number; rot: number }> = [];
-  const d15Spots: Array<{ x: number; z: number; y: number; rot: number }> = [];
+  const d15Spots: Array<{ x: number; z: number; y: number; rot: number; collider: ColliderBox }> = [];
   for (const st of ctx.file.busStops) {
     const pi = resolve(st.k);
     if (pi === undefined) continue;
@@ -963,8 +978,8 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
       const sx = p.x + nx * signOff + tx * (SHELTER_W / 2 + 1.0);
       const sz = p.z + nz * signOff + tz * (SHELTER_W / 2 + 1.0);
       if (!postOk(sx, sz, 0.3)) continue;
-      d15Spots.push({ x: sx, z: sz, y: groundAt(sx, sz), rot: Math.atan2(-tx, -tz) });
-      postCollider(sx, sz, 0.1, 'Znak D-15');
+      const d15Col = postCollider(sx, sz, 0.1, 'Znak D-15');
+      d15Spots.push({ x: sx, z: sz, y: groundAt(sx, sz), rot: Math.atan2(-tx, -tz), collider: d15Col });
       const heading = Math.atan2(nx, nz); // facing -n: towards the road
       const stop: BusStop = { x: cx, z: cz, ux: tx, uz: tz, heading, name: st.name, shelter, seats: [], owner: ctx.owner };
       if (shelter) {
@@ -1178,7 +1193,7 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
   yield;
 
   // ---- 8. Town entry (E-17a) and exit (E-18a) signs: the place's name only ---------------
-  const towns: Array<{ x: number; z: number; y: number; rot: number; cell: number }> = [];
+  const towns: Array<{ x: number; z: number; y: number; rot: number; cell: number; colliders: ColliderBox[] }> = [];
   const cells: Array<{ name: string; exit: boolean }> = [];
   for (const t of ctx.file.townSigns) {
     const pi = resolve(t.k);
@@ -1209,9 +1224,9 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
         cell = cells.length;
         cells.push({ name: t.name, exit });
       }
-      towns.push({ x, z, y: Math.min(getTerrainHeight(p1x, p1z), getTerrainHeight(p2x, p2z)), rot: Math.atan2(-tx, -tz), cell });
-      postCollider(p1x, p1z, 0.09, 'Tablica miejscowości');
-      postCollider(p2x, p2z, 0.09, 'Tablica miejscowości');
+      const c1 = postCollider(p1x, p1z, 0.09, 'Tablica miejscowości');
+      const c2 = postCollider(p2x, p2z, 0.09, 'Tablica miejscowości');
+      towns.push({ x, z, y: Math.min(getTerrainHeight(p1x, p1z), getTerrainHeight(p2x, p2z)), rot: Math.atan2(-tx, -tz), cell, colliders: [c1, c2] });
       break;
     }
   }
@@ -1227,35 +1242,38 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
   const up = new THREE.Vector3(0, 1, 0);
   const body = new FurnitureBatch('color');
   const faces = new FurnitureBatch('uv');
-  for (const p of lampPosts) body.add(k.lamp, p.x, p.y, p.z, p.rot);
-  for (const p of [...d6Spots, ...d15Spots]) body.add(k.signBody, p.x, p.y, p.z, p.rot);
-  for (const p of d6Spots) faces.add(k.faceD6, p.x, p.y, p.z, p.rot);
-  for (const p of d15Spots) faces.add(k.faceD15, p.x, p.y, p.z, p.rot);
+  const lampBodySlices = lampPosts.map((p) => body.add(k.lamp, p.x, p.y, p.z, p.rot));
+  const d6BodySlices = d6Spots.map((p) => body.add(k.signBody, p.x, p.y, p.z, p.rot));
+  const d15BodySlices = d15Spots.map((p) => body.add(k.signBody, p.x, p.y, p.z, p.rot));
+  const d6FaceSlices = d6Spots.map((p) => faces.add(k.faceD6, p.x, p.y, p.z, p.rot));
+  const d15FaceSlices = d15Spots.map((p) => faces.add(k.faceD15, p.x, p.y, p.z, p.rot));
   for (const p of shelters) body.add(k.shelterBody, p.x, p.y, p.z, p.rot);
-  for (const p of towns) body.add(k.townBody, p.x, p.y, p.z, p.rot);
-  for (const p of delRed) faces.add(k.deliRed, p.x, p.y, p.z, p.rot);
-  for (const p of delWhite) faces.add(k.deliWhite, p.x, p.y, p.z, p.rot);
+  const townBodySlices = towns.map((p) => body.add(k.townBody, p.x, p.y, p.z, p.rot));
+  const delRedSlices = delRed.map((p) => faces.add(k.deliRed, p.x, p.y, p.z, p.rot));
+  const delWhiteSlices = delWhite.map((p) => faces.add(k.deliWhite, p.x, p.y, p.z, p.rot));
   if (railGeo) {
     body.addTriangles(railGeo, 0xaab3bd);
     railGeo.dispose();
   }
   yield;
+  let bodyMesh: THREE.Mesh | null = null;
   if (!body.isEmpty) {
-    const m = new THREE.Mesh(body.toGeometry(), k.body);
-    m.name = 'furniture-body';
-    m.castShadow = true;
-    m.receiveShadow = true;
-    group.add(m);
+    bodyMesh = new THREE.Mesh(body.toGeometry(), k.body);
+    bodyMesh.name = 'furniture-body';
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    group.add(bodyMesh);
   }
+  let facesMesh: THREE.Mesh | null = null;
   if (!faces.isEmpty) {
     // The faces sit on the boards, whose backs cast the shadow
-    const m = new THREE.Mesh(faces.toGeometry(), k.faces);
-    m.name = 'furniture-faces';
-    m.receiveShadow = true;
-    group.add(m);
+    facesMesh = new THREE.Mesh(faces.toGeometry(), k.faces);
+    facesMesh.name = 'furniture-faces';
+    facesMesh.receiveShadow = true;
+    group.add(facesMesh);
   }
-  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, list: Array<{ x: number; z: number; y: number; rot: number }>, name: string) => {
-    if (list.length === 0) return;
+  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, list: Array<{ x: number; z: number; y: number; rot: number }>, name: string): THREE.InstancedMesh | null => {
+    if (list.length === 0) return null;
     const inst = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       q4.setFromAxisAngle(up, p.rot);
@@ -1267,8 +1285,9 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
     inst.receiveShadow = true;
     inst.name = name;
     group.add(inst);
+    return inst;
   };
-  instanced(k.lampBulb, k.bulb, lampPosts, 'lamp-bulbs');
+  const bulbInst = instanced(k.lampBulb, k.bulb, lampPosts, 'lamp-bulbs');
   instanced(k.shelterGlass, k.glass, shelters, 'shelter-glass');
   if (bumpSpots.length > 0) {
     const inst = new THREE.InstancedMesh(k.bumpGeo, k.bump, bumpSpots.length);
@@ -1328,6 +1347,93 @@ function* buildFurnitureSteps(ctx: BuildCtx, out: FurnitureBuild): Generator<voi
     fronts.name = 'town-sign-faces';
     fronts.receiveShadow = true;
     group.add(fronts);
+    if (bodyMesh) {
+      towns.forEach((t, i) => {
+        out.breakables.push({
+          owner: ctx.owner,
+          kind: 'townSign',
+          x: t.x,
+          y: t.y,
+          z: t.z,
+          colliders: t.colliders,
+          slices: [
+            { mesh: bodyMesh!, ...townBodySlices[i] },
+            { mesh: fronts, vStart: i * 4, vCount: 4, iStart: i * 6, iCount: 6 },
+          ],
+        });
+      });
+    }
+  }
+
+  // Register breakable lamps, signs and delineators (activated in goLiveFurniture)
+  if (bodyMesh) {
+    lampPosts.forEach((p, i) => {
+      out.breakables.push({
+        owner: ctx.owner,
+        kind: 'lamp',
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        colliders: [p.collider],
+        slices: [{ mesh: bodyMesh!, ...lampBodySlices[i] }],
+        bulb: bulbInst ? { mesh: bulbInst, index: i } : undefined,
+        onKnockDown: () => removeLampSpot(p.spot),
+      });
+    });
+    if (facesMesh) {
+      d6Spots.forEach((p, i) => {
+        out.breakables.push({
+          owner: ctx.owner,
+          kind: 'sign',
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          colliders: [p.collider],
+          slices: [
+            { mesh: bodyMesh!, ...d6BodySlices[i] },
+            { mesh: facesMesh!, ...d6FaceSlices[i] },
+          ],
+        });
+      });
+      d15Spots.forEach((p, i) => {
+        out.breakables.push({
+          owner: ctx.owner,
+          kind: 'sign',
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          colliders: [p.collider],
+          slices: [
+            { mesh: bodyMesh!, ...d15BodySlices[i] },
+            { mesh: facesMesh!, ...d15FaceSlices[i] },
+          ],
+        });
+      });
+    }
+  }
+  if (facesMesh) {
+    delRed.forEach((p, i) => {
+      out.breakables.push({
+        owner: ctx.owner,
+        kind: 'delineator',
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        colliders: [],
+        slices: [{ mesh: facesMesh!, ...delRedSlices[i] }],
+      });
+    });
+    delWhite.forEach((p, i) => {
+      out.breakables.push({
+        owner: ctx.owner,
+        kind: 'delineator',
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        colliders: [],
+        slices: [{ mesh: facesMesh!, ...delWhiteSlices[i] }],
+      });
+    });
   }
 }
 
@@ -1394,6 +1500,7 @@ function newBuild(owner: string): FurnitureBuild {
     crossings: [],
     bumps: [],
     barriers: [],
+    breakables: [],
     disposables: [],
     live: false,
     stats,
@@ -1420,6 +1527,7 @@ export function goLiveFurniture(build: FurnitureBuild | null): void {
   PEDESTRIAN_CROSSINGS.push(...build.crossings);
   speedBumpSink?.push(...build.bumps);
   BRIDGE_BARRIERS.push(...build.barriers);
+  for (const b of build.breakables) breakableProps.register(b);
 }
 
 const removeAll = <T>(list: T[], items: readonly T[]): void => {
@@ -1443,6 +1551,7 @@ export function releaseFurniture(build: FurnitureBuild | null): void {
     removeAll(PEDESTRIAN_CROSSINGS, build.crossings);
     if (speedBumpSink) removeAll(speedBumpSink, build.bumps);
     removeAll(BRIDGE_BARRIERS, build.barriers);
+    breakableProps.unregisterOwner(build.owner);
   }
   for (const d of build.disposables) d.dispose();
   build.disposables.length = 0;

@@ -829,23 +829,98 @@ export class AudioManager {
     }
   }
 
-  public playCrash(intensity: number): void {
+  public playCrash(intensity: number, material: 'building' | 'metal' | 'wood' | 'vehicle' | 'other' = 'other'): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
+    const str = Math.max(0.08, Math.min(1, intensity));
 
+    // Low body thud
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(125, now);
-    osc.frequency.exponentialRampToValueAtTime(32, now + 0.22);
-
-    gain.gain.setValueAtTime(0.35 * intensity, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-
+    const startFreq = material === 'building' ? 105 : material === 'metal' ? 155 : 125;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.24);
+    gain.gain.setValueAtTime(0.36 * str, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.26);
+    osc.stop(now + 0.28);
+
+    // Filtered noise burst for crumble / crunch
+    const dur = material === 'building' ? 0.34 : 0.2;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = material === 'metal' ? 'bandpass' : 'lowpass';
+    flt.frequency.setValueAtTime(material === 'building' ? 680 : material === 'metal' ? 1900 : 1050, now);
+    flt.Q.value = material === 'metal' ? 2.5 : 0.9;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime((material === 'building' ? 0.28 : 0.2) * str, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(flt);
+    flt.connect(nGain);
+    nGain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
+  /** Crisp metallic clang / plastic pop when knocking down a pole, sign, lamp or delineator. */
+  public playBreakableHit(kind: 'delineator' | 'sign' | 'townSign' | 'lamp', intensity: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const str = Math.max(0.18, Math.min(1, intensity));
+
+    if (kind === 'delineator') {
+      // Short plastic hollow pop
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(290, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+      gain.gain.setValueAtTime(0.16 * str, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.1);
+      return;
+    }
+
+    // Metallic pole / sign clang: two inharmonic partials + brief thump
+    const baseFreq = kind === 'lamp' ? 240 : kind === 'townSign' ? 320 : 410;
+    const decay = kind === 'lamp' ? 0.42 : 0.28;
+    for (const ratio of [1, 2.38]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq * ratio, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * ratio * 0.86, now + decay);
+      gain.gain.setValueAtTime((ratio === 1 ? 0.22 : 0.11) * str, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + decay + 0.02);
+    }
+
+    // Low impact punch for heavier poles
+    const thud = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(kind === 'lamp' ? 115 : 145, now);
+    thud.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    tGain.gain.setValueAtTime((kind === 'lamp' ? 0.3 : 0.18) * str, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    thud.connect(tGain);
+    tGain.connect(this.masterGain);
+    thud.start(now);
+    thud.stop(now + 0.16);
   }
 
   // -------------------------------------------------------------------------------------

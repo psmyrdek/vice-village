@@ -113,6 +113,64 @@ export class MudSpray {
     if (n > 0 && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
+  /**
+   * One-shot ballistic debris burst for collisions:
+   *  - 'plaster': pale masonry / concrete chunks off a building wall
+   *  - 'sparks': bright warm-gold metallic flecks off poles, signs, lamps, guardrails
+   *  - 'wood': dark bark & splinter bits off a tree trunk
+   */
+  public burstImpact(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    nz: number,
+    carVx: number,
+    carVz: number,
+    kind: 'plaster' | 'sparks' | 'wood',
+    intensity: number
+  ): void {
+    const str = Math.max(0.15, Math.min(1, intensity));
+    const count = Math.round((kind === 'sparks' ? 14 : 18) * (0.45 + 0.55 * str));
+    const r = Math.random;
+    for (let k = 0; k < count; k++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % this.max;
+      const i3 = i * 3;
+      this.pos[i3] = x + (r() - 0.5) * 0.45;
+      this.pos[i3 + 1] = y + (r() - 0.3) * 0.5;
+      this.pos[i3 + 2] = z + (r() - 0.5) * 0.45;
+
+      const throwSpeed = (kind === 'sparks' ? 4.5 + r() * 8.5 : 2.2 + r() * 5.8) * (0.5 + 0.5 * str);
+      const side = (r() - 0.5) * 1.8;
+      this.vel[i3] = carVx * 0.25 + (nx - nz * side) * throwSpeed;
+      this.vel[i3 + 1] = (kind === 'sparks' ? 2.2 : 1.8) + r() * 4.5 * (0.5 + 0.5 * str);
+      this.vel[i3 + 2] = carVz * 0.25 + (nz + nx * side) * throwSpeed;
+      this.spin[i3] = (r() - 0.5) * 20;
+      this.spin[i3 + 1] = (r() - 0.5) * 20;
+      this.spin[i3 + 2] = (r() - 0.5) * 20;
+      this.groundY[i] = y - 0.7;
+      this.age[i] = 0;
+      this.landed[i] = 0;
+
+      if (kind === 'sparks') {
+        this.scale[i] = 0.35 + r() * 0.45;
+        this.color.setRGB(1.0, 0.72 + r() * 0.28, 0.18 + r() * 0.25);
+      } else if (kind === 'plaster') {
+        this.scale[i] = 0.65 + r() * r() * 2.1;
+        const v = 0.68 + r() * 0.28;
+        if (r() < 0.25) this.color.setRGB(0.62 * v, 0.34 * v, 0.26 * v); // brick chip
+        else this.color.setRGB(0.8 * v, 0.77 * v, 0.71 * v); // plaster / render
+      } else {
+        this.scale[i] = 0.55 + r() * 1.4;
+        const v = 0.7 + r() * 0.4;
+        this.color.setRGB(0.32 * v, 0.22 * v, 0.13 * v);
+      }
+      this.mesh.setColorAt(i, this.color);
+    }
+    if (count > 0 && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
   public update(dt: number): void {
     let alive = 0;
     const drag = Math.exp(-dt * 0.6);

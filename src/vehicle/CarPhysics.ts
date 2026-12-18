@@ -3,6 +3,7 @@ import {
   BRIDGE_BARRIERS,
   isBelowBarrier,
   ColliderBox,
+  type ColliderMaterial,
   HALNY_PIER,
   ROADS,
   ROAD_SURFACE_LIFT,
@@ -43,6 +44,48 @@ export interface SpeedBump {
   x: number;
   z: number;
   radius: number;
+}
+
+export interface CollisionEvent {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  nz: number;
+  hitSpeed: number;
+  strength: number;
+  material: ColliderMaterial;
+  frontal: boolean;
+}
+
+export interface BreakableHit {
+  id: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+}
+
+function inferColliderMaterial(box: ColliderBox): ColliderMaterial {
+  if (box.hitMaterial) return box.hitMaterial;
+  if (box.topY !== undefined) return 'building';
+  const l = box.label;
+  if (!l) return 'other';
+  if (l === 'Drzewo') return 'wood';
+  if (l === 'villager') return 'other';
+  if (
+    l === 'Traffic' ||
+    l === 'Hatchback' ||
+    l === 'Sedan' ||
+    l === 'Kombi' ||
+    l === 'SUV' ||
+    l === 'Auto miejskie' ||
+    l === 'Dostawczak' ||
+    l === 'Rowerzysta'
+  ) {
+    return 'vehicle';
+  }
+  return 'other';
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +243,10 @@ export class CarPhysics {
   /** Speed-bump hops so far, and the speed (km/h) of the last one (read by the achievements). */
   public bumpHops = 0;
   public bumpHopKmh = 0;
+  /** Strongest solid collision reported on the last update() tick (for dust, debris, hood smoke, audio). */
+  public lastCollision: CollisionEvent | null = null;
+  /** Breakable roadside props knocked over during the last update() tick. */
+  public readonly breakableHits: BreakableHit[] = [];
   private rumblePhase = 0;
 
   /** Weather grip multiplier on lateral grip (1 dry, ~0.75 soaked). */
@@ -298,6 +345,8 @@ export class CarPhysics {
     this.state.inWater = false;
     this.state.isOnRoad = this.checkOnRoad(x, z);
     this.state.suspensionBounce = 0;
+    this.lastCollision = null;
+    this.breakableHits.length = 0;
     this.state.bodySag = 0;
     this.prevForwardSpeed = 0;
     this.rearGrip = 1;
@@ -649,6 +698,8 @@ export class CarPhysics {
     // Resolve a 2-sphere capsule (front & rear halves) with 2 passes so weaving between
     // traffic cars matches the true fender width (~1.84m) without phantom snagging.
     let impactStrength = 0;
+    this.lastCollision = null;
+    this.breakableHits.length = 0;
     const rSq = this.capsuleRadius * this.capsuleRadius;
     const sphereOffsets = [this.capsuleHalfSpan, -this.capsuleHalfSpan];
 
@@ -658,6 +709,7 @@ export class CarPhysics {
         const sz = s.position.z + nFwdZ * off;
 
         for (const box of colliders) {
+          if (box.disabled) continue;
           const closestX = THREE.MathUtils.clamp(sx, box.minX, box.maxX);
           const closestZ = THREE.MathUtils.clamp(sz, box.minZ, box.maxZ);
           const dx = sx - closestX;
@@ -665,6 +717,25 @@ export class CarPhysics {
           const distSq = dx * dx + dz * dz;
 
           if (distSq < rSq) {
+            // Breakable roadside props (signs, lamps, street posts): knock down without blocking driving
+            if (box.breakableId !== undefined) {
+              const curSpeed = Math.hypot(s.vx, s.vz);
+              if (curSpeed >= (box.breakSpeed ?? 1.5)) {
+                box.disabled = true;
+                this.breakableHits.push({
+                  id: box.breakableId,
+                  x: closestX,
+                  z: closestZ,
+                  vx: s.vx,
+                  vz: s.vz,
+                });
+                const keep = 1 - (box.breakDrag ?? 0.05);
+                s.vx *= keep;
+                s.vz *= keep;
+                continue;
+              }
+            }
+
             let nx: number;
             let nz: number;
             let overlap: number;
@@ -700,9 +771,23 @@ export class CarPhysics {
               s.vx *= 0.78;
               s.vz *= 0.78;
 
-              if (hitSpeed > 5.5 && this.collisionCooldown <= 0) {
-                impactStrength = Math.min(1, (hitSpeed - 4) / 22);
+              if (hitSpeed > 4.2 && this.collisionCooldown <= 0) {
+                const str = Math.min(1, (hitSpeed - 3.2) / 22);
+                impactStrength = Math.max(impactStrength, str);
                 this.collisionCooldown = 0.25;
+                if (!this.lastCollision || str > this.lastCollision.strength) {
+                  this.lastCollision = {
+                    x: closestX,
+                    y: s.position.y + 0.75,
+                    z: closestZ,
+                    nx,
+                    nz,
+                    hitSpeed,
+                    strength: str,
+                    material: inferColliderMaterial(box),
+                    frontal: -(nFwdX * nx + nFwdZ * nz) > 0.45,
+                  };
+                }
               }
             }
           }
@@ -750,9 +835,23 @@ export class CarPhysics {
               s.vx *= 0.88;
               s.vz *= 0.88;
 
-              if (hitSpeed > 4.5 && this.collisionCooldown <= 0) {
-                impactStrength = Math.min(1, (hitSpeed - 3.5) / 20);
+              if (hitSpeed > 4.2 && this.collisionCooldown <= 0) {
+                const str = Math.min(1, (hitSpeed - 3.2) / 20);
+                impactStrength = Math.max(impactStrength, str);
                 this.collisionCooldown = 0.25;
+                if (!this.lastCollision || str > this.lastCollision.strength) {
+                  this.lastCollision = {
+                    x: cx,
+                    y: s.position.y + 0.65,
+                    z: cz,
+                    nx,
+                    nz,
+                    hitSpeed,
+                    strength: str,
+                    material: 'metal',
+                    frontal: -(nFwdX * nx + nFwdZ * nz) > 0.45,
+                  };
+                }
               }
             }
           }

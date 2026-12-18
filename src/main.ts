@@ -54,6 +54,7 @@ import { MudSpray } from './vehicle/MudSpray';
 import { BoatPhysics } from './vehicle/BoatPhysics';
 import { Motorboat } from './vehicle/Motorboat';
 import { WaterFx } from './vehicle/WaterFx';
+import { type KnockdownResult, breakableProps } from './world/BreakableProps';
 import { ChaseCameraCollision } from './camera/CameraCollision';
 import { CameraLook } from './camera/CameraLook';
 import { FootActions, WHOLE_PLACE } from './FootActions';
@@ -342,6 +343,9 @@ class ViceVillageGame {
   // Tyre smoke (drifts, handbrake slides) and off-road dust
   private readonly tireSmoke = new TireSmoke();
   private readonly mudSpray = new MudSpray();
+  private hoodSmokeTimer = 0;
+  private hoodSmokeCarry = 0;
+  private readonly delineatorHitsScratch: KnockdownResult[] = [];
   private smokeIntensity = 0;
 
   // Persistent asphalt drift skid marks ring buffer (~160 quad decals)
@@ -528,6 +532,10 @@ class ViceVillageGame {
     this.scene.add(this.pedestrian.root);
     this.scene.add(this.tireSmoke.points);
     this.scene.add(this.mudSpray.mesh);
+    this.scene.add(breakableProps.group);
+    breakableProps.onWaterSplash = (x, z, scale) => {
+      this.waterFx.splash(x, z, this.clock.getElapsedTime(), scale);
+    };
 
     // Jezioro Żywieckie: the Halny club runabout, ambience, spray & wake
     this.scene.add(this.waterFx.group);
@@ -940,6 +948,7 @@ class ViceVillageGame {
       this.setMode('foot');
     } else {
       this.carPhysics.reset(x, z, h);
+      this.hoodSmokeTimer = 0;
       this.setMode('car');
     }
 
@@ -1234,6 +1243,7 @@ class ViceVillageGame {
         const t = this.clock.elapsedTime;
         if (this.activeVehicle === 'car') {
           this.carPhysics.reset(x, z, h);
+      this.hoodSmokeTimer = 0;
           this.audio.resetDriving();
         } else if (this.isOnBike()) this.bikePhysics.reset(x, z, h);
         else if (this.activeVehicle === 'boat') this.boatPhysics.reset(x, z, h, t);
@@ -2327,6 +2337,7 @@ class ViceVillageGame {
       return;
     }
     this.carPhysics.reset(x, z, heading);
+    this.hoodSmokeTimer = 0;
     const cs = this.carPhysics.state;
     this.carModel.root.position.copy(cs.position);
     this.setSlopeAlignedRotation(this.carModel.root, cs.groundNormal, cs.heading);
@@ -2477,6 +2488,7 @@ class ViceVillageGame {
       this.boatPhysics.reset(x, z, heading, t);
     } else {
       this.carPhysics.reset(x, z, heading);
+    this.hoodSmokeTimer = 0;
       this.audio.resetDriving();
       const cs = this.carPhysics.state;
       this.carModel.root.position.copy(cs.position);
@@ -3598,6 +3610,57 @@ class ViceVillageGame {
       if (cs.isDrifting && cs.isOnRoad && !cs.inWater && cs.suspensionBounce < 0.09 && !this.weather.snowOnGround) {
         this.placeDriftSkidMarks(cs.position, cs.heading);
       }
+
+      // Breakable roadside props (poles, signs, lamps, delineators) — knocked over without blocking
+      const carFwdX = -Math.sin(cs.heading);
+      const carFwdZ = -Math.cos(cs.heading);
+      const carSpeed = Math.hypot(cs.vx, cs.vz);
+      for (const hit of this.carPhysics.breakableHits) {
+        const res = breakableProps.knockDown(hit.id, hit.vx, hit.vz);
+        if (!res) continue;
+        const hitStr = Math.min(1, Math.max(0.25, carSpeed / 22));
+        this.audio.playBreakableHit(res.kind, hitStr);
+        if (res.tuning.camKick > 0) {
+          this.camKick = Math.max(this.camKick, res.tuning.camKick * (0.55 + 0.45 * hitStr));
+        }
+        if (res.tuning.hearRadius > 0) {
+          this.villagers.hear(res.x, res.z, res.tuning.hearRadius);
+        }
+        if (!cs.inWater) {
+          const invS = carSpeed > 0.1 ? 1 / carSpeed : 1;
+          const nx = carSpeed > 0.1 ? -cs.vx * invS : -carFwdX;
+          const nz = carSpeed > 0.1 ? -cs.vz * invS : -carFwdZ;
+          this.mudSpray.burstImpact(res.x, res.y + 0.85, res.z, nx, nz, cs.vx, cs.vz, 'sparks', hitStr);
+          this.tireSmoke.burst(res.x, res.y + 0.5, res.z, nx, nz, res.kind === 'lamp' ? 6 : 3, 'dust', hitStr * 0.75);
+        }
+      }
+      this.delineatorHitsScratch.length = 0;
+      breakableProps.checkDelineators(cs.position.x, cs.position.z, carFwdX, carFwdZ, cs.vx, cs.vz, this.delineatorHitsScratch);
+      for (const res of this.delineatorHitsScratch) {
+        const keep = 1 - res.tuning.breakDrag;
+        cs.vx *= keep;
+        cs.vz *= keep;
+        this.audio.playBreakableHit('delineator', Math.min(1, Math.max(0.2, carSpeed / 18)));
+      }
+
+      // Solid impact dust, plaster debris, sparks & post-crash radiator hood smoke
+      const col = this.carPhysics.lastCollision;
+      if (col && !cs.inWater) {
+        const rainDamp = 1 - this.weather.rainIntensity * 0.45;
+        if (col.material === 'building') {
+          this.tireSmoke.burst(col.x, col.y, col.z, col.nx, col.nz, Math.round(7 + col.strength * 10), 'plaster', col.strength * rainDamp);
+          this.mudSpray.burstImpact(col.x, col.y, col.z, col.nx, col.nz, cs.vx, cs.vz, 'plaster', col.strength);
+          if (col.frontal && col.strength > 0.38) {
+            this.hoodSmokeTimer = Math.max(this.hoodSmokeTimer, 2.5 + col.strength * 2.5);
+          }
+        } else if (col.material === 'metal' || col.material === 'vehicle') {
+          this.mudSpray.burstImpact(col.x, col.y, col.z, col.nx, col.nz, cs.vx, cs.vz, 'sparks', col.strength);
+          this.tireSmoke.burst(col.x, col.y, col.z, col.nx, col.nz, Math.round(3 + col.strength * 4), 'dust', col.strength * 0.65 * rainDamp);
+        } else if (col.material === 'wood') {
+          this.mudSpray.burstImpact(col.x, col.y, col.z, col.nx, col.nz, cs.vx, cs.vz, 'wood', col.strength);
+          this.tireSmoke.burst(col.x, col.y, col.z, col.nx, col.nz, Math.round(3 + col.strength * 4), 'dust', col.strength * 0.6 * rainDamp);
+        }
+      }
     } else if (this.activeVehicle === 'foot') {
       if (this.hoops.active) this.hoops.update(dt, elapsed, this.hud.inputBlocked || this.mobile.menuOpen);
       else if (!this.world.funicular.aboard) this.updateOnFoot(dt, input, allColliders, elapsed);
@@ -3690,7 +3753,8 @@ class ViceVillageGame {
     if (impact > 0.05) {
       if (impact > 0.15 && this.activeVehicle !== 'boat') this.villagers.hear(s.position.x, s.position.z, 18 + impact * 30);
       if (impact > 0.3) this.camKick = Math.max(this.camKick, Math.min(1, impact));
-      this.audio.playCrash(impact);
+      const crashMat = this.activeVehicle === 'car' ? this.carPhysics.lastCollision?.material : undefined;
+      this.audio.playCrash(impact, crashMat);
     }
 
     // Water warning toast
@@ -3751,6 +3815,32 @@ class ViceVillageGame {
     this.updateBikeTrailFx(dt);
     this.world.trails.setWetness(this.weather.wetness);
     const sunY = Math.sin(((this.timeOfDayHours - 6) / 24) * Math.PI * 2);
+    // Brief radiator steam/smoke from the car hood after a heavy frontal building impact
+    if (this.carPhysics.state.inWater || moverHeld) {
+      this.hoodSmokeTimer = 0;
+    } else if (this.hoodSmokeTimer > 0) {
+      this.hoodSmokeTimer = Math.max(0, this.hoodSmokeTimer - dt);
+      this.hoodSmokeCarry += 11 * dt;
+      const cs = this.carPhysics.state;
+      const fx = -Math.sin(cs.heading);
+      const fz = -Math.cos(cs.heading);
+      const fade = Math.min(1, this.hoodSmokeTimer / 1.5);
+      while (this.hoodSmokeCarry >= 1) {
+        this.hoodSmokeCarry -= 1;
+        this.tireSmoke.burst(
+          cs.position.x + fx * 1.65,
+          cs.position.y + 0.95,
+          cs.position.z + fz * 1.65,
+          cs.vx * 0.2,
+          cs.vz * 0.2,
+          1,
+          'smoke',
+          0.7 * fade
+        );
+      }
+    }
+
+    breakableProps.update(dt);
     this.mudSpray.update(dt);
     this.tireSmoke.update(
       dt,

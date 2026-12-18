@@ -30,6 +30,7 @@ import type { ArcadeMatch } from '../match/ArcadeMatch';
 import type { HudManager } from '../hud/HudManager';
 import type { AudioManager } from '../audio/AudioManager';
 import { FEATURES, type FeatureName, onFeature } from './features';
+import { breakableProps } from '../world/BreakableProps';
 import { hitchSection } from './hitches';
 
 /** What the game hands over (ViceVillageGame.createDebugHost() in main.ts). */
@@ -222,15 +223,20 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
 
   hook(t.tireSmoke, 'update', { section: 'tyreSmoke', feature: 'tyreSmoke' });
   hook(t.tireSmoke, 'emitFromTire', { feature: 'tyreSmoke', off: nothing });
+  hook(t.tireSmoke, 'burst', { feature: 'tyreSmoke', off: nothing });
   toggleVisible('tyreSmoke', () => [t.tireSmoke.points]);
 
   hook(t.mudSpray, 'update', { section: 'mud', feature: 'mud' });
   hook(t.mudSpray, 'emit', { feature: 'mud', off: nothing });
+  hook(t.mudSpray, 'burstImpact', { feature: 'mud', off: nothing });
   toggleVisible('mud', () => [t.mudSpray.mesh]);
 
   hook(t.waterFx, 'update', { section: 'waterFx', feature: 'waterFx' });
   for (const m of ['emitSpray', 'emitFoam', 'splash']) hook(t.waterFx, m, { feature: 'waterFx', off: nothing });
   toggleVisible('waterFx', () => [t.waterFx.group]);
+
+  hook(breakableProps, 'update', { section: 'breakables', feature: 'breakables' });
+  toggleVisible('breakables', () => [breakableProps.group]);
 
   // ---- outside the scene
   hook(t.hud, 'update', { section: 'hud', feature: 'hud' });

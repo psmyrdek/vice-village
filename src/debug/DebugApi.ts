@@ -37,6 +37,7 @@ import { type GameFeatureTargets, bindGameFeatures, unavailableFeatures } from '
 import { textureWarmStats } from '../world/textureWarm';
 import { groundContacts, corridorStretch } from './groundContact';
 import { HitchRecorder, type HitchContext, hitchEvent, installTextureUploadTracker } from './hitches';
+import { breakableProps } from '../world/BreakableProps';
 
 export type DebugVehicle = 'car' | 'roadbike' | 'mtb' | 'foot' | 'boat';
 const VEHICLES: DebugVehicle[] = ['car', 'roadbike', 'mtb', 'foot', 'boat'];
@@ -1559,6 +1560,11 @@ export function installDebugApi(host: DebugHost) {
         };
       });
       return { trails: list, scenery: host.getTrailScenery?.().stats ?? null };
+    },
+    /** Breakable roadside props (poles, signs, lamps, delineators) near the active mover. */
+    breakables: (radius = 80) => {
+      const p = host.getState().position;
+      return breakableProps.stats(p.x, p.z, radius);
     },
     /**
      * How much of each MTB trail goes downhill (trailStats.ts, the same numbers as

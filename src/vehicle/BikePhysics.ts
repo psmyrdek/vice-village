@@ -599,6 +599,7 @@ export class BikePhysics {
     // Small-radius collisions (0.65m) so the bike weaves cleanly through alleys & onto the pier
     let impactStrength = 0;
     for (const box of colliders) {
+      if (box.disabled) continue;
       const closestX = THREE.MathUtils.clamp(s.position.x, box.minX, box.maxX);
       const closestZ = THREE.MathUtils.clamp(s.position.z, box.minZ, box.maxZ);
       const dx = s.position.x - closestX;

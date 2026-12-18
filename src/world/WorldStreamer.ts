@@ -88,6 +88,7 @@ interface LoadedChunk {
   colliders: ColliderBox[];
   /** Street name posts of this chunk, and how to free their mesh. */
   signs: StreetSignInfo[];
+  goLiveSigns: (() => void) | null;
   disposeSigns: (() => void) | null;
   /** Its road segments and the junction polygons it draws: registered when it goes live. */
   roads: RoadSegment[];
@@ -372,6 +373,7 @@ export class WorldStreamer {
         const ch = this.loadedChunks.get(`${cx + dx}_${cz + dz}`);
         if (ch && ch.colliders.length > 0) {
           for (const c of ch.colliders) {
+            if (c.disabled) continue;
             if (c.maxX >= x - pad && c.minX <= x + pad && c.maxZ >= z - pad && c.minZ <= z + pad) out.push(c);
           }
         }
@@ -859,6 +861,7 @@ export class WorldStreamer {
     for (const poly of chunk.junctions) registerJunctionArea(key, poly);
     registerRaisedStrips(chunk.islandStrips, `${key}#islands`);
     goLiveFurniture(chunk.furniture);
+    chunk.goLiveSigns?.();
   }
 
   /** Brings `obj` up out of the ground over APPEAR_S (it is frozen when it gets there). */
@@ -896,7 +899,7 @@ export class WorldStreamer {
     const colliders: ColliderBox[] = [];
     const roadSegs: RoadSegment[] = [];
     // Held from the start, so a job dropped half way can dispose what it made
-    built.chunk = { batches: [], key, cx: data.cx, cz: data.cz, group, colliders, signs: [], disposeSigns: null, roads: [], junctions: [], islandStrips: [], furniture: null };
+    built.chunk = { batches: [], key, cx: data.cx, cz: data.cz, group, colliders, signs: [], goLiveSigns: null, disposeSigns: null, roads: [], junctions: [], islandStrips: [], furniture: null };
 
     // 1. Draped roads + center stripes (same drift width bonus as the village core). A way that
     //    is a road bridge itself lies on the bridge deck, not on the ground under it.
@@ -1027,6 +1030,7 @@ export class WorldStreamer {
       group.add(signs.mesh);
       colliders.push(...signs.colliders);
       built.chunk.signs = signs.info;
+      built.chunk.goLiveSigns = () => signs.goLive(key);
       built.chunk.disposeSigns = signs.dispose;
     }
   }
