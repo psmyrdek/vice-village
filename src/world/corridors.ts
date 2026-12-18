@@ -86,6 +86,32 @@ export const CORRIDORS: readonly Corridor[] = [
       summit: c.summit && { id: c.id, name: c.name, detail: rule?.summitDetail ?? '', x: c.summit[0], z: c.summit[1], radius: SUMMIT_PAD_RADIUS },
     };
   }),
+  // Węzeł Mikuszowice: links the north end of S1 to ul. Żywiecka via DW 942 (and the western
+  // DW 942 interchange loop) so the whole interchange is seamlessly playable without an invisible
+  // boundary cutting across the ramps and viaducts.
+  {
+    id: 'mikuszowice',
+    name: 'Węzeł Mikuszowice',
+    route: [
+      [-7668.5, -7228.5],
+      [-7689, -7295],
+      [-7691, -7309],
+      [-7646, -7501],
+      [-7574, -7585],
+      [-7498, -7577],
+      [-7460, -7546],
+      [-7413, -7552],
+    ],
+  },
+  {
+    id: 'mikuszowice-west',
+    name: 'DW 942',
+    route: [
+      [-7624, -7590],
+      [-7695, -7503],
+      [-7793, -7496],
+    ],
+  },
 ];
 
 export const SUMMITS: readonly Summit[] = CORRIDORS.flatMap((c) => c.summit ?? []);
