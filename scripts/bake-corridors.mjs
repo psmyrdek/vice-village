@@ -24,6 +24,7 @@ const steps = [
   ['scripts/bake-lidar.mjs'],
   ['scripts/bake-basin-trees.mjs'],
   ['scripts/bake-relief.mjs'],
+  ['scripts/bake-expressway-nmt.mjs'],
   ['scripts/fetch-basin-furniture.mjs', '--corridors'],
   ['scripts/bake-road-grading.mjs'],
   ['scripts/build-run-routes.mjs'],

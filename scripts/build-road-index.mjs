@@ -31,10 +31,10 @@ const RANK_BY_HW = {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const chunksDir = join(root, 'public/chunks');
 const roads = [];
-for (const file of readdirSync(chunksDir).sort()) {
-  if (!/^c_-?\d+_-?\d+\.json$/.test(file)) continue;
-  const data = JSON.parse(readFileSync(join(chunksDir, file), 'utf8'));
-  const bridgeWays = new Set((data.bridges ?? []).filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
+const files = readdirSync(chunksDir).filter((f) => /^c_-?\d+_-?\d+\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(chunksDir, f), 'utf8')));
+// A long viaduct's record lies in one chunk, the pieces of its way in several
+const bridgeWays = new Set(files.flatMap((d) => d.bridges ?? []).filter((b) => b.kind === 'road').map((b) => b.id.replace(/^bridge-/, '')));
+for (const data of files) {
   for (const r of data.roads ?? []) {
     if (!r.points || r.points.length < 2) continue;
     const isExp = r.highway === 'motorway' || r.highway === 'motorway_link';

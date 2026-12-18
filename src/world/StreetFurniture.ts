@@ -610,8 +610,9 @@ function pavementOptions(set: RoadSet, own: Set<number>, crossings: readonly Ped
     crossings,
     // The asphalt as drawn (terrain mesh + lift; graded terrain moves both), the mesh under it
     surface: meshDraped((x, z) => {
-      const deck = getBridgeDeckHeight(x, z);
-      return deck !== null ? deck + roadLift - ROAD_SURFACE_LIFT.main : getTerrainHeight(x, z) + roadLift;
+      const g = getTerrainHeight(x, z);
+      const deck = getBridgeDeckHeight(x, z, g);
+      return deck !== null ? deck + roadLift - ROAD_SURFACE_LIFT.main : g + roadLift;
     }),
     terrain: meshDraped(getTerrainHeight),
     onAsphalt: asphaltTest(set.areas()),

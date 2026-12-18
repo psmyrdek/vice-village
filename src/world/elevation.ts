@@ -7,8 +7,9 @@ import { blendDamNmt } from './tresnaNmt';
  * The real ground everywhere is the GUGiK NMT (LiDAR terrain model, EVRF2007):
  *  - over the Zarzecze core, 5 m cell means of the 1 m model (coreNmt.json, scripts/bake-core-nmt.mjs);
  *  - over every streamed terrain tile, the 25 m relief lattice (reliefElevation.json, scripts/bake-relief.mjs);
- *  - around Zapora w Tresnej, 5 m cell means again (tresnaNmt.ts).
- * All three are the same survey with the same reference, so they meet without a step.
+ *  - around Zapora w Tresnej, 5 m cell means again (tresnaNmt.ts);
+ *  - along the S1, 5 m cell means as residuals over the relief (expresswayNmt.json, scripts/bake-expressway-nmt.mjs).
+ * All of them are the same survey with the same reference, so they meet without a step.
  * Heights are metres above the Jezioro Żywieckie water surface (water level = 0.0).
  * World axes: +X east, +Z south. Lattices are row-major, row 0 = minZ (north), col 0 = minX (west).
  */
@@ -57,12 +58,36 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// The S1: embankments, cuttings and underpasses, which 25 m cells smear into low mounds.
+// ---------------------------------------------------------------------------------------------
+const EXP = terrainData().expressway;
+const EH = unpackLattice(EXP);
+const E_SIZE = EXP.block * EXP.cell;
+const expresswayBlocks = new Map(EXP.at.map(([cx, cz], i) => [cx * 100003 + cz, i]));
+
+/** What the 5 m NMT along the S1 adds to the relief at (x, z); 0 away from it. */
+function expresswayResidual(x: number, z: number): number {
+  const cx = Math.floor(x / E_SIZE);
+  const cz = Math.floor(z / E_SIZE);
+  const b = expresswayBlocks.get(cx * 100003 + cz);
+  if (b === undefined) return 0;
+  const gx = (x - cx * E_SIZE) / EXP.cell;
+  const gz = (z - cz * E_SIZE) / EXP.cell;
+  const c = Math.min(EXP.block - 1, gx | 0);
+  const r = Math.min(EXP.block - 1, gz | 0);
+  const i = (b * EXP.cols + r) * EXP.cols + c;
+  const top = EH[i] + (EH[i + 1] - EH[i]) * (gx - c);
+  const bottom = EH[i + EXP.cols] + (EH[i + EXP.cols + 1] - EH[i + EXP.cols]) * (gx - c);
+  return top + (bottom - top) * (gz - r);
+}
+
 function sampleBasinDem(x: number, z: number): number {
   // Not clamped at the lake level: below Zapora w Tresnej the Soła valley lies lower. The 1 m
   // LiDAR (5 m cells) refines the dam itself and its approaches (tresnaNmt.ts); the Przegibek
   // corridor's old EU-DEM patch is empty now (the relief lattice is finer), the call stays so a
   // corridor patch, if one is baked again, still lands on top.
-  return blendDamNmt(x, z, blendCorridorDem(x, z, sampleReliefHeight(x, z)));
+  return blendDamNmt(x, z, blendCorridorDem(x, z, sampleReliefHeight(x, z) + expresswayResidual(x, z)));
 }
 
 /** Jezioro Żywieckie water surface in metres above sea level (world Y = 0), in the NMT's datum. */

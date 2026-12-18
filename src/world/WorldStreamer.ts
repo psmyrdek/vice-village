@@ -924,6 +924,7 @@ export class WorldStreamer {
           z2: r.points[i + 1][1],
           width: roadW,
           isMain: r.isMain,
+          noWalk: /^motorway/.test(r.highway),
         });
       }
       yield;

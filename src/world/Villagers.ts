@@ -35,6 +35,7 @@ import { summitNear } from './corridors';
 import { BUS_STOP_SEATS, PEDESTRIAN_CROSSINGS } from './RoadBuilder';
 import { forEachRailSegment } from './railLine';
 import { freezeStatic } from './sceneGraph';
+import { isOnExpressway } from './roadClearance';
 import { LifePlace, hasLampSource, isBusStopSeat, lampsNear, lifePlacesRevision, placesNear } from './lifePlaces';
 
 /**
@@ -670,6 +671,7 @@ class WalkNet {
     this.ends.clear();
     this.grid.clear();
     const addSeg = (r: RoadSegment): void => {
+      if (r.noWalk) return;
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
       if (len < 0.5) return;
       const halfW = r.width / 2;
@@ -685,6 +687,13 @@ class WalkNet {
         }
         return false;
       };
+      // A street with a ramp or carriageway of the expressway right beside it (a slip road along
+      // DW 942) has no verge to walk on there: nobody walks that stretch
+      for (const t of [0.15, 0.5, 0.85]) {
+        for (const side of [1, -1]) {
+          if (onExpresswayLevel(r.x1 + (r.x2 - r.x1) * t + nx * (halfW + 1) * side, r.z1 + (r.z2 - r.z1) * t + nz * (halfW + 1) * side)) return;
+        }
+      }
       const pavP = pavedSide(1);
       const pavN = pavedSide(-1);
       const pavement = pavP || pavN;
@@ -825,6 +834,16 @@ function onRailway(x: number, z: number): boolean {
     if (Math.hypot(x - ax - dx * t, z - az - dz * t) < RAIL_CLEAR) return true;
   }
   return false;
+}
+
+/**
+ * (x, z) is on the expressway (a carriageway, a ramp, or its verge): nobody is put down there.
+ * Under one of its viaducts it is not: that is the street or the field below.
+ */
+function onExpresswayLevel(x: number, z: number): boolean {
+  if (!isOnExpressway(x, z, 1)) return false;
+  const deck = getBridgeDeckHeight(x, z);
+  return deck === null || deck - getTerrainHeight(x, z) < 2.5;
 }
 
 /** Round white glare of a camera flash. */
@@ -1470,6 +1489,7 @@ export class VillagerSystem {
     if (onRailway(x, z)) return false;
     // Not on Zapora w Tresnej's faces or in its spillway chute (the crest road's verges are fine)
     if (isOnDamStructure(x, z)) return false;
+    if (onExpresswayLevel(x, z)) return false;
     // After dark people keep to the lit streets
     if (night && !this.isLit(x, z, lamps)) return false;
     return true;
@@ -1652,14 +1672,14 @@ export class VillagerSystem {
       if (d < minR || d > CROWD.spawnMax) continue;
       if (spot.kind === 'chat' && sunY < 0.02 && !this.placeAllowed(spot.x, spot.z, true, u.lamps)) continue;
       if (getTerrainHeight(spot.x, spot.z) > 160) continue;
-      if (onRailway(spot.x, spot.z)) continue;
+      if (onRailway(spot.x, spot.z) || onExpresswayLevel(spot.x, spot.z)) continue;
       // A meeting point at a junction is one only where people live
       if (spot.group.startsWith('jn') && this.housesNear(spot.x, spot.z, 50) < 4) continue;
       // Who can stand there (checked before anyone of the group is put down, so the group's own
       // members never block each other). Furniture people sit on is a collider itself: seats are
       // not checked against solids
       const members = (spot.kind === 'chat' ? spots.filter((s) => s.group === spot.group && !s.taken) : [spot]).filter(
-        (m) => (m.kind === 'sit' || this.clearOfSolids(m.x, m.z, 0.25)) && !(isPointInLake(m.x, m.z) && !isOnHalnyPier(m.x, m.z)),
+        (m) => (m.kind === 'sit' || this.clearOfSolids(m.x, m.z, 0.25)) && !(isPointInLake(m.x, m.z) && !isOnHalnyPier(m.x, m.z)) && !onExpresswayLevel(m.x, m.z),
       );
       if (members.length === 0) continue;
       // A chat takes two: a group comes out whole (or as two of three) or not at all, within the

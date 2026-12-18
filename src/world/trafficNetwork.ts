@@ -177,7 +177,8 @@ export function trafficGraph(): TrafficGraph {
     const r = basin.roads[i];
     const expressway = (flags & 8) !== 0;
     const flow: 0 | 1 | -1 = (flags & 4) !== 0 ? 1 : r.oneway ? (r.flow ?? 1) : 0;
-    sources.push({ pts, width: r.width, rank: expressway ? 5 : rankFromIndex(flags, rawW), name, basinRoad: i, net: 1, flow, expressway });
+    // The expressway's ramps one rank under its carriageways: a slip road gives way where it joins
+    sources.push({ pts, width: r.width, rank: expressway ? (rawW >= 8 ? 5 : 4) : rankFromIndex(flags, rawW), name, basinRoad: i, net: 1, flow, expressway });
   });
 
   // ---- nodes: shared vertices and way ends

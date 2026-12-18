@@ -1,0 +1,45 @@
+  DW 942 [deck] x ul. Kolejowa at (-7552, -7593), 78 deg: deck 29.78, road 18.21, deck to road 11.57, room 10.62
+  DW 942 [deck] x ul. Kolejowa at (-7574, -7637), 62 deg: deck 28.89, road 17.33, deck to road 11.56, room 10.61
+  DW 942 [deck] x Droga ekspresowa S1 at (-7780, -7487), 28 deg: deck 20.64, road 14.81, deck to road 5.84, room 4.89
+  DW 942 [deck] x ul. Księdza Jana Kusia at (-7710, -7488), 73 deg: deck 24.15, road 13.92, deck to road 10.23, room 9.28
+  DW 942 [deck] x DW 942 at (-7693, -7350), 39 deg: deck 23.5, road 15.99, deck to road 7.51, room 6.56
+  DW 942 [deck] x ul. Księdza Jana Kusia at (-7680, -7431), 46 deg: deck 25.21, road 14.47, deck to road 10.74, room 9.79
+  DW 942 [deck] x Droga ekspresowa S1 at (-7693, -7363), 43 deg: deck 23.76, road 15.83, deck to road 7.93, room 6.98
+  Droga ekspresowa S1 [deck] x Droga ekspresowa S1 at (-7707, -7380), 46 deg: deck 24.7, road 15.56, deck to road 9.13, room 8.18
+  Droga ekspresowa S1 [deck] x DW 942 at (-7708, -7368), 43 deg: deck 24.4, road 15.66, deck to road 8.75, room 7.8
+  Droga ekspresowa S1 [deck] x ul. Księdza Jana Kusia at (-7690, -7450), 51 deg: deck 26.04, road 14.32, deck to road 11.72, room 10.77
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-7484, -7674), 82 deg: deck 32.27, road 25.24, deck to road 7.03, room 6.08
+  Droga ekspresowa S1 [deck] x ul. Kolejowa at (-7562, -7613), 77 deg: deck 30.37, road 17.89, deck to road 12.48, room 11.53
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-7490, -7684), 82 deg: deck 32.25, road 24.16, deck to road 8.09, room 7.14
+  Droga ekspresowa S1 [deck] x ul. Kolejowa at (-7567, -7624), 78 deg: deck 30.36, road 17.64, deck to road 12.71, room 11.76
+  Droga ekspresowa S1 [deck] x ul. Księdza Jana Kusia at (-7699, -7467), 51 deg: deck 26.73, road 14.15, deck to road 12.58, room 11.63
+  Droga ekspresowa S1 [deck] x Droga ekspresowa S1 at (-7720, -7396), 49 deg: deck 25.34, road 15.44, deck to road 9.91, room 8.96
+  Droga ekspresowa S1 [deck] x DW 942 at (-7722, -7385), 46 deg: deck 25.14, road 15.47, deck to road 9.67, room 8.72
+  Droga ekspresowa S1 x Droga ekspresowa S1 [deck] at (-7731, -7408), 51 deg: deck 23.24, road 15.4, deck to road 7.84, room 6.89
+  Droga ekspresowa S1 [deck] x DW 942 at (-7733, -7398), 50 deg: deck 23.13, road 15.41, deck to road 7.72, room 6.77
+  Droga ekspresowa S1 [deck] x ul. Księdza Jana Kusia at (-7707, -7481), 55 deg: deck 24.06, road 14, deck to road 10.06, room 9.11
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-7478, -7664), 82 deg: deck 31.98, road 24.79, deck to road 7.19, room 6.24
+  Droga ekspresowa S1 [deck] x ul. Kolejowa at (-7556, -7601), 76 deg: deck 30.06, road 18.11, deck to road 11.95, room 11
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-7495, -7694), 81 deg: deck 31.87, road 23.85, deck to road 8.02, room 7.07
+  Droga ekspresowa S1 [deck] x ul. Kolejowa at (-7572, -7633), 78 deg: deck 29.01, road 17.42, deck to road 11.59, room 10.64
+  Droga ekspresowa S1 x Droga ekspresowa S1 [deck] at (-4911, -2259), 90 deg: deck 75.85, road 69.31, deck to road 6.54, room 5.59
+  Droga ekspresowa S1 x Droga ekspresowa S1 [deck] at (-4918, -2263), 89 deg: deck 75.82, road 69.42, deck to road 6.4, room 5.45
+  Droga ekspresowa S1 [deck] x Droga ekspresowa S1 at (-4908, -2264), 81 deg: deck 75.73, road 69.31, deck to road 6.42, room 5.47
+  Droga ekspresowa S1 [deck] x Droga ekspresowa S1 at (-4920, -2242), 89 deg: deck 76.13, road 69.3, deck to road 6.83, room 5.88
+  Droga ekspresowa S1 x Droga ekspresowa S1 [deck] at (-4915, -2267), 81 deg: deck 75.72, road 69.41, deck to road 6.31, room 5.36
+  Droga ekspresowa S1 x Droga ekspresowa S1 [deck] at (-4927, -2247), 90 deg: deck 76.1, road 69.41, deck to road 6.69, room 5.74
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-5324, -2427), 56 deg: deck 80.91, road 73.57, deck to road 7.34, room 6.39
+  Droga ekspresowa S1 [deck] x ul. Żywiecka at (-5317, -2405), 54 deg: deck 80.73, road 73.89, deck to road 6.83, room 5.88
+  Droga ekspresowa S1 x ul. Wilkowska [deck] at (-5965, -2742), 59 deg: deck 86.66, road 80.28, deck to road 6.38, room 5.43
+  Droga ekspresowa S1 x ul. Eugeniusza Kwiatkowskiego [deck] at (-6257, -3351), 71 deg: deck 76.66, road 70.55, deck to road 6.11, room 5.16
+  Droga ekspresowa S1 x ul. Wilkowska [deck] at (-5987, -2737), 59 deg: deck 86.88, road 80.19, deck to road 6.69, room 5.74
+  Droga ekspresowa S1 x ul. Eugeniusza Kwiatkowskiego [deck] at (-6276, -3342), 72 deg: deck 76.95, road 70.61, deck to road 6.34, room 5.39
+  Droga ekspresowa S1 [deck] x ul. Wyzwolenia at (-6625, -4884), 66 deg: deck 61.64, road 54.86, deck to road 6.79, room 5.84
+  Droga ekspresowa S1 [deck] x ul. Wyzwolenia at (-6629, -4892), 66 deg: deck 61.67, road 55.49, deck to road 6.18, room 5.23
+  Droga ekspresowa S1 [deck] x ul. Zdrojowa at (-6762, -5631), 67 deg: deck 54.44, road 48.24, deck to road 6.21, room 5.26
+  Droga ekspresowa S1 [deck] x ul. Grabecznik at (-6764, -5544), 79 deg: deck 55.36, road 50.46, deck to road 4.91, room 3.96
+  Droga ekspresowa S1 [deck] x ul. Wyzwolenia at (-6646, -4884), 67 deg: deck 61.65, road 55.2, deck to road 6.45, room 5.5
+  Droga ekspresowa S1 [deck] x ul. Wyzwolenia at (-6650, -4893), 66 deg: deck 61.67, road 56.36, deck to road 5.31, room 4.36
+  Droga ekspresowa S1 [deck] x ul. Zdrojowa at (-6784, -5622), 67 deg: deck 54.55, road 48.93, deck to road 5.62, room 4.67
+  Droga ekspresowa S1 [deck] x ul. Grabecznik at (-6786, -5541), 79 deg: deck 55.41, road 50.56, deck to road 4.85, room 3.9
+flyovers: 37 decks, 44 crossings, least room 3.9 m, steepest deck 7.44 %
