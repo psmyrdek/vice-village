@@ -1,5 +1,6 @@
 import { reportCrash } from './crash/CrashDialog';
 import { startErrorMonitoring } from './crash/ErrorMonitoring';
+import { installCanvasCompat } from './crash/compat';
 
 declare global {
   interface Window {
@@ -8,6 +9,7 @@ declare global {
 }
 
 startErrorMonitoring();
+installCanvasCompat();
 
 async function loadGame(): Promise<void> {
   try {

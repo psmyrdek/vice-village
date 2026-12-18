@@ -116,6 +116,8 @@ function forcedTier(): QualityTier | null {
 }
 
 export const QUALITY: QualityTier = forcedTier() ?? (isHandheld() ? (isShortOfMemory() ? LEAN : MOBILE) : DESKTOP);
+/** The lighter phone buffers are in use (reported with a lost context, to see whether they are enough). */
+export const QUALITY_LEAN = QUALITY === LEAN;
 
 /**
  * three's PCFShadowMap reads the shadow map 17 times per light for every lit pixel

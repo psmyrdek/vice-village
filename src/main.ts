@@ -58,7 +58,7 @@ import { ChaseCameraCollision } from './camera/CameraCollision';
 import { CameraLook } from './camera/CameraLook';
 import { FootActions, WHOLE_PLACE } from './FootActions';
 import { ArcadeMatchCommand, DebugHost, DebugOverrides, installDebugApi } from './debug/DebugApi';
-import { QUALITY, ResolutionGovernor, installMobileShadowFilter } from './quality';
+import { QUALITY, QUALITY_LEAN, ResolutionGovernor, installMobileShadowFilter } from './quality';
 import { installHeightFog } from './world/heightFog';
 import { hasCrashed, installCrashHandler, reportCrash } from './crash/CrashDialog';
 import { DISCOVERIES, DiscoveryTracker } from './world/Discoveries';
@@ -3380,8 +3380,10 @@ class ViceVillageGame {
     installCrashHandler(this.renderer.domElement, {
       graphicsState: () => ({
         phase: this.ready ? 'play' : 'boot',
-        tier: QUALITY.name,
+        tier: QUALITY_LEAN ? `${QUALITY.name}-lean` : QUALITY.name,
         recentlyResized: performance.now() - this.lastResize < 2000,
+        pixelRatio: this.renderer.getPixelRatio(),
+        megapixels: (this.renderer.domElement.width * this.renderer.domElement.height) / 1e6,
       }),
       restoreGraphics: () => {
         // Three recreates GL internals before this listener. Scene data and the
