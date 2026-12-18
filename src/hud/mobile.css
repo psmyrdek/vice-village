@@ -25,22 +25,21 @@
 .touch-ui .sp-row { display: none; }
 /* Minimap is hidden on mobile (the toolbar map icon opens the full map). */
 .touch-ui .radar-wrap { display: none; }
-/* Clean inline speed read-out without rev bar, vehicle name, or panel chrome on mobile. */
-.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode, .touch-ui .hud-bottom-right.bike-computer-mode { top: calc(max(10px, env(safe-area-inset-top)) + 42px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: 'speed unit . gear'; column-gap: 6px; row-gap: 0; align-items: end; pointer-events: none; }
+/* Clean inline speed read-out without rev bar, gear pill, vehicle name, or panel chrome on mobile. */
+.touch-ui .hud-bottom-right, .touch-ui .hud-bottom-right.gauge-mode, .touch-ui .hud-bottom-right.bike-computer-mode { top: calc(max(10px, env(safe-area-inset-top)) + 42px); bottom: auto; left: var(--touch-edge); right: var(--touch-right); width: auto; padding: 0; background: none; border: none; border-radius: 0; box-shadow: none; backdrop-filter: none; display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: 'speed unit .'; column-gap: 6px; row-gap: 0; align-items: end; pointer-events: none; }
 .touch-ui .hud-bottom-right.bike-computer-mode::before { display: none; }
 .touch-ui .hud-bottom-right.cockpit-hidden { opacity: 1; }
 .touch-ui .rev-bar { display: none; }
 .touch-ui[data-vehicle='foot'] .hud-bottom-right { display: none; }
 .touch-ui .vehicle-name, .touch-ui .gauge-mode .vehicle-name,
 .touch-ui .hud-bottom-right.bike-computer-mode .vehicle-name,
-.touch-ui .hud-bottom-right.bike-computer-mode .gear-pill { display: none; }
+.touch-ui .gear-pill { display: none; }
 .touch-ui .hud-bottom-right.bike-computer-mode .speed-row { display: contents; background: none; border: none; box-shadow: none; padding: 0; }
 .touch-ui .hud-bottom-right.bike-computer-mode #hud-speed,
 .touch-ui #hud-speed { grid-area: speed; font-size: 32px; font-style: italic; line-height: .86; letter-spacing: -.04em; color: #ffffff; text-shadow: 0 2px 0 #0a1828, 0 3px 10px #000a; padding-left: 2px; }
 .touch-ui .hud-bottom-right.bike-computer-mode .speed-unit,
 .touch-ui .speed-unit { grid-area: unit; font-size: 9px; font-style: italic; margin: 0 0 2px; letter-spacing: .12em; color: #dbe7f3; text-shadow: 0 1px 3px #000c; }
 .touch-ui .speed-row, .touch-ui .gauge-mode .speed-row { display: contents; }
-.touch-ui .gear-pill { grid-area: gear; padding: 4px 7px; font-size: 11px; font-style: italic; border-radius: 6px; margin: 0; min-width: 26px; text-align: center; white-space: nowrap; background: #0a1828d9; transform: skewX(-12deg); }
 .touch-ui .hud-top-right { top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: var(--touch-right); }
 /* Hide persistent discovery pill on mobile (map shows discoveries; card still pops on new finds) */
 .touch-ui .discovery-chip { display: none; }
