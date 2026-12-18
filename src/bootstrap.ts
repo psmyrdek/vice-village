@@ -13,9 +13,10 @@ async function loadGame(): Promise<void> {
   try {
     await import('./main');
   } catch (error) {
-    // The deployment may have changed since the HTML's first check.
-    if (error instanceof Error && error.message.startsWith('Unable to preload CSS for ') &&
-        await window.__vvCheckRelease?.()) return;
+    // The deployment may have changed since the HTML's first check: its chunks are gone
+    // ("Importing a module script failed.", "Failed to fetch dynamically imported module",
+    // "Unable to preload CSS"). Reload into the current release once; else it is a real crash.
+    if (await window.__vvCheckRelease?.()) return;
     reportCrash('boot', error);
     return;
   }
