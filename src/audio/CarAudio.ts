@@ -270,7 +270,9 @@ export class CarAudio {
 
   private async loadLoops(): Promise<void> {
     const buffers = await Promise.all(loopDefinitions.map(async (definition) => {
-      const response = await fetch(assetUrl(`audio/skyline/${definition.file}`), { signal: AbortSignal.timeout(12000) });
+      // AbortSignal.timeout is Safari 16+: without it iOS 15 never got the recordings
+      const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : timeoutSignal(12000);
+      const response = await fetch(assetUrl(`audio/skyline/${definition.file}`), { signal });
       if (!response.ok) throw new Error('Engine sample unavailable');
       return this.ctx.decodeAudioData(await response.arrayBuffer());
     }));
@@ -545,4 +547,10 @@ export class CarAudio {
     target(this.roadHissGain.gain, spd * (0.022 + spd * 0.05) * (state.onRoad ? 1 : 1.3) * (state.interior ? 0.4 : 1));
     target(this.windGain.gain, spd * spd * 0.035 * (state.interior ? 0.55 : 1));
   }
+}
+
+function timeoutSignal(ms: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
 }
