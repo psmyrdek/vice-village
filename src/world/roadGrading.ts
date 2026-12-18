@@ -90,6 +90,13 @@ const HASH_CELL = 32;
 const LATERAL_REACH = 7;
 const LATERAL_GAP = 7.5;
 const LATERAL_GRADE = 0.05;
+/**
+ * Past its level verge a road still has the ground to itself this far (m) against a flyover's deck or
+ * its approach: with the verge, the reach of the 5 m terrain triangles under the carriageway's edge.
+ */
+const OWN_GROUND = 2.5;
+/** A road this much (m) above or below the expressway or a flyover's approach beside it is not coupled to it. */
+const APART_STEP = 3;
 const LATERAL_VERGE_SLOPE = 0.12;
 
 interface WayRec {
@@ -554,7 +561,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
     // different stretches closer than their level beds reach are coupled, so the two carriageways
     // lie at one height across (at most LATERAL_GRADE between them) instead of a step the 5 m
     // terrain cells cannot draw. Never a deck and what passes under it, nor a road and the expressway
-    // or a flyover's approach on an embankment beside it (1.5 m up and more): that is a real slope.
+    // or a flyover's approach on an embankment beside it (APART_STEP up and more): that is a real slope.
     const apart = new Uint8Array(N);
     {
       let front: number[] = [];
@@ -596,7 +603,7 @@ export function initRoadGrading(input: RoadGradingInput): void {
           for (let b = -1; b <= 1; b++) {
             for (const j of grid.get(hashKey(cx + a, cz + b)) ?? []) {
               if (j <= i || free[j] || nodeUnder[j] > 0) continue;
-              if ((apart[i] || apart[j]) && Math.abs(h[i] - h[j]) > 1.5) continue;
+              if ((apart[i] || apart[j]) && Math.abs(h[i] - h[j]) > APART_STEP) continue;
               if (Math.hypot(nx[i] - nx[j], nz[i] - nz[j]) > Math.max(LATERAL_REACH, nHalf[i] + nHalf[j] + LATERAL_GAP) || near2(i, j)) continue;
               lat[i].push(j);
               lat[j].push(i);
@@ -907,8 +914,9 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
   let maxW = 0;
   let sumW = 0;
   let sumY = 0;
-  let groundW = 0;
-  let groundY = 0;
+  let ng = 0;
+  let topCls = -1;
+  let topY = 0;
   let onGround = false;
   let minEdge = Infinity;
   for (let c = 0; c < nc; c++) {
@@ -962,16 +970,34 @@ export function applyRoadGrading(x: number, z: number, h: number): number {
       sumY += wt * yu;
       continue;
     }
-    if (d <= w.halfFlat) onGround = true;
     const yw = under > 0 ? y + (Math.min(h, y - UNDER_BRIDGE_DROP) - y) * under : y;
+    if (d <= w.halfFlat + OWN_GROUND) {
+      onGround = true;
+      if (w.cls > topCls) {
+        topCls = w.cls;
+        topY = yw;
+      }
+    }
     sumW += wt;
     sumY += wt * yw;
-    groundW += wt;
-    groundY += wt * yw;
+    candD2[ng] = wt; // (the candidate lists are done with: reused for the ground roads' weight, height and class)
+    candS[ng] = yw;
+    candWay[ng++] = w.cls;
   }
-  if (onGround && groundW > 0) {
-    sumW = groundW;
-    sumY = groundY;
+  if (onGround) {
+    // ... and beside a road of a higher class, a lesser one on an embankment above it
+    // (the approach of a street's viaduct over the expressway) ends at a wall, not on its verge
+    let groundW = 0;
+    let groundY = 0;
+    for (let c = 0; c < ng; c++) {
+      if (candWay[c] < topCls && candS[c] - topY > APART_STEP) continue;
+      groundW += candD2[c];
+      groundY += candD2[c] * candS[c];
+    }
+    if (groundW > 0) {
+      sumW = groundW;
+      sumY = groundY;
+    }
   }
   if (maxW <= 0 || sumW <= 0) return h;
   const o = openFn(x, z);

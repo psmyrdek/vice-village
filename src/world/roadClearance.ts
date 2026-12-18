@@ -42,6 +42,74 @@ export const BASIN_ROADS: IndexedRoad[] = (roadIndex as Array<[string, number, n
   return { name: name.trim() || 'Droga lokalna', width: widenForDrift(w), points, minX, maxX, minZ, maxZ };
 });
 
+/** Names the expressway's carriageways and ramps go by: no street name plate carries one. */
+export const EXPRESSWAY_NAMES: ReadonlySet<string> = new Set(
+  (roadIndex as unknown as Array<[string, number, number[][], number?]>).filter((r) => ((r[3] ?? 0) & 8) !== 0).map((r) => r[0].trim())
+);
+
+/** A ramp's first metres off a street or roundabout: its mouth, which the street's pavement crosses. */
+const RAMP_MOUTH = 7;
+const EXP_CELL = 40;
+/** The expressway's carriageways and ramps (without the ramps' mouths) by 40 m bins: [ax, az, bx, bz, half width, cut at a, cut at b]. */
+const expresswayGrid = (() => {
+  const all = roadIndex as unknown as Array<[string, number, number[][], number?]>;
+  const streetEnds = new Set<string>();
+  const key = (p: number[]): string => `${Math.round(p[0])},${Math.round(p[1])}`;
+  for (const r of all) if (((r[3] ?? 0) & 8) === 0) for (const p of r[2]) streetEnds.add(key(p));
+  const out = new Map<number, number[][]>();
+  for (const r of all) {
+    if (((r[3] ?? 0) & 8) === 0) continue;
+    const pts = r[2];
+    const half = widenForDrift(r[1]) / 2;
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const from = streetEnds.has(key(pts[0])) ? RAMP_MOUTH : 0;
+    const to = total - (streetEnds.has(key(pts[pts.length - 1])) ? RAMP_MOUTH : 0);
+    let s = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) || 1;
+      const a = Math.max(0, from - s) / l;
+      const b = Math.min(l, to - s) / l;
+      s += l;
+      if (b <= a) continue;
+      const seg = [
+        pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * a, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * a,
+        pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * b, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * b,
+        half,
+        // Cut square where the mouth was taken off (no round end reaching back into it)
+        a > 0 ? 1 : 0,
+        b < 1 ? 1 : 0,
+      ];
+      const pad = half + 3;
+      for (let cx = Math.floor((Math.min(seg[0], seg[2]) - pad) / EXP_CELL); cx <= Math.floor((Math.max(seg[0], seg[2]) + pad) / EXP_CELL); cx++) {
+        for (let cz = Math.floor((Math.min(seg[1], seg[3]) - pad) / EXP_CELL); cz <= Math.floor((Math.max(seg[1], seg[3]) + pad) / EXP_CELL); cz++) {
+          const k = (cx + 4096) * 8192 + (cz + 4096);
+          const list = out.get(k);
+          if (list) list.push(seg);
+          else out.set(k, [seg]);
+        }
+      }
+    }
+  }
+  return out;
+})();
+
+/**
+ * (x, z) lies on a carriageway or ramp of the expressway, or within `margin` m of its edge, in
+ * plan: where it runs on a viaduct the ground under it is another matter (getBridgeDeckHeight).
+ */
+export function isOnExpressway(x: number, z: number, margin = 0): boolean {
+  const list = expresswayGrid.get((Math.floor(x / EXP_CELL) + 4096) * 8192 + (Math.floor(z / EXP_CELL) + 4096));
+  if (!list) return false;
+  for (const s of list) {
+    if (pointToSegmentDistance(x, z, s[0], s[1], s[2], s[3]) > s[4] + margin) continue;
+    const t = (x - s[0]) * (s[2] - s[0]) + (z - s[1]) * (s[3] - s[1]);
+    if ((s[5] && t < 0) || (s[6] && t > (s[2] - s[0]) ** 2 + (s[3] - s[1]) ** 2)) continue;
+    return true;
+  }
+  return false;
+}
+
 const CELL = 50;
 const grid = new Map<string, ClearSegment[]>();
 let built = false;

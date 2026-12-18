@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three';
 import { ColliderBox, getRaisedSurfaceLift, getTerrainHeight } from './mapData';
-import { BASIN_ROADS, clearanceAt } from './roadClearance';
+import { BASIN_ROADS, EXPRESSWAY_NAMES, clearanceAt } from './roadClearance';
 import { StreetName, splitStreetName, streetNameForms } from './streetNames';
 
 export interface SignRoad {
@@ -294,7 +294,7 @@ function placeSigns(clusters: Junction[][], blocked: (x: number, z: number) => b
     if (!owns(cluster[0].x, cluster[0].z)) continue;
     // Each named street of the cluster, with its direction at the junction it was found at
     const streets = new Map<string, { name: StreetName; dx: number; dz: number }>();
-    for (const j of cluster) for (const arm of j.arms) if (arm.name && !streets.has(arm.raw)) streets.set(arm.raw, { name: arm.name, dx: arm.dx, dz: arm.dz });
+    for (const j of cluster) for (const arm of j.arms) if (arm.name && !streets.has(arm.raw) && !EXPRESSWAY_NAMES.has(arm.raw)) streets.set(arm.raw, { name: arm.name, dx: arm.dx, dz: arm.dz });
     let left = [...streets.keys()];
 
     // Candidate post spots: every corner of every junction of the cluster, at each clearance
