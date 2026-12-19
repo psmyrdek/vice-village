@@ -1,6 +1,8 @@
 import { freezeStatic } from './world/sceneGraph';
 import { LoopRace } from './world/Loops';
 import { Play } from './hud/Play';
+import { WinterGame, type WinterSport } from './winter/WinterGame';
+import { corridorById } from './world/corridors';
 import { ArcadeMatch, type MatchOptions } from './match/ArcadeMatch';
 import { FEATURES } from './debug/features';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
@@ -278,6 +280,8 @@ class ViceVillageGame {
   private shownFinish: RunSite | null = null;
   /** Rzuty do kosza on the school's court. */
   private hoops!: HoopGame;
+  private winter!: WinterGame;
+  private winterReturn: { x: number; y: number; z: number; heading: number; hour: number; restoreWeather: () => void } | null = null;
   private readonly discoveryTarget: HudDiscoveryTarget = { id: '', name: '', distance: 0, relAngle: 0 };
   private weather!: WeatherSystem;
   private envIbl!: EnvironmentIBL;
@@ -488,6 +492,7 @@ class ViceVillageGame {
     };
 
     // In the scene before the prewarm too
+    this.winter = new WinterGame(this.scene, () => this.leaveWinter());
     this.match = new ArcadeMatch(this.scene);
     this.bindMatch();
 
@@ -790,9 +795,11 @@ class ViceVillageGame {
     const phase = this.runs.currentPhase;
     const site = this.runs.currentSite;
     DISCOVERIES.forEach((d, i) => this.beacons.setBeacon(i, !this.discoveries.isFound(d.id)));
-    // Every gate stands from the beginning; during a run only the run's own route is shown
+    // Up close each MTB trail already has a signed timber arch. Let the beam fade
+    // out before it covers the trail names. Winter has its own slalom flags.
     RUN_SITES.forEach((g, i) => {
-      const state = phase === 'running' ? 'hidden' : phase === 'armed' && site === g ? 'armed' : 'idle';
+      const nearArch = g.run.trail && (g.gx - s.position.x) ** 2 + (g.gz - s.position.z) ** 2 < 45 ** 2;
+      const state = this.winter.active || nearArch || phase === 'running' ? 'hidden' : phase === 'armed' && site === g ? 'armed' : 'idle';
       this.beacons.setGate(i, state, state === 'armed' ? this.runs.holdTime / START_HOLD_S : 0);
     });
     // Countdown in the gate: a tick on each whole second
@@ -982,7 +989,7 @@ class ViceVillageGame {
 
   /** Persists the active vehicle & world position into the versioned save (every ~7 s & on exit). */
   private saveSession(flushNow = false): void {
-    if (this.savingSession || !this.started || this.introCinema || this.relocation || this.world.funicular.aboard) return;
+    if (this.winterReturn || this.savingSession || !this.started || this.introCinema || this.relocation || this.world.funicular.aboard) return;
     const s = this.getActiveState();
     const prev = this.lastSavedSession;
     if (
@@ -1171,6 +1178,11 @@ class ViceVillageGame {
       clearVillagers: () => this.villagers.clear(),
       funicular: (clock) => this.world.funicular.state(clock),
       matchGoal: () => this.world.matchScreen?.goal(0),
+      winter: (sport) => {
+        if (sport === false) this.endWinter();
+        else if (sport && this.activeVehicle === 'foot' && this.footActions.find()?.id === 'winter') this.startWinter(sport);
+        return this.winter.debugState();
+      },
       arcadeMatch: (cmd) => this.debugMatch(cmd),
       hoops: (o) => {
         if (o?.start !== undefined && this.activeVehicle !== 'foot') this.debugSetVehicle('foot');
@@ -1539,6 +1551,10 @@ class ViceVillageGame {
   private performAction(code: string): void {
     if (!this.started) return;
     this.audio.init();
+    if (this.winter.active) {
+      if (!this.relocation) this.winter.key(code);
+      return;
+    }
     if (this.hoops.key(code)) return;
     if (this.onTrainer && !this.hud.inputBlocked && !this.trainerHud.isOpen && !this.changelogHud.isOpen) {
       const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
@@ -1795,6 +1811,19 @@ class ViceVillageGame {
       start: () => this.startMatch(),
       active: () => this.match.active,
       end: () => this.endMatch(),
+      endsOnArrival: true,
+    },
+    {
+      id: 'winter',
+      reach: () => {
+        const peak = corridorById('skrzyczne')?.summit;
+        const p = this.walker.state.position;
+        return FEATURES.winter && peak && Math.hypot(p.x - peak.x, p.z - peak.z) < 85 ? WHOLE_PLACE : null;
+      },
+      label: () => 'F: Narty lub snowboard',
+      start: () => this.startWinter(),
+      active: () => this.winter.active,
+      end: () => this.endWinter(),
       endsOnArrival: true,
     },
     {
@@ -2225,6 +2254,49 @@ class ViceVillageGame {
   }
 
   // ------------------------------------------------------------ the arcade match (src/match)
+
+  private startWinter(sport?: WinterSport): void {
+    if (this.relocation || this.winterReturn || this.hud.inputBlocked || this.mobile.menuOpen) return;
+    this.haltActiveMover();
+    this.saveSession(true);
+    this.keys.clear();
+    this.mobile.reset();
+    this.look.reset();
+    this.runs.noteJump('jump');
+    this.achievements.noteRelocate();
+    this.discoveries.noteJump();
+    const { position: { x, y, z }, heading } = this.walker.state;
+    this.winterReturn = { x, y, z, heading, hour: this.timeOfDayHours, restoreWeather: this.weather.enterWinter() };
+    this.pedestrian.root.visible = false;
+    this.winter.start(sport);
+  }
+
+  private leaveWinter(): void {
+    if (!this.winterReturn || this.relocation) return;
+    const { x, y, z, heading } = this.winterReturn;
+    // endAll() restores the walker under cover, then the streamer waits for the summit.
+    this.relocate({ kind: 'reset', destX: x, destY: y, destZ: z, destHeading: heading, arrive: () => {} });
+  }
+
+  private endWinter(): void {
+    const back = this.winterReturn;
+    if (!back) return;
+    this.winterReturn = null;
+    this.winter.stop();
+    this.keys.clear();
+    this.mobile.reset();
+    this.timeOfDayHours = back.hour;
+    back.restoreWeather();
+    this.placeActiveMover(back.x, back.z, back.heading);
+    this.pedestrian.root.visible = true;
+    this.camCollision.reset();
+    this.camHeading = back.heading;
+    this.camera.up.set(0, 1, 0);
+    this.camera.fov = this.camFov;
+    this.camera.updateProjectionMatrix();
+    this.achievements.noteRelocate();
+    this.discoveries.noteJump();
+  }
 
   private match!: ArcadeMatch;
   /** Vehicles that stood on the pitch, moved beside it for the match, and where they were. */
@@ -3470,6 +3542,8 @@ class ViceVillageGame {
     this.timeOfDayHours = (this.timeOfDayHours + dt * hoursPerSecond) % 24;
     if (this.debug && this.debug.time !== null) this.timeOfDayHours = this.debug.time;
 
+    if (this.winter.active) this.timeOfDayHours = 12;
+
     // Light sensor: headlights come on by themselves whenever it is actually dark (dusk to
     // dawn, measured by the sun's height like the sky and street lamps are) and go off again
     // in daylight. Rain, snow, storms and thick fog count as dark too. L still overrides by hand
@@ -3561,7 +3635,7 @@ class ViceVillageGame {
     this.updateVillagers(dt, allColliders);
     for (const c of this.traffic.getDynamicColliders()) allColliders.push(c);
     for (const c of this.villagers.getColliders()) allColliders.push(c);
-    if (this.isOnBike()) {
+    if (this.isOnBike() || this.winter.active) {
       // The parked car is as solid for a bike as it is for someone on foot: three boxes along
       // its length (the same approximation the traffic cars use)
       const pc = this.carPhysics.state;
@@ -3584,7 +3658,16 @@ class ViceVillageGame {
     let impact = 0;
     // While a jump waits behind the veil the mover stays exactly where it was put down
     const moverHeld = this.relocation?.phase === 'hold';
-    if (this.match.active) {
+    if (this.winter.active) {
+      if (!FEATURES.winter) this.leaveWinter();
+      for (const bike of [this.roadBikePhysics, this.mtbBikePhysics]) {
+        const { x, z } = bike.state.position;
+        allColliders.push({ minX: x - 0.6, maxX: x + 0.6, minZ: z - 0.6, maxZ: z + 0.6 });
+      }
+      this.winter.update(dt, this.keys, !!this.relocation, allColliders);
+      this.walker.state.position.copy(this.winter.position);
+      this.walker.state.heading = this.winter.heading;
+    } else if (this.match.active) {
       this.updateMatch(dt);
     } else if (moverHeld) {
       // held: no physics, nothing moves (the view is frosted and not drawn)
@@ -3733,7 +3816,7 @@ class ViceVillageGame {
     const s = this.getActiveState();
 
     // Odkrycia: wherever the player is, in whatever they move (not during the opening or a map jump)
-    const live = this.started && !this.introCinema && this.relocation === null && !this.match.active;
+    const live = this.started && !this.introCinema && this.relocation === null && !this.match.active && !this.winter.active;
     this.discoveries.update(s.position.x, s.position.z, this.activeVehicle, live);
     this.updateRuns(dt, elapsed, s, live && !this.world.funicular.aboard);
     this.updateAchievements(dt, s, live && !this.world.funicular.aboard);
@@ -3954,6 +4037,8 @@ class ViceVillageGame {
     if (this.relocation) {
       this.relocator.update(dt, elapsed, allColliders);
       this.mood.setVeil(this.relocation?.veil ?? 0, this.veilColor());
+    } else if (this.winter.active) {
+      this.winter.film(this.camera, dt);
     } else if (this.world.funicular.aboard) {
       this.look.update(dt, false, Infinity);
       this.world.funicular.film(this.camera, this.look.yaw, this.look.pitch);

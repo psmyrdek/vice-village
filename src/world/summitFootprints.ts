@@ -81,7 +81,10 @@ export const ZAR_PLAZA: Pt[] = [
 /** Restaurant terrace (orthophoto). */
 export const ZAR_TERRACE: Pt[] = [[3555, -7528.6], [3557.6, -7549.6], [3571.6, -7546.6], [3573.6, -7541.1], [3571.3, -7529.5], [3587.3, -7525.8], [3586, -7515.6]];
 
-const REPLACED: Pt[][] = [UPPER_STATION, METEO_HOUSE, INTAKE_BLOCK, DOME, LOWER_STATION, KOCIERZ_HOTEL];
+/** Main walls of Schronisko PTTK Skrzyczne, OSM way 299476702, without its canopies. */
+export const SKRZYCZNE_HUT: Pt[] = [[-10318, 3861.1], [-10314.6, 3878.5], [-10297, 3875], [-10300.4, 3857.6]];
+
+const REPLACED: Pt[][] = [SKRZYCZNE_HUT, UPPER_STATION, METEO_HOUSE, INTAKE_BLOCK, DOME, LOWER_STATION, KOCIERZ_HOTEL];
 const CLEAR: Array<{ poly: Pt[]; pad: number }> = [
   ...REPLACED.map((poly) => ({ poly, pad: 3 })),
   // The mast's fenced yard at the pass (OSM way 620267295)
@@ -150,8 +153,11 @@ function inHull(p: ReadonlyArray<Pt>, x: number, z: number): boolean {
   return false;
 }
 
+export const SKRZYCZNE_MAST = { x: -10472.4, z: 3787.4, height: 87 };
+
 /** Ground the summit scenery covers (plus `pad` m): no tree, bush or grass grows there. */
 export function isOnSummitScenery(x: number, z: number, pad = 0): boolean {
+  if (Math.abs(x - SKRZYCZNE_MAST.x) < 5 + pad && Math.abs(z - SKRZYCZNE_MAST.z) < 5 + pad) return true;
   if (within(LINE_BOX, x, z)) {
     const r = FUNICULAR_STRIP_HALF + pad;
     if (distToLine(FUNICULAR_LINE, x, z, false) < r || distToLine(FUNICULAR_LOOP, x, z, false) < r) return true;

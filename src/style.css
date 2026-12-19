@@ -128,6 +128,7 @@ canvas {
 }
 
 /* Preserve the opening scene without hiding the touch input needed to leave it. */
+body.winter-active #hud { display: none !important; }
 #hud.intro-active > :not(#mobile-controls) { display: none !important; }
 
 /* Start Overlay */
@@ -1239,6 +1240,8 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.touch-ui .map-teleport-title { white-space: normal; }
 
 .map-teleport-sub {
   font-size: 12px;

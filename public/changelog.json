@@ -1,8 +1,22 @@
 [
   {
-    "version": "v119",
+    "version": "v122",
+    "items": [
+      "Nowy kierunek na mapie — Skrzyczne (1257 m n.p.m.): dojazd przez Lipową i Dolinę Zimnika, maszt RTON Skrzyczne, schronisko PTTK oraz nowe odkrycie i punkt szybkiego skoku na mapie.",
+      "Zimowy slalom na Skrzycznem: narty i snowboard (klawisz F na szczycie na piechotę) ze śniegiem, bramkami, pomiarem czasu i rekordem sesji.",
+      "3 nowe trasy MTB ze Skrzycznego: Pod Masztem, Malinowa i Zakosy (wraz z czasówkami w Odcinkach)."
+    ]
+  },
+  {
+    "version": "v121",
     "items": [
       "Przebudowana droga ekspresowa S1: realne wiadukty i estakady z pomiarów NMPT (m.in. węzły Rybarzowice i Mikuszowice, ul. Żywiecka, Wilkowska, Wyzwolenia, Zdrojowa), ustępowanie pierwszeństwa na zjazdach oraz brak pieszych na ekspresówce i łącznicach.",
+      "Przejezdny cały Węzeł Mikuszowice (usunięta niewidzialna granica mapy na łącznicach S1 / DW 942) oraz czystszy mobilny HUD bez wskaźnika biegu."
+    ]
+  },
+  {
+    "version": "v119",
+    "items": [
       "Grywalny system kolizji samochodu: znaki drogowe, tabliczki ulic, tablice miejscowości, słupki U-1a i latarnie przewracają się przy uderzeniu bez blokowania jazdy, a zderzenia z budynkami wzbijają pył, odłamki i parę spod maski.",
       "Wersjonowany changelog pod przyciskiem Trening na desktopie."
     ]

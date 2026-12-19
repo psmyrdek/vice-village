@@ -192,7 +192,7 @@ const toGame = (lat, lon) => [(lon - LON0) * M_LON, -(lat - LAT0) * M_LAT];
 const osm = JSON.parse(readFileSync(join(RELIEF_DIR, 'osm-landcover.json'), 'utf8'));
 // East and west of the first extract: only what it does not hold
 const haveLc = new Set(osm.elements.map((e) => `${e.type}${e.id}`));
-for (const extra of ['osm-landcover-east.json', 'osm-landcover-west.json']) {
+for (const extra of ['osm-landcover-east.json', 'osm-landcover-west.json', 'osm-landcover-skrzyczne.json']) {
   const extraPath = join(RELIEF_DIR, extra);
   if (!existsSync(extraPath)) continue;
   for (const e of JSON.parse(readFileSync(extraPath, 'utf8')).elements) {

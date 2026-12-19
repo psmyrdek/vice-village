@@ -1,7 +1,7 @@
 import TRAIL_DATA from './mtbTrails.json';
 
 /**
- * MTB downhill trails of Gibki Park (Przełęcz Przegibek) and Elektropark (Góra Żar): the lines
+ * MTB downhill trails of Gibki Park (Przełęcz Przegibek), Elektropark (Góra Żar) and Skrzyczne MTB: the lines
  * (laid over the terrain by scripts/build-mtb-trails.mjs, src/world/mtbTrails.json) and the ground
  * they make.
  *

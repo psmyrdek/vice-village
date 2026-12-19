@@ -6,6 +6,7 @@ import { BASIN_LC_RECT, loadBasinLandcover, sampleBasinLandcover } from './basin
 import { getWaterFloorY, isPointInLake } from './mapData';
 import { UPPER_RESERVOIR_POLYGON } from './upperReservoir';
 import { corridorById } from './corridors';
+import { SKRZYCZNE_MAST } from './summitFootprints';
 import { QUALITY } from '../quality';
 
 /**
@@ -178,18 +179,6 @@ export interface DistantReliefResult {
   setWeatherFog: (fogCover: number, fogColor: THREE.Color) => void;
 }
 
-/** Highest horizon-lattice point within `r` m of (x, z) (a summit from its rough position). */
-function summitNear(x: number, z: number, r: number): THREE.Vector3 {
-  const best = new THREE.Vector3(x, -Infinity, z);
-  for (let dz = -r; dz <= r; dz += HZ.cell / 2) {
-    for (let dx = -r; dx <= r; dx += HZ.cell / 2) {
-      const h = horizonAt(x + dx, z + dz, HZ_H!);
-      if (h > best.y) best.set(x + dx, h, z + dz);
-    }
-  }
-  return best;
-}
-
 /** Where the lights on Żar stand: on the bank of the reservoir, or the top of its road. */
 function zarTop(): THREE.Vector3 {
   const s = corridorById('zar')?.summit;
@@ -292,11 +281,11 @@ export function buildDistantRelief(): DistantReliefResult {
   const whiteMat = farLayerMaterial(new THREE.MeshBasicMaterial({ color: 0xe8ebee }), mastUniforms, 'vv-far-mast-white');
   const beaconMat = farLayerMaterial(new THREE.MeshBasicMaterial({ color: 0xff2a2a, fog: false }), mastUniforms, 'vv-far-mast-beacon');
   const mast = new THREE.Group();
-  // Placed on its summit once the horizon lattice is in (drawn from the start, so its programs compile at boot)
-  mast.position.set(-10340, -3000, 3760);
+  const { x, z, height } = SKRZYCZNE_MAST;
+  mast.position.set(x, sampleReliefHeight(x, z), z);
   let y = 0;
   for (let i = 0; i < 6; i++) {
-    const h = 15;
+    const h = height / 6;
     const r0 = THREE.MathUtils.lerp(2.6, 0.7, i / 6);
     const r1 = THREE.MathUtils.lerp(2.6, 0.7, (i + 1) / 6);
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 5), i % 2 ? whiteMat : redMat);
@@ -364,7 +353,6 @@ export function buildDistantRelief(): DistantReliefResult {
     colorize(outerGeo, outer, false);
     colorize(innerGeo, inner, inLcLoaded);
     addLayer(outerGeo);
-    mast.position.copy(summitNear(-10340, 3760, 1200)).add(new THREE.Vector3(0, -2, 0));
   });
 
   const beaconOn = new THREE.Color(0xff2b2b);

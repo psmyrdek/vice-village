@@ -436,6 +436,26 @@ export class WeatherSystem {
     return next;
   }
 
+  /** Pause even a half-finished weather transition while the slope is in winter. */
+  public enterWinter(): () => void {
+    const { state, blendT, blendDuration, holdTimer, manualCoverFrom, snowDepth, wetness, lightningTimer } = this;
+    const from = { ...this.from };
+    const to = { ...this.to };
+    this.state = 'snow';
+    this.to = { ...STATE_PARAMS.snow };
+    this.blendT = 1;
+    this.holdTimer = Infinity;
+    this.manualCoverFrom = null;
+    this.snowDepth = 1;
+    this.wetness = 0;
+    this.pulseTime.fill(-99);
+    this.updateParams(0, this.clockTime);
+    return () => {
+      Object.assign(this, { state, from, to, blendT, blendDuration, holdTimer, manualCoverFrom, snowDepth, wetness, lightningTimer });
+      this.updateParams(0, this.clockTime);
+    };
+  }
+
   /** Debug: switch to a state at once and stay there (no automatic change afterwards). */
   public forceState(next: WeatherState): void {
     this.beginTransition(next, 0.01, Infinity);

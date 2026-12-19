@@ -54,6 +54,11 @@ interface CorridorRule {
 }
 
 const CORRIDOR_RULES: Record<string, CorridorRule> = {
+  skrzyczne: {
+    roadName: 'Droga na Skrzyczne',
+    summitDetail: '1257 m n.p.m.',
+    closedToCarsFrom: [-8473.8, 6419.6],
+  },
   zar: {
     roadName: 'Droga na Żar',
     summitDetail: '761 m n.p.m.',

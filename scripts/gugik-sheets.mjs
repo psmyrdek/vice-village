@@ -85,7 +85,7 @@ export async function sheetsFor(kind, minE, maxE, minN, maxN, { only } = {}) {
   const fileOf = (s) => join(DIR, `${kind}_${s.sheet}_${s.year}.asc`);
   const todo = list.filter((s) => !existsSync(fileOf(s)));
   console.log(`${kind}: ${list.length} sheets, ${todo.length} to download`);
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  await Promise.all(Array.from({ length: Number(process.env.SHEET_CONCURRENCY ?? 4) }, async () => {
     for (let s; (s = todo.shift()); ) {
       const t0 = Date.now();
       const text = await get(s.url, 900_000);

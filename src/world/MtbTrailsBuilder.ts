@@ -33,13 +33,13 @@ import { tagTreePair } from './TreeBuilder';
 import TRAIL_DATA from './mtbTrails.json';
 
 /**
- * Everything the MTB trails from Przełęcz Przegibek put in the world (the lines and the ground
+ * Everything the MTB parks put in the world (the lines and the ground
  * they make are in mtbTrails.ts):
  *  - the dirt ribbon of each trail with its fill slopes and berm walls. Its heights follow the
  *    terrain tile it lies on at that tile's level of detail (WorldStreamer tells setTileLod()),
  *    plus the trail's lift above the terrain, so it never floats over or sinks into a coarse tile;
  *  - spruce and beech forest along the trails, every trunk solid (colliders, collect());
- *  - the trailhead at the pass ("Gibki Park" board with the map of the trails, a start arch per
+ *  - each trailhead (park board with the map of the trails, a start arch per
  *    trail with its name, colour and length, a rail fence between them), name posts in the
  *    trail's colour along the way, and bollards with rails where a trail meets the road (a bike
  *    goes through, a car does not).
@@ -277,10 +277,10 @@ function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
   const mh = 590;
   g.fillStyle = '#e8e1c9';
   g.fillRect(mx, my, mw, mh);
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
+  let minX = park.roadAnchor[0];
+  let maxX = minX;
+  let minZ = park.roadAnchor[1];
+  let maxZ = minZ;
   for (const t of trails) {
     for (let i = 0; i < t.xs.length; i++) {
       minX = Math.min(minX, t.xs[i]);
@@ -294,7 +294,13 @@ function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
   const oz = my + (mh - (maxZ - minZ) * k) / 2;
   const P = (x: number, z: number): [number, number] => [ox + (x - minX) * k, oz + (z - minZ) * k];
   // The road
-  const route = nearestRouteSample(park.corridorId, minX - 60, maxX + 60, minZ - 60, maxZ + 60);
+  // Clip the continuous road to the panel. Joining only points inside the frame
+  // would draw a shortcut across the trails when the road leaves and re-enters.
+  const route = corridorById(park.corridorId)?.route ?? [];
+  g.save();
+  g.beginPath();
+  g.rect(mx, my, mw, mh);
+  g.clip();
   g.strokeStyle = '#6b7280';
   g.lineWidth = 9;
   g.lineCap = 'round';
@@ -302,6 +308,7 @@ function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
   g.beginPath();
   route.forEach(([x, z], i) => (i ? g.lineTo(...P(x, z)) : g.moveTo(...P(x, z))));
   g.stroke();
+  g.restore();
   for (const t of trails) {
     g.strokeStyle = t.css;
     g.lineWidth = 6;
@@ -342,12 +349,6 @@ function makeBoardTexture(park: MtbPark): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-/** The park's corridor road inside a rectangle (for the board's map). */
-function nearestRouteSample(corridorId: string, x0: number, x1: number, z0: number, z1: number): Array<[number, number]> {
-  const route = corridorById(corridorId)?.route ?? [];
-  return route.filter((p) => p[0] >= x0 && p[0] <= x1 && p[1] >= z0 && p[1] <= z1);
 }
 
 export class MtbTrailsScenery {
@@ -823,9 +824,12 @@ export class MtbTrailsScenery {
     const board = new THREE.Group();
     board.position.set(bx, this.groundY(bx, bz), bz);
     board.rotation.y = Math.atan2(park.spawn.x - bx, park.spawn.z - bz);
+    const dx = Math.cos(board.rotation.y);
+    const dz = -Math.sin(board.rotation.y);
     for (const side of [-1.75, 1.75]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 0.2), this.darkWoodMat);
-      post.position.set(side, 1.8, 0);
+      const base = this.groundY(bx + dx * side, bz + dz * side) - board.position.y - 0.1;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6 - base, 0.2), this.darkWoodMat);
+      post.position.set(side, (3.6 + base) / 2, 0);
       post.castShadow = true;
       board.add(post);
     }
@@ -843,7 +847,9 @@ export class MtbTrailsScenery {
     roof.rotation.x = -0.12;
     board.add(roof);
     this.addProp(board, bx, bz);
-    this.addCollider(bx, bz, 1.9, 0.4, park.boardName);
+    // A diagonal board needs boxes along its face so the posts stay solid
+    // without blocking the approach to a neighbouring start.
+    for (let i = -3; i <= 3; i++) this.addCollider(bx + dx * i * 0.55, bz + dz * i * 0.55, 0.32, 0.32, park.boardName);
 
     // A start arch over each trail 3 m past its first point, facing up the trail
     const p = { x: 0, z: 0, nx: 0, nz: 0 };

@@ -82,6 +82,8 @@ export class FullMapModal {
           <button class="map-shortcut" type="button" data-loc="osp">OSP Zarzecze</button>
           <button class="map-shortcut" type="button" data-loc="pitch">Boisko</button>
           <button class="map-shortcut" type="button" data-loc="przegibek">Passo di Przegibek</button>
+          <button class="map-shortcut" type="button" data-loc="zimnik">Zimnik</button>
+          <button class="map-shortcut" type="button" data-loc="skrzyczne">Skrzyczne ❄</button>
           <button class="map-shortcut" type="button" data-loc="zar">Góra Żar</button>
           <button class="map-shortcut" type="button" data-loc="kocierz">Przełęcz Kocierska</button>
           <button class="map-shortcut map-shortcut-mtb hidden" type="button" data-loc="trails"></button>
@@ -304,6 +306,11 @@ export class FullMapModal {
       pitch: { x: -418, z: 686, label: 'Boisko • ul. Sportowa' },
       przegibek: { x: 1335, z: -7569, label: 'Passo di Przegibek • start (ul. Bielska)' },
     };
+    const peak = corridorById('skrzyczne')?.summit;
+    if (peak) {
+      shortcuts.zimnik = { x: -8473.8, z: 6419.6, label: 'Dolina Zimnika • podjazd na Skrzyczne' };
+      shortcuts.skrzyczne = { x: peak.x, z: peak.z, label: 'Skrzyczne • pieszo wybierz narty lub snowboard' };
+    }
     // The other mountain roads, like Przegibek's: to the foot of the climb
     for (const id of ['zar', 'kocierz']) {
       const foot = climbStart(id, getTerrainHeight);

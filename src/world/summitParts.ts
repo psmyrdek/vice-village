@@ -124,10 +124,11 @@ export function summitMaterials(): SummitMaterials {
 // ---------------------------------------------------------------------------------------------
 // Sign faces: one atlas for both summits
 // ---------------------------------------------------------------------------------------------
-export type Face = 'zarSign' | 'kocierzSign' | 'kocierzGate' | 'zarFront' | 'kiczera' | 'przelKocierska' | 'zarnowka' | 'zar' | 'potrojna' | 'targanice' | 'map';
+export type Face = 'skrzyczne' | 'zarSign' | 'kocierzSign' | 'kocierzGate' | 'zarFront' | 'kiczera' | 'przelKocierska' | 'zarnowka' | 'zar' | 'potrojna' | 'targanice' | 'map';
 const ATLAS = 1024;
 /** x, y, w, h in the atlas (px). */
 const CELLS: Record<Face, [number, number, number, number]> = {
+  skrzyczne: [512, 480, 512, 224],
   zarSign: [0, 0, 512, 224],
   kocierzSign: [512, 0, 512, 224],
   kocierzGate: [0, 232, 512, 96],
@@ -180,6 +181,7 @@ function faceAtlas(): THREE.CanvasTexture {
       for (const [text, dy, size] of lines) fit(text, x + w / 2, y + dy, size, w - 44, size > 36 ? 900 : 700);
       c.restore();
     };
+    board('skrzyczne', [['SKRZYCZNE', 85, 68], ['1257 m n.p.m.', 165, 37]]);
     board('zarSign', [['GÓRA ŻAR', 88, 76], ['761 m n.p.m.', 168, 36]]);
     board('kocierzSign', [['PRZEŁĘCZ', 62, 46], ['KOCIERSKA', 116, 46], ['718 m n.p.m.', 176, 34]]);
     board('kocierzGate', [['KOCIERZ', 50, 58]]);

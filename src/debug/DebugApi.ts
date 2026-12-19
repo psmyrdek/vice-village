@@ -105,6 +105,7 @@ export interface DebugHost {
   matchGoal(): void;
   /** The arcade match (src/match): starts one, changes the running one, or ends it; its state. */
   arcadeMatch(cmd?: ArcadeMatchCommand): Record<string, unknown> | null;
+  winter(sport?: import('../winter/WinterGame').WinterSport | false): unknown;
   /** Rzuty do kosza on the school's court (src/world/HoopGame.ts). */
   hoops: import('../world/HoopGame').HoopGame['debug'];
   /** The nearest villager who can makes this gesture at the mover; their id, or null when nobody can. */
@@ -192,7 +193,7 @@ export interface DebugHost {
   /** Osiągnięcia (src/world/Achievements.ts): the tracker and its HUD. */
   achievements?: { tracker: AchievementTracker; hud: AchievementsHud };
   /** MTB trails: the full map's jump to the trailhead (arrives on the MTB), whether a map jump is still flying, the trails' scenery. */
-  trailJump?(parkId?: 'przegibek' | 'zar'): void;
+  trailJump?(parkId?: import('../world/mtbTrails').TrailParkId): void;
   isJumping?(): boolean;
   /**
    * The jump under way (main.ts relocate()): kind, phase ('cover' | 'hold' | 'reveal'), veil 0..1,
@@ -905,7 +906,7 @@ export function installDebugApi(host: DebugHost) {
     },
     /** Where tyres or feet are against the ground that is drawn (not the height queries). */
     contacts: () => groundContacts(host),
-    /** Points of a mountain road (przegibek, zar, kocierz) every 2 m: `[x, z, heading in degrees]`. */
+    /** Points of a mountain road (przegibek, zar, kocierz, skrzyczne) every 2 m: `[x, z, heading in degrees]`. */
     corridor: (id: string, from = 0, to = Infinity) => corridorPoints(id, from, to),
     /** The same for the Przegibek road. */
     przegibek: (from = 0, to = Infinity) => corridorPoints('przegibek', from, to),
@@ -1076,6 +1077,8 @@ export function installDebugApi(host: DebugHost) {
     matchGoal: () => host.matchGoal(),
     /** Read the cable clock or seek it in seconds. Zero puts car 0 at the lower station. */
     funicular: (clock?: number) => host.funicular(clock === undefined ? undefined : num(clock, 'clock')),
+    /** On foot at Skrzyczne: winter('ski' | 'snowboard') starts, winter(false) exits. */
+    winter: (sport?: Parameters<DebugHost['winter']>[0]) => host.winter(sport),
     /**
      * Rzuty do kosza (src/world/HoopGame.ts). `hoops({ start: 0..3 })` starts a round at that hoop from
      * anywhere on foot (`true`: the hoop in reach), `{ shoot: [aim, power] }` takes the next shot with
@@ -1291,7 +1294,7 @@ export function installDebugApi(host: DebugHost) {
      * 'zar' and 'kocierz' are the roads up Góra Żar and to Przełęcz Kocierska (`reverse`: downhill).
      * `autopilot(null)` hands the controls back. Returns `{ on, s, length, done, stuck }`; poll it.
      */
-    autopilot: (opts: { run?: string; road?: 'przegibek' | 'zar' | 'kocierz'; reverse?: boolean; from?: number; to?: number; cruise?: boolean; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
+    autopilot: (opts: { run?: string; road?: 'przegibek' | 'zar' | 'kocierz' | 'skrzyczne'; reverse?: boolean; from?: number; to?: number; cruise?: boolean; points?: number[][]; lat?: number; latScale?: number; maxKmh?: number; sprint?: boolean; offset?: number; lookScale?: number } | null) => {
       if (!opts) {
         pilot = null;
         host.overrides.input = null;
@@ -1670,7 +1673,7 @@ export function installDebugApi(host: DebugHost) {
       };
     },
     /** The map jump to the MTB trailhead (as its button on the full map); resolves when the player has control again. */
-    trailJump: async (parkId?: 'przegibek' | 'zar') => {
+    trailJump: async (parkId?: import('../world/mtbTrails').TrailParkId) => {
       host.trailJump?.(parkId);
       const t0 = performance.now();
       while (host.isJumping?.() && performance.now() - t0 < 15000) await frames(5);

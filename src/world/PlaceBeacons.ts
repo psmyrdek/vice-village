@@ -21,7 +21,6 @@ import * as THREE from 'three';
 
 export const BEACON_GOLD = 0xf5b700;
 
-const MAX_SLOTS = 32;
 const CURTAIN_SEGMENTS = 40;
 /** Distance at which columns are pulled in towards the camera (inside the far plane, 1100 m). */
 const MAX_DRAW_DIST = 1000;
@@ -60,8 +59,8 @@ export class PlaceBeacons {
   private readonly material: THREE.ShaderMaterial;
   private readonly slots: THREE.Vector4[];
   /** Target alpha for each slot (eased towards in update()). */
-  private readonly target = new Float32Array(MAX_SLOTS);
-  private readonly armed = new Float32Array(MAX_SLOTS);
+  private readonly target: Float32Array;
+  private readonly armed: Float32Array;
   private readonly beaconCount: number;
   private readonly gateBase: number;
   private readonly finishSlot: number;
@@ -85,14 +84,16 @@ export class PlaceBeacons {
     });
     this.finishSlot = this.gateBase + gates.length;
     this.burstSlot = this.finishSlot + 1;
-    if (this.burstSlot >= MAX_SLOTS) throw new Error('PlaceBeacons: too many markers');
+    const slotCount = this.burstSlot + 1;
+    this.target = new Float32Array(slotCount);
+    this.armed = new Float32Array(slotCount);
     const white = new THREE.Color(0xffffff);
     parts.push({ slot: this.finishSlot, kind: 'curtain', pos: POS_FINISH, x: 0, y: -0.6, z: 0, size: 1, height: 3.4, color: white });
     parts.push({ slot: this.finishSlot, kind: 'column', pos: POS_FINISH, x: 0, y: -1, z: 0, size: 3.2, height: 170, color: white });
     parts.push({ slot: this.burstSlot, kind: 'curtain', pos: POS_BURST, x: 0, y: -0.4, z: 0, size: 1, height: 4, color: white });
     parts.push({ slot: this.burstSlot, kind: 'column', pos: POS_BURST, x: 0, y: -1, z: 0, size: 4.5, height: 220, color: white });
 
-    this.slots = Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 1, 0, 0));
+    this.slots = Array.from({ length: slotCount }, () => new THREE.Vector4(0, 1, 0, 0));
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         uSlot: { value: this.slots },
@@ -104,6 +105,7 @@ export class PlaceBeacons {
         uFogFar: { value: 620 },
         uNight: { value: 0 },
       },
+      defines: { SLOT_COUNT: slotCount },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
@@ -247,7 +249,7 @@ function buildGeometry(parts: PartSpec[]): THREE.BufferGeometry {
 }
 
 const VERTEX = /* glsl */ `
-  uniform vec4 uSlot[${MAX_SLOTS}];
+  uniform vec4 uSlot[SLOT_COUNT];
   uniform vec4 uFinish;
   uniform vec3 uFinishColor;
   uniform vec4 uBurst;

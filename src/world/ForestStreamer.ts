@@ -172,7 +172,10 @@ function clearSegmentsFor(x0: number, z0: number): number[] {
     // (the other corridors are chunk roads, in the network above)
     line(PRZEGIBEK_ROUTE, 11);
     for (const s of SUMMITS) if (s.id !== 'przegibek') all.push(s.x - 0.01, s.z, s.x + 0.01, s.z, s.radius + 5);
-    for (const p of MTB_PARKS) all.push(p.hub[0] - 0.01, p.hub[1], p.hub[0] + 0.01, p.hub[1], 32);
+    for (const p of MTB_PARKS) {
+      line([p.roadAnchor, p.hub], 4);
+      all.push(p.hub[0] - 0.01, p.hub[1], p.hub[0] + 0.01, p.hub[1], 32);
+    }
     for (const rv of BASIN_RIVERS) line(rv.points, rv.width * 0.6 + 4);
     forEachTrailSegment((ax, az, bx, bz) => all.push(ax, az, bx, bz, TRAIL_PLAY_HALF + 2));
     // Line 139's track bed, its embankment and the overhead line's masts, map-wide (railLine.ts)

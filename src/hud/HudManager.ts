@@ -258,7 +258,7 @@ export class HudManager {
       dpr: this.radarDpr,
       landColor: MAP.land,
       radarWrap: this.radarCanvas.parentElement!,
-      canToggleWithKey: () => !this.hudEl.classList.contains('hidden') && !this.hudEl.classList.contains('intro-active'),
+      canToggleWithKey: () => !document.body.classList.contains('winter-active') && !this.hudEl.classList.contains('hidden') && !this.hudEl.classList.contains('intro-active'),
       showToast: (text, ms) => this.showToast(text, ms),
       paintMap: (ctx, w, h, cx, cz, k, dpr) => this.paintMap(ctx, w, h, cx, cz, k, dpr, true),
       drawOverlays: (ctx, w, h, cx, cz, k, dpr) => this.drawFullMapOverlays(ctx, w, h, cx, cz, k, dpr),

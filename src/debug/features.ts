@@ -51,6 +51,7 @@ export const FEATURE_DEFS = [
   { name: 'breakables', what: 'breakable roadside poles, signs, lamps and delineators' },
   { name: 'match', what: 'arcade football match: simulation and players (a running match freezes, hidden)' },
   { name: 'loops', what: 'Free-route races and compass' },
+  { name: 'winter', what: 'skiing and snowboarding on Skrzyczne' },
   { name: 'hoops', what: 'basketball round on the school court (HoopGame)' },
   // Outside the 3D scene
   { name: 'hud', what: 'per-frame HUD update (speedometer, clock, minimap)' },

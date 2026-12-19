@@ -1,0 +1,9 @@
+[
+  {
+    "name": "trailhead", "vehicle": "mtb", "pos": [-10410, 3903, 180], "time": 14, "weather": "clear",
+    "eval": "['maszt','zakosy','malinowa'].map(id=>{const check=__vv.trailCheck(id);if(!check||check.offSurface||check.ribbonMissing||check.minClear<1||check.ribbonVsTile<0) throw Error(JSON.stringify(check));return check})"
+  },
+  {"name": "maszt", "vehicle": "mtb", "pos": [-10432.44, 4109.88, 170], "time": 14, "weather": "clear"},
+  {"name": "zakosy", "vehicle": "mtb", "pos": [-10363.11, 4101.45, -147], "time": 14, "weather": "clear"},
+  {"name": "malinowa", "vehicle": "mtb", "pos": [-10275.41, 4109.25, 140], "time": 14, "weather": "clear"}
+]

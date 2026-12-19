@@ -1,0 +1,59 @@
+.winter-ui {
+  position: fixed; inset: 0; z-index: 20; color: #fff; font: 600 15px/1.35 system-ui,sans-serif;
+  user-select: none; touch-action: none; text-align: center;
+  --ice: #74f2ff; --dark: #071d32ed; --top: max(14px, env(safe-area-inset-top));
+}
+.winter-ui[hidden], .winter-ui .wi-panel, .winter-ui .wi-race, .winter-ui .wi-touch,
+.touch-ui .winter-ui .wi-desktop, .touch-ui .winter-ui kbd { display: none; }
+.winter-ui[data-phase="choose"] .wi-choose, .winter-ui[data-phase="finish"] .wi-finish,
+.winter-ui:is([data-phase="ready"], [data-phase="race"]) .wi-race, .touch-ui .winter-ui .wi-touch { display: block; }
+.winter-ui button {
+  font: inherit; color: inherit; cursor: pointer; border: 1px solid #ffffff36;
+  background: #ffffff10; border-radius: 14px; padding: 13px 10px; touch-action: none;
+}
+.winter-ui .wi-close {
+  position: absolute; top: var(--top); right: max(12px,env(safe-area-inset-right));
+  font-size: 28px; padding: 0; width: 44px; height: 44px; background: var(--dark); z-index: 1;
+}
+.winter-ui .wi-panel, .winter-ui .wi-bar, .winter-ui .wi-keys, .winter-ui .wi-cue, .winter-ui .wi-feedback {
+  position: absolute; left: 50%; transform: translateX(-50%); background: var(--dark);
+  border: 1px solid #ffffff36; box-shadow: 0 6px 24px #00132a29; border-radius: 16px;
+}
+.winter-ui .wi-panel {
+  top: 50%; transform: translate(-50%,-50%); width: min(390px,88vw); box-sizing: border-box;
+  padding: clamp(14px,4vh,30px); border-radius: 24px; max-height: 95vh; overflow-y: auto;
+}
+.winter-ui small { display: block; color: var(--ice); font-size: 11px; text-transform: uppercase; letter-spacing: 2px; font-weight: 850; }
+.winter-ui strong { display: block; font-size: clamp(26px,7vw,34px); font-weight: 900; letter-spacing: -1px; margin-top: 6px; }
+.winter-ui p { color: #d3e2ee; margin: 12px 0 20px; font-size: 14px; font-weight: 500; }
+.winter-ui p:last-child { margin: 16px 0 0; font-size: 13px; }
+.winter-ui .wi-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.winter-ui svg { display: block; height: 48px; margin: 0 auto 10px; fill: var(--ice); }
+.winter-ui .wi-row button:nth-child(2) svg { fill: #ff955d; }
+.winter-ui kbd { color: var(--ice); font: inherit; font-size: 12px; }
+.winter-ui .wi-back { margin-top: 12px; width: 100%; color: var(--dark); background: var(--ice); }
+.winter-ui .wi-bar { top: var(--top); display: flex; padding: 10px; overflow: hidden; }
+.winter-ui .wi-bar span { width: 92px; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.winter-ui .wi-progress { position: absolute; inset: auto 0 0; height: 4px; background: var(--ice); transform-origin: left; }
+.winter-ui .wi-keys { bottom: 24px; padding: 10px 22px; font-size: 13px; white-space: nowrap; }
+.winter-ui .wi-cue { top: calc(var(--top) + 77px); padding: 0 12px; font-size: 28px; font-weight: 900; color: var(--ice); }
+.winter-ui[data-phase="ready"] .wi-cue { top: 32%; font-size: 58px; padding: 0 22px; }
+.winter-ui .wi-feedback { top: 63%; padding: 5px 13px; color: var(--ice); }
+.winter-ui .wi-miss { color: #ff955d; }
+.winter-ui .wi-feedback:empty { display: none; }
+.winter-ui .wi-left, .winter-ui .wi-right {
+  position: absolute; bottom: max(32px, env(safe-area-inset-bottom)); width: clamp(74px,22vw,108px); height: 82px;
+  background: #071d32bb; font: 500 54px/1 sans-serif; padding: 0 0 8px; border-radius: 25px;
+}
+.winter-ui .wi-left { left: max(18px,env(safe-area-inset-left)); }
+.winter-ui .wi-right { right: max(18px,env(safe-area-inset-right)); }
+.winter-ui button:active, .winter-ui button:focus-visible { background: #14617d; color: white; }
+@media (hover: hover) { .winter-ui button:hover { border-color: var(--ice); background: #14617d; color: white; } }
+@media (max-width: 500px), (max-height: 450px) {
+  .winter-ui .wi-bar span { width: min(21vw,74px); font-size: 15px; }
+  .winter-ui .wi-bar small { font-size: 9px; }
+  .winter-ui .wi-cue { top: calc(var(--top) + 60px); font-size: 22px; }
+  .winter-ui .wi-panel { padding: 18px; }
+  .winter-ui .wi-row button { padding: 10px 5px; }
+  .winter-ui svg { height: 36px; }
+}

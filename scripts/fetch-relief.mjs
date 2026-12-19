@@ -175,6 +175,8 @@ async function fetchLandcover() {
   await fetchLandcoverRect('osm-landcover.json', { ...FINE_RECT, minX: -5300, maxX: 5450 }, true);
   await fetchLandcoverRect('osm-landcover-east.json', { ...FINE_RECT, minX: 5000 }, false);
   await fetchLandcoverRect('osm-landcover-west.json', { ...FINE_RECT, maxX: -5000 }, false);
+  // Extend the cached central/western extracts south and west along the Zimnik valley.
+  await fetchLandcoverRect('osm-landcover-skrzyczne.json', { ...FINE_RECT, minZ: 200, maxX: 0 }, false);
 }
 
 async function fetchLandcoverRect(name, rect, woods) {

@@ -1,0 +1,4 @@
+[
+  { "name": "ski", "vehicle": "foot", "pos": [-10418.7, 3857.8], "time": 14, "weather": "clear", "eval": "window.winterSport = 'ski'" },
+  { "name": "snowboard", "vehicle": "foot", "pos": [-10418.7, 3857.8], "time": 14, "weather": "clear", "reload": true, "eval": "window.winterSport = 'snowboard'" }
+]

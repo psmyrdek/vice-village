@@ -41,6 +41,7 @@ import { islandStandIns, roadIslands } from './roadIslands';
 import { RailTrackStreamer } from './RailroadBuilder';
 import { buildPrzegibekScenery } from './PrzegibekScenery';
 import { FunicularCars, zarAreas, zarWaterMaterial } from './ZarScenery';
+import { skrzyczneAreas } from './SkrzyczneScenery';
 import { kocierzAreas } from './KocierzScenery';
 import { SummitScenery, summitMaterials, summitStandIns } from './summitParts';
 import { MtbTrailsScenery } from './MtbTrailsBuilder';
@@ -180,7 +181,7 @@ export class ZarzeczeWorld {
     this.streamer.registerStaticBatches(przegibek.group);
     this.colliders.push(...przegibek.colliders);
     // Góra Żar and Przełęcz Kocierska: built when the mover comes near them (summitParts.ts)
-    this.summits = new SummitScenery(this.scheduler, [...zarAreas(), ...kocierzAreas()]);
+    this.summits = new SummitScenery(this.scheduler, [...zarAreas(), ...kocierzAreas(), ...skrzyczneAreas()]);
     this.funicular = new FunicularCars();
     this.group.add(this.summits.group, this.funicular.group, summitStandIns(zarWaterMaterial()));
     const lit = summitMaterials();

@@ -228,7 +228,7 @@ let raw;
 const cachedMatch = (path) => {
   if (!existsSync(path) || process.argv.includes('--refresh')) return null;
   const data = JSON.parse(readFileSync(path, 'utf8'));
-  if (data._bbox && data._bbox !== BBOX) {
+  if ((corridorsOnly || data._bbox) && data._bbox !== BBOX) {
     console.log(`Cache ${path} bbox changed (${data._bbox} → ${BBOX}), re-fetching...`);
     return null;
   }

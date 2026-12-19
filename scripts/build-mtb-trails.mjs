@@ -1,5 +1,5 @@
-// Writes src/world/mtbTrails.json: the MTB downhill trails of Gibki Park (Przełęcz Przegibek)
-// and Elektropark (Góra Żar) — see src/world/mtbTrails.ts for how the game reads them. Every line
+// Writes src/world/mtbTrails.json: the MTB downhill trails of Gibki Park (Przełęcz Przegibek),
+// Elektropark (Góra Żar) and Skrzyczne MTB — see src/world/mtbTrails.ts for how the game reads them. Every line
 // is laid over the game's own terrain (mapData.ts bundled with esbuild, as scripts/build-run-routes.mjs
 // does), never drawn by hand.
 //
@@ -272,6 +272,62 @@ const PARKS = [
       },
     ],
   },
+  {
+    id: 'skrzyczne',
+    name: 'Skrzyczne MTB',
+    boardName: 'SKRZYCZNE MTB',
+    title: 'Skrzyczne MTB • Dolina Zimnika',
+    corridorId: 'skrzyczne',
+    roadAnchor: [-10377, 3874],
+    hub: [-10410, 3925],
+    spawn: { x: -10410, z: 3903, heading: Math.PI },
+    boardPos: [-10416, 3925],
+    grid: { X0: -10600, X1: -10000, Z0: 3800, Z1: 4500 },
+    route: M.corridorById('skrzyczne').route,
+    // Measure the exits from the bend at the start of OSM way 98445680,
+    // independently of the 18 km approach through Zimnik.
+    roadOrigin: [-10705.2, 4629.6],
+    chunks: ['-14_4', '-14_5', '-13_4', '-13_5'],
+    pad: { x: -10409, z: 3914, r: 10 },
+    extraBlock: (x, z) => M.isOnSummitScenery(x, z, 12),
+    order: ['maszt', 'malinowa', 'zakosy'],
+    trails: [
+      {
+        id: 'maszt',
+        name: 'Pod Masztem',
+        level: 'black',
+        kinds: ['table', 'drop'],
+        tableH: 1.1,
+        start: [-10430, 3940],
+        out: [-0.3, 1],
+        legs: [{ road: 246.15, anyDir: true }],
+        target: -0.26, tol: 0.1, wg: 0.3, steep: -0.42, bermFactor: 1.15, flatCost: 6, sideCost: 2, maxTurn: 1, turnCost: 8, keepOff: 10, roadShy: 1, hScale: 0.5, smooth: 36,
+        limits: { avg: [-0.34, -0.16], over6: 85 },
+      },
+      {
+        id: 'zakosy',
+        name: 'Zakosy',
+        level: 'red',
+        kinds: ['drop', 'rollers'],
+        start: [-10410, 3940],
+        out: [0, 1],
+        legs: [{ road: 430.15 }],
+        target: -0.17, tol: 0.05, wg: 0.7, steep: -0.26, bermFactor: 1.35, flatCost: 6, sideCost: 1, maxTurn: 2, turnCost: 0.4, hairpin: 10, keepOff: 9, roadShy: 0.8, hScale: 0.5, smooth: 10,
+        limits: { avg: [-0.26, -0.12], over6: 80 },
+      },
+      {
+        id: 'malinowa',
+        name: 'Malinowa',
+        level: 'blue',
+        kinds: ['table', 'rollers'],
+        start: [-10390, 3940],
+        out: [0.6, 1],
+        legs: [{ wp: [-10245, 4110], r: 24 }, { road: 560.15, anyDir: true }],
+        target: -0.13, tol: 0.045, wg: 0.6, steep: -0.21, bermFactor: 1.5, flatCost: 6, sideCost: 2, maxTurn: 1, turnCost: 0.8, keepOff: 9, roadShy: 1.2, hScale: 0.5, smooth: 16,
+        limits: { avg: [-0.2, -0.09], over6: 75 },
+      },
+    ],
+  },
 ];
 
 const allSpecs = PARKS.flatMap((p) => p.trails);
@@ -332,6 +388,7 @@ for (const park of PARKS) {
     }
     return { d: best, s: bs, i: bi };
   }
+  const originS = park.roadOrigin ? nearestRoad(...park.roadOrigin).s : 0;
   function roadAt(s) {
     for (let i = 0; i < ROUTE.length - 1; i++) {
       if (routeS[i + 1] >= s) {
@@ -459,7 +516,7 @@ for (const park of PARKS) {
   }
 
   function crossingAt(s, fromX, fromZ, side = 0) {
-    const r = roadAt(s);
+    const r = roadAt(originS + s);
     let nx = -r.dz;
     let nz = r.dx;
     if (side ? side < 0 : (fromX - r.x) * nx + (fromZ - r.z) * nz < 0) {

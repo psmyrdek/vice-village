@@ -7,10 +7,10 @@
     "shoreX": 430
   },
   "terrainTile": {
-    "minX": -9600,
+    "minX": -12400,
     "maxX": 12400,
     "minZ": -10400,
-    "maxZ": 3550
+    "maxZ": 7950
   },
   "datumBand": {
     "minX": -5100,

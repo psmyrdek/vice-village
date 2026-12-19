@@ -51,6 +51,7 @@ import {
  * `buildings`: OSM ways of buildings to take although no road of the map passes within 85 m.
  * `square`: where the route goes on to over open ground OSM maps no road on.
  * `through`: a road that meets the rest of the map at both ends, so it has no summit at its end.
+ * `via`: waypoints to visit in order (for example to approach Skrzyczne through Zimnik).
  * `extract`: the corridor whose OSM download (same bbox) it is read from.
  */
 const CORRIDORS = [
@@ -129,6 +130,18 @@ const CORRIDORS = [
     start: [-5107, -2048],
     end: [-7668, -7228],
     road: (t, w) => (t.highway === 'motorway' || t.highway === 'motorway_link') && !S1_EXCLUDE.has(w.id),
+  },
+  {
+    id: 'skrzyczne',
+    name: 'Skrzyczne',
+    bbox: { minX: -12200, maxX: -600, minZ: 200, maxZ: 9050 },
+    // Wielodroga → Lipowska → Doliny Zimnika → Jaski → the L-5 forest road.
+    // Keep to L-5's bends, avoiding the steep logging shortcuts through the woods.
+    start: [-1113.5, 1493.8],
+    via: [[-5853.3, 4914.8], [-6709.9, 5681.4], [-8473.8, 6419.6], [-9643.5, 5398.1], [-10705.2, 4629.6]],
+    end: [-10430.6, 3854.5],
+    road: (t, w) => MAIN_HW_RE.test(t.highway) || LOCAL_HW_RE.test(t.highway) ||
+      [1198477884, 98445680, 114694561, 573140999, 30912329].includes(w.id),
   },
 ];
 /**
@@ -244,7 +257,7 @@ async function cached(name, query, bboxKey = '') {
   const file = join(dir, `${name}.json`);
   if (existsSync(file) && !process.argv.includes('--refresh')) {
     const prev = JSON.parse(readFileSync(file, 'utf8'));
-    if (!bboxKey || !prev._bbox || prev._bbox === bboxKey) return prev;
+    if (!bboxKey || prev._bbox === bboxKey) return prev;
     console.log(`  cache ${name}.json bbox changed (${prev._bbox} → ${bboxKey}), re-fetching...`);
   }
   const json = await overpass(query);
@@ -560,7 +573,14 @@ out skel qt;`
     const ptsOf = (w) => (w.nodes ?? []).map(xz).filter(Boolean);
     splitDecks(ways, nodes, ptsOf);
 
-    const route = findRoute(c, ways, xz);
+    const route = { ids: [], edges: [] };
+    let start = c.start;
+    for (const end of [...(c.via ?? []), c.end]) {
+      const leg = findRoute({ ...c, start, end }, ways, xz);
+      route.ids.push(...leg.ids.slice(route.ids.length ? 1 : 0));
+      route.edges.push(...leg.edges);
+      start = end;
+    }
     const routePts = route.ids.map(xz);
     if (c.square) {
       routePts.push(c.square);
@@ -604,10 +624,11 @@ out skel qt;`
     const segs = [];
     const lay = (prefix, w, chain, k) => {
       const t = w.tags;
-      const hw = prefix === 'cor' && t.highway === 'path' ? 'service' : drivableClass(t);
+      const hw = prefix === 'cor' && ['track', 'path'].includes(t.highway) ? 'service' : drivableClass(t);
       const isExp = /^motorway/.test(hw);
       const isMain = MAIN_HW_RE.test(hw) || isExp;
-      const name = isExp ? 'Droga ekspresowa S1' : formatStreetName(t.name || (t.ref ? `DW ${t.ref}` : ''));
+      const name = isExp ? 'Droga ekspresowa S1' : /^L-\d+$/.test(t.ref) ? t.name || `Droga leśna ${t.ref}`
+        : formatStreetName(t.name || (t.ref ? `DW ${t.ref}` : ''));
       const points = simplifyPolyline(chain, 4);
       // A way two corridors reach: the later one's pieces are numbered on
       while (Number.isInteger(k) && roads.some((r) => r.id === `${prefix}-${w.id}-${k}`)) k++;
@@ -621,7 +642,7 @@ out skel qt;`
       const exp = /^motorway/.test(hw);
       // A flyover (the expressway over a road, a road or ramp over the expressway, a deck that bends
       // or branches): its deck follows the way and the road's own graded bed (FLYOVER_DECKS in mapData.ts)
-      const fly = exp || /_link$/.test(hw) || overExpressway(w, pts);
+      const fly = exp || /_link$/.test(hw) || ((c.expressway || c.id === 'zywiecka' || c.extract === 'zywiecka') && overExpressway(w, pts));
       if (!fly && !/^(primary|secondary|tertiary|unclassified|residential|living_street)$/.test(hw)) return;
       const id = `bridge-${w.id}`;
       const mid = [(pts[0][0] + pts[pts.length - 1][0]) / 2, (pts[0][1] + pts[pts.length - 1][1]) / 2];

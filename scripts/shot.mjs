@@ -282,7 +282,7 @@ export async function openShot(opts = {}) {
     // Ready, failed, or the game finished loading without a debug API (a build from before it existed)
     const waitReady = async () => {
       const boot = await page.waitForFunction(
-        () => (window.__vv?.ready ? 'ready' : window.__vv?.error ? `error: ${window.__vv.error}` : !window.__vv && !document.getElementById('loading-screen') ? 'no-api' : false),
+        () => document.querySelector('#vv-crash pre')?.textContent || (window.__vv?.ready ? 'ready' : window.__vv?.error ? `error: ${window.__vv.error}` : !window.__vv && !document.getElementById('loading-screen') ? 'no-api' : false),
         { timeout: 180000, polling: 100 }
       );
       const bootState = await boot.jsonValue();
