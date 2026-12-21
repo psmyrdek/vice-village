@@ -140,6 +140,8 @@ const UNLOAD_RADIUS = 2; // dispose beyond 2 chunks away
 /** Rise of content that is mounted within the fog's reach (it comes up out of the ground). */
 const APPEAR_S = 0.7;
 const APPEAR_DEPTH = 7;
+/** Content on a hillside is in clear view well past the fog's reach on the level (heightFog.ts). */
+const APPEAR_SEEN = 1600;
 /** Nearer than this content is not risen (it would come up under the mover). */
 const APPEAR_MIN_DIST = 120;
 
@@ -852,7 +854,7 @@ export class WorldStreamer {
     // (it must be in place when the veil clears) or it is right by the mover (no road rising
     // under a car; only a capped jump or a debug scene can mount content that close)
     const d = this.distToRect(x0, z0, x0 + CHUNK_SIZE, z0 + CHUNK_SIZE);
-    if (!this.instantAppear && d < this.fogReach && d > APPEAR_MIN_DIST) this.appear(chunk.group);
+    if (!this.instantAppear && d < APPEAR_SEEN && d > APPEAR_MIN_DIST) this.appear(chunk.group);
     else freezeStatic(chunk.group);
     this.contentGroup.add(chunk.group);
     this.loadedChunks.set(key, chunk);

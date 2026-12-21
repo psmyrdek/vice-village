@@ -117,7 +117,7 @@ export class ZarzeczeWorld {
     return this.terrace?.screen ?? null;
   }
   private streetLampBulbMats: THREE.MeshStandardMaterial[] = [];
-  /** Street-lamp PointLights (daytime: `.visible = false`, see update()). */
+  /** Street-lamp PointLights (intensity 0 by day, see update()). */
   readonly streetPointLights: THREE.PointLight[] = [];
 
   // Lighting & Sky (dual-cascade texel-snapped sun shadows: near crisp + far basin)
@@ -252,6 +252,7 @@ export class ZarzeczeWorld {
   /** A jump runs: streamed content is put in place at once instead of rising into view. */
   public setInstantAppear(on: boolean): void {
     this.streamer.instantAppear = on;
+    if (this.forest) this.forest.instantAppear = on;
   }
 
   public stream(budgetMs?: number): void {
@@ -951,13 +952,10 @@ export class ZarzeczeWorld {
     for (const bm of this.streetLampBulbMats) {
       bm.emissiveIntensity = 0.1 + nightGlow * 3.4;
     }
-    // Daylight: switch the lamp PointLights off entirely instead of running them at
-    // intensity 0 — three skips inactive lights when shading every fragment. Both the
-    // all-lamps-on and all-lamps-off shader variants are compiled at boot (prewarm in
-    // main.ts), so dusk flips `.visible` without a recompile hitch.
-    const lampsOn = nightGlow > 0.001;
-    if (lampsOn) this.placeLampLights(carPos, nightGlow * 32);
-    for (const pl of this.streetPointLights) pl.visible = lampsOn;
+    // By day the lamp lights stay in the scene at intensity 0: the shader steps over them, and
+    // hiding them would change every lit program at dusk (idleLights.ts)
+    if (nightGlow > 0.001) this.placeLampLights(carPos, nightGlow * 32);
+    else for (const pl of this.streetPointLights) pl.intensity = 0;
   }
 
   /**

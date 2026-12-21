@@ -666,10 +666,40 @@ class WalkNet {
   grid = new Map<string, WalkSeg[]>();
   revision = -1;
 
+  private work: Generator<void, void, unknown> | null = null;
+
+  /** All of it now: the start and a jump, where people are placed on it in the same frame. */
   rebuild(): void {
-    this.segs = [];
-    this.ends.clear();
-    this.grid.clear();
+    this.work = null;
+    for (const _ of this.steps()) {
+      // no pause
+    }
+  }
+
+  /**
+   * Follows the streamed roads a little at a time: the network of a whole neighbourhood in the
+   * frame a chunk arrives was a long frame on a phone. The old one serves until the new is whole.
+   */
+  follow(budgetMs: number): void {
+    if (!this.work) {
+      if (this.revision === getStreamedRoadsRevision()) return;
+      this.work = this.steps();
+    }
+    const end = performance.now() + budgetMs;
+    do {
+      if (this.work.next().done) {
+        this.work = null;
+        return;
+      }
+    } while (performance.now() < end);
+  }
+
+  private *steps(): Generator<void, void, unknown> {
+    // Roads that arrive while this runs bring a new revision, and the next round takes them in
+    const revision = getStreamedRoadsRevision();
+    const segs: WalkSeg[] = [];
+    const ends: typeof this.ends = new Map();
+    const grid: typeof this.grid = new Map();
     const addSeg = (r: RoadSegment): void => {
       if (r.noWalk) return;
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
@@ -709,11 +739,11 @@ class WalkNet {
         k1: endKey(r.x1, r.z1),
         k2: endKey(r.x2, r.z2),
       };
-      this.segs.push(seg);
+      segs.push(seg);
       for (const [k, end] of [[seg.k1, 0], [seg.k2, 1]] as const) {
-        const list = this.ends.get(k);
+        const list = ends.get(k);
         if (list) list.push({ seg, end });
-        else this.ends.set(k, [{ seg, end }]);
+        else ends.set(k, [{ seg, end }]);
       }
       const pad = 12;
       const c0x = Math.floor((Math.min(r.x1, r.x2) - pad) / NET_CELL);
@@ -723,15 +753,23 @@ class WalkNet {
       for (let cx = c0x; cx <= c1x; cx++) {
         for (let cz = c0z; cz <= c1z; cz++) {
           const key = `${cx},${cz}`;
-          const list = this.grid.get(key);
+          const list = grid.get(key);
           if (list) list.push(seg);
-          else this.grid.set(key, [seg]);
+          else grid.set(key, [seg]);
         }
       }
     };
-    for (const r of ROADS) addSeg(r);
-    for (const list of getStreamedRoadSegments()) for (const r of list) addSeg(r);
-    this.revision = getStreamedRoadsRevision();
+    let n = 0;
+    for (const list of [ROADS, ...getStreamedRoadSegments()]) {
+      for (const r of list) {
+        addSeg(r);
+        if (++n % 16 === 0) yield;
+      }
+    }
+    this.segs = segs;
+    this.ends = ends;
+    this.grid = grid;
+    this.revision = revision;
   }
 
   /** Nearest segment to (x, z) within `maxDist` of its centreline, with the projection `s`. */
@@ -1039,14 +1077,15 @@ export class VillagerSystem {
   public update(u: VillagerUpdate): void {
     const dt = Math.min(0.05, Math.max(0, u.dt));
     this.frame++;
-    if (this.net.revision !== getStreamedRoadsRevision()) this.net.rebuild();
+    // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
+    const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
+    if ((jumped || u.masked === true) && this.net.revision !== getStreamedRoadsRevision()) this.net.rebuild();
+    else this.net.follow(0.6);
     if (!this.spots) {
       this.spots = this.buildSpots();
       this.allSpots = this.spots.slice();
     }
 
-    // A jump (map jump, Backspace, debug teleport): this crowd belongs to the old place
-    const jumped = !Number.isFinite(this.lastMoverX) || Math.hypot(u.moverX - this.lastMoverX, u.moverZ - this.lastMoverZ) > 40;
     if (jumped) {
       this.dropAll();
       this.moverStill = 0;

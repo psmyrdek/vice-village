@@ -1,0 +1,5 @@
+[
+  {"name":"shadows-core","pos":[-35,205,180],"snap":true,"time":15.3,"weather":"clear","cam":[-35,75,330],"look":[-35,0,150],"ui":false},
+  {"name":"shadows-town","pos":[2500,2800,0],"snap":true,"time":15.3,"weather":"clear","cam":[2500,90,2960],"look":[2500,15,2760],"ui":false},
+  {"name":"drive-forest","pos":[3336.6,-5567.6],"snap":true,"time":15.3,"weather":"clear","cam":null,"ui":false}
+]

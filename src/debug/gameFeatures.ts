@@ -198,8 +198,7 @@ export function bindGameFeatures(t: GameFeatureTargets): { tick(): void } {
   hook(t.world, 'update', {
     section: 'world',
     after: () => {
-      // The world turns the lamps on at dusk every frame; keep them off while switched off
-      if (!FEATURES.lampLights) for (const pl of parts.streetPointLights) pl.visible = false;
+      for (const pl of parts.streetPointLights) pl.visible = FEATURES.lampLights;
     },
   });
   hook(t.world, 'getActiveColliders', { section: 'colliders' });
