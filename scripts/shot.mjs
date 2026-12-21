@@ -66,6 +66,9 @@ Capture:
                         frame's JavaScript time goes (top functions by self time); with an
                         output path the profile is saved next to it as .cpuprofile
   --cpu <n>             slow the CPU down n times (a phone is roughly 3-4x slower than a desktop)
+  --cold-shaders        make every shader new to the browser's and the system's shader caches, as
+                        on a player's first visit after a release: without it a second run of
+                        the same code never shows the hitches of a first one
   --uncapped            no vsync and no frame-rate limit: fps in the state then shows what a
                         frame really costs on this machine (compare two runs, same viewport)
   --hitches             count long frames from when the scene has settled to the capture
@@ -114,6 +117,7 @@ function parseArgs(argv) {
     else if (a === '--profile') opts.profile = Number(next());
     else if (a === '--cpu') opts.cpu = Number(next());
     else if (a === '--uncapped') opts.uncapped = true;
+    else if (a === '--cold-shaders') opts.coldShaders = true;
     else if (a === '--tier') opts.tier = next();
     else if (a === '--features') opts.scene.features = next();
     else if (a === '--hitches') opts.hitches = true;
@@ -248,6 +252,24 @@ export async function openShot(opts = {}) {
       ],
     });
     const page = await browser.newPage();
+    if (opts.coldShaders) {
+      await page.evaluateOnNewDocument((salt) => {
+        const proto = WebGL2RenderingContext.prototype;
+        const source = proto.shaderSource;
+        // Never true, but the compiler cannot know: the code differs in every run
+        proto.shaderSource = function (shader, src) {
+          const at = src.lastIndexOf('void main() {');
+          if (at >= 0 && src.startsWith('#version 300 es')) {
+            const vertex = this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER;
+            const line = vertex
+              ? `if ( gl_VertexID < -${salt} ) { gl_Position = vec4( ${salt}.0 ); return; }`
+              : /gl_FragColor/.test(src) ? `if ( gl_FragCoord.x < -${salt}.0 ) { gl_FragColor = vec4( ${salt}.0 ); return; }` : '';
+            src = src.slice(0, at + 13) + line + src.slice(at + 13);
+          }
+          return source.call(this, shader, src);
+        };
+      }, 100000 + (Date.now() % 800000));
+    }
     await page.setViewport({ width, height, deviceScaleFactor: dpr, isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
     if (opts.mobile) {
       await page.setUserAgent(

@@ -52,7 +52,7 @@ import { type JobStep, StreamScheduler } from './StreamScheduler';
  * The same species, geometry, material and variety as the core's trees (TreeBuilder.ts), and
  * solid like them inside the playable area.
  *
- * Streamed per 800 m tile (the terrain tile grid) in the 3×3 tiles around the mover, each tile a
+ * Streamed per 400 m unit by distance from the mover (BUILD_AHEAD, KEEP_BEYOND), each unit a
  * sliced job on the StreamScheduler. Drawn in two levels of detail by distance from the camera,
  * decided per tree in the vertex shader so the switch is a circle, not a cell edge:
  *  - near (NEAR_R): the full species models, per species variant per 200 m cell, casting shadows;
@@ -68,6 +68,17 @@ export const FOREST_FAR_R = TREE_FAR_R;
 const SPACING = 7.5;
 /** One build job: a 400 m square (a quarter of a terrain tile), its far crowns one mesh per class. */
 const UNIT = 400;
+/**
+ * Units are built this far ahead of where their first tree can be seen, and kept a little past
+ * it. By distance, not by the mover's tile: with a square of tiles the forest on a hillside
+ * stood 800 m away on one side of the player and came as a whole block when a tile line was crossed.
+ */
+const BUILD_AHEAD = 130;
+const KEEP_BEYOND = 260;
+/** Plan again after this many metres. */
+const PLAN_STEP = 40;
+/** A unit that is late (it should be in view already) dissolves in over this long (s). */
+const TREE_ARRIVE_S = 1.4;
 const PLAY_RES = 10;
 const CORE_HALF = 1200;
 const CLEAR_RES = 2; // m per clearance cell
@@ -240,8 +251,14 @@ export class ForestStreamer {
   private readonly jobs = new Set<string>();
   private lidar: BasinTreesFile | null = null;
   private ready = false;
-  private lastCx = Number.NaN;
-  private lastCz = Number.NaN;
+  private planX = Number.NaN;
+  private planZ = Number.NaN;
+  /** Units dissolving in; the unit's height carries it to the shader (TreeLod.ts), -1 gone to 0 there. */
+  private readonly arriving = new Set<THREE.Group>();
+  private lastArriveAt = 0;
+  private late = 0;
+  /** Set while a jump runs: whatever is built is simply there when the view clears. */
+  public instantAppear = false;
   private lastCamX = Number.NaN;
   private lastCamZ = Number.NaN;
   /** Hidden stand-ins for the programs the forest draws with (compiled by the boot prewarm). */
@@ -267,12 +284,12 @@ export class ForestStreamer {
       indexFootprints(Array.isArray(buildings) ? buildings : []);
       this.lidar = lidar ?? { coverCell: 50, tiles: new Map(), covered: new Map() };
       this.ready = true;
-      this.lastCx = Number.NaN;
+      this.planX = Number.NaN;
     });
   }
 
-  /** Trees standing (debug). */
-  public get stats(): { tiles: number; trees: number; meshes: number } {
+  /** Trees standing, and the units that were built after they should have been in view (debug). */
+  public get stats(): { tiles: number; trees: number; meshes: number; late: number } {
     let trees = 0;
     let meshes = 0;
     for (const t of this.tiles.values()) {
@@ -281,18 +298,17 @@ export class ForestStreamer {
         if ((o as THREE.InstancedMesh).isInstancedMesh) meshes++;
       });
     }
-    return { tiles: this.tiles.size, trees, meshes };
+    return { tiles: this.tiles.size, trees, meshes, late: this.late };
   }
 
   /** Plans the tiles around the mover; shows the cells the camera needs. Once a frame. */
   public update(moverX: number, moverZ: number, camX: number, camZ: number): void {
     if (!this.ready) return;
-    const pcx = Math.floor(moverX / CHUNK_SIZE);
-    const pcz = Math.floor(moverZ / CHUNK_SIZE);
-    if (pcx !== this.lastCx || pcz !== this.lastCz) {
-      this.lastCx = pcx;
-      this.lastCz = pcz;
-      this.plan(pcx, pcz);
+    this.arrive();
+    if (!(Math.hypot(moverX - this.planX, moverZ - this.planZ) < PLAN_STEP)) {
+      this.planX = moverX;
+      this.planZ = moverZ;
+      this.plan(moverX, moverZ);
       this.lastCamX = Number.NaN;
     }
     if (!(Math.hypot(camX - this.lastCamX, camZ - this.lastCamZ) < 15)) {
@@ -317,14 +333,32 @@ export class ForestStreamer {
     }
   }
 
-  private plan(pcx: number, pcz: number): void {
-    // The 400 m units of the 3×3 terrain tiles around the mover
+  /** Brings late units in; a jump that begins puts them in place at once. */
+  private arrive(): void {
+    const now = performance.now();
+    const step = this.instantAppear ? 1 : Math.min(0.1, (now - this.lastArriveAt) / 1000) / TREE_ARRIVE_S;
+    this.lastArriveAt = now;
+    for (const group of this.arriving) {
+      group.position.y = Math.min(0, group.position.y + step);
+      if (group.position.y < 0) continue;
+      freezeStatic(group);
+      this.arriving.delete(group);
+    }
+  }
+
+  private plan(moverX: number, moverZ: number): void {
+    const away = (x0: number, z0: number): number =>
+      Math.hypot(Math.max(x0 - moverX, 0, moverX - x0 - UNIT), Math.max(z0 - moverZ, 0, moverZ - z0 - UNIT));
+    const build = FOREST_FAR_R + BUILD_AHEAD;
+    const keep = FOREST_FAR_R + KEEP_BEYOND;
     const wanted = new Set<string>();
-    const per = CHUNK_SIZE / UNIT;
-    for (let uz = (pcz - 1) * per; uz < (pcz + 2) * per; uz++) {
-      for (let ux = (pcx - 1) * per; ux < (pcx + 2) * per; ux++) {
+    for (let uz = Math.floor((moverZ - keep) / UNIT); uz * UNIT < moverZ + keep; uz++) {
+      for (let ux = Math.floor((moverX - keep) / UNIT); ux * UNIT < moverX + keep; ux++) {
         const x0 = ux * UNIT;
         const z0 = uz * UNIT;
+        // Further than the build distance only what stands (or is being built) already stays
+        const d = away(x0, z0);
+        if (d > keep || (d > build && !this.tiles.has(`${ux}_${uz}`) && !this.jobs.has(`forest:${ux}_${uz}`))) continue;
         if (x0 + UNIT <= TERRAIN_TILE_BOUNDS.minX || x0 >= TERRAIN_TILE_BOUNDS.maxX) continue;
         if (z0 + UNIT <= TERRAIN_TILE_BOUNDS.minZ || z0 >= TERRAIN_TILE_BOUNDS.maxZ) continue;
         // Entirely inside the core: its own LiDAR trees
@@ -335,6 +369,7 @@ export class ForestStreamer {
     for (const [key, t] of [...this.tiles.entries()]) {
       if (wanted.has(key)) continue;
       this.group.remove(t.lod.group);
+      this.arriving.delete(t.lod.group);
       unfreeze(t.lod.group);
       t.lod.group.traverse((o) => {
         if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
@@ -537,7 +572,15 @@ export class ForestStreamer {
     }
 
     this.jobs.delete(id);
-    freezeStatic(tile.lod.group);
+    const seen = Math.hypot(Math.max(x0 - this.lastCamX, 0, this.lastCamX - x0 - UNIT), Math.max(z0 - this.lastCamZ, 0, this.lastCamZ - z0 - UNIT)) < FOREST_FAR_R;
+    if (seen && !this.instantAppear) {
+      for (const cell of tile.lod.group.children) freezeStatic(cell);
+      tile.lod.group.position.y = -1;
+      this.arriving.add(tile.lod.group);
+      this.late++;
+    } else {
+      freezeStatic(tile.lod.group);
+    }
     this.group.add(tile.lod.group);
     this.tiles.set(key, tile);
     if (Number.isFinite(this.lastCamX)) this.showCells(tile, this.lastCamX, this.lastCamZ);

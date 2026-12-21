@@ -118,6 +118,7 @@ vLodFade = 0.0;
   } else if ( vvD > vvStart ) {
     vLodFade = smoothstep( vvStart, vvEnd, vvD );
   }
+  vLodFade = max( vLodFade, clamp( - modelMatrix[ 3 ].y, 0.0, 1.0 ) ); // arriving (TREE_ARRIVE_S)
 }
 #endif`
         );
@@ -159,7 +160,7 @@ vLodOut = 0.0;
   float vvNearStart = uNearR - uNearBlend;
   float vvNearEnd = uNearR + uNearBlend;
   float vvPick = fract( sin( dot( vvTree.xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-  float vvOut = smoothstep( uFarR - uFarFade, uFarR, vvD );
+  float vvOut = max( smoothstep( uFarR - uFarFade, uFarR, vvD ), clamp( - modelMatrix[ 3 ].y, 0.0, 1.0 ) );
   if ( vvPick < 0.5 ) {
     // Stagger each thinned tree's fade-out across [uThinStart, uThinEnd] (45 m window per tree)
     float vvThinAt = mix( uThinStart, uThinEnd - 45.0, vvPick * 2.0 );

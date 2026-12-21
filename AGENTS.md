@@ -56,7 +56,9 @@ npm run shot -- artifacts/<task>/ --scenes artifacts/<task>/scenes.json --mobile
 - **What must always hold**:
   - Feature switches (`src/debug/features.ts`) are debug tools, never a quality tier. A new system with a real per-frame or draw cost gets one.
   - Quality tiers (`src/quality.ts`) change how much is drawn, never what exists or how it behaves. A desktop GPU hides phone costs: compare triangles and draw calls, not fps.
-  - New lazily built scenery is a StreamScheduler job, never a synchronous build on first sight. Anything that starts hidden must be warm before play (shaders through `prewarmLightShaderVariants()`, textures through `src/world/textureWarm.ts`), or its first draw is a frozen frame on a phone.
+  - New lazily built scenery is a StreamScheduler job, never a synchronous build on first sight. Anything that starts hidden must be warm before play (shaders through `prewarmLightShaderVariants()` and the stand-ins of `src/world/shaderWarm.ts`, textures through `src/world/textureWarm.ts`), or its first draw is a frozen frame. Look for such freezes with `npm run shot -- --cold-shaders`: on a second run the shader caches hide them.
+  - The number of lights in the scene never changes in play: switch a light by intensity, never by `visible` or by adding it (`src/world/idleLights.ts`), or every lit shader is rebuilt.
+  - The sun's two shadow maps are blended into one shadow in `src/world/shadowCascades.ts`.
   - Static scenery is frozen (`src/world/sceneGraph.ts`): `__vv.frozen().drift` must be empty.
   - `__vv.nanCheck()` must return `{ pixels: 0, badNormals: 0 }`; one NaN pixel lets the bloom smear a black block over the screen.
   - No tree may float: `__vv.treeCheck(0, 0, 1700)`.

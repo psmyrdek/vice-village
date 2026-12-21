@@ -86,6 +86,9 @@ import { TrainerHud } from './hud/TrainerHud';
 import { ChangelogHud } from './hud/ChangelogHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
+import { installIdleLights } from './world/idleLights';
+import { installShadowCascades } from './world/shadowCascades';
+import { addShaderProxies, settlePrograms } from './world/shaderWarm';
 import { DownloadMeter } from './boot/DownloadMeter';
 import { RELOC_READY_RADIUS, Relocator, type Relocation, type RelocationSpec } from './Relocator';
 
@@ -369,7 +372,7 @@ class ViceVillageGame {
   private readonly soundRightVec = new THREE.Vector3();
 
   private clock = new THREE.Clock();
-  /** Frame-rate governor of the canvas resolution (does nothing on the desktop tier). */
+  /** Frame-rate governor of the canvas resolution. */
   private readonly governor = new ResolutionGovernor(QUALITY, window.devicePixelRatio || 1);
   private lastFrameAt = 0;
   private failedFrames = 0;
@@ -394,6 +397,8 @@ class ViceVillageGame {
     this.renderer.debug.checkShaderErrors = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
     installMobileShadowFilter(); // before the first shader is compiled
     installHeightFog();
+    installShadowCascades();
+    installIdleLights();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.shadowMap.enabled = true;
@@ -1057,7 +1062,12 @@ class ViceVillageGame {
     // Render two silent warmup frames behind the loading screen so GPU uploads & shadow passes
     // finish before the screen fades out (no first-frame hitch or dark/night flash).
     this.clock.getDelta();
-    this.frame(0);
+    const removeProxies = addShaderProxies(this.renderer, this.scene);
+    try {
+      this.frame(0);
+    } finally {
+      removeProxies();
+    }
     if (this.renderer.getContext().isContextLost() || hasCrashed()) return;
     this.carModel.warmCockpit(this.renderer, this.scene, this.camera, this.mood.sceneTarget);
     await nextFrame();
@@ -1068,6 +1078,7 @@ class ViceVillageGame {
     // behind the loading screen, not the first time it comes into view (a building's windows
     // behind the camera, the dam's or the pass's signs): see textureWarm.ts
     warmScene(this.scene);
+    settlePrograms(this.renderer);
   }
 
   /** Called by the boot sequence once shaders & warmup frames are done, right before reveal. */
@@ -1433,40 +1444,33 @@ class ViceVillageGame {
    * too, where rendering would only build a program the first time the object is drawn,
    * which on a phone is a frozen frame in the middle of the drive.
    */
+  /**
+   * Starts building every program as soon as the scenery stands: the GPU process compiles them
+   * while the last files download. prepareFirstFrame() waits for them.
+   */
+  public startShaderCompile(): void {
+    if (this.renderer.getContext().isContextLost()) return;
+    const target = this.renderer.getRenderTarget();
+    try {
+      this.renderer.setRenderTarget(this.mood.sceneTarget);
+      this.renderer.compile(this.scene, this.camera);
+    } finally {
+      this.renderer.setRenderTarget(target);
+    }
+  }
+
   private async prewarmLightShaderVariants(): Promise<void> {
-    const lamps = this.world.streetPointLights;
-    const wasDark = this.autoLightsDark;
-    const setLights = (on: boolean): void => {
-      for (const pl of lamps) pl.visible = on;
-      this.carModel.setHeadlights(on);
-      this.roadBikeModel.setHeadlights(on);
-      this.mtbBikeModel.setHeadlights(on);
-    };
-    const restore = (): void => {
-      // Back to whatever the light sensor says before the first visible frame is drawn.
-      for (const pl of lamps) pl.visible = wasDark;
-      this.autoLightsDark = wasDark;
-      this.carModel.setHeadlights(wasDark);
-      this.roadBikeModel.setHeadlights(wasDark);
-      this.mtbBikeModel.setHeadlights(wasDark);
-    };
-    // compileAsync() reads the lights when called and builds programs for the bound render
-    // target (MoodFilter's MSAA sceneTarget). Await both variants BEFORE revealing the scene
-    // so the intro never stalls on shader compilation or flashes night lighting.
+    // compileAsync() builds programs for the bound render target (MoodFilter's MSAA sceneTarget).
+    // Day and night draw with the same ones: lights are switched by intensity (idleLights.ts).
     if (this.renderer.getContext().isContextLost()) return;
     const prevTarget = this.renderer.getRenderTarget();
     try {
       this.renderer.setRenderTarget(this.mood.sceneTarget);
-      setLights(false);
-      await this.renderer.compileAsync(this.scene, this.camera);
-      if (this.renderer.getContext().isContextLost()) return;
-      setLights(true);
       await this.renderer.compileAsync(this.scene, this.camera);
     } catch (err) {
       console.warn('prewarmLightShaderVariants failed:', err);
     } finally {
       if (!this.renderer.getContext().isContextLost()) this.renderer.setRenderTarget(prevTarget);
-      restore();
     }
   }
 
@@ -3522,7 +3526,7 @@ class ViceVillageGame {
     const recordDebug = forcedDt === undefined;
     if (recordDebug) this.debug?.onFrameStart?.();
 
-    // Hold the frame rate on phones: fewer pixels when frames run long, more when there is room
+    // Hold the frame rate: fewer pixels when frames run long, more when there is room
     const frameAt = performance.now();
     const nextRatio = this.governor.sample(
       frameAt - this.lastFrameAt,
@@ -4177,6 +4181,7 @@ async function boot(): Promise<void> {
 
   const game = new ViceVillageGame();
   await game.init(setProgress);
+  game.startShaderCompile();
 
   // Debug and screenshot API (window.__vv): always in the dev server, in a production build
   // only with ?debug in the URL. scripts/shot.mjs drives it; AGENTS.md describes it.

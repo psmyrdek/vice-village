@@ -35,7 +35,9 @@ export interface QualityTier {
 const DESKTOP: QualityTier = {
   name: 'desktop',
   maxPixelRatio: 2,
-  minPixelRatio: 2, // fixed: no governor on desktop
+  // A Retina or 4K window is four times the pixels of a plain one: more than many laptops can
+  // shade 60 times a second. At 1x (no such screen) the governor has nothing to give away.
+  minPixelRatio: 1,
   msaaSamples: 4,
   shadowMapType: THREE.PCFSoftShadowMap,
   nearShadowMapSize: 2048,

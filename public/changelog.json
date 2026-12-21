@@ -1,5 +1,13 @@
 [
   {
+    "version": "v123",
+    "items": [
+      "Koniec z przycięciami podczas jazdy: gra nie zamiera już, gdy o zmierzchu zapalają się latarnie ani gdy w kadr wchodzi nowy las.",
+      "Cienie domów i drzew mają tę samą siłę blisko i daleko i łagodnie zanikają, zamiast wyskakiwać tuż przed autem.",
+      "Lasy na zboczach wyłaniają się płynnie, zamiast pojawiać się całymi płatami."
+    ]
+  },
+  {
     "version": "v122",
     "items": [
       "Nowy kierunek na mapie — Skrzyczne (1257 m n.p.m.): dojazd przez Lipową i Dolinę Zimnika, maszt RTON Skrzyczne, schronisko PTTK oraz nowe odkrycie i punkt szybkiego skoku na mapie.",

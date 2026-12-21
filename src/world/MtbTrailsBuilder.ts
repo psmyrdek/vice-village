@@ -401,7 +401,10 @@ export class MtbTrailsScenery {
       polygonOffsetUnits: -2,
     });
     this.dirtMat.name = 'mtb-trail-dirt';
-    const treeFade = { start: LOD_DISTANCES.treeFar - LOD_DISTANCES.treeFarFade, end: LOD_DISTANCES.treeFar };
+    // Gone before the edge of the detailed tiles (CHUNK_SIZE away at the nearest), where they are
+    // switched on and off a tile at a time
+    const treeEnd = Math.min(LOD_DISTANCES.treeFar, CHUNK_SIZE - 20);
+    const treeFade = { start: treeEnd - LOD_DISTANCES.treeFarFade, end: treeEnd };
     applyDistanceFade(this.trunkMat, { ...treeFade, key: 'mtb-trunk' });
     applyDistanceFade(this.spruceMat, { ...treeFade, key: 'mtb-spruce' });
     applyDistanceFade(this.beechMat, { ...treeFade, key: 'mtb-beech' });
