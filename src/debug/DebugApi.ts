@@ -112,6 +112,7 @@ export interface DebugHost {
   reactVillager(act: 'photo' | 'angry' | 'wave'): number | null;
   pinPixelRatio(ratio: number | true | null): void;
   getVehicle(): string;
+  recordAudio(seconds: number): Promise<{ sampleRate: number; samples: Float32Array }>;
   /** The turbo trainer (src/trainer/): pretend readings, the exit picked, and what it and the guide are doing. */
   trainer: { simulate(reading: { watts: number; cadence: number | null } | null): void; heart(bpm: number | null): void; choose(index: number): void; state(): Record<string, unknown> };
   getVehicles(): Record<string, { x: number; z: number; off: number | null }>;
@@ -1260,6 +1261,29 @@ export function installDebugApi(host: DebugHost) {
       if (arg?.hr !== undefined) host.trainer.heart(arg.hr === null ? null : num(arg.hr, 'hr'));
       if (arg?.choose !== undefined) host.trainer.choose(num(arg.choose, 'choose'));
       return host.trainer.state();
+    },
+    /**
+     * Records what the speakers get for `seconds` (default 4): `{ sampleRate, rms, wav }`, `wav` a
+     * base64 mono 16-bit file. Needs `--autoplay-policy=no-user-gesture-required` or a real click.
+     */
+    listen: async (seconds = 4) => {
+      const { sampleRate, samples } = await host.recordAudio(Math.min(120, Math.max(0.1, num(seconds, 'seconds'))));
+      const bytes = new DataView(new ArrayBuffer(44 + samples.length * 2));
+      const text = (at: number, s: string): void => [...s].forEach((c, i) => bytes.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF'); bytes.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt ');
+      bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true);
+      bytes.setUint32(24, sampleRate, true); bytes.setUint32(28, sampleRate * 2, true);
+      bytes.setUint16(32, 2, true); bytes.setUint16(34, 16, true);
+      text(36, 'data'); bytes.setUint32(40, samples.length * 2, true);
+      let sum = 0;
+      samples.forEach((v, i) => {
+        sum += v * v;
+        bytes.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true);
+      });
+      let raw = '';
+      const all = new Uint8Array(bytes.buffer);
+      for (let i = 0; i < all.length; i += 8192) raw += String.fromCharCode(...all.subarray(i, i + 8192));
+      return { sampleRate, rms: Math.sqrt(sum / samples.length), wav: btoa(raw) };
     },
     /** Where the autopilot is: `{ on, s, length, done, stuck }`. */
     pilot: () => pilotStatus(),

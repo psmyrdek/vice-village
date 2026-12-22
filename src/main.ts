@@ -1208,6 +1208,10 @@ class ViceVillageGame {
         if (next !== this.renderer.getPixelRatio()) this.resizePending = true;
       },
       getVehicle: () => this.activeVehicle,
+      recordAudio: (seconds) => {
+        this.audio.init();
+        return this.audio.record(seconds);
+      },
       trainer: {
         simulate: (reading) => this.trainer.simulate(reading),
         heart: (bpm) => this.heart.simulate(bpm),
@@ -3985,6 +3989,7 @@ class ViceVillageGame {
           throttle: s.isReversing ? input.brake : input.throttle,
           reversing: s.isReversing,
           shifting: s.isShifting ?? false,
+          limiter: this.carPhysics.burnout > 0.5 && input.throttle > 0 && input.brake > 0,
           inWater: s.inWater,
           interior: this.effectiveCameraMode() === 'interior',
           speedKmh: s.speedKmh,
