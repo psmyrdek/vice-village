@@ -319,6 +319,29 @@ export class AudioManager {
     src.stop(t0 + length + 0.05);
   }
 
+  /** Debug (`__vv.listen()`): what the speakers get for the next `seconds`, mono samples. */
+  public record(seconds: number): Promise<{ sampleRate: number; samples: Float32Array }> {
+    const { ctx, masterGain } = this;
+    if (!ctx || !masterGain) return Promise.reject(new Error('No sound yet: audio starts on the first key or tap'));
+    return new Promise((resolve) => {
+      const samples = new Float32Array(Math.ceil(seconds * ctx.sampleRate));
+      const tap = ctx.createScriptProcessor(4096, 1, 1);
+      let at = 0;
+      tap.onaudioprocess = ({ inputBuffer }) => {
+        const block = inputBuffer.getChannelData(0);
+        samples.set(block.subarray(0, samples.length - at), at);
+        at = Math.min(samples.length, at + block.length);
+        if (at < samples.length) return;
+        tap.onaudioprocess = null;
+        masterGain.disconnect(tap);
+        tap.disconnect();
+        resolve({ sampleRate: ctx.sampleRate, samples });
+      };
+      masterGain.connect(tap);
+      tap.connect(ctx.destination); // its output stays silent, but it only runs when connected
+    });
+  }
+
   public setVehicleMode(mode: 'car' | 'boat' | 'roadbike' | 'mtb' | 'foot'): void {
     const enteredCar = mode === 'car' && !this.carActive;
     this.carActive = mode === 'car';

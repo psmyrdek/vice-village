@@ -54,4 +54,3 @@ The code is under the [MIT license](LICENSE). Third-party data and assets keep t
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL
 - Terrain, LiDAR and orthophoto: [GUGiK](https://www.geoportal.gov.pl/)
 - Car model: [Nissan Skyline R34 GT-R](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) by [Lexyc16](https://sketchfab.com/Lexyc16), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified
-- Engine sounds: [credits](public/audio/skyline/CREDITS.md), CC0
