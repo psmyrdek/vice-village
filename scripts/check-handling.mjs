@@ -3,27 +3,11 @@
 // steady circle, a slide held on opposite lock, on dry and wet asphalt and on grass.
 //   npm run test:handling              the checks
 //   npm run test:handling -- --print   the figures only, nothing fails
-//   npm run test:handling -- --drive 3 one way of driving only (CAR_FEELS in carTyres.ts)
-import { spawn } from 'node:child_process';
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-// Every way of driving is a run of its own, side by side
-const picked = process.argv.indexOf('--drive');
-if (picked < 0) {
-  const all = await Promise.all([1, 2, 3].map((n) => new Promise((done) => {
-    let out = '';
-    const child = spawn(process.execPath, [...process.argv.slice(1), '--drive', String(n)], { stdio: ['ignore', 'pipe', 'inherit'] });
-    child.stdout.on('data', (d) => { out += d; });
-    child.on('close', (code) => done({ code, out }));
-  })));
-  for (const r of all) console.log(r.out);
-  process.exit(all.some((r) => r.code !== 0) ? 1 : 0);
-}
-const drive = Number(process.argv[picked + 1]);
 
 const dir = mkdtempSync(join(tmpdir(), 'vv-handling-'));
 let M;
@@ -32,7 +16,6 @@ try {
     stdin: {
       contents: `import './scripts/terrain-data-node.mjs';
         export { CarPhysics } from './src/vehicle/CarPhysics.ts';
-        export { CAR_FEELS } from './src/vehicle/carTyres.ts';
         export { BikePhysics } from './src/vehicle/BikePhysics.ts';
         export { getTerrainHeight, isPointInLake } from './src/world/mapData.ts';`,
       resolveDir: process.cwd(), loader: 'ts',
@@ -44,15 +27,6 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-const feel = M.CAR_FEELS[drive - 1];
-console.log(`---- drive=${drive}: ${feel.name}`);
-// What each may do: g on full lock at speed (least, most), metres from 100 km/h, and seconds for a
-// 90° bend on the gas from 30, 50, 80, 120 and 160 km/h, dry and wet
-const LIMITS = [
-  { g: [2.4, 3.5], stop: [22, 34], bends: [[1, 1.15], [1.05, 1.35], [1.4, 1.8], [1.95, 2.6], [2.5, 3.3]] },
-  { g: [1.5, 2.3], stop: [25, 38], bends: [[1.15, 1.35], [1.35, 1.8], [2.05, 2.8], [2.85, 4], [3.6, 5]] },
-  { g: [0.9, 1.5], stop: [29, 45], bends: [[1.5, 1.8], [1.95, 2.6], [3, 4], [4.4, 6], [5.6, 7.7]] },
-][drive - 1];
 const print = process.argv.includes('--print');
 let bad = 0;
 const check = (ok, text) => {
@@ -76,7 +50,7 @@ console.log(`     test pad at ${pad.x}, ${pad.z}: ${pad.fall.toFixed(1)} m of fa
 const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 /** A mover on the pad at `kmh`; `drive(state, t)` returns the controls, or null to stop. */
 function test(vehicle, { kmh = 0, road = true, grip = 1, hz = 60 }, drive, limit = 60) {
-  const m = vehicle === 'car' ? new M.CarPhysics(feel) : new M.BikePhysics();
+  const m = vehicle === 'car' ? new M.CarPhysics() : new M.BikePhysics();
   if (vehicle !== 'car') m.setBikeType(vehicle === 'mtb' ? 'mtb' : 'road');
   m.checkOnRoad = () => road;
   m.surfaceGrip = grip;
@@ -122,25 +96,24 @@ const n1 = (x) => x.toFixed(1);
 const to100 = sprint('car', 100), to200 = sprint('car', 200);
 const dry = stop('car', 100), wet = stop('car', 100, { grip: 0.75 }), snow = stop('car', 100, { grip: 0.62 }), grass = stop('car', 100, { road: false });
 check(to100 > 2.8 && to100 < 5.2 && to200 < 19, `car 0-100 in ${n1(to100)} s, 0-200 in ${n1(to200)} s`);
-check(dry > LIMITS.stop[0] && dry < LIMITS.stop[1] && wet > dry * 1.2 && snow > wet && grass > dry, `car 100-0: dry ${n1(dry)} m, wet ${n1(wet)} m, snow ${n1(snow)} m, grass ${n1(grass)} m`);
+check(dry > 22 && dry < 34 && wet > dry * 1.2 && snow > wet && grass > dry, `car 100-0: dry ${n1(dry)} m, wet ${n1(wet)} m, snow ${n1(snow)} m, grass ${n1(grass)} m`);
 for (const kmh of [15, 30, 50, 80, 120, 180]) {
   const a = circle('car', kmh), b = circle('car', kmh, { grip: 0.75 });
-  check(a.g < LIMITS.g[1] && (kmh < 80 || a.slip < 12) && (kmh < 80 || (a.g > LIMITS.g[0] && b.g < a.g * 0.9)),
+  check(a.g < 3.5 && (kmh < 80 || a.slip < 12) && (kmh < 80 || (a.g > 2.4 && b.g < a.g * 0.9)),
     `car full lock at ${kmh}: ${n1(a.g)} g, radius ${n1(a.r)} m, slip ${n1(a.slip)}° (now ${Math.round(a.v)} km/h); wet ${n1(b.g)} g, ${n1(b.r)} m`);
 }
 // It goes where the keys point, with the gas held as players hold it: seconds for a 90° bend, and
 // degrees turned in the first quarter of a second
-for (const [i, [kmh, first]] of [[30, 12], [50, 12], [80, 9], [120, 7], [160, 5]].entries()) {
-  const [dryMost, wetMost] = LIMITS.bends[i];
+for (const [kmh, dryMost, wetMost, first] of [[30, 1, 1.15, 12], [50, 1.05, 1.35, 12], [80, 1.4, 1.8, 9], [120, 1.95, 2.6, 7], [160, 2.5, 3.3, 5]]) {
   const bend = (throttle, grip) => {
-    const log = test('car', { kmh, grip }, (s, t) => (s.heading > Math.PI / 2 || t > 9 ? null : { throttle, steer: 1 }));
+    const log = test('car', { kmh, grip }, (s, t) => (s.heading > Math.PI / 2 || t > 5 ? null : { throttle, steer: 1 }));
     return { t: log.at(-1).t, v: log.at(-1).v * 3.6, first: (log.find((p) => p.t > 0.249) ?? log.at(-1)).h * 57.3 };
   };
   const gas = bend(1, 1), wetGas = bend(1, 0.75), off = bend(0, 1);
-  check(gas.t < dryMost && wetGas.t < wetMost && off.t < dryMost + 0.2 && gas.first > first / [1, 1.6, 2.5][drive - 1],
+  check(gas.t < dryMost && wetGas.t < wetMost && off.t < dryMost + 0.2 && gas.first > first,
     `car 90° bend from ${kmh} on the gas: ${gas.t.toFixed(2)} s (out at ${Math.round(gas.v)} km/h, ${n1(gas.first)}° in the first 0.25 s), wet ${wetGas.t.toFixed(2)} s, off the gas ${off.t.toFixed(2)} s`);
 }
-for (const v of drive === 1 ? ['roadbike', 'mtb'] : []) {
+for (const v of ['roadbike', 'mtb']) {
   const d = stop(v, 30), w = stop(v, 30, { grip: 0.75 }), off = stop(v, 30, { road: false });
   check(d > 3.2 && d < 7 && w > d * 1.15 && off > d, `${v} 30-0: dry ${n1(d)} m, wet ${n1(w)} m, grass ${n1(off)} m`);
   for (const kmh of [8, 15, 25, 40]) {
@@ -173,7 +146,7 @@ for (const hz of [30, 60, 120]) {
     return { throttle: 1, steer: soon > 32 ? -1 : soon < 22 ? 1 : 0 };
   });
   const mid = held.filter((p) => p.t > 1 && p.t < 4);
-  check(!spun(held) && mid.filter((p) => angle(p) > 12).length / mid.length > [0.6, 0.6, 0.4][drive - 1], `${hz} Hz: a slide can be held on the gas (${Math.round((100 * mid.filter((p) => angle(p) > 12).length) / mid.length)} % of 3 s over 12°, at most ${n1(most(held, angle))}°)`);
+  check(!spun(held) && mid.filter((p) => angle(p) > 12).length / mid.length > 0.6, `${hz} Hz: a slide can be held on the gas (${Math.round((100 * mid.filter((p) => angle(p) > 12).length) / mid.length)} % of 3 s over 12°, at most ${n1(most(held, angle))}°)`);
 }
 // Full gas and full lock out of a corner, lane changes, lifting off in a bend: no spins
 for (const kmh of [40, 90, 150, 200]) for (const grip of [1, 0.75, 0.62]) {

@@ -8,7 +8,6 @@ import { FEATURES } from './debug/features';
 import { LevelCrossingTrain } from './world/LevelCrossingTrain';
 import * as THREE from 'three';
 import { NissanSkyline } from './vehicle/NissanSkyline';
-import { carFeelFromUrl } from './vehicle/carTyres';
 import { CAR_CONTACTS, CarPhysics, CarState } from './vehicle/CarPhysics';
 import { Bicycle, restoreBikeReflections } from './vehicle/Bicycle';
 import { BikeInput, BikePhysics } from './vehicle/BikePhysics';
@@ -526,7 +525,7 @@ class ViceVillageGame {
     this.mtbBikeModel.setRiderVisible(false);
     this.scene.add(this.mtbBikeModel.root);
 
-    this.carPhysics = new CarPhysics(carFeelFromUrl(window.location.search));
+    this.carPhysics = new CarPhysics();
     this.parkVehicle('car', this.spawnPose.x, this.spawnPose.z, this.spawnPose.heading);
 
     // The bikes stand in a rack at the strażnica (OSP Zarzecze) until someone rides them

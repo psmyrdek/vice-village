@@ -10,51 +10,25 @@
  *  - Four-wheel drive sends more to the front as the rear lets go, so a slide can be held on the gas.
  *  - A locked rear axle (handbrake) only drags against the way it slides and steers nothing.
  *
- * How much of this is a real car and how much is help for the driver is `CarFeel`: it must go where
- * the keys point, also with the gas held.
+ * Braking grip is about half again what road tyres have and cornering grip far more (`SIDE_BITE`), and
+ * the car is helped into a bend (`TURN_IN`): it must go where the keys point, also with the gas held.
  * Speeds and forces are per kilogram of car, sideways is positive to the LEFT, as steering is.
  */
 
+/** Grip of the tyres on dry asphalt (m/s²). */
+export const DRY_GRIP = 14.8;
 /** Share of it left on grass, fields and trails. */
 export const GRASS_GRIP = 0.58;
 
-/** One way for the car to drive: the same tyres and masses, with more or less help for the driver. */
-export interface CarFeel {
-  name: string;
-  /** Grip of the tyres on dry asphalt (m/s²): what they brake and pull away with. */
-  grip: number;
-  /**
-   * Sideways the tyres hold this many times that. No road tyre does, but with keys and a chase
-   * camera a car on true grip feels as if it only wants to go straight.
-   */
-  sideBite: number;
-  /** How hard the car is helped to turn at the rate its bend needs (1/s): turn-in without the wait. */
-  turnIn: number;
-  /** ...and the most it asks for (rad/s): quicker than this throws the tail out in a tight street. */
-  mostYaw: number;
-  /** Share of the tyres' grip the engine leaves to the bend, so that gas does not push the car wide. */
-  gasGivesWay: number;
-  /** How far a slide on the gas is held for the driver, and how strongly stability control works (0..1). */
-  driftHelp: number;
-  stability: number;
-  /** Turns of the wheel from straight to full, per second: standing, at 140 km/h, and letting go. */
-  hands: readonly [number, number, number];
-  /** Body roll per m/s² of cornering, against the arcade car's. */
-  roll: number;
-  /** How hard grass and soft ground hold the wheels, per m/s of speed. */
-  softDrag: number;
-}
-
-/** What `?drive=1`, `2` and `3` in the address pick (`carFeelFromUrl()`). */
-export const CAR_FEELS: readonly CarFeel[] = [
-  { name: 'arcade', grip: 14.8, sideBite: 2.2, turnIn: 9, mostYaw: 2.4, gasGivesWay: 0.62, driftHelp: 1, stability: 1, hands: [9, 5, 11], roll: 1, softDrag: 0.2 },
-  { name: 'between', grip: 13, sideBite: 1.6, turnIn: 7, mostYaw: 2.1, gasGivesWay: 0.75, driftHelp: 0.75, stability: 0.9, hands: [7.5, 4, 10], roll: 1.6, softDrag: 0.14 },
-  { name: 'simulator', grip: 11.2, sideBite: 1.22, turnIn: 5, mostYaw: 1.8, gasGivesWay: 0.86, driftHelp: 0.55, stability: 0.7, hands: [7, 3.5, 9.5], roll: 2.4, softDrag: 0.07 },
-];
-
-export function carFeelFromUrl(search: string): CarFeel {
-  return CAR_FEELS[Number(new URLSearchParams(search).get('drive')) - 1] ?? CAR_FEELS[0];
-}
+/**
+ * Sideways the tyres hold this many times what they do under braking. No road tyre does, but with
+ * keys, a chase camera and village streets a car on true grip feels as if it only wants to go straight.
+ */
+const SIDE_BITE = 2.2;
+/** How hard the car is helped to turn at the rate its bend needs (1/s): turn-in without the wait. */
+const TURN_IN = 9;
+/** ...and the most it asks for (rad/s): quicker than this throws the tail out in a tight street. */
+const MOST_YAW = 2.4;
 
 const WHEELBASE = 2.64;
 /** Centre of gravity to the front and rear axle (55 % of the weight in front), and its height. */
@@ -113,8 +87,6 @@ export class CarTyres {
   /** Slip angle of the rear tyres (rad, + when the tail hangs out to the left). */
   tail = 0;
 
-  constructor(readonly feel: CarFeel = CAR_FEELS[0]) {}
-
   reset(): void {
     this.forward = this.side = this.yaw = this.steerAngle = this.sideAccel = this.longAccel = this.scrub = this.tail = 0;
   }
@@ -129,7 +101,7 @@ export class CarTyres {
 
   private step(h: number, { steer, drive, throttle, brake, handbrake, grip }: TyreInput): number {
     const along = Math.abs(this.forward);
-    const sideGrip = grip * this.feel.sideBite;
+    const sideGrip = grip * SIDE_BITE;
     const speed = Math.hypot(this.forward, this.side);
     /** How far the car travels off its nose, and the rear tyres off theirs (a tight turn is no slide). */
     const drift = speed > 2 ? Math.atan2(this.side, along) : 0;
@@ -172,17 +144,17 @@ export class CarTyres {
     const loose = smooth(Math.abs(rSlip), 0.1, 0.35);
     const toFront = 0.36 + 0.14 * loose;
     // The front keeps nearly all of its grip for the bend: gas held through it must not push the car wide
-    const spin = 0.97 - turning * this.feel.gasGivesWay * (0.53 - 0.35 * loose);
-    const pull = 0.97 - turning * this.feel.gasGivesWay * (1 - 0.73 * loose);
+    const spin = 0.97 - turning * (0.33 - 0.22 * loose);
+    const pull = 0.97 - turning * (0.62 - 0.45 * loose);
     let fLong = clamp(drive * toFront, -front * pull, front * pull) - way * brake * front * abs;
     let rLong = clamp(drive * (1 - toFront), -rear * spin, rear * spin) - way * brake * rear * (abs - 0.5 * Math.max(turning, loose));
     fLong = clamp(fLong, -front * 0.97, front * 0.97);
     rLong = clamp(rLong, -rear * 0.97, rear * 0.97);
 
     // ---- sideways, with what is left
-    const fForce = this.feel.sideBite * front * bite(fSlip) * Math.sqrt(1 - (fLong / front) ** 2);
+    const fForce = SIDE_BITE * front * bite(fSlip) * Math.sqrt(1 - (fLong / front) ** 2);
     // (the rear a little more than the front: the tail comes out when asked, not by itself)
-    let rForce = 1.14 * this.feel.sideBite * rear * bite(rSlip) * Math.sqrt(1 - (rLong / rear) ** 2);
+    let rForce = 1.14 * SIDE_BITE * rear * bite(rSlip) * Math.sqrt(1 - (rLong / rear) ** 2);
     // Rear tyres spinning on the gas hold the road less still: this is what keeps a drift going
     rForce *= 1 - 0.38 * loose * gas;
     if (handbrake) {
@@ -196,20 +168,20 @@ export class CarTyres {
     // Stability control damps a tail that is on its way out: always at road speed, in town only when
     // the driver has let go of the wheel or steers against it. Not with the handbrake pulled
     const into = this.yaw * steer > 0 ? Math.abs(steer) : 0;
-    const esp = handbrake ? 0 : this.feel.stability * smooth(Math.abs(rSlip), 0.12, 0.26) * (5 * smooth(speed, 15, 32) + 3 * (1 - into) * (1 - 0.85 * gas) + 7 * (1 - gas));
+    const esp = handbrake ? 0 : smooth(Math.abs(rSlip), 0.12, 0.26) * (5 * smooth(speed, 15, 32) + 3 * (1 - into) * (1 - 0.85 * gas) + 7 * (1 - gas));
     // The handbrake swings the tail at a pace that can still be caught
     const swing = handbrake ? 5 * Math.sign(this.yaw) * Math.max(0, Math.abs(this.yaw) - 1.25) : 0;
     let spinUp = (TO_FRONT * (fForce * cos + fLong * sin) - TO_REAR * rForce) / YAW_INERTIA - esp * (this.yaw - across / Math.max(4, speed)) - swing;
 
     // Turn-in: the yaw the bend needs, asked for at once. Fades as the tail goes, where the slide has its own rules
     if (this.forward > 0 && !handbrake) {
-      const bend = clamp((this.forward * Math.tan(FULL_LOCK)) / WHEELBASE, 0, Math.min(this.feel.mostYaw, (0.93 * sideGrip) / Math.max(1, speed)));
-      spinUp += this.feel.turnIn * (1 - sliding) * smooth(speed, 2, 5) * (steer * bend - this.yaw);
+      const bend = clamp((this.forward * Math.tan(FULL_LOCK)) / WHEELBASE, 0, Math.min(MOST_YAW, (0.93 * sideGrip) / Math.max(1, speed)));
+      spinUp += TURN_IN * (1 - sliding) * smooth(speed, 2, 5) * (steer * bend - this.yaw);
     }
 
     // On the gas in a slide the keys pick its angle, and the car settles there as it does under a
     // driver feathering the throttle: into the bend up to 32°, let go and it straightens
-    const hold = handbrake ? 0 : this.feel.driftHelp * sliding * gas;
+    const hold = handbrake ? 0 : sliding * gas;
     if (hold > 0) {
       const wanted = -Math.sign(this.side) * clamp(-0.56 * steer * Math.sign(this.side), 0, 0.56);
       const path = across / Math.max(4, speed);

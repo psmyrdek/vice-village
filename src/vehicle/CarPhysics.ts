@@ -26,7 +26,7 @@ import {
   isPointInPlaza,
   pointToSegmentDistance,
 } from '../world/mapData';
-import { CAR_FEELS, CarTyres, GRASS_GRIP, type CarFeel } from './carTyres';
+import { CarTyres, DRY_GRIP, GRASS_GRIP } from './carTyres';
 import { AsphaltProbe, holdAboveGround, type Contact } from './groundHold';
 
 const HALF_WHEELBASE = 1.32;
@@ -195,12 +195,7 @@ export class CarPhysics {
   /** The car's own height, so a deck counts only for a car on it, not under it (getBridgeDeckHeight). */
   private level = 0;
   /** What the four tyres do with the driver's wishes: turning, sliding, stopping. */
-  private readonly tyres: CarTyres;
-
-  constructor(private readonly feel: CarFeel = CAR_FEELS[0]) {
-    this.tyres = new CarTyres(feel);
-  }
-
+  private readonly tyres = new CarTyres();
   // Drivetrain
   private gearIndex = 0;
   private rpm = IDLE_RPM;
@@ -587,7 +582,7 @@ export class CarPhysics {
     // Rolling resistance + aero drag. Aero grows with the square of speed and is what sets the
     // gradual top-speed approach in sixth. Grass and soft ground hold the wheels: a steady pull at
     // any speed and more the faster they plough through it.
-    const offRoadDrag = onRoadNow ? 0 : this.feel.softDrag;
+    const offRoadDrag = onRoadNow ? 0 : 0.2;
     if (!onRoadNow) vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), 1.3 * dt);
     vFwd *= Math.max(0, 1 - (ROLLING_DRAG + AERO_DRAG * Math.abs(vFwd) + offRoadDrag) * dt);
     // Engine braking when coasting in gear (stronger in low gears and at high revs), but not
@@ -612,8 +607,8 @@ export class CarPhysics {
     // or reversed. A short tap gives a small correction, a held key builds to full lock.
     const windingOn = input.steer !== 0 && input.steer * this.steerInput >= 0;
     const steerRate = windingOn
-      ? THREE.MathUtils.lerp(this.feel.hands[0], this.feel.hands[1], THREE.MathUtils.clamp(Math.hypot(vFwd, vLat) / 38, 0, 1))
-      : this.feel.hands[2];
+      ? THREE.MathUtils.lerp(9, 5, THREE.MathUtils.clamp(Math.hypot(vFwd, vLat) / 38, 0, 1))
+      : 11;
     const steerDelta = input.steer - this.steerInput;
     this.steerInput += Math.sign(steerDelta) * Math.min(Math.abs(steerDelta), steerRate * dt);
 
@@ -635,7 +630,7 @@ export class CarPhysics {
         throttle: input.throttle,
         brake: brakePedal,
         handbrake: input.handbrake,
-        grip: this.feel.grip * (onRoadNow ? 1 : GRASS_GRIP) * this.surfaceGrip * (s.inWater ? 0.4 : 1),
+        grip: DRY_GRIP * (onRoadNow ? 1 : GRASS_GRIP) * this.surfaceGrip * (s.inWater ? 0.4 : 1),
       });
       vFwd = tyres.forward;
       vLat = -tyres.side;
@@ -952,7 +947,7 @@ export class CarPhysics {
       !s.inWater;
 
     s.accelG = (s.forwardSpeed - this.prevForwardSpeed) / Math.max(0.016, dt);
-    s.lateralG = this.airborne ? 0 : tyres.sideAccel * 0.2 * this.feel.roll;
+    s.lateralG = this.airborne ? 0 : tyres.sideAccel * 0.2;
     this.prevForwardSpeed = s.forwardSpeed;
 
     // Gear readout for the dash
