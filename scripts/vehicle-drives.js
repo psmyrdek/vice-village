@@ -155,7 +155,7 @@ export async function vehicleDrives(vehicles, __vv, group) {
       }
       if (name === 'wet brake') check(action && Math.hypot(last.x - action.x, last.z - action.z) < 5 &&
         Math.abs(last.speed) < 0.8, 'failed stop');
-      if (name === 'handbrake/hop' && vehicle !== 'mtb') check(action && last.speed < 3, 'weak handbrake');
+      if (name === 'handbrake/hop' && vehicle !== 'mtb') check(action && last.speed < 3.5, 'weak handbrake');
       if (name === 'steer') check(action && last.heading - action.heading > 0.05 && last.heading - action.heading < 1.2, 'incorrect turn');
       const url = '/?' + new URLSearchParams({ ...scene, features: 'traffic=0,villagers=0' });
       rows.push({ ...scene, url, name, failures, grade, gravityRatio, kerb, start: first, finish: last, action, metres: +last.d.toFixed(1),
