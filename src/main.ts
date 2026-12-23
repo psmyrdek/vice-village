@@ -3977,7 +3977,11 @@ class ViceVillageGame {
       const onTarmac = s.isOnRoad && !s.inWater && !this.weather.snowOnGround && s.suspensionBounce < 0.09;
       // Gradual tyre scrub for actual lateral slip, never a full-volume on/off
       // squeal. A decaying burnout value alone must not squeal after driving away.
-      const slideSqueal = s.isDrifting ? THREE.MathUtils.clamp((Math.abs(s.lateralSpeed) - 3.2) / 8, 0, 1) : 0;
+      // The car's tyres start to sing at the edge of their grip, before anything lets go
+      const slideSqueal = Math.max(
+        s.isDrifting ? THREE.MathUtils.clamp((Math.abs(s.lateralSpeed) - 3.2) / 8, 0, 1) : 0,
+        this.activeVehicle === 'car' ? 0.6 * (s.tyreScrub ?? 0) : 0
+      );
       const burnoutSqueal = this.activeVehicle === 'car' && input.throttle > 0 && input.brake > 0
         ? THREE.MathUtils.clamp((this.carPhysics.burnout - 0.3) / 0.7, 0, 1) : 0;
       this.audio.updateDriving(s.speedKmh, this.activeVehicle === 'foot' ? 0 : input.throttle,

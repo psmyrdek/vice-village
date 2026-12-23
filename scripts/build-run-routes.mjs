@@ -754,14 +754,14 @@ const RUNS = [
  *   npm run shot -- --state --eval @artifacts/round-4/scripts/drive-runs.js
  */
 const MEASURED = {
-  zywiec: { rev: '894acb4b6c', seconds: 123.7 },
+  zywiec: { rev: '894acb4b6c', seconds: 121.9 },
   przegibek: { rev: 'b63aab0b7d', seconds: 401.4 },
   pomost: { rev: '713e8efe6e', seconds: 122.9 },
   zapora: { rev: '5e3b11cf43', seconds: 171.3 },
-  listonosz: { rev: 'd2aa1df958', seconds: 92.1 },
-  szus: { rev: '11d39027eb', seconds: 55.4 },
-  agrafki: { rev: '4eb17f7592', seconds: 61.4 },
-  maslo: { rev: 'c5b3568f70', seconds: 112.4 },
+  listonosz: { rev: 'd2aa1df958', seconds: 95.4 },
+  szus: { rev: '11d39027eb', seconds: 58.4 },
+  agrafki: { rev: '4eb17f7592', seconds: 65.9 },
+  maslo: { rev: 'c5b3568f70', seconds: 115.9 },
 };
 const roundPts = (pts) => pts.map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
 const routeRev = (pts) => createHash('sha1').update(JSON.stringify(roundPts(pts))).digest('hex').slice(0, 10);

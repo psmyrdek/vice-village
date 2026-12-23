@@ -1,0 +1,4 @@
+[
+ {"name":"drift","vehicle":"car","pos":[2360,-3099,84.2],"time":15,"weather":"clear","ui":false,"eval":"(async()=>{__vv.rollingStart(18);await __vv.drive(i=>i>=100?null:i<30?{throttle:0,brake:0,steer:i>6?1:0,handbrake:i>10,sprint:false}:{throttle:1,brake:0,steer:1,handbrake:false,sprint:false},60);const s=__vv.state();return {kmh:s.speedKmh,drifting:s.drifting}})()"},
+ {"name":"bike-lean","vehicle":"roadbike","pos":[2360,-3099,84.2],"time":15,"weather":"clear","ui":false,"eval":"(async()=>{__vv.rollingStart(10);await __vv.drive(i=>i>=50?null:{throttle:1,brake:0,steer:1,handbrake:false,sprint:false},60);return __vv.state().speedKmh})()"}
+]

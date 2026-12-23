@@ -60,6 +60,7 @@ interface BikeTuning {
   /** Maximum physical terminal speed safety cap (m/s). */
   terminalMaxSpeed: number;
   maxReverseSpeed: number;
+  /** Hardest braking on dry asphalt before the rear wheel lifts (m/s²). */
   brakeDecel: number;
   /** Rolling deceleration on hard surfaces (m/s²). */
   rollingDecel: number;
@@ -73,7 +74,10 @@ interface BikeTuning {
   trailGrip: number;
   trailMaxSpeed: number;
   maxSteerAngle: number;
-  yawRateScale: number;
+  /** Distance between the wheels (m). */
+  wheelbase: number;
+  /** Hardest cornering on dry asphalt (m/s²). */
+  cornerGrip: number;
   maxLean: number;
   springK: number;
   damping: number;
@@ -97,18 +101,19 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     spinOutSpeed: 16.8, // ~60 km/h top-gear spin-out
     terminalMaxSpeed: 24.0, // ~86 km/h steep descent safety cap
     maxReverseSpeed: 2.4,
-    brakeDecel: 19.5,
+    brakeDecel: 8.2,
     rollingDecel: 0.08,
     aeroDrag: 0.0024,
-    offRoadDrag: 0.85,
+    offRoadDrag: 0.35,
     offRoadGrip: 0.66,
     // 25 mm slicks and no suspension on a dug singletrack: slow, skittish, rattled
     trailDrag: 0.55,
     trailGrip: 0.55,
     trailMaxSpeed: 5.5,
-    maxSteerAngle: 0.52,
-    yawRateScale: 2.95,
-    maxLean: 0.54,
+    maxSteerAngle: 0.76,
+    wheelbase: 1.02,
+    cornerGrip: 8.8,
+    maxLean: 0.8,
     springK: 185,
     damping: 17,
     bounceMin: -0.04,
@@ -126,18 +131,20 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     spinOutSpeed: 13.0, // ~47 km/h top-gear spin-out
     terminalMaxSpeed: 19.5, // ~70 km/h steep descent safety cap
     maxReverseSpeed: 2.8,
-    brakeDecel: 20.5,
+    brakeDecel: 8.8,
     rollingDecel: 0.15,
     aeroDrag: 0.0042,
     offRoadDrag: 0.12,
-    offRoadGrip: 0.96,
-    // What it is built for: knobbly tyres bite in the packed dirt and berms
+    offRoadGrip: 0.82,
+    // What it is built for: knobbly tyres bite in the packed dirt, and the bends are
+    // banked, which holds a bike past what the dirt alone would
     trailDrag: 0.04,
-    trailGrip: 1.04,
+    trailGrip: 1.45,
     trailMaxSpeed: Infinity,
-    maxSteerAngle: 0.6,
-    yawRateScale: 3.25,
-    maxLean: 0.56,
+    maxSteerAngle: 0.8,
+    wheelbase: 1.23,
+    cornerGrip: 8.4,
+    maxLean: 0.9,
     springK: 52,
     damping: 9.5,
     bounceMin: -0.22,
@@ -227,7 +234,8 @@ export class BikePhysics {
   private bumpCooldown = 0;
   private rumblePhase = 0;
 
-  private readonly bikeRadius = 0.65;
+  /** Half the width of the handlebars and a hand: how near a wall, a tree or a railing it can pass. */
+  private readonly bikeRadius = 0.48;
 
   public setBikeType(type: BikeType): void {
     this.bikeType = type;
@@ -386,6 +394,12 @@ export class BikePhysics {
     const trail = onRoadNow ? null : getTrailSurface(s.position.x, s.position.z);
     const wet = THREE.MathUtils.clamp((1 - this.surfaceGrip) * 4, 0, 1);
 
+    // Share of dry asphalt's grip the tyres have here, for cornering and braking alike
+    const surfaceGripFactor = onRoadNow ? 1.0 : trail === 'wood' ? 0.95 : trail === 'dirt' ? t.trailGrip * (1 - 0.3 * wet) : t.offRoadGrip;
+    const tyreGrip = surfaceGripFactor * this.surfaceGrip;
+    // Banking helps a bike round a bend, not to stop
+    const brakeGrip = Math.min(1, surfaceGripFactor) * this.surfaceGrip;
+
     // Local forward (-Z when heading=0) and right (+X when heading=0)
     const fwdX = -Math.sin(s.heading);
     const fwdZ = -Math.cos(s.heading);
@@ -414,7 +428,7 @@ export class BikePhysics {
     if (!this.airborne) {
       if (input.throttle > 0) {
         if (vFwd < -0.3) {
-          vFwd += t.brakeDecel * dt;
+          vFwd += t.brakeDecel * brakeGrip * dt;
           braking = true;
         } else if (vFwd < t.spinOutSpeed) {
           const cadenceFade = 1 - THREE.MathUtils.smoothstep(vFwd, t.spinOutSpeed * 0.85, t.spinOutSpeed);
@@ -427,13 +441,13 @@ export class BikePhysics {
 
       if (input.brake > 0) {
         if (vFwd > 0.45) {
-          vFwd -= t.brakeDecel * input.brake * dt;
+          vFwd -= t.brakeDecel * brakeGrip * input.brake * dt;
           braking = true;
         } else if (Math.abs(grade) > BRAKE_HOLD_GRADE && input.throttle === 0) {
           // On a slope the brakes stop a bike rolling back and then hold it (a rider waiting at a
           // junction or in a start gate on a climb); walking it backwards is for level ground
           if (vFwd < -0.45) {
-            vFwd = Math.min(0, vFwd + t.brakeDecel * input.brake * dt);
+            vFwd = Math.min(0, vFwd + t.brakeDecel * brakeGrip * input.brake * dt);
             braking = true;
           } else {
             vFwd = 0;
@@ -475,7 +489,8 @@ export class BikePhysics {
       pitchTarget = (this.bikeType === 'mtb' ? 0.98 : 0.86) * Math.min(1, 0.55 + vFwd / 9);
     } else if (pitchIn < 0 && vFwd > 2.2) {
       pitchTarget = -0.5 * Math.min(1, vFwd / 6);
-      vFwd -= t.brakeDecel * 0.55 * dt;
+      // Most of what a front brake has; a rider already braking gains little by it
+      vFwd -= t.brakeDecel * brakeGrip * (input.brake > 0 ? 0.15 : 0.9) * dt;
       braking = true;
     }
     const lifting = Math.abs(pitchTarget) > Math.abs(this.pitchAngle);
@@ -499,14 +514,15 @@ export class BikePhysics {
     const speedAbs = Math.abs(vFwd);
     // Aerodynamic drag scales with v²; rolling resistance opposes motion smoothly
     const aeroDecel = t.aeroDrag * speedAbs * speedAbs;
-    const rollDecel = speedAbs > 0.05 ? t.rollingDecel : 0;
+    const rollDecel = speedAbs > 0.05 && !this.airborne ? t.rollingDecel : 0;
     vFwd -= dir * (rollDecel + aeroDecel) * dt;
-    if (offRoadDrag > 0) {
+    if (offRoadDrag > 0 && !this.airborne) {
       vFwd *= Math.max(0, 1 - offRoadDrag * dt);
     }
 
-    // Real gravity along the slope: fights climbs and accelerates descents naturally
-    if (!brakeHeld) vFwd -= 9.81 * grade * dt;
+    // Real gravity along the slope: fights climbs and accelerates descents naturally (in the air it
+    // only pulls down, see the flight below)
+    if (!brakeHeld && !this.airborne) vFwd -= 9.81 * grade * dt;
     // On a trainer nobody has a foot down or a hand on the brake: out of power on a climb the bike stands
     if (input.power !== undefined && vFwd < 0) vFwd = 0;
 
@@ -527,37 +543,37 @@ export class BikePhysics {
 
     vFwd = THREE.MathUtils.clamp(vFwd, -t.maxReverseSpeed, t.terminalMaxSpeed);
 
-    // Progressive analog steering + speed-dependent lean-to-turn:
-    // - Low speed (< ~10 km/h): nimble handlebar turning, light lean.
-    // - High speed (> ~18 km/h): smooth body/bike lean (skewing into the corner) drives the
-    //   carve while the front wheel / handlebars deflect only slightly (~4-6 deg).
+    // A bike turns by leaning. The rider asks for a bend, the bike has to fall into the lean that
+    // balances it (tan(lean) = v² / (r g)), and only that lean turns it: so it tips in first and
+    // comes round after, wide at speed and tight when slow. What the tyres can hold is the limit:
+    // less in the wet, on grass, and with the brakes on.
     const absSpeed = Math.abs(vFwd);
-    const highSpeedBlend = THREE.MathUtils.smoothstep(absSpeed, 2.5, 11.0);
-    const steerRise = THREE.MathUtils.lerp(5.8, 3.0, THREE.MathUtils.clamp((absSpeed - 3) / 14, 0, 1));
-    const steerRate = Math.abs(input.steer) > Math.abs(this.steerInput) ? steerRise : 7.5;
+    const highSpeedBlend = THREE.MathUtils.smoothstep(absSpeed, 2.2, 5);
+    const steerRise = THREE.MathUtils.lerp(6.5, 4.5, THREE.MathUtils.clamp((absSpeed - 3) / 14, 0, 1));
+    const steerRate = Math.abs(input.steer) > Math.abs(this.steerInput) ? steerRise : 8.5;
     this.steerInput += (input.steer - this.steerInput) * Math.min(1, dt * steerRate);
     if (Math.abs(input.steer) < 0.01 && Math.abs(this.steerInput) < 0.005) this.steerInput = 0;
 
-    const barScale = THREE.MathUtils.lerp(1.0, 0.14, highSpeedBlend);
-    const targetSteerAngle = this.steerInput * t.maxSteerAngle * barScale;
+    const tightest = Math.tan(t.maxSteerAngle) / t.wheelbase; // 1/m, the bars hard over
+    const brakeShare = 0.75 * (braking ? Math.max(input.brake, 0.4) : 0);
+    const cornering = t.cornerGrip * tyreGrip * Math.sqrt(1 - brakeShare * brakeShare);
+    const wantedAccel = this.steerInput * Math.min(absSpeed * absSpeed * tightest, cornering);
+    const leanTarget = THREE.MathUtils.clamp(Math.atan(wantedAccel / 9.81), -t.maxLean, t.maxLean);
+    this.leanAngle += (leanTarget - this.leanAngle) * (1 - Math.exp(-dt * (this.airborne ? 3.5 : 9.5)));
+
+    const barCurve = this.steerInput * Math.min(tightest, cornering / Math.max(0.5, absSpeed * absSpeed));
+    const leanCurve = (9.81 * Math.tan(this.leanAngle)) / Math.max(4, absSpeed * absSpeed);
+    const curve = THREE.MathUtils.lerp(barCurve, leanCurve, highSpeedBlend);
+    // The bars: turned as far as the bend needs, with the short push the other way that tips a bike in
+    const counter = this.airborne ? 0 : (leanTarget - this.leanAngle) * 0.12 * highSpeedBlend;
+    const targetSteerAngle = THREE.MathUtils.clamp(Math.atan(curve * t.wheelbase) - counter, -t.maxSteerAngle, t.maxSteerAngle);
     s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, targetSteerAngle, Math.min(1, dt * 12));
 
-    const leanTarget = this.steerInput * THREE.MathUtils.lerp(0.12, 1.0, highSpeedBlend) * t.maxLean;
-    this.leanAngle = THREE.MathUtils.lerp(this.leanAngle, leanTarget, Math.min(1, dt * 8.5));
-
-    const speedFactor = THREE.MathUtils.clamp(absSpeed / 2.6, 0, 1);
-    const highSpeedDamp = 1 - THREE.MathUtils.clamp((absSpeed - 7.5) / 18, 0, 0.42);
-    const reverseSign = vFwd >= -0.05 ? 1 : -1;
     const skidTurnBoost = !isMtb && input.handbrake ? 1.35 : 1.0;
-    const turnControl = THREE.MathUtils.lerp(
-      this.steerInput,
-      this.leanAngle / Math.max(0.01, t.maxLean),
-      highSpeedBlend
-    );
-    const airSteerScale = this.airborne ? 0.22 : 1 - 0.65 * frontAir;
-    const yawRate =
-      turnControl * t.yawRateScale * speedFactor * highSpeedDamp * skidTurnBoost * reverseSign *
-      airSteerScale;
+    // In the air the rider only twists the bike a little under them
+    const yawRate = this.airborne
+      ? this.steerInput * 0.75
+      : curve * vFwd * skidTurnBoost * (1 - 0.65 * frontAir);
     s.heading += yawRate * dt;
 
     // Recompute basis after yaw
@@ -566,13 +582,19 @@ export class BikePhysics {
     const nRightX = Math.cos(s.heading);
     const nRightZ = -Math.sin(s.heading);
 
-    // High lateral grip normally; rear-wheel skid with Space
-    const baseLateralGrip = input.handbrake ? 2.1 : 12.8;
-    const surfaceGripFactor = onRoadNow ? 1.0 : trail === 'wood' ? 0.95 : trail === 'dirt' ? t.trailGrip * (1 - 0.3 * wet) : t.offRoadGrip;
-    const lateralGrip = baseLateralGrip * surfaceGripFactor * this.surfaceGrip;
-    vLat *= Math.max(0, 1 - lateralGrip * dt);
+    if (this.airborne) {
+      // Nothing to push against: the flight goes on the way it left the ground, wherever the nose points
+      const wx = fwdX * vFwd + rightX * vLat, wz = fwdZ * vFwd + rightZ * vLat;
+      vFwd = wx * nFwdX + wz * nFwdZ;
+      vLat = wx * nRightX + wz * nRightZ;
+      // ...except over a trail: its jumps are set in bends, and a rider pumps and scrubs through them
+      if (trail !== null) vLat *= Math.max(0, 1 - 12 * dt);
+    } else {
+      // High lateral grip normally; rear-wheel skid with Space
+      vLat *= Math.max(0, 1 - (input.handbrake ? 2.1 : 12.8) * tyreGrip * dt);
+    }
 
-    if (input.handbrake && Math.abs(vFwd) > 3.5 && Math.abs(input.steer) > 0.1) {
+    if (!this.airborne && input.handbrake && Math.abs(vFwd) > 3.5 && Math.abs(input.steer) > 0.1) {
       vLat -= input.steer * Math.abs(vFwd) * 0.14 * dt * 8;
     }
 
@@ -596,7 +618,7 @@ export class BikePhysics {
       s.inWater = false;
     }
 
-    // Small-radius collisions (0.65m) so the bike weaves cleanly through alleys & onto the pier
+    // Small-radius collisions so the bike weaves cleanly through alleys & onto the pier
     let impactStrength = 0;
     for (const box of colliders) {
       if (box.disabled) continue;

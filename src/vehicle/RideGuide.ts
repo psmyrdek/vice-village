@@ -67,13 +67,13 @@ const BEHIND = 25;
 /** Corner rounding: half window of the running average (points, about a metre each). */
 const ROUND = 5;
 /** Trusted lateral grip and braking (m/s²). */
-const LATERAL = 4.2;
+const LATERAL = 3.7;
 const BRAKING = 4;
 /** On the MTB trails: a hop takes away steering and brakes for a moment, so everything is done earlier. */
-const TRAIL_LATERAL = 3.2;
+const TRAIL_LATERAL = 2.8;
 const TRAIL_BRAKING = 2;
-const TRAIL_MAX = 7.5;
-/** Clearance kept from the middle of the bike to a solid (the bike's own radius is 0.65). */
+const TRAIL_MAX = 7;
+/** Clearance kept from the middle of the bike to a solid (the bike's own radius is 0.48). */
 const CLEAR = 0.9;
 const TURN_TRIM = 5;
 /** An exit can be picked this long before the junction (s), and never from nearer than this (m). */
@@ -256,7 +256,7 @@ export class RideGuide {
     const holding = speed >= limit - 0.05 || limit < 0.4;
     return {
       steer: clamp(err * 2.6, -1, 1),
-      brake: limit < 0.4 ? 0.6 : speed > limit + 0.25 ? clamp((speed - limit) * 0.4, 0.05, 0.8) : 0,
+      brake: limit < 0.4 ? 0.6 : speed > limit + 0.25 ? clamp((speed - limit) * 0.7, 0.05, 0.8) : 0,
       drive: !holding,
     };
   }
