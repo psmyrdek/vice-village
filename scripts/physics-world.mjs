@@ -1,6 +1,7 @@
 import './terrain-data-node.mjs';
 import { BIKE_CONTACTS, BikePhysics } from '../src/vehicle/BikePhysics.ts';
 import { CAR_CONTACTS, CarPhysics } from '../src/vehicle/CarPhysics.ts';
+import { CAR_FEELS } from '../src/vehicle/carTyres.ts';
 import { rideSample, rollingStart } from '../src/debug/ride.ts';
 import { AsphaltProbe, deepestContact } from '../src/vehicle/groundHold.ts';
 import { STATE_PARAMS, surfaceGrip } from '../src/world/WeatherSystem.ts';
@@ -35,7 +36,7 @@ export function physicsWorld() {
   const asphalt = new AsphaltProbe();
   return {
     apply({ vehicle, pos: [x, z, heading], weather, time }) {
-      mover = vehicle === 'car' ? new CarPhysics() : new BikePhysics();
+      mover = vehicle === 'car' ? new CarPhysics(CAR_FEELS[Number(process.env.DRIVE || 1) - 1]) : new BikePhysics();
       if (vehicle !== 'car') mover.setBikeType(vehicle === 'mtb' ? 'mtb' : 'road');
       contacts = vehicle === 'car' ? CAR_CONTACTS : BIKE_CONTACTS[vehicle === 'mtb' ? 'mtb' : 'road'];
       const { rain, snow, fog } = STATE_PARAMS[weather];
