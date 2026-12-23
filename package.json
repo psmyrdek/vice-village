@@ -12,6 +12,7 @@
     "frames": "node scripts/frames.mjs",
     "bake:corridors": "node scripts/bake-corridors.mjs",
     "test:physics": "node scripts/check-physics.mjs",
+    "test:handling": "node scripts/check-handling.mjs",
     "test:vehicles": "node scripts/check-vehicles.mjs",
     "test:trainer": "node scripts/check-trainer.mjs",
     "test:match": "node scripts/check-match.mjs",

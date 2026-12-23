@@ -372,7 +372,11 @@ export class NissanSkyline {
   public resetVisuals(): void {
     for (const wheel of this.wheels) wheel.rotation.x = 0;
     this.bodyGroup.rotation.z = this.bodyGroup.rotation.x = this.headTurn = 0;
+    this.rollVel = this.pitchVel = 0;
   }
+
+  private rollVel = 0;
+  private pitchVel = 0;
 
   public updateVisuals(
     dt: number,
@@ -402,19 +406,18 @@ export class NissanSkyline {
       w.rotation.x += spinDelta + (i >= 2 ? burnSpin : 0);
     });
 
-    // Sporty suspension roll & pitch (slightly stiffer than a hatchback)
-    const targetRoll = THREE.MathUtils.clamp(-lateralG * 0.026, -0.075, 0.075);
-    const targetPitch = THREE.MathUtils.clamp(accelG * 0.013, -0.045, 0.045);
-    this.bodyGroup.rotation.z = THREE.MathUtils.lerp(
-      this.bodyGroup.rotation.z,
-      targetRoll,
-      Math.min(1, dt * 9)
-    );
-    this.bodyGroup.rotation.x = THREE.MathUtils.lerp(
-      this.bodyGroup.rotation.x,
-      targetPitch,
-      Math.min(1, dt * 9)
-    );
+    // Roll and pitch on stiff springs: the body leans as hard as the tyres pull, a touch too far,
+    // and rocks back once when the force goes (a stop, a flick from one bend into the next)
+    const targetRoll = THREE.MathUtils.clamp(-lateralG * 0.021, -0.065, 0.065);
+    const targetPitch = THREE.MathUtils.clamp(accelG * 0.0034, -0.05, 0.05);
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    const h = Math.min(dt, 0.1) / steps;
+    for (let i = 0; i < steps; i++) {
+      this.rollVel += ((targetRoll - this.bodyGroup.rotation.z) * 150 - this.rollVel * 13) * h;
+      this.pitchVel += ((targetPitch - this.bodyGroup.rotation.x) * 170 - this.pitchVel * 14) * h;
+      this.bodyGroup.rotation.z += this.rollVel * h;
+      this.bodyGroup.rotation.x += this.pitchVel * h;
+    }
 
     // Iconic quad round tail & brake lights
     const tailIntensity = braking ? 3.2 : this.headlightsOn ? 1.25 : 0.3;

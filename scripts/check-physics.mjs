@@ -40,7 +40,7 @@ for (const hz of [30, 60, 120]) {
     assert(!samples.at(-1).airborne && samples.every(s => s.sunk <= 0.002), 'Car landing at ' + hz + ' Hz');
     if (speed === 173) {
       const height = Math.max(...samples.map(s => s.gap));
-      assert(height > 0.3 && height < 1, 'Car crest height at ' + hz + ' Hz');
+      assert(height > 0.3 && height < 1.1, 'Car crest height at ' + hz + ' Hz');
     }
   }
 

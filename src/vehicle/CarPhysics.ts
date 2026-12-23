@@ -26,6 +26,7 @@ import {
   isPointInPlaza,
   pointToSegmentDistance,
 } from '../world/mapData';
+import { CarTyres, DRY_GRIP, GRASS_GRIP } from './carTyres';
 import { AsphaltProbe, holdAboveGround, type Contact } from './groundHold';
 
 const HALF_WHEELBASE = 1.32;
@@ -99,12 +100,12 @@ const LAUNCH_RPM = 3200;
 const SHIFT_TIME = 0.24; // seconds with the clutch in
 /** Redline road speeds. Sixth has headroom so drag, rather than a rev cut, limits speed. */
 const GEAR_TOP_SPEEDS = [54, 88, 125, 164, 203, 248].map((kmh) => kmh / 3.6);
-const MAX_FORWARD_SPEED = 220 / 3.6;
+const MAX_FORWARD_SPEED = 240 / 3.6;
 /** Acceleration (m/s^2) in 1st gear at peak torque. Higher gears pull proportionally less. */
 const FIRST_GEAR_ACCEL = 17;
-const ROLLING_DRAG = 0.012; // 1/s
-// Balances sixth-gear wheel thrust near 220 km/h; the last 20 km/h arrive gradually.
-const AERO_DRAG = 0.000746; // 1/m
+const ROLLING_DRAG = 0.008; // 1/s
+// Balances sixth-gear wheel thrust near 235 km/h; the last 20 km/h arrive gradually.
+const AERO_DRAG = 0.0006; // 1/m
 
 /** Torque as a share of peak: soft off boost, flat from ~4500 to 6800 rpm, fading to the redline. */
 function engineTorque(rpm: number): number {
@@ -144,6 +145,8 @@ export interface CarState {
   steerAngle: number;
   isDrifting: boolean;
   isBraking: boolean;
+  /** Car: 0..1 how hard the tyres scrub, from the edge of grip to a full slide or locked wheels. */
+  tyreScrub?: number;
   isReversing: boolean;
   gear: string;
   /** Engine speed; only vehicles with an engine report it. */
@@ -191,9 +194,8 @@ export class CarPhysics {
   private readonly asphalt = new AsphaltProbe();
   /** The car's own height, so a deck counts only for a car on it, not under it (getBridgeDeckHeight). */
   private level = 0;
-  /** 1 = rear tyres gripping, 0 = fully sliding (handbrake locked). */
-  private rearGrip = 1;
-  private yawVel = 0;
+  /** What the four tyres do with the driver's wishes: turning, sliding, stopping. */
+  private readonly tyres = new CarTyres();
   // Drivetrain
   private gearIndex = 0;
   private rpm = IDLE_RPM;
@@ -249,7 +251,7 @@ export class CarPhysics {
   public readonly breakableHits: BreakableHit[] = [];
   private rumblePhase = 0;
 
-  /** Weather grip multiplier on lateral grip (1 dry, ~0.75 soaked). */
+  /** Weather grip multiplier on everything the tyres do (1 dry, ~0.75 soaked, ~0.62 snow). */
   public surfaceGrip = 1;
 
   /** 0..1 standing burnout: throttle and brake held together, rear tyres spinning on the spot. */
@@ -259,7 +261,6 @@ export class CarPhysics {
   // Nissan Skyline GT-R R34 arcade GTA tuning
   private readonly maxForwardSpeed = MAX_FORWARD_SPEED;
   private readonly maxReverseSpeed = 14; // ~50 km/h
-  private readonly brakeDecel = 36;
   /** 2-sphere capsule along car centerline: matches real ~1.84m width & ~4.34m length */
   private readonly capsuleRadius = 0.92;
   private readonly capsuleHalfSpan = 1.25;
@@ -349,8 +350,8 @@ export class CarPhysics {
     this.breakableHits.length = 0;
     this.state.bodySag = 0;
     this.prevForwardSpeed = 0;
-    this.rearGrip = 1;
-    this.yawVel = 0;
+    this.tyres.reset();
+    this.state.tyreScrub = 0;
     this.gearIndex = 0;
     this.rpm = IDLE_RPM;
     this.burnout = 0;
@@ -522,6 +523,8 @@ export class CarPhysics {
 
     // Acceleration / Braking / Reverse
     let braking = false;
+    let drive = 0;
+    let brakePedal = 0;
     this.updateDrivetrain(dt, vFwd, input.throttle);
 
     // Burnout: gas and brake together from (near) a standstill. The front brakes hold the car
@@ -542,21 +545,21 @@ export class CarPhysics {
       s.heading += input.steer * 0.85 * this.burnout * dt;
     } else if (input.throttle > 0) {
       if (vFwd < -0.5) {
-        vFwd += this.brakeDecel * dt;
+        brakePedal = 1;
         braking = true;
       } else if (this.shiftTimer <= 0) {
         // Thrust at the wheels = engine torque at this rpm, multiplied by the gear in use
         const pull = FIRST_GEAR_ACCEL * engineTorque(this.rpm) * (GEAR_TOP_SPEEDS[0] / GEAR_TOP_SPEEDS[this.gearIndex]);
-        vFwd += input.throttle * pull * dt;
+        drive = input.throttle * pull;
       }
     }
 
     if (!burning && input.brake > 0) {
       if (vFwd > 0.6) {
-        vFwd -= this.brakeDecel * input.brake * dt;
+        brakePedal = input.brake;
         braking = true;
       } else {
-        vFwd -= input.brake * 13 * dt;
+        drive = -input.brake * 11;
       }
     }
 
@@ -569,20 +572,18 @@ export class CarPhysics {
       vFwd += 9.81 * (n.x * fwdX + n.z * fwdZ) * dt;
     }
 
-    // Handbrake: locked rear wheels drag at a fixed rate (tyre friction), which keeps enough
-    // momentum at speed to carry a slide instead of stopping the car dead
+    // The handbrake holds the car where it stands; moving, its locked rear tyres drag (carTyres.ts)
     if (input.handbrake) {
       braking = true;
-      vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), 5.5 * dt);
+      drive = 0;
+      if (Math.abs(vFwd) < 1) vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), 5.5 * dt);
     }
 
-    // Rolling resistance + aero drag (higher off-road on grass/gravel). Aero grows with the
-    // square of speed and is what sets the gradual top-speed approach in sixth.
-    const offRoadDrag = onRoadNow
-      ? 0
-      : input.throttle === 0 && input.brake === 0
-        ? 0.75
-        : 0.42;
+    // Rolling resistance + aero drag. Aero grows with the square of speed and is what sets the
+    // gradual top-speed approach in sixth. Grass and soft ground hold the wheels: a steady pull at
+    // any speed and more the faster they plough through it.
+    const offRoadDrag = onRoadNow ? 0 : 0.2;
+    if (!onRoadNow) vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), 1.3 * dt);
     vFwd *= Math.max(0, 1 - (ROLLING_DRAG + AERO_DRAG * Math.abs(vFwd) + offRoadDrag) * dt);
     // Engine braking when coasting in gear (stronger in low gears and at high revs), but not
     // while the handbrake has the car sliding
@@ -601,76 +602,49 @@ export class CarPhysics {
       this.maxForwardSpeed
     );
 
-    // World velocity with this step's throttle / brake applied, still in the old heading basis.
-    // It is kept as-is while the body yaws below, so turning produces a real slip angle
-    // instead of the velocity being glued to the nose.
-    // With no tyre contact only air drag changes horizontal momentum.
-    const airDrag = this.airborne ? Math.max(0, 1 - AERO_DRAG * Math.hypot(s.vx, s.vz) * dt) : 1;
-    const wvx = this.airborne ? s.vx * airDrag : fwdX * vFwd + rightX * vLat;
-    const wvz = this.airborne ? s.vz * airDrag : fwdZ * vFwd + rightZ * vLat;
-    const speedNow = Math.hypot(wvx, wvz);
-
-    // Rear-axle grip: the handbrake locks the rear wheels and drops it almost at once; it then
-    // comes back gradually, and slower still while the throttle keeps the tyres spinning.
-    const slipRatio = speedNow > 1 ? Math.abs(vLat) / speedNow : 0;
-    if (input.handbrake) {
-      this.rearGrip = Math.max(0, this.rearGrip - dt * 7);
-    } else {
-      const powerSlide = input.throttle > 0 && slipRatio > 0.25;
-      this.rearGrip = Math.min(1, this.rearGrip + dt * (powerSlide ? 0.75 : 1.7));
-    }
-    const slide = 1 - this.rearGrip;
-
     // Keyboard steering is all-or-nothing, so the wheel is turned for the player: it winds on
     // progressively (slower at speed, like a careful driver) and unwinds faster when released
     // or reversed. A short tap gives a small correction, a held key builds to full lock.
     const windingOn = input.steer !== 0 && input.steer * this.steerInput >= 0;
     const steerRate = windingOn
-      ? THREE.MathUtils.lerp(5.85, 3.1, THREE.MathUtils.clamp(speedNow / 38, 0, 1))
+      ? THREE.MathUtils.lerp(5.85, 3.1, THREE.MathUtils.clamp(Math.hypot(vFwd, vLat) / 38, 0, 1))
       : 8.75;
     const steerDelta = input.steer - this.steerInput;
     this.steerInput += Math.sign(steerDelta) * Math.min(Math.abs(steerDelta), steerRate * dt);
-    const steer = this.steerInput;
 
-    // Steering response (reduced at very high speeds)
-    const steerSpeed = Math.max(Math.abs(vFwd), speedNow * slide);
-    const speedFactor = THREE.MathUtils.clamp(steerSpeed / 7, 0, 1);
-    const highSpeedDamp = 1 - THREE.MathUtils.clamp((Math.abs(vFwd) - 18) / 45, 0, 0.45);
-    s.steerAngle = steer * 0.46;
+    const tyres = this.tyres;
+    let yawRate = 0;
+    if (this.airborne) {
+      // No tyre touches: only the air slows the car, and it keeps the heading it left with
+      const airDrag = Math.max(0, 1 - AERO_DRAG * Math.hypot(s.vx, s.vz) * dt);
+      vFwd = (s.vx * fwdX + s.vz * fwdZ) * airDrag;
+      vLat = (s.vx * rightX + s.vz * rightZ) * airDrag;
+      tyres.yaw = 0;
+      tyres.scrub = 0;
+    } else {
+      tyres.forward = vFwd;
+      tyres.side = -vLat;
+      const turned = tyres.update(dt, {
+        steer: burning ? 0 : this.steerInput,
+        drive,
+        throttle: input.throttle,
+        brake: brakePedal,
+        handbrake: input.handbrake,
+        grip: DRY_GRIP * (onRoadNow ? 1 : GRASS_GRIP) * this.surfaceGrip * (s.inWater ? 0.4 : 1),
+      });
+      vFwd = tyres.forward;
+      vLat = -tyres.side;
+      s.heading += turned;
+      yawRate = dt > 0 ? turned / dt : 0;
+    }
+    s.steerAngle = burning ? this.steerInput * 0.46 : tyres.steerAngle;
+    s.tyreScrub = s.inWater ? 0 : tyres.scrub;
 
-    // Yaw has inertia. With grip the body follows the wheel almost immediately; with the rear
-    // loose the tail swings out further (oversteer) and keeps rotating until it is caught
-    // with opposite lock.
-    const reverseSign = vFwd >= -0.1 ? 1 : -1;
-    const targetYawRate =
-      steer * 2.45 * speedFactor * highSpeedDamp * (1 + 0.4 * slide) * reverseSign;
-    const yawResponse = THREE.MathUtils.lerp(2.6, 12, this.rearGrip);
-    this.yawVel = this.airborne ? 0 : THREE.MathUtils.lerp(this.yawVel, targetYawRate, Math.min(1, dt * yawResponse));
-    const yawRate = this.yawVel;
-    s.heading += yawRate * dt;
-
-    // Recompute basis after yaw and project the unchanged world velocity onto it
+    // The world velocity in the basis of the new heading
     const nFwdX = -Math.sin(s.heading);
     const nFwdZ = -Math.cos(s.heading);
     const nRightX = Math.cos(s.heading);
     const nRightZ = -Math.sin(s.heading);
-    vFwd = wvx * nFwdX + wvz * nFwdZ;
-    vLat = wvx * nRightX + wvz * nRightZ;
-
-    // Lateral grip: tyres pull the velocity back in line with the car. Gripping tyres redirect
-    // the momentum (speed is kept); sliding tyres scrub it off.
-    const surfaceGripFactor = onRoadNow ? 1.0 : 0.66;
-    const lateralGrip = this.airborne ? 0 :
-      THREE.MathUtils.lerp(0.75, 14, this.rearGrip) * surfaceGripFactor * this.surfaceGrip;
-    const latBefore = vLat;
-    vLat *= Math.max(0, 1 - lateralGrip * dt);
-    const redirected = Math.sqrt(Math.max(0, latBefore * latBefore - vLat * vLat));
-    if (Math.abs(vFwd) > 0.5) {
-      // Locked wheels scrub the speed off; once released the tyres bite and carry most of it
-      const keep =
-        (input.handbrake ? this.rearGrip : 0.6 + 0.4 * this.rearGrip) * surfaceGripFactor;
-      vFwd = Math.sign(vFwd) * Math.hypot(vFwd, redirected * keep);
-    }
 
     // Reconstruct world velocity
     s.vx = nFwdX * vFwd + nRightX * vLat;
@@ -938,7 +912,7 @@ export class CarPhysics {
     s.groundNormal.lerp(this.targetNormal, Math.min(1, dt * Math.max(9, follow))).normalize();
     // The easing above is the springs' work: the wheels themselves are never in the ground. A hop
     // takes them off it, a squat only lowers the body (suspensionBounce below 0, see main.ts)
-    s.bodySag = floating ? 0 : holdAboveGround(CAR_CONTACTS, s.position, s.groundNormal, s.heading, (x, z) => this.surfaceTargetY(x, z, onPier));
+    s.bodySag = holdAboveGround(CAR_CONTACTS, s.position, s.groundNormal, s.heading, (x, z) => this.surfaceTargetY(x, z, onPier));
     // Integrate in world space so a rising road catches the tyres early. Keep
     // the wheel support calculated above as the floor throughout the flight.
     if (this.airborne) {
@@ -964,15 +938,16 @@ export class CarPhysics {
     s.speedKmh = Math.round(totalSpeed * 3.6);
     s.isBraking = braking;
     s.isReversing = s.forwardSpeed < -0.5;
-    // A real slide: the car is travelling more than ~12 degrees off where it points
+    // A real slide: the rear tyres go more than ~12 degrees off where they point. (Their slip, not
+    // the middle of the car's: that moves sideways in any tight turn at walking pace)
     s.isDrifting = !this.airborne &&
-      Math.abs(s.lateralSpeed) > 3.2 &&
-      Math.abs(s.lateralSpeed) > totalSpeed * 0.21 &&
+      Math.abs(tyres.tail) > 0.21 &&
+      Math.abs(s.lateralSpeed) > 1.5 &&
       totalSpeed > 7.5 &&
       !s.inWater;
 
     s.accelG = (s.forwardSpeed - this.prevForwardSpeed) / Math.max(0.016, dt);
-    s.lateralG = s.lateralSpeed * 0.3 + yawRate * totalSpeed * 0.12;
+    s.lateralG = this.airborne ? 0 : tyres.sideAccel * 0.2;
     this.prevForwardSpeed = s.forwardSpeed;
 
     // Gear readout for the dash
