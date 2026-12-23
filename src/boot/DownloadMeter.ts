@@ -1,5 +1,5 @@
 /**
- * Counts the bytes the boot downloads, for the loading screen's "Pobrano" bar.
+ * Counts the bytes the boot downloads, for the loading screen's inner ring.
  *
  * Finished downloads come from Resource Timing (`encodedBodySize`: the bytes as sent, gzip
  * included, also for files answered from the HTTP cache), including the page and the bundle
