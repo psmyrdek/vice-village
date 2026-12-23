@@ -4124,16 +4124,27 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimation
  */
 async function boot(): Promise<void> {
   const screenEl = document.getElementById('loading-screen')!;
-  const fillEl = document.getElementById('loading-fill')!;
   const pctEl = document.getElementById('loading-pct')!;
   const statusEl = document.getElementById('loading-status')!;
   const progressEl = document.getElementById('loading-progress')!;
-  const downloadFillEl = document.getElementById('download-fill')!;
-  const downloadPctEl = document.getElementById('download-pct')!;
   const downloadSizeEl = document.getElementById('download-size')!;
   const downloadProgressEl = document.getElementById('download-progress')!;
 
-  // "Pobrano": bytes the boot has downloaded. Held under 100% until the boot stops waiting for
+  // A ring is two half circles behind two half windows (style.css); the compositor turns them
+  const setRing = (ring: HTMLElement, pct: number): void => {
+    const [right, left] = ring.querySelectorAll<HTMLElement>('i');
+    // Past the half in one go: the right side closes first, then the left one opens
+    const crossing = pct > 50 && Number(ring.getAttribute('aria-valuenow')) < 50;
+    right.style.transition = crossing ? 'transform 0.3s linear' : '';
+    left.style.transitionDelay = crossing ? '0.3s' : '';
+    right.style.opacity = pct > 0 ? '1' : '0';
+    left.style.opacity = pct > 50 ? '1' : '0';
+    right.style.transform = `rotate(${Math.min(pct, 50) * 3.6 - 135}deg)`;
+    left.style.transform = `rotate(${Math.max(pct, 50) * 3.6 - 135}deg)`;
+    ring.setAttribute('aria-valuenow', String(pct));
+  };
+
+  // The inner ring: bytes the boot has downloaded. Held under 100% until the boot stops waiting for
   // files (more of them start as the world is built), and never runs backwards.
   const downloads = new DownloadMeter();
   let downloadShown = 0;
@@ -4144,9 +4155,7 @@ async function boot(): Promise<void> {
     const fraction = downloadsDone ? 1 : total > 0 ? Math.min(0.99, loaded / total) : 0;
     downloadShown = Math.max(downloadShown, fraction);
     const pct = Math.round(downloadShown * 100);
-    downloadFillEl.style.width = `${pct}%`;
-    downloadPctEl.textContent = `${pct}%`;
-    downloadProgressEl.setAttribute('aria-valuenow', String(pct));
+    setRing(downloadProgressEl, pct);
     downloadSizeEl.textContent = `${megabytes(loaded)} / ${megabytes(downloadsDone ? loaded : Math.max(total, loaded))} MB`;
   };
   // The timer covers waits; the world build holds the main thread, so every stage update refreshes it too.
@@ -4164,9 +4173,8 @@ async function boot(): Promise<void> {
   const setProgress = (fraction: number, status?: string): void => {
     shown = Math.max(shown, Math.min(1, fraction)); // never run backwards as new items register
     const pct = Math.round(shown * 100);
-    fillEl.style.width = `${pct}%`;
     pctEl.textContent = `${pct}%`;
-    progressEl.setAttribute('aria-valuenow', String(pct));
+    setRing(progressEl, pct);
     if (status && statusEl.textContent !== status) statusEl.textContent = status;
     if (!downloadsDone) showDownloads();
   };
