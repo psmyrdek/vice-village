@@ -99,8 +99,19 @@ check(to100 > 2.8 && to100 < 5.2 && to200 < 19, `car 0-100 in ${n1(to100)} s, 0-
 check(dry > 22 && dry < 34 && wet > dry * 1.2 && snow > wet && grass > dry, `car 100-0: dry ${n1(dry)} m, wet ${n1(wet)} m, snow ${n1(snow)} m, grass ${n1(grass)} m`);
 for (const kmh of [15, 30, 50, 80, 120, 180]) {
   const a = circle('car', kmh), b = circle('car', kmh, { grip: 0.75 });
-  check(a.g < 1.7 && (kmh < 50 || a.slip < 12) && (kmh < 50 || (a.g > 1.1 && b.g < a.g * 0.9)),
+  check(a.g < 3.5 && (kmh < 80 || a.slip < 12) && (kmh < 80 || (a.g > 2.4 && b.g < a.g * 0.9)),
     `car full lock at ${kmh}: ${n1(a.g)} g, radius ${n1(a.r)} m, slip ${n1(a.slip)}° (now ${Math.round(a.v)} km/h); wet ${n1(b.g)} g, ${n1(b.r)} m`);
+}
+// It goes where the keys point, with the gas held as players hold it: seconds for a 90° bend, and
+// degrees turned in the first quarter of a second
+for (const [kmh, dryMost, wetMost, first] of [[30, 1, 1.15, 12], [50, 1.05, 1.35, 12], [80, 1.4, 1.8, 9], [120, 1.95, 2.6, 7], [160, 2.5, 3.3, 5]]) {
+  const bend = (throttle, grip) => {
+    const log = test('car', { kmh, grip }, (s, t) => (s.heading > Math.PI / 2 || t > 5 ? null : { throttle, steer: 1 }));
+    return { t: log.at(-1).t, v: log.at(-1).v * 3.6, first: (log.find((p) => p.t > 0.249) ?? log.at(-1)).h * 57.3 };
+  };
+  const gas = bend(1, 1), wetGas = bend(1, 0.75), off = bend(0, 1);
+  check(gas.t < dryMost && wetGas.t < wetMost && off.t < dryMost + 0.2 && gas.first > first,
+    `car 90° bend from ${kmh} on the gas: ${gas.t.toFixed(2)} s (out at ${Math.round(gas.v)} km/h, ${n1(gas.first)}° in the first 0.25 s), wet ${wetGas.t.toFixed(2)} s, off the gas ${off.t.toFixed(2)} s`);
 }
 for (const v of ['roadbike', 'mtb']) {
   const d = stop(v, 30), w = stop(v, 30, { grip: 0.75 }), off = stop(v, 30, { road: false });

@@ -607,8 +607,8 @@ export class CarPhysics {
     // or reversed. A short tap gives a small correction, a held key builds to full lock.
     const windingOn = input.steer !== 0 && input.steer * this.steerInput >= 0;
     const steerRate = windingOn
-      ? THREE.MathUtils.lerp(5.85, 3.1, THREE.MathUtils.clamp(Math.hypot(vFwd, vLat) / 38, 0, 1))
-      : 8.75;
+      ? THREE.MathUtils.lerp(9, 5, THREE.MathUtils.clamp(Math.hypot(vFwd, vLat) / 38, 0, 1))
+      : 11;
     const steerDelta = input.steer - this.steerInput;
     this.steerInput += Math.sign(steerDelta) * Math.min(Math.abs(steerDelta), steerRate * dt);
 
