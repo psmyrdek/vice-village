@@ -408,7 +408,7 @@ export class NissanSkyline {
 
     // Roll and pitch on stiff springs: the body leans as hard as the tyres pull, a touch too far,
     // and rocks back once when the force goes (a stop, a flick from one bend into the next)
-    const targetRoll = THREE.MathUtils.clamp(-lateralG * 0.021, -0.065, 0.065);
+    const targetRoll = THREE.MathUtils.clamp(-lateralG * 0.0095, -0.065, 0.065);
     const targetPitch = THREE.MathUtils.clamp(accelG * 0.0034, -0.05, 0.05);
     const steps = Math.max(1, Math.ceil(dt * 120));
     const h = Math.min(dt, 0.1) / steps;
