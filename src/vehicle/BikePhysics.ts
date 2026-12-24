@@ -76,8 +76,7 @@ interface BikeTuning {
   maxSteerAngle: number;
   /** Distance between the wheels (m). */
   wheelbase: number;
-  /** Hardest cornering on dry asphalt (m/s²). */
-  cornerGrip: number;
+  /** Rider’s full-lock lean on dry asphalt (radians), before surface and brake corrections. */
   maxLean: number;
   springK: number;
   damping: number;
@@ -112,8 +111,7 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     trailMaxSpeed: 5.5,
     maxSteerAngle: 0.76,
     wheelbase: 1.02,
-    cornerGrip: 8.8,
-    maxLean: 0.8,
+    maxLean: 0.38,
     springK: 185,
     damping: 17,
     bounceMin: -0.04,
@@ -143,8 +141,7 @@ const BIKE_TUNING: Record<BikeType, BikeTuning> = {
     trailMaxSpeed: Infinity,
     maxSteerAngle: 0.8,
     wheelbase: 1.23,
-    cornerGrip: 8.4,
-    maxLean: 0.9,
+    maxLean: 0.40,
     springK: 52,
     damping: 9.5,
     bounceMin: -0.22,
@@ -556,9 +553,11 @@ export class BikePhysics {
 
     const tightest = Math.tan(t.maxSteerAngle) / t.wheelbase; // 1/m, the bars hard over
     const brakeShare = 0.75 * (braking ? Math.max(input.brake, 0.4) : 0);
-    const cornering = t.cornerGrip * tyreGrip * Math.sqrt(1 - brakeShare * brakeShare);
+    // Bound the request before blending handlebar and lean steering. Clipping only
+    // the rendered angle would leave the bike turning tighter than it can balance.
+    const cornering = 9.81 * Math.tan(t.maxLean) * tyreGrip * Math.sqrt(1 - brakeShare * brakeShare);
     const wantedAccel = this.steerInput * Math.min(absSpeed * absSpeed * tightest, cornering);
-    const leanTarget = THREE.MathUtils.clamp(Math.atan(wantedAccel / 9.81), -t.maxLean, t.maxLean);
+    const leanTarget = Math.atan(wantedAccel / 9.81);
     this.leanAngle += (leanTarget - this.leanAngle) * (1 - Math.exp(-dt * (this.airborne ? 3.5 : 9.5)));
 
     const barCurve = this.steerInput * Math.min(tightest, cornering / Math.max(0.5, absSpeed * absSpeed));

@@ -1,4 +1,4 @@
-import type { ColliderBox } from '../world/mapData';
+import { BRIDGE_BARRIERS, isBelowBarrier, type ColliderBox } from '../world/mapData';
 import {
   type Pt,
   type RideEnd,
@@ -53,7 +53,7 @@ interface RunLine {
 }
 
 interface Mover {
-  position: { x: number; z: number };
+  position: { x: number; y: number; z: number };
   heading: number;
   forwardSpeed: number;
 }
@@ -67,8 +67,8 @@ const BEHIND = 25;
 /** Corner rounding: half window of the running average (points, about a metre each). */
 const ROUND = 5;
 /** Trusted lateral grip and braking (m/s²). */
-const LATERAL = 3.7;
-const BRAKING = 4;
+const LATERAL = 2.7;
+const BRAKING = 3.2;
 /** On the MTB trails: a hop takes away steering and brakes for a moment, so everything is done earlier. */
 const TRAIL_LATERAL = 2.8;
 const TRAIL_BRAKING = 2;
@@ -247,7 +247,7 @@ export class RideGuide {
     const shut = gateAt < Infinity ? gates : [];
     const before = shut.length === 0 ? solids : solids.filter((b) =>
       !shut.some((g) => Math.hypot(g.x - (b.minX + b.maxX) / 2, g.z - (b.minZ + b.maxZ) / 2) < g.half + 5));
-    const free = this.avoid(dt, x, z, speed, half, before, gateAt);
+    const free = this.avoid(dt, x, m.position.y, z, speed, half, before, gateAt);
     if (free < Infinity) hold(0, free - 1.6);
     this.limit = limit;
 
@@ -255,24 +255,35 @@ export class RideGuide {
     const err = wrapAngle(Math.atan2(-(tx - x), -(tz - z)) - m.heading);
     const holding = speed >= limit - 0.05 || limit < 0.4;
     return {
-      steer: clamp(err * 2.6, -1, 1),
+      // At walking pace steer by the bars. At speed a smaller maximum lean
+      // needs more steering input to correct the same heading error.
+      steer: clamp(err * (2.6 + 3.2 * clamp((speed - 3) / 5, 0, 1)), -1, 1),
       brake: limit < 0.4 ? 0.6 : speed > limit + 0.25 ? clamp((speed - limit) * 0.7, 0.05, 0.8) : 0,
       drive: !holding,
     };
   }
 
   /** Lateral offset that clears everything ahead; returns the free metres (Infinity: all clear). */
-  private avoid(dt: number, x: number, z: number, speed: number, half: number, solids: readonly ColliderBox[], upTo: number): number {
+  private avoid(dt: number, x: number, y: number, z: number, speed: number, half: number, solids: readonly ColliderBox[], upTo: number): number {
     const look = Math.min(32, 7 + speed * 2.2, upTo);
     const reach = look + 6;
     const near = solids.filter((b) => b.maxX > x - reach && b.minX < x + reach && b.maxZ > z - reach && b.minZ < z + reach
       && !(x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ)); // put down inside something: ride out of it
+    // Bridge rails live outside the box colliders. A line through a tight
+    // junction can graze a rail end even when the centre of the road is clear.
+    const rails = BRIDGE_BARRIERS.filter((b) => b.maxX > x - reach && b.minX < x + reach && b.maxZ > z - reach && b.minZ < z + reach);
     const clearAt = (side: number): number => {
-      if (near.length === 0) return Infinity;
+      if (!near.length && !rails.length) return Infinity;
       for (let d = 0.8; d < look; d += 0.8) {
         // Ease from where the bike is to the offset asked for
         const f = Math.min(1, d / Math.max(3, speed));
         const [px, pz] = this.at(this.s + d, this.side + (side - this.side) * f);
+        for (const b of rails) {
+          const dx = b.bx - b.ax, dz = b.bz - b.az;
+          const t = clamp(((px - b.ax) * dx + (pz - b.az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+          const gap = (px - b.ax - t * dx) ** 2 + (pz - b.az - t * dz) ** 2;
+          if (gap < (CLEAR + b.halfThick) ** 2 && !isBelowBarrier(b, t, y)) return d;
+        }
         for (const b of near) {
           const dx = px - clamp(px, b.minX, b.maxX);
           const dz = pz - clamp(pz, b.minZ, b.maxZ);

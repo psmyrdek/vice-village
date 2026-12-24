@@ -88,7 +88,7 @@ function makeLodMaterial(mode: 'near' | 'far', key: string): THREE.MeshStandardM
           vertexColors: true,
           roughness: 0.96,
           // Match the mean linear tint of foliageMap() so near -> far never shifts brightness
-          color: new THREE.Color(0.51, 0.47, 0.54),
+          color: new THREE.Color(0.49, 0.46, 0.475),
         });
 
   mat.onBeforeCompile = (shader) => {

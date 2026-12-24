@@ -16,27 +16,34 @@ export function foliageMap(): THREE.DataTexture {
   let seed = 173;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
-  // Overlapping branches, darker deep in the canopy and warm at the tips.
-  // Store linear multipliers, leaving the species and instance tints intact.
-  for (let b = 0; b < 230; b++) {
+  // Light comes through the gaps between sprays. Each spray has a common
+  // direction, alternating ranks of leaves and a brighter outer edge.
+  for (let b = 0; b < 165; b++) {
     const x = n * random(), y = n * random();
-    const light = 0.22 + random() * 0.67;
-    const spread = 8 + random() * 15;
+    const angle = random() * Math.PI * 2;
+    const ax = Math.cos(angle), ay = Math.sin(angle);
+    const light = 0.39 + random() * 0.61;
+    const spread = 12 + random() * 15;
     for (let j = 0; j < 32; j++) {
-      const dx = (random() - 0.5) * spread * 1.65;
-      const dy = (random() - 0.5) * spread;
-      const u = Math.round(x + dx), v = Math.round(y + dy - Math.abs(dx) * 0.4);
-      const r = 2 + random() * 3;
-      const tilt = random() - 0.5;
-      const shade = Math.min(1, light * (0.62 + random() * 0.65 + dy / spread * 0.45));
-      for (let i = -4; i <= 4; i++) {
+      const t = j / 32;
+      const along = (t - 0.5) * spread;
+      const across = (j % 2 ? 1 : -1) * (1 - t * t) * (1 + random() * 9);
+      const u = Math.round(x + ax * along - ay * across);
+      const v = Math.round(y + ay * along + ax * across);
+      const r = 2.5 + random() * 2.5;
+      const tilt = angle + Math.sign(across) * (0.4 + random() * 0.8);
+      const c = Math.cos(tilt), s = Math.sin(tilt);
+      const shade = Math.min(1, light * (0.54 + 0.34 * t + random() * 0.48));
+      for (let i = -5; i <= 5; i++) {
         for (let k = -5; k <= 5; k++) {
-          const h = i - k * tilt;
-          if (k * k + 2.8 * h * h > r * r) continue;
+          const h = i * c - k * s;
+          const l = i * s + k * c;
+          if (l * l + 3.2 * h * h > r * r) continue;
           const at = (((v + i) & (n - 1)) * n + ((u + k) & (n - 1))) * 4;
-          data[at] = 255 * shade;
-          data[at + 1] = 235 * shade;
-          data[at + 2] = 65 + 165 * shade;
+          const value = shade * (h < 0 ? 0.85 : 1);
+          data[at] = 255 * value;
+          data[at + 1] = 232 * value;
+          data[at + 2] = 51 + 149 * value;
           data[at + 3] = 255;
         }
       }
@@ -47,7 +54,13 @@ export function foliageMap(): THREE.DataTexture {
   for (let at = 0; at < data.length; at += 4) {
     if (data[at + 3]) continue;
     const back = data.length - at - 4;
-    if (!data[back + 3]) continue;
+    if (!data[back + 3]) {
+      // Hidden texels still contribute colour to the lower mip levels.
+      data[at] = 88;
+      data[at + 1] = 88;
+      data[at + 2] = 94;
+      continue;
+    }
     data[at] = data[back] * 0.46;
     data[at + 1] = data[back + 1] * 0.54;
     data[at + 2] = data[back + 2] * 0.62;
@@ -74,4 +87,31 @@ export function softenCrown(g: THREE.BufferGeometry, x: number, y: number, z: nu
     face.fromBufferAttribute(normals, i).lerp(radial, 0.84).normalize();
     normals.setXYZ(i, face.x, face.y, face.z);
   }
+}
+
+/** Three overlapping skirts for small planted conifers. The origin and
+ * the top and bottom match a centred cone. Only 18 side triangles. */
+export function tieredConifer(radius: number, height: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (let tier = 0; tier < 3; tier++) {
+    const base = (tier * 0.26 - 0.5) * height;
+    const top = base + 0.48 * height;
+    const rim = (i: number) => {
+      const angle = (i % 6) * Math.PI / 3 + tier * 0.53;
+      const r = radius * (1 - 0.26 * tier) * (i % 2 ? 0.88 : 1);
+      pos.push(r * Math.cos(angle), base + (i % 2) * 0.035 * height, r * Math.sin(angle));
+    };
+    for (let i = 0; i < 6; i++) {
+      rim(i);
+      pos.push(0, top, 0);
+      rim(i + 1);
+      uv.push(i / 3, 0, (i + 0.5) / 3, 1, (i + 1) / 3, 0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
 }

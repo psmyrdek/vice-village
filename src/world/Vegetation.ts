@@ -849,7 +849,7 @@ function srgb(hex: number): THREE.Color {
 function buildBushGeometry(): THREE.BufferGeometry {
   const blobs: Array<[number, number, number, number, number]> = [
     // x, y, z, radius, y-squash
-    [0, 0.48, 0, 0.55, 0.85],
+    [-0.055, 0.53, 0.025, 0.55, 0.99],
     [0.36, 0.34, 0.14, 0.4, 0.8],
     [-0.32, 0.32, -0.18, 0.42, 0.8],
     [0.05, 0.3, -0.38, 0.34, 0.85],
@@ -860,21 +860,29 @@ function buildBushGeometry(): THREE.BufferGeometry {
     g.scale(1, sq, 1);
     g.rotateY(i * 1.3);
     g.translate(x, y, z);
+    // Break up the rounded silhouette above the roots. Shared corners
+    // get the same displacement on all faces of each non-indexed lobe.
+    const p = g.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const h = p.getY(j);
+      const growth = THREE.MathUtils.smoothstep(h, 0.12, 0.7);
+      p.setY(j, h + growth * 0.085 * Math.sin(13 * p.getX(j) + 7 * p.getZ(j)));
+    }
+    g.computeVertexNormals();
     softenCrown(g, x, y, z);
     parts.push(g);
   });
   const geo = mergeGeometries(parts)!;
   parts.forEach((p) => p.dispose());
 
-  // Darker toward the ground (cheap ambient occlusion)
+  // Cool shade under the bush, yellow-green new growth at the tips.
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const t = THREE.MathUtils.clamp(pos.getY(i) / 0.95, 0, 1);
-    const v = 0.55 + 0.45 * t;
-    colors[i * 3] = v;
-    colors[i * 3 + 1] = v;
-    colors[i * 3 + 2] = v;
+    colors[i * 3] = 0.36 + 0.98 * t;
+    colors[i * 3 + 1] = 0.48 + 0.63 * t;
+    colors[i * 3 + 2] = 0.7 + 0.12 * t;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geo;

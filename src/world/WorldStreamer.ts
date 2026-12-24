@@ -118,7 +118,10 @@ const sharedRoadMat = withRoadOffset(createAsphaltMaterial('asphalt-streamed'));
 /** The same lift as the core's roads: the one every mover stands on (getWheelSurfaceY). */
 const STREAMED_ROAD_LIFT = ROAD_SURFACE_LIFT.main;
 const sharedTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-const sharedPineMat = new THREE.MeshStandardMaterial({ color: 0x326e48, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
+// The tiered crowns on roundabouts have open skirts, visible from below.
+const sharedPineMat = new THREE.MeshStandardMaterial({
+  color: 0x326e48, roughness: 0.94, map: foliageMap(), alphaTest: 0.48, side: THREE.DoubleSide,
+});
 dustWithSnow(sharedPineMat);
 
 function disposeGroup(group: THREE.Object3D): void {

@@ -137,7 +137,7 @@ function leanX(y: number, height: number, lean: number): number {
  * crown sits on the stem from every side and at every scale a measured tree gives it.
  */
 function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, lean = 0): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(rTop, rBottom, height, 6, 5);
+  const geo = new THREE.CylinderGeometry(rTop, rBottom, height, 6, 3);
   geo.translate(0, height / 2 - 0.3, 0); // sunk a little for the downhill side
   if (lean !== 0) {
     const pos = geo.attributes.position;
@@ -146,7 +146,17 @@ function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, 
       pos.setX(i, pos.getX(i) + lean * t * t * height);
     }
   }
-  return finish(geo, colorFn, true);
+  // Flared foot and longitudinal strips of bark on the existing trunk rings.
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > -0.29) continue;
+    pos.setXYZ(i, pos.getX(i) * 1.14, pos.getY(i), pos.getZ(i) * 1.14);
+  }
+  return finish(geo, (out, x, y, z, face) => {
+    colorFn(out, x, y, z, face);
+    const grain = hash(Math.round(Math.atan2(z, x - leanX(y, height, lean)) * 3), height);
+    out.multiplyScalar((0.72 + grain * 0.65) * (y < 0 ? 0.56 : 1));
+  }, true);
 }
 
 /** A lumpy leaf mass: an icosphere with every vertex pushed in or out. */
@@ -561,6 +571,40 @@ export function tagTreePair(
  */
 const TREE_CELL_SIZE = 300;
 
+/** Forks run into the existing leaf masses. Reuse the triangle budget of
+ * two trunk rings (24 triangles) for up to three tapered limbs. */
+function addForks(parts: THREE.BufferGeometry[], anatomy: TreeAnatomy, seed: number): void {
+  if (anatomy.species === 'spruce' || anatomy.crownBase === null) return;
+  const [tx, top, tz] = anatomy.trunkTop;
+  const radius = anatomy.trunkRadius;
+  const base = anatomy.crownBase;
+  const color = parts[0].attributes.color;
+  const wood = new THREE.Color().fromBufferAttribute(color, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const lobes = parts.slice(1, anatomy.species === 'apple' ? 3 : 4);
+  for (let i = 0; i < 3; i++) {
+    const lobe = lobes[i % lobes.length];
+    lobe.computeBoundingBox();
+    const box = lobe.boundingBox!;
+    const end = box.getCenter(new THREE.Vector3());
+    // On a single central crown, spread the tips inside its lower half.
+    if (Math.hypot(end.x - tx, end.z - tz) < radius * 2) {
+      const a = seed + i * Math.PI * 2 / 3;
+      end.x += Math.cos(a) * (box.max.x - box.min.x) * 0.29;
+      end.z += Math.sin(a) * (box.max.z - box.min.z) * 0.29;
+    }
+    const y = Math.max(0.65, Math.min(end.y * 0.68, base - radius * (2.6 - i * 0.6)));
+    const t = y / top;
+    const start = new THREE.Vector3(tx * t * t, y, tz * t * t);
+    const dir = end.sub(start);
+    const limb = new THREE.CylinderGeometry(radius * 0.1, radius * 0.44, dir.length(), 4, 1, true);
+    limb.translate(0, dir.length() / 2, 0);
+    limb.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
+    limb.translate(start.x, start.y, start.z);
+    parts.push(finish(limb, (out) => { out.copy(wood); }, true));
+  }
+}
+
 /**
  * One merged geometry per species variant, shared by every mesh that draws it (core and
  * forests). Its `userData.treeAnatomy` says where the trunk meets the crown.
@@ -575,6 +619,7 @@ export function treeVariantGeometry(species: TreeSpecies, variant: number): THRE
     if (anatomy.crownBase === null || anatomy.crownBase > anatomy.trunkTop[1]) {
       console.warn(`[trees] ${key}: the trunk ends below its crown`, anatomy);
     }
+    addForks(parts, anatomy, variant * 17 + 3);
     geometry = mergeGeometries(parts)!;
     parts.forEach((p) => p.dispose());
     geometry.computeBoundingBox();

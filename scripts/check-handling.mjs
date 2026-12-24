@@ -116,10 +116,22 @@ for (const [kmh, dryMost, wetMost, first] of [[30, 1, 1.15, 12], [50, 1.05, 1.35
 for (const v of ['roadbike', 'mtb']) {
   const d = stop(v, 30), w = stop(v, 30, { grip: 0.75 }), off = stop(v, 30, { road: false });
   check(d > 3.2 && d < 7 && w > d * 1.15 && off > d, `${v} 30-0: dry ${n1(d)} m, wet ${n1(w)} m, grass ${n1(off)} m`);
-  for (const kmh of [8, 15, 25, 40]) {
+  for (const hz of [30, 60, 120]) {
+    const tap = test(v, { kmh: 28, hz }, (_, t) => ({ steer: t < 0.15 ? 1 : 0 }), 1);
+    const peak = Math.max(...tap.map((p) => Math.abs(p.lean))) * 180 / Math.PI;
+    check(peak > 4 && peak < 15 && Math.abs(tap.at(-1).lean) < 0.01,
+      `${v} at ${hz} Hz, 150 ms tap at 28 km/h: peak ${n1(peak)}°, upright after release`);
+  }
+  for (const kmh of [8, 15, 25, 28, 40]) {
     const a = circle(v, kmh), b = circle(v, kmh, { grip: 0.75 });
     // The lean must be the one that balances the turn
     const need = Math.atan(a.g) * 57.3;
+    if (kmh === 28) {
+      const right = circle(v, kmh, {}, -1), grass = circle(v, kmh, { road: false });
+      check(a.lean >= 20 && a.lean <= 24 && Math.abs(right.lean + a.lean) < 1 &&
+        b.lean < a.lean && grass.lean < a.lean,
+        `${v} 28 km/h lean: left ${n1(a.lean)}°, right ${n1(right.lean)}°, wet ${n1(b.lean)}°, grass ${n1(grass.lean)}°`);
+    }
     check(a.g < 1 && Math.abs(need - a.lean) < 4 && b.g <= a.g + 0.01, `${v} full lock at ${kmh}: ${n1(a.g)} g, radius ${n1(a.r)} m, leans ${n1(a.lean)}° (balance ${n1(need)}°); wet ${n1(b.g)} g`);
   }
 }

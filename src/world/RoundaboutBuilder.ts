@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tieredConifer } from './Foliage';
 import { ColliderBox, ROAD_SURFACE_LIFT, getTerrainHeight, widenForDrift } from './mapData';
 import { ROAD_MARK_PAINTED } from './roadNetwork';
 
@@ -314,7 +315,7 @@ export function buildRoundabouts(
       const tz = c[1] + Math.sin(a) * d;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.3 * s, 2.2 * s, 6), trunkMat);
       trunk.position.set(tx, groundY + moundH + 1.1 * s, tz);
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(2.0 * s, 5.0 * s, 7), crownMat);
+      const crown = new THREE.Mesh(tieredConifer(2 * s, 5 * s), crownMat);
       crown.position.set(tx, groundY + moundH + 2.2 * s + 2.5 * s - 0.3, tz);
       trunk.castShadow = true;
       crown.castShadow = true;
