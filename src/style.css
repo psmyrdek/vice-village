@@ -74,16 +74,6 @@ canvas {
     radial-gradient(ellipse 46% 62% at 0% 100%, rgba(5, 10, 18, 0.75), rgba(5, 10, 18, 0)),
     linear-gradient(180deg, rgba(5, 10, 18, 0.45) 0%, rgba(5, 10, 18, 0) 24%);
 }
-.loading-views figcaption {
-  position: absolute;
-  z-index: 1;
-  right: max(28px, env(safe-area-inset-right));
-  top: max(24px, env(safe-area-inset-top));
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
-}
 @keyframes lv-show {
   0% { opacity: 0; }
   4%, 20% { opacity: 1; }
@@ -207,7 +197,6 @@ canvas {
   .loading-rings { --size: 158px; margin-top: auto; }
   .loading-text { align-self: center; padding-top: 22px; }
   .loading-version { left: 0; right: 0; text-align: center; font-size: 11px; }
-  .loading-views figcaption { left: 0; right: 0; text-align: center; font-size: 14px; }
 }
 @media (max-height: 480px) {
   .loading-card { left: max(28px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); column-gap: 24px; }
