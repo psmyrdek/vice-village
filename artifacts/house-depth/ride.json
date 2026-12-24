@@ -1,0 +1,28 @@
+[
+  {
+    "name": "roadbike",
+    "vehicle": "roadbike",
+    "pos": [
+      34,
+      -62,
+      -27.4
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async()=>{const r=await __vv.snapshot({\"scene\":{\"vehicle\":\"roadbike\",\"pos\":[34,-62,-27.4],\"time\":15,\"weather\":\"clear\",\"ui\":false},\"speed\":28,\"tick\":39,\"hz\":60,\"camera\":\"chase\",\"input\":{\"steer\":1,\"brake\":0,\"throttle\":1,\"sprint\":false,\"handbrake\":false}},false);__vv.pause(true);setTimeout(()=>__vv.pause(false),1500);return r.sample})()"
+  },
+  {
+    "name": "mtb",
+    "vehicle": "mtb",
+    "pos": [
+      34,
+      -62,
+      -27.4
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async()=>{const r=await __vv.snapshot({\"scene\":{\"vehicle\":\"mtb\",\"pos\":[34,-62,-27.4],\"time\":15,\"weather\":\"clear\",\"ui\":false},\"speed\":28,\"tick\":39,\"hz\":60,\"camera\":\"chase\",\"input\":{\"steer\":1,\"brake\":0,\"throttle\":1,\"sprint\":false,\"handbrake\":false}},false);__vv.pause(true);setTimeout(()=>__vv.pause(false),1500);return r.sample})()"
+  }
+]

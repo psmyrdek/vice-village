@@ -583,6 +583,20 @@ vec3 col;
   #endif
 #endif
 
+// Folded metal drip edge over a darker fascia. The overhang below the
+// tiles is a shaded soffit, not a second sunlit tiled roof.
+if (vProcUv.y > 1.5) {
+  float edge = vProcUv.y - 2.0;
+  col = mix(${C('#292321')}, ${C('#655044')}, edge);
+  col = mix(col, ${C('#827e75')}, smoothstep(0.74, 0.82, edge));
+  col *= 0.62 + 0.38 * smoothstep(0.0, 0.18, edge);
+  rough = 0.62;
+  h = 0.0;
+} else if (!gl_FrontFacing && vProcN.y > 0.0) {
+  col = ${C('#684833')} * (0.7 + 0.25 * pNoise(vProcL.xz * vec2(3.0, 17.0)));
+  h = 0.0;
+}
+
 pCol = col;
 pRough = rough;
 pH = h;
@@ -820,6 +834,28 @@ bool hasWin = !inMargin && !isDoor && !sideBlank && wb.x > 0.25 && wb.y > 0.28;
   col *= 1.0 - 0.22 * (1.0 - smoothstep(0.03, 0.05 + aa, seamY)) * step(0.5, fl);
 #endif
 
+#if OPENINGS == 1 && ARCH != 2
+  // Recessed timber entrance bay and a matching board-clad upper storey
+  // on a share of the masonry houses. The lower edge follows the slab.
+  float entry = faceId < 0.5 ? pFill(abs(uIn - (doorBay + 0.5) * bw) - 1.17, aa) : 0.0;
+  float upper = step(1.5, nFl) * step(0.45, bSeed2) * pFill(plinthH + flH - v, aa);
+  float panels = max(entry, upper);
+  if (panels > 0.0) {
+    float slatX = u / 0.155;
+    float strip = floor(slatX);
+    float grain = pNoise(vec2(u * 52.0, v * 1.6));
+    float tone = pHash(vec2(strip, seed));
+    vec3 timber = mix(${C('#61402c')}, ${C('#b58151')}, 0.25 + 0.54 * tone + 0.21 * grain);
+    float groove = 1.0 - smoothstep(0.012, 0.07 + fp, abs(fract(slatX) - 0.5));
+    timber *= 1.0 - 0.55 * groove;
+    col = mix(col, mix(${C('#936544')}, timber, pFade(fp, 0.24)), panels);
+    h += 0.005 * panels * (1.0 - groove) * pFade(fp, 0.24);
+  }
+  float drip = pBand(v, plinthH + flH - 0.075, plinthH + flH + 0.015, aa) * step(1.5, nFl);
+  col = mix(col, ${C('#534940')}, drip * 0.86);
+  col *= 1.0 - 0.19 * pBand(v, plinthH + flH - 0.2, plinthH + flH - 0.075, aa + 0.05) * step(1.5, nFl);
+#endif
+
 // ---- openings ---------------------------------------------------------------
 if (hasWin) {
   #if ARCH == 1
@@ -828,43 +864,67 @@ if (hasWin) {
     col = mix(col, uTrim, surround * 0.92);
   #endif
   #if SHUTTERS == 1
-    float sw = 0.225;
+    float sw = min(0.315, wb.x * 0.46);
     // Decide shutters per house (not randomly per window on the same wall)
     if (bw > 2.0 * (wb.x + 2.0 * sw) + 0.5 && bSeed > 0.32) {
       vec2 sp = vec2(abs(wp.x) - wb.x - sw - 0.04, wp.y);
       float sm = pFill(pBox(sp, vec2(sw, wb.y)), aa);
+      float shade = pBox(sp + vec2(0.0, 0.065), vec2(sw + 0.045, wb.y + 0.02));
+      col *= 1.0 - 0.36 * pFill(shade, aa + 0.045);
+      h += 0.02 * sm * pFade(fp, 0.38);
       float slat = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(wp.y / 0.065) - 0.5));
       slat = mix(0.86, slat, pFade(fp, 0.065));
       float rail = pFill(pBox(sp, vec2(sw - 0.035, wb.y - 0.035)), aa);
-      col = mix(col, uAccent * mix(1.0, slat, rail), sm);
+      float hinge = pBand(abs(sp.y), wb.y - 0.17, wb.y - 0.12, aa) * pFill(sp.x + sw - 0.27, aa);
+      vec3 shutter = uAccent * mix(1.25, slat, rail);
+      col = mix(col, mix(shutter, ${C('#252622')}, hinge), sm);
       rough = mix(rough, 0.7, sm);
     }
   #endif
 
-  // Shadowed reveal, then the window itself
-  col *= 1.0 - 0.45 * pFill(pBox(wp - vec2(0.015, -0.02), wb + 0.02), aa + 0.01);
-  pWindow(wp, wb, PANES, aa, wr, wr2, WIN_FRAME, col, rough, emis);
+  // Project the eye ray onto a frame 14 cm behind the wall. Clip the
+  // projected window and its night glow to the opening at the wall plane.
+  vec3 eye = normalize(cameraPosition - vProcW);
+  vec3 right = cross(vec3(0.0, 1.0, 0.0), vProcWN);
+  vec2 slope = vec2(dot(right, eye), eye.y) / max(0.29, dot(eye, vProcWN));
+  vec2 inset = wp - 0.14 * slope;
+  float reveal = pFill(pBox(wp, wb), aa);
+  float insetD = pBox(inset, wb);
+  vec3 lining = uTrim * mix(0.26, 0.68, smoothstep(0.0, 0.15, insetD));
+  lining *= 0.56 + 0.44 * smoothstep(0.0, 0.18, wb.y - wp.y);
+  vec3 pane = lining;
+  float paneRough = rough;
+  vec3 lamp = vec3(0.0);
+  pWindow(inset, wb, PANES, aa, wr, wr2, WIN_FRAME, pane, paneRough, lamp);
+  float opening = pBox(wp, wb);
+  col *= 0.55 + 0.45 * smoothstep(0.0, 0.075 + aa, abs(opening));
+  col = mix(col, pane, reveal);
+  rough = mix(rough, paneRough, reveal);
+  emis += lamp * reveal;
+  h -= reveal * 0.018 * pFade(fp, 0.45);
 
   // Sill with its own cast shadow
   vec2 sp2 = vec2(wp.x, wp.y + wb.y + 0.04);
   float sill = pFill(pBox(sp2, vec2(wb.x + 0.09, 0.035)), aa);
   col *= 1.0 - 0.3 * pFill(pBox(sp2 + vec2(0.0, 0.07), vec2(wb.x + 0.08, 0.04)), aa + 0.015) * (1.0 - sill);
   col = mix(col, ${C('#cfcbc2')}, sill);
+  col *= 1.0 - 0.28 * pFill(pBox(sp2 + vec2(0.0, 0.13), vec2(wb.x + 0.05, 0.05)), aa + 0.05);
+  h += 0.022 * sill * pFade(fp, 0.25);
 
   #if FLOWERS == 1
     // Window boxes per house on front/back lower floors only
-    if (!isSideFace && fl < 1.5 && bSeed2 > 0.68) {
+    if (!isSideFace && fl < 1.5 && bSeed2 > 0.51) {
       // Window box of geraniums
       vec2 fb = vec2(wp.x, wp.y + wb.y - 0.02);
       float boxM = pFill(pBox(fb + vec2(0.0, 0.07), vec2(wb.x - 0.05, 0.075)), aa);
       col = mix(col, ${C('#553722')}, boxM);
       float fF = pFade(fp, 0.06);
       vec3 fv = pVoronoi(vec2(wp.x * 16.0 + wr * 9.0, fb.y * 16.0));
-      float bush = pBand(fb.y, -0.02, 0.11 + 0.07 * pNoise(vec2(wp.x * 9.0, wr * 5.0)), aa + 0.01)
+      float bush = pBand(fb.y, -0.02, 0.16 + 0.1 * pNoise(vec2(wp.x * 9.0, wr * 5.0)), aa + 0.01)
         * pBand(wp.x, -wb.x + 0.02, wb.x - 0.02, aa + 0.01);
       vec3 leaf = mix(${C('#1f4d26')}, ${C('#3f7d39')}, fv.z);
       vec3 petal = mix(${C('#d02f2f')}, ${C('#f06aa8')}, step(0.5, fract(wr * 5.0)));
-      leaf = mix(leaf, petal, step(0.45, fv.z) * smoothstep(0.34, 0.2, fv.x) * fF + 0.18 * (1.0 - fF));
+      leaf = mix(leaf, petal, step(0.45, fv.z) * (1.0 - smoothstep(0.25, 0.46, fv.x)) * fF + 0.18 * (1.0 - fF));
       col = mix(col, leaf, bush);
       emis *= 1.0 - bush;
       rough = mix(rough, 1.0, bush);
@@ -941,6 +1001,22 @@ if (inPlinth > 0.0) {
   emis *= 1.0 - inPlinth;
 }
 col *= 1.0 - 0.22 * pBand(v, plinthH, plinthH + 0.05, aa + 0.01);
+#if OPENINGS == 1
+  // A zinc downpipe at each end of the long elevations. Its fixing
+  // collars, cylindrical shading and contact shadow fade at distance.
+  float endDist = min(u, W - u);
+  if (!isSideFace && endDist < 0.72) {
+    float px = endDist - 0.32;
+    float pipe = pFill(abs(px) - 0.064, aa) * pFade(fp, 0.6);
+    float collar = pFill(abs(fract(v / 1.8) - 0.5) - 0.018, aa / 1.8);
+    float shine = 1.0 - smoothstep(0.0, 0.055 + aa, abs(px + 0.017));
+    col *= 1.0 - 0.43 * pFill(abs(px - 0.055) - 0.1, aa + 0.048) * pFade(fp, 0.8);
+    vec3 zinc = mix(${C('#343435')}, ${C('#939696')}, shine) * (1.0 - 0.46 * collar);
+    col = mix(col, zinc, pipe);
+    rough = mix(rough, 0.42, pipe);
+    h += 0.055 * pipe * (0.5 + 0.5 * shine);
+  }
+#endif
 // Grounding shade where the wall meets the lawn
 col *= 0.55 + 0.45 * smoothstep(0.0, 0.6, v);
 // The underside of the roof overhang shields the top of the wall.

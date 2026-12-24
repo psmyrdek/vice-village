@@ -5,13 +5,19 @@ import {
   OsmBuilding,
   RoadSegment,
   getTerrainHeight,
+  getRaisedSurfaceLift,
+  getTrailSurface,
   isPointInLake,
   signedLakeDistance,
   pointToSegmentDistance,
   VENUES,
 } from './mapData';
 import { ArchetypeFacadeKind, createArchetypeFacade } from './ArchetypeFacades';
-import { forEachClearSegment } from './roadClearance';
+import { applyDistanceFade, LOD_DISTANCES } from './DistanceLod';
+import { foliageMap, softenCrown } from './Foliage';
+import { dustWithSnow } from './SnowCover';
+import { isInSchoolGround } from './schoolGround';
+import { clearanceAt, forEachClearSegment } from './roadClearance';
 import {
   createBrickMaterial,
   createFacadeMaterial,
@@ -449,6 +455,26 @@ function createStainedGlassTexture(): TexturePair {
 // Reusable Architectural Geometries (Proper Pitched Gable Roof + Gable Ends)
 // ---------------------------------------------------------------------------
 
+/** Wrap the perimeter in fascia boards. They share the roof draw and shadow
+ * passes. The second UV coordinate runs from 2 to 3 on the edge alone. */
+function roofWithFascia(top: Float32Array, tex: Float32Array, perimeter: number[]): THREE.BufferGeometry {
+  const pos = Array.from(top);
+  const uv = Array.from(tex);
+  for (let i = 0; i < perimeter.length; i++) {
+    const a = perimeter[i] * 3;
+    const b = perimeter[(i + 1) % perimeter.length] * 3;
+    for (const [k, low] of [[a, 0], [a, 1], [b, 1], [a, 0], [b, 1], [b, 0]]) {
+      pos.push(top[k], top[k + 1] - low * 0.052, top[k + 2]);
+      uv.push(k === a ? 0 : 1, 3 - low);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
  * Creates a proper pitched gable roof (dach dwuspadowy) with ridge along X-axis.
  * Unit dimensions: base footprint 1x1 centered at (0,0), y=0 at wall top, y=1 at ridge.
@@ -497,11 +523,7 @@ function createGableRoofGeometry(): THREE.BufferGeometry {
     2, 1,
   ]);
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.computeVertexNormals();
-  return geo;
+  return roofWithFascia(positions, uvs, [0, 1, 2, 5, 7, 8]);
 }
 
 /**
@@ -526,11 +548,7 @@ function createHipRoofGeometry(): THREE.BufferGeometry {
     a, 1, 0, ox, eaveY, oz, ox, eaveY, -oz,
     -a, 1, 0, -ox, eaveY, -oz, -ox, eaveY, oz,
   ]);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
-  geo.computeVertexNormals();
-  return geo;
+  return roofWithFascia(positions, new Float32Array(positions.length / 3 * 2), [1, 2, 7, 8]);
 }
 
 /** Orthophoto roof colour → nearest roof palette, plus a tint that moves the palette to the photo. */
@@ -1239,6 +1257,8 @@ interface HouseKit {
   crossMat: THREE.MeshStandardMaterial;
   /** Materials whose windows light up at night */
   windowMaterials: THREE.MeshStandardMaterial[];
+  gardenGeo: THREE.BufferGeometry;
+  gardenMat: THREE.MeshStandardMaterial;
   boxGeo: THREE.BufferGeometry;
   gableRoofGeo: THREE.BufferGeometry;
   hipRoofGeo: THREE.BufferGeometry;
@@ -1310,7 +1330,29 @@ function getHouseKit(): HouseKit {
   spireGeo.rotateY(Math.PI / 4);
   spireGeo.translate(0, 0.5, 0);
 
+  // Low garden shrubs, one shared mesh and material even on phones where
+  // the meadow grass system is absent. Their roots stay at local y = 0.
+  const gardenGeo = new THREE.IcosahedronGeometry(1, 0);
+  gardenGeo.scale(0.78, 0.67, 0.63);
+  gardenGeo.translate(0, 0.49, 0);
+  softenCrown(gardenGeo, 0, 0.49, 0);
+  const colors: number[] = [];
+  const pos = gardenGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = clamp(y, 0, 1);
+    colors.push(0.16 + 1.1 * t, 0.23 + 0.94 * t, 0.38 + 0.45 * t);
+  }
+  gardenGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const gardenMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, map: foliageMap(), alphaTest: 0.48, roughness: 0.95,
+  });
+  applyDistanceFade(gardenMat, { ...LOD_DISTANCES.bush, key: 'house-garden' });
+  dustWithSnow(gardenMat);
+
   houseKit = {
+    gardenGeo,
+    gardenMat,
     kostkaMats,
     beskidzkiMats,
     cottageMats,
@@ -1334,7 +1376,7 @@ function getHouseKit(): HouseKit {
     spireGeo,
   };
   // Shared by every chunk: WorldStreamer must not dispose these when a chunk unloads
-  for (const geo of [houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.hipRoofGeo, houseKit.gableEndsGeo, spireGeo]) {
+  for (const geo of [gardenGeo, houseKit.boxGeo, houseKit.gableRoofGeo, houseKit.hipRoofGeo, houseKit.gableEndsGeo, spireGeo]) {
     geo.userData.shared = true;
   }
   return houseKit;
@@ -1521,6 +1563,7 @@ function* placeHouseSteps(
 
   // 3. Filter & classify the real OSM footprints
   const placed: PlacedBuilding[] = [];
+  const gardens: PlacedBuilding[] = [];
 
   // Pause even when a footprint is rejected. Keep one ordered list so material
   // batches and their instance indices are identical across frame boundaries.
@@ -1738,6 +1781,9 @@ function* placeHouseSteps(
       chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
+    if (kind === 'house' && !BARN_BT.test(b.bt ?? '') && w >= 7 && d >= 5 && r4 < 0.78) {
+      gardens.push(placed[placed.length - 1]);
+    }
     addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop));
   }
 
@@ -1846,6 +1892,56 @@ function* placeHouseSteps(
   (Object.keys(kindByVar) as Array<keyof typeof kindByVar>).forEach((k) =>
     kindByVar[k].forEach((list, v) => buildInstanced(list, boxGeo, kindMats[k][v], placeWall))
   );
+
+  // Alternate a short border under the back windows with a group at a
+  // side wall. Keep +Z (the entrance) clear. Soft foliage, like meadow bushes.
+  // Cull whole cells before submitting their vertices. The material still
+  // fades each shrub independently near the draw limit.
+  const cellSize = 320;
+  const cells = new Map<string, { matrix: THREE.Matrix4; tint: THREE.Color }[]>();
+  const leaves = [0x65923e, 0x467849, 0x8caa48, 0x516f30, 0x964747];
+  for (let i = 0; i < gardens.length; i++) {
+    if (i % 12 === 0) yield;
+    const b = gardens[i];
+    const rand = createRng(hashCoords(b.x, b.z, 67) * 0xffffffff);
+    const c = Math.cos(b.rot), s = Math.sin(b.rot);
+    const side = rand() < 0.5 ? -1 : 1;
+    const tone = new THREE.Color(leaves[Math.floor(rand() * leaves.length)]);
+    for (let k = 0; k < 5; k++) {
+      const along = k < 3 ? b.w * 0.32 - k * 0.88 : b.w / 2 + 0.83;
+      const across = k < 3 ? -b.d / 2 - 0.86 : -b.d * 0.31 + (k - 3) * 0.85;
+      const x = b.x + side * along * c + across * s;
+      const z = b.z - side * along * s + across * c;
+      const h = getTerrainHeight(x, z);
+      if (Math.abs(h - b.y) > 1.25 || isPointInLake(x, z) || clearanceAt(x, z).gap < 3.2) continue;
+      if (isInSchoolGround(x, z, 1) || getTrailSurface(x, z) || getRaisedSurfaceLift(x, z) > 0) continue;
+      const key = Math.floor(x / cellSize) + ',' + Math.floor(z / cellSize);
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, cell = []);
+      dummy.position.set(x, h, z);
+      dummy.rotation.set(0, b.rot + rand() * 1.5, 0);
+      dummy.scale.set(0.78 + rand() * 0.32, 0.67 + rand() * 0.58, 0.86 + rand() * 0.24);
+      dummy.updateMatrix();
+      cell.push({ matrix: dummy.matrix.clone(), tint: tone.clone().multiplyScalar(0.82 + rand() * 0.35) });
+    }
+  }
+  for (const cell of cells.values()) {
+    yield;
+    const shrubs = new THREE.InstancedMesh(kit.gardenGeo, kit.gardenMat, cell.length);
+    shrubs.receiveShadow = true;
+    for (let i = 0; i < cell.length; i++) {
+      shrubs.setMatrixAt(i, cell[i].matrix);
+      shrubs.setColorAt(i, cell[i].tint);
+    }
+    shrubs.computeBoundingSphere();
+    const bounds = shrubs.boundingSphere!;
+    const lod = new THREE.LOD();
+    lod.position.copy(bounds.center);
+    shrubs.position.copy(bounds.center).negate();
+    lod.addLevel(shrubs, 0);
+    lod.addLevel(new THREE.Group(), LOD_DISTANCES.bush.end + bounds.radius);
+    group.add(lod);
+  }
 
   // 4b. Flat roofs (parapet rim + dark tar-paper membrane)
   yield;
@@ -2016,6 +2112,7 @@ function buildKitWarmers(group: THREE.Group): void {
   for (const m of [...kit.kostkaMats, ...kit.beskidzkiMats, ...kit.cottageMats]) all.push([kit.boxGeo, m, false]);
   for (const m of Object.values(kit.roofMats)) all.push([kit.gableRoofGeo, m, true]);
   all.push(
+    [kit.gardenGeo, kit.gardenMat, true],
     [kit.gableEndsGeo, kit.plainGableMat, false],
     [kit.gableEndsGeo, kit.churchGableMat, false],
     [kit.spireGeo, kit.copperRoofMat, false],
