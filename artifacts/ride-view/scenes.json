@@ -1,0 +1,83 @@
+[
+  {
+    "name": "start",
+    "vehicle": "car",
+    "pos": [
+      -808,
+      678,
+      315
+    ],
+    "snap": false,
+    "time": 15,
+    "weather": "clear",
+    "ui": true,
+    "eval": "({trees:__vv.treeCheck(0,0,1700).all,drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "beskidzka",
+    "vehicle": "roadbike",
+    "pos": [
+      34,
+      -62,
+      -27.4
+    ],
+    "snap": false,
+    "time": 15,
+    "weather": "clear",
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "cloudy",
+    "vehicle": "roadbike",
+    "pos": [
+      34,
+      -62,
+      -27.4
+    ],
+    "snap": false,
+    "time": 11,
+    "weather": "cloudy",
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "pass",
+    "vehicle": "mtb",
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "snap": true,
+    "time": 17,
+    "weather": "clear",
+    "ui": true,
+    "eval": "({trees:__vv.treeCheck(-2495,-8538,350).all,drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "rain",
+    "vehicle": "car",
+    "pos": [
+      2347,
+      872
+    ],
+    "snap": true,
+    "time": 14,
+    "weather": "lightRain",
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "night",
+    "vehicle": "car",
+    "pos": [
+      2347,
+      872
+    ],
+    "snap": true,
+    "time": 22,
+    "weather": "clear",
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  }
+]

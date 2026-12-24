@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DITHER_GLSL, LOD_DISTANCES } from './DistanceLod';
-import { foliageMap, softenCrown } from './Foliage';
+import { foliageMap } from './Foliage';
 import { dustWithSnow } from './SnowCover';
 import type { JobStep } from './StreamScheduler';
 import {
@@ -215,45 +215,76 @@ export function treeLodMaterials(): { near: THREE.MeshStandardMaterial; far: THR
   return cachedMats;
 }
 
-function rampColors(geo: THREE.BufferGeometry, low: string, high: string): THREE.BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  const pos = g.attributes.position;
-  const a = new THREE.Color(low);
-  const b = new THREE.Color(high);
-  const c = new THREE.Color();
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    c.copy(a).lerp(b, THREE.MathUtils.clamp(pos.getY(i), 0, 1));
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
+/**
+ * A staggered pair of five-sided rings gives a broad crown ten different
+ * outline points. Spruce skirts overlap and only the lowest needs a bottom.
+ * Indexed vertices keep the shading smooth and the cost to 16 or 24 vertices
+ * including a tapered stem, all in the same instanced draw.
+ */
+function farTree(conifer: boolean): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const low = new THREE.Color(conifer ? '#163f27' : '#2f6a2b');
+  const high = new THREE.Color(conifer ? '#3a7a4c' : '#78ac48');
+  const bark = new THREE.Color('#624632');
+  const leaf = new THREE.Color();
+  function point(x: number, y: number, z: number, color: THREE.Color): number {
+    colors.push(color.r, color.g, color.b);
+    return pos.push(x, y, z) / 3 - 1;
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
+  function ring(n: number, radius: number, y: number, phase: number): number[] {
+    return Array.from({ length: n }, (_, i) => {
+      const a = i * Math.PI * 2 / n + phase;
+      const r = radius * (0.91 + 0.18 * hash(i, phase));
+      const h = y + (hash(phase, i, 2) - 0.5) * 0.105;
+      leaf.copy(low).lerp(high, h).multiplyScalar(0.82 + 0.32 * hash(i, phase, 4));
+      return point(Math.sin(a) * r, h, Math.cos(a) * r, leaf);
+    });
+  }
+  function fan(base: number[], tip: number, down = false): void {
+    base.forEach((v, i) => {
+      const next = base[(i + 1) % base.length];
+      if (down) indices.push(next, v, tip);
+      else indices.push(v, next, tip);
+    });
+  }
+  if (conifer) {
+    const skirt = ring(6, 1, 0.17, 0);
+    fan(skirt, point(0, 0.71, 0, high));
+    fan(skirt, point(0, 0.11, 0, low), true);
+    fan(ring(5, 0.79, 0.39, 0.6), point(-0.06, 0.87, 0.03, high));
+    fan(ring(5, 0.57, 0.61, 0.2), point(0.04, 1, 0, high));
+  } else {
+    const lower = ring(5, 1.05, 0.42, 0);
+    const upper = ring(5, 0.92, 0.76, Math.PI / 5);
+    lower.forEach((v, i) => {
+      const next = (i + 1) % lower.length;
+      indices.push(v, lower[next], upper[i], upper[i], lower[next], upper[next]);
+    });
+    fan(lower, point(0, 0.25, 0, low), true);
+    fan(upper, point(0.14, 1, -0.07, high));
+  }
+  // Sink the foot into the terrain without lowering the measured crown top.
+  const root = [0, 1, 2].map((i) => {
+    const a = i * Math.PI * 2 / 3;
+    return point(0.14 * Math.sin(a), -0.08, 0.14 * Math.cos(a), bark);
+  });
+  fan(root, point(0, 0.56, 0, bark));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 let cachedFarGeos: { conifer: THREE.BufferGeometry; broad: THREE.BufferGeometry } | null = null;
 /** Far crowns in unit size: instance scale = (crown radius, height, crown radius). */
 export function treeFarGeometry(): { conifer: THREE.BufferGeometry; broad: THREE.BufferGeometry } {
   if (cachedFarGeos) return cachedFarGeos;
-  const lower = new THREE.ConeGeometry(1, 0.62, 6, 1);
-  lower.translate(0, 0.12 + 0.31, 0);
-  const upper = new THREE.ConeGeometry(0.66, 0.5, 6, 1);
-  upper.translate(0, 0.5 + 0.25, 0);
-  const merged = new THREE.BufferGeometry();
-  const a = lower.toNonIndexed();
-  const b = upper.toNonIndexed();
-  const pos = new Float32Array(a.attributes.position.array.length + b.attributes.position.array.length);
-  pos.set(a.attributes.position.array as Float32Array, 0);
-  pos.set(b.attributes.position.array as Float32Array, a.attributes.position.array.length);
-  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const conifer = rampColors(merged, '#163f27', '#3a7a4c');
-  const ball = new THREE.IcosahedronGeometry(1, 0);
-  ball.scale(1, 0.5, 1);
-  ball.translate(0, 0.6, 0);
-  const broad = rampColors(ball, '#2f6a2b', '#78ac48');
-  softenCrown(broad, 0, 0.6, 0);
+  const conifer = farTree(true);
+  const broad = farTree(false);
   for (const g of [conifer, broad]) {
     g.computeBoundingBox();
     g.computeBoundingSphere();
@@ -294,12 +325,14 @@ function writeFarTreeInstance(mesh: THREE.InstancedMesh, i: number, t: TreeInsta
   const { sxz, sy } = treeScale(t, geo);
   const crown = ((bb.max.x - bb.min.x + bb.max.z - bb.min.z) / 4) * sxz;
   const h = bb.max.y * sy;
-  dummy.position.set(t.x, t.y - 0.3, t.z);
-  dummy.rotation.set(0, hash(t.x, t.z, 33) * Math.PI * 2, 0);
+  // Match the near tree's yaw, lean and root position through the cross-fade.
+  const r1 = hash(t.x, t.z, 31), r2 = hash(t.x, t.z, 32), r3 = hash(t.x, t.z, 33);
+  dummy.position.set(t.x, t.y, t.z);
+  dummy.rotation.set((r2 - 0.5) * 0.09, r3 * Math.PI * 2, (r1 - 0.5) * 0.09);
   dummy.scale.set(crown, h, crown);
   dummy.updateMatrix();
   mesh.setMatrixAt(i, dummy.matrix);
-  tint.setHSL(0.27 + (hash(t.x, t.z, 33) - 0.5) * 0.1, 0.22, 0.78 + hash(t.x, t.z, 31) * 0.2).lerp(WHITE, 0.45);
+  tint.setHSL(0.27 + (r3 - 0.5) * 0.1, 0.22, 0.78 + r1 * 0.2).lerp(WHITE, 0.45);
   mesh.setColorAt(i, tint);
 }
 

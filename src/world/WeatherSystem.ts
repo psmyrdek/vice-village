@@ -189,7 +189,7 @@ void main() {
   float nearSun = max(0.0, dot(d, uSun));
   float glow = nearSun * nearSun;
   glow *= glow;
-  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.024, 0.19, 0.56), uDay);
+  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.014, 0.145, 0.49), uDay);
   zenith = mix(zenith, vec3(0.046, 0.075, 0.235), uGold);
   vec3 sky = mix(uHorizon, zenith, up * uClear);
   float belt = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.12, 0.41, h));
@@ -214,12 +214,31 @@ void main() {
          * uClear * smoothstep(0.04, 0.32, h);
   }
 
-  vec2 uv = d.xz / (h + 0.12) * 1.3 + uOffset;
+  if (h <= 0.025) {
+    gl_FragColor = vec4(sky, 1.0);
+    #include <colorspace_fragment>
+    return;
+  }
+  // Perspective cloud deck. Break the soft noise contours into turbulent
+  // edges, then estimate light penetration toward the current sun.
+  vec2 uv = d.xz / (h + 0.12) * 1.55 + uOffset;
+  float fine = vnoise(uv * 15.0 + 29.0) - 0.5;
+  uv += 0.14 * vec2(fine, vnoise(uv * 8.0) - 0.5);
   float n = fbm(uv);
-  float thr = mix(0.615, 0.065, uCover);
-  float alpha = smoothstep(thr, thr + 0.13, n);
-  float thick = smoothstep(thr, thr + 0.35, n);
-  vec3 col = mix(uLit, uDark, thick * (0.55 + 0.45 * uDarkness));
+  float thr = mix(0.606, 0.065, uCover);
+  float density = n + 0.078 * fine - thr;
+  float alpha = smoothstep(-0.02, 0.095, density);
+  float thick = smoothstep(-0.02, 0.29, density);
+  float light = 0.0;
+  if (uClear * uDay > 0.001) {
+    vec2 sunward = uSun.xz - d.xz * uSun.y;
+    vec2 probe = uv + 0.22 * sunward;
+    float shelter = 0.5 * vnoise(probe) + 0.25 * vnoise(mat2(1.6, 1.2, -1.2, 1.6) * probe);
+    light = smoothstep(-0.065, 0.13, n - 0.094 - shelter) * uClear * uDay;
+  }
+  vec3 base = uDark * mix(vec3(0.54, 0.65, 0.85), vec3(1.0), uDarkness);
+  vec3 col = mix(uLit, base, thick * (1.0 - 0.82 * light));
+  col += sun * (0.46 * light + 0.21 * (1.0 - thick)) * uDay * uClear;
   // Translucent edges pick up low sunlight, while the thick bases stay in shade.
   col += sun * (1.0 - thick) * (glow + halo) * uClear * uDay;
   col = mix(uHorizon, col, smoothstep(0.02, 0.26, h));

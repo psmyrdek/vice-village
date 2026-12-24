@@ -187,7 +187,7 @@ function blob(
 
 /** One whorl of conifer boughs: a cone with a ragged, drooping skirt. */
 function bough(radius: number, height: number, y: number, seed: number, colorFn: ColorFn): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(radius, height, 7, 1);
+  const geo = new THREE.ConeGeometry(radius, height, 10, 1);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     if (pos.getY(i) > -height / 2 + 0.01) continue; // only the base ring
@@ -195,7 +195,7 @@ function bough(radius: number, height: number, y: number, seed: number, colorFn:
     const z = pos.getZ(i);
     if (Math.abs(x) + Math.abs(z) < 0.01) continue; // base centre
     const a = Math.round(Math.atan2(z, x) * 10);
-    const k = 0.84 + hash(a, seed) * 0.32;
+    const k = 0.89 + hash(a, seed) * 0.31;
     pos.setXYZ(i, x * k, pos.getY(i) - hash(a, seed + 5) * radius * 0.22, z * k);
   }
   geo.translate(0, y, 0);
@@ -250,7 +250,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
       const H = 9.2;
       const parts = [trunk(0.32, 0.17, H, ramp('#5b3d2a', '#b9642f', 1.5, 6.5), lean)];
       const leaves = ramp('#24523a', '#4a8656', 6.6, 9.8);
-      parts.push(blob(2.1, 0, [1.15, 0.5, 1.15], [leanX(8.4, H, lean), 8.4, 0], seed, leaves, 0.25));
+      parts.push(blob(2.1, 1, [1.15, 0.5, 1.15], [leanX(8.4, H, lean), 8.4, 0], seed, leaves, 0.25));
       parts.push(blob(1.5, 0, [1.1, 0.5, 1.1], [leanX(7.5, H, lean) + 1.1, 7.5, 0.7], seed + 1, leaves, 0.25));
       parts.push(blob(1.4, 0, [1.1, 0.55, 1.1], [leanX(9.1, H, lean) - 0.9, 9.1, -0.6], seed + 2, leaves, 0.25));
       // A lower bough, touching the stem
@@ -281,7 +281,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
       ];
       placements.forEach(([x, y, z, r], i) => {
         const bend = lean * y * (y / 7.2);
-        parts.push(blob(r, 0, [1, 1.3, 1], [x + bend, y, z], seed + i, leaves, 0.3));
+        parts.push(blob(r, i === 0 ? 1 : 0, [1, 1.3, 1], [x + bend, y, z], seed + i, leaves, 0.3));
       });
       return parts;
     },
@@ -293,7 +293,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     build(seed) {
       const parts = [trunk(0.55, 0.3, 6.0, bark('#4b3827'))];
       const leaves = ramp('#2f6a2b', '#6aa443', 3.2, 8);
-      parts.push(blob(2.7, 1, [1.3, 0.85, 1.3], [0, 5.6, 0], seed, leaves, 0.2));
+      parts.push(blob(2.7, 2, [1.3, 0.85, 1.3], [0, 5.6, 0], seed, leaves, 0.2));
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2 + hash(seed, i) * 1.2;
         const d = 2.1 + hash(seed, i + 7) * 0.6;
@@ -311,7 +311,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     build(seed) {
       const parts = [trunk(0.34, 0.17, 5.6, bark('#5a4230'))];
       const leaves = ramp('#3c7f33', '#84b950', 2.8, 7.8);
-      parts.push(blob(2.35, 1, [1, 1.15, 1], [0, 5.1, 0], seed, leaves, 0.2));
+      parts.push(blob(2.35, 2, [1, 1.15, 1], [0, 5.1, 0], seed, leaves, 0.2));
       parts.push(blob(1.3, 0, [1, 1, 1], [1.5, 4.1, 0.6], seed + 1, leaves, 0.25));
       parts.push(blob(1.2, 0, [1, 1, 1], [-1.2, 6.2, -0.8], seed + 2, leaves, 0.25));
       return parts;

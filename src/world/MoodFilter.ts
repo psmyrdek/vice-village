@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FEATURES } from '../debug/features';
 import { QUALITY } from '../quality';
 
 /** The weather values the grade reacts to (WeatherSystem satisfies this). */
@@ -108,7 +109,7 @@ const LOOKS: Record<'day' | 'sunset' | 'night' | 'overcast' | 'rain' | 'storm' |
 };
 
 const GRADE_SHADER = {
-  defines: { VEIL_TAPS: QUALITY.veilTaps },
+  defines: { VEIL_TAPS: QUALITY.veilTaps, AO_PAIRS: QUALITY.name === 'mobile' ? 2 : 4 },
   uniforms: {
     // The frosted-glass veil over a map jump (0 = none): blur, colour drained, fog colour
     uVeil: { value: 0 },
@@ -116,6 +117,8 @@ const GRADE_SHADER = {
     // How much the frost lifts a dark frame (0 by day, 1 at night: see MoodFilter.setVeil)
     uVeilLift: { value: 0 },
     uAspect: { value: 16 / 9 },
+    tDepth: { value: null as THREE.DepthTexture | null },
+    uDepthParams: { value: new THREE.Vector3() },
     tDiffuse: { value: null as THREE.Texture | null },
     uExposure: { value: 1 },
     uSaturation: { value: 1 },
@@ -136,6 +139,8 @@ const GRADE_SHADER = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform vec3 uDepthParams; // near, far, vertical projection scale (0 when disabled)
     uniform float uExposure;
     uniform float uSaturation;
     uniform float uContrast;
@@ -157,6 +162,35 @@ const GRADE_SHADER = {
       return fract((q.x + q.y) * q.z);
     }
 
+    float eyeDepth(vec2 uv) {
+      float z = texture2D(tDepth, uv).x;
+      return uDepthParams.x * uDepthParams.y / mix(uDepthParams.y, uDepthParams.x, z);
+    }
+
+    // Opposite samples cancel on a sloping plane. Only nearby surfaces that
+    // rise above it can shade it. Reject depth discontinuities at silhouettes.
+    float horizon(float dz, float radius) {
+      return dz * inversesqrt(dz * dz + radius * radius)
+        * (1.0 - smoothstep(0.35, 1.15, abs(dz)));
+    }
+    float contactShade() {
+      float depth = eyeDepth(vUv);
+      if (depth > 65.0) return 1.0;
+      vec2 pixel = 1.0 / vec2(textureSize(tDepth, 0));
+      float metres = 2.0 * depth * pixel.y / uDepthParams.z;
+      float radiusPx = clamp(0.24 / metres, 1.5, 14.0);
+      float shade = 0.0;
+      for (int i = 0; i < AO_PAIRS; i++) {
+        float a = (float(i) + 0.18) * (3.141593 / float(AO_PAIRS));
+        vec2 delta = round(vec2(cos(a), sin(a)) * radiusPx);
+        float radius = length(delta) * metres;
+        float l = depth - eyeDepth(vUv - delta * pixel);
+        float r = depth - eyeDepth(vUv + delta * pixel);
+        shade += clamp(horizon(l, radius) + horizon(r, radius) - 0.09, 0.0, 1.0);
+      }
+      return 1.0 - (0.32 / float(AO_PAIRS)) * shade * (1.0 - smoothstep(32.0, 65.0, depth));
+    }
+
     void main() {
       // Input is already tone mapped and sRGB encoded (runs after OutputPass)
       vec3 c;
@@ -175,6 +209,7 @@ const GRADE_SHADER = {
         c = acc / float(VEIL_TAPS + 1);
       } else {
         c = texture2D(tDiffuse, vUv).rgb;
+        if (uDepthParams.z > 0.0) c *= contactShade();
       }
       c *= uExposure;
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -243,17 +278,20 @@ export class MoodFilter {
   private readonly target: Look = structuredClone(LOOKS.day);
   private initialised = false;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     // Multisampled HDR target keeps the renderer's antialiasing through the composer
     const target = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
       samples: QUALITY.msaaSamples,
-      resolveDepthBuffer: false, // only colour is sampled after the scene
+      resolveDepthBuffer: true,
     });
     this.composer = new EffectComposer(renderer, target);
     // RenderPass and bloom share the multisampled read buffer. OutputPass draws
     // one fullscreen triangle into the other HDR target, then grade reads it.
+    // Attach only to the scene target. Grade samples it while drawing to
+    // the canvas, after OutputPass has switched to the colour-only target.
+    this.composer.readBuffer.depthTexture = new THREE.DepthTexture(size.x, size.y);
     this.composer.writeBuffer.samples = 0;
     this.composer.writeBuffer.depthBuffer = false;
     this.composer.addPass(new RenderPass(scene, camera));
@@ -414,6 +452,10 @@ export class MoodFilter {
 
   public render(): void {
     const sceneTarget = this.composer.readBuffer;
+    const uniforms = this.gradePass.uniforms;
+    uniforms.tDepth.value = sceneTarget.depthTexture;
+    uniforms.uDepthParams.value.set(this.camera.near, this.camera.far,
+      FEATURES.contactShade ? this.camera.projectionMatrix.elements[5] : 0);
     try {
       this.composer.render();
     } finally {

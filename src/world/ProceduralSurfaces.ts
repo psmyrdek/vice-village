@@ -277,7 +277,7 @@ float fp = pFoot(w);
 float big = pFbm(w * 0.045);
 float mid = pFbm(w * 0.55 + 31.0);
 // Weathered mid-grey: dark enough to read as tarmac, light enough for shadows to show on it
-vec3 col = ${C('#605e5c')} * (0.65 + 0.42 * big + 0.33 * mid);
+vec3 col = ${C('#535251')} * (0.67 + 0.52 * big + 0.24 * mid);
 float rough = 1.0;
 float h = 0.0;
 
@@ -310,13 +310,20 @@ float fu = fwidth(u) * 0.75;
 vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
 tc = exp(-tc * tc);
 float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12))) * wear;
-col *= 1.0 + 0.26 * track;
-rough -= 0.2 * track;
+// Coarse binder and fine longitudinal wear stay legible in the chase view.
+float aggregate = (pNoise(w * 6.7) - 0.5) * pFade(fp, 0.29);
+float streak = (pNoise(vec2(u * 98.0, v * 0.37)) - 0.5) * pFade(max(fwidth(u) * 98.0, fwidth(v) * 0.37), 1.0);
+col *= 1.0 + 0.28 * aggregate + (0.48 + 0.42 * streak) * track;
+h += 0.0025 * aggregate;
+rough -= 0.26 * track;
 
 // Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
 // inner lane line of a tapered carriageway, u > 1, there is no verge)
 float verge = smoothstep(0.045, 0.0, min(abs(u), abs(1.0 - u))) * step(u, 1.0) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
 col = mix(col, ${C('#796b57')} * (1.0 + grit), verge * 0.68);
+// Road dust settles outside the wheel paths, fading through junctions.
+float shoulder = 1.0 - smoothstep(0.015, 0.14, min(abs(u), abs(1.0 - u)));
+col *= 1.0 - 0.31 * shoulder * wear * step(u, 1.0) * (0.64 + mid);
 
 // Repair patches: a re-laid stretch of one wheel path, 1.2-2.6 m by 2-6 m, cut roughly along
 // the lane (edges wander with the noise, corners are not square), a shade darker and smoother

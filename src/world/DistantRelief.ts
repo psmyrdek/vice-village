@@ -2,7 +2,7 @@ import { assetUrl } from '../assetUrl';
 import * as THREE from 'three';
 import { PackedLattice, unpackLattice, unpackShares } from './reliefLattice';
 import { sampleReliefHeight } from './elevation';
-import { BASIN_LC_RECT, loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
+import { BASIN_LC_RECT, basinLandcoverTexture, loadBasinLandcover, sampleBasinLandcover } from './basinLandcover';
 import { getWaterFloorY, isPointInLake } from './mapData';
 import { UPPER_RESERVOIR_POLYGON } from './upperReservoir';
 import { corridorById } from './corridors';
@@ -168,6 +168,51 @@ gl_Position.z = ( clamp( vvLogD, 0.0, 1.0 ) * 1.998 - 0.999 ) * gl_Position.w;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uMinDist;\nvarying float vFarDist;')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vFarDist < uMinDist ) discard;');
+    if (mat instanceof THREE.MeshStandardMaterial) {
+      // Reuse the terrain's mipmapped OSM data. Carry the projection scale
+      // through interpolation so the forest edges stay fixed as the eye moves.
+      const rect = BASIN_LC_RECT;
+      shader.uniforms.uReliefCover = { value: basinLandcoverTexture };
+      shader.uniforms.uReliefRect = {
+        value: new THREE.Vector4(rect.minX, rect.minZ, rect.maxX - rect.minX, rect.maxZ - rect.minZ),
+      };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vReliefXZ;')
+        .replace('vFarDist = length( mvPosition.xyz );', `
+vFarDist = length( mvPosition.xyz );
+vReliefXZ = vec3(position.xz, 1.0) * (uShell / max(vFarDist, 1e-3));`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+uniform sampler2D uReliefCover;
+uniform vec4 uReliefRect;
+varying vec3 vReliefXZ;
+float standNoise(vec2 p) {
+  vec3 q = fract(p.xyx * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+vec2 groundXZ = vReliefXZ.xy / vReliefXZ.z;
+vec2 uvCover = (groundXZ - uReliefRect.xy) / uReliefRect.zw;
+vec3 cover = texture2D(uReliefCover, uvCover).rgb;
+vec2 inside = min(uvCover, 1.0 - uvCover) * uReliefRect.zw;
+float mapped = smoothstep(0.0, 360.0, min(inside.x, inside.y));
+// Retain the averaged forest share outside the detailed map. The blue
+// lake surface and grey built-up land receive no canopy stipple.
+float greenLand = smoothstep(0.0, 0.06, diffuseColor.g - diffuseColor.b);
+float wood = mix(smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r), cover.g, mapped);
+vec2 stand = mat2(0.8, 0.6, -0.6, 0.8) * groundXZ / 11.0;
+vec2 cell = floor(stand);
+vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(stand));
+float crown = mix(mix(standNoise(cell), standNoise(cell + vec2(1,0)), f.x),
+                  mix(standNoise(cell + vec2(0,1)), standNoise(cell + 1.0), f.x), f.y);
+float resolved = 1.0 - smoothstep(0.32, 0.95, length(fwidth(stand)));
+vec3 woodland = mix(vec3(0.013, 0.043, 0.017), vec3(0.044, 0.133, 0.035), 0.5 + (crown - 0.5) * resolved);
+vec3 clearings = mix(vec3(0.092, 0.174, 0.046), vec3(0.26, 0.24, 0.09), cover.r);
+vec3 land = mix(mix(clearings, vec3(0.24, 0.22, 0.185), cover.b), woodland, wood);
+diffuseColor.rgb = mix(diffuseColor.rgb, land, 0.56 * greenLand * mapped);
+diffuseColor.rgb *= 1.0 + (crown - 0.5) * resolved * wood * greenLand * 0.58;`);
+    }
   };
   mat.customProgramCacheKey = () => key;
   return mat;
@@ -237,6 +282,15 @@ export function buildDistantRelief(): DistantReliefResult {
       }
       const water = inLc && Math.abs(h - getWaterFloorY(x, z, 0)) < 1.2 && isPointInLake(x, z);
       groundColor(c, x, z, h, wood, field, built, water);
+      // Valleys see less of the sky than exposed ridges. Estimate curvature
+      // directly on each surveyed grid, without touching its heights or edges.
+      const stride = spec.cols;
+      const column = i % stride;
+      if (!water && column > 0 && column + 1 < stride && i >= stride && i + stride < pos.count) {
+        const mean = (pos.getY(i - 1) + pos.getY(i + 1) + pos.getY(i - stride) + pos.getY(i + stride)) * 0.25;
+        const exposure = THREE.MathUtils.clamp((h - mean) / spec.step, -0.13, 0.09);
+        c.multiplyScalar(1 + 2.8 * exposure);
+      }
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;

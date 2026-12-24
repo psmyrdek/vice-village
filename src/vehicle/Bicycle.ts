@@ -5,6 +5,49 @@ import { BikeType } from './BikePhysics';
 import { BikeComputer } from './BikeComputer';
 import { HOOD_GRIP, buildRoadCockpit, gloveGeometry } from './roadCockpit';
 
+function jerseyPrint(road: boolean): THREE.CanvasTexture {
+  const panel = document.createElement('canvas');
+  panel.width = 512;
+  panel.height = 352;
+  const ctx = panel.getContext('2d')!;
+  const dye = ctx.createLinearGradient(0, 0, 0, panel.height);
+  dye.addColorStop(0, road ? '#ae1228' : '#065860');
+  dye.addColorStop(0.62, road ? '#ed3028' : '#18c1aa');
+  dye.addColorStop(1, road ? '#8c1022' : '#064357');
+  ctx.fillStyle = dye;
+  ctx.fillRect(0, 0, panel.width, panel.height);
+  // Two overlapping ridges and a contrasting reflective piping.
+  for (const [layer, color] of [road ? '#a51830' : '#097573', '#101e34'].entries()) {
+    ctx.beginPath();
+    ctx.moveTo(0, 352);
+    for (let i = 0; i <= 64; i++) {
+      const y = 207 + 52 * layer + 38 * Math.sin(i * 0.24 + 3 * layer)
+        + 13 * Math.sin(i * 0.62 + layer) + 5 * Math.sin(i * 2.1);
+      ctx.lineTo(i * 8, y);
+    }
+    ctx.lineTo(512, 352);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (layer) {
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#ffede1';
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = '#fff6e8';
+  ctx.lineWidth = 13;
+  for (const x of [214, 253]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 138);
+    ctx.lineTo(x + 25, 86);
+    ctx.lineTo(x + 50, 138);
+    ctx.stroke();
+  }
+  const map = new THREE.CanvasTexture(panel);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
 export interface BikeLights {
   headlight: THREE.SpotLight;
   headlightMat: THREE.MeshStandardMaterial;
@@ -199,7 +242,11 @@ export class Bicycle {
   private readonly upVec = new THREE.Vector3(0, 1, 0);
   private readonly xAxis = new THREE.Vector3(1, 0, 0);
 
+  // The traffic bake has its own distance budget and no renderer.
+  private readonly playerDetail: boolean;
+
   constructor(type: BikeType = 'mtb', renderer?: THREE.WebGLRenderer) {
+    this.playerDetail = renderer !== undefined;
     this.bikeType = type;
 
     if (type === 'road') {
@@ -386,7 +433,7 @@ export class Bicycle {
       // Sleek 700x28c tire + warm tan gumwall sidewall band
       const tireTubeR = 0.022;
       const tire = new THREE.Mesh(
-        new THREE.TorusGeometry(R - tireTubeR, tireTubeR, 14, 40),
+        new THREE.TorusGeometry(R - tireTubeR, tireTubeR, 14, this.playerDetail ? 64 : 40),
         mats.tire
       );
       tire.rotation.y = Math.PI / 2;
@@ -395,7 +442,7 @@ export class Bicycle {
 
       // Gumwall sidewall ring slightly recessed inside outer tread
       const gumwall = new THREE.Mesh(
-        new THREE.TorusGeometry(R - tireTubeR - 0.008, tireTubeR * 0.86, 10, 36),
+        new THREE.TorusGeometry(R - tireTubeR - 0.008, tireTubeR * 0.86, 10, this.playerDetail ? 64 : 36),
         mats.sidewall
       );
       gumwall.rotation.y = Math.PI / 2;
@@ -403,7 +450,7 @@ export class Bicycle {
 
       // 50mm deep-section aero carbon rim (sculpted wider ring via scaled torus)
       const rimCenterR = R - 0.056;
-      const rimGeo = new THREE.TorusGeometry(rimCenterR, 0.024, 12, 40);
+      const rimGeo = new THREE.TorusGeometry(rimCenterR, 0.024, 12, this.playerDetail ? 64 : 40);
       rimGeo.scale(1, 1, 0.56); // narrow aerodynamic width along X after rotateY(PI/2)
       const rim = new THREE.Mesh(rimGeo, mats.rim);
       rim.rotation.y = Math.PI / 2;
@@ -433,7 +480,7 @@ export class Bicycle {
       // Fat 29x2.4" knobby MTB tire
       const tireTubeR = 0.036;
       const tire = new THREE.Mesh(
-        new THREE.TorusGeometry(R - tireTubeR, tireTubeR, 14, 36),
+        new THREE.TorusGeometry(R - tireTubeR, tireTubeR, 14, this.playerDetail ? 64 : 36),
         mats.tire
       );
       tire.rotation.y = Math.PI / 2;
@@ -466,7 +513,7 @@ export class Bicycle {
 
       // Wide alloy enduro rim
       const rimCenterR = R - 0.072;
-      const rimGeo = new THREE.TorusGeometry(rimCenterR, 0.018, 10, 36);
+      const rimGeo = new THREE.TorusGeometry(rimCenterR, 0.018, 10, this.playerDetail ? 64 : 36);
       rimGeo.scale(1, 1, 1.15);
       const rim = new THREE.Mesh(rimGeo, mats.rim);
       rim.rotation.y = Math.PI / 2;
@@ -1562,7 +1609,7 @@ export class Bicycle {
           { y: 0.15, rx: 0.14, rz: 0.097 },
           { y: 0.235, rx: 0.156, rz: 0.104 },
         ],
-        16,
+        this.playerDetail ? 28 : 16,
         2.4
       ),
       jerseyMat
@@ -1579,11 +1626,26 @@ export class Bicycle {
           { y: 0.455, rx: 0.14, rz: 0.085 },
           { y: 0.485, rx: 0.075, rz: 0.066 },
         ],
-        16,
+        this.playerDetail ? 28 : 16,
         2.4
       ),
       jerseyPanelMat
     );
+    if (this.playerDetail) {
+      // Project the same mountain motif on chest and back, without a UV seam
+      // along the spine. Keep the sleeve material solid.
+      const geo = upperTorso.geometry;
+      const pos = geo.attributes.position;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = 0.5 + pos.getX(i) / 0.36;
+        uv[i * 2 + 1] = (pos.getY(i) - 0.235) / 0.25;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      upperTorso.material = jerseyPanelMat.clone();
+      upperTorso.material.color.set(0xffffff);
+      upperTorso.material.map = jerseyPrint(isRoad);
+    }
     upperTorso.castShadow = true;
     this.cyclistTorsoPivot.add(upperTorso);
 
@@ -1600,7 +1662,7 @@ export class Bicycle {
             { y: 0.222, rx: 0.156, rz: 0.104 },
             { y: 0.262, rx: 0.162, rz: 0.107 },
           ],
-          16,
+          this.playerDetail ? 28 : 16,
           2.4
         ),
         mats.accentMat
@@ -1710,7 +1772,7 @@ export class Bicycle {
 
       // Sculpted pearl-white aero upper shell
       const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.116, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.49),
+        new THREE.SphereGeometry(0.116, this.playerDetail ? 36 : 22, this.playerDetail ? 20 : 14, 0, Math.PI * 2, 0, Math.PI * 0.49),
         roadWhiteMat
       );
       shell.scale.set(0.97, 0.9, 1.26);
@@ -1819,7 +1881,7 @@ export class Bicycle {
 
       // Main matte slate-teal trail shell
       const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.118, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        new THREE.SphereGeometry(0.118, this.playerDetail ? 36 : 22, this.playerDetail ? 20 : 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
         mtbShellMat
       );
       shell.scale.set(0.97, 0.92, 1.17);
@@ -1929,7 +1991,7 @@ export class Bicycle {
     for (const side of [-1, 1]) {
       const upperGroup = new THREE.Group();
       const upperMesh = new THREE.Mesh(
-        limbSegment(this.upperArmLen, 0.047, 0.035, { bulge: 0.003, bulgeAt: 0.35 }),
+        limbSegment(this.upperArmLen, 0.047, 0.035, { bulge: 0.003, bulgeAt: 0.35, radial: this.playerDetail ? 16 : 10 }),
         isRoad ? jerseyPanelMat : jerseyMat
       );
       upperMesh.castShadow = true;
@@ -1938,7 +2000,7 @@ export class Bicycle {
 
       const forearmGroup = new THREE.Group();
       const forearmMesh = new THREE.Mesh(
-        limbSegment(this.forearmLen, 0.034, 0.025, { bulge: 0.004, bulgeAt: 0.25 }),
+        limbSegment(this.forearmLen, 0.034, 0.025, { bulge: 0.004, bulgeAt: 0.25, radial: this.playerDetail ? 16 : 10 }),
         skinMat
       );
       forearmMesh.castShadow = true;

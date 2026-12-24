@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const SIZE = 256;
+const SIZE = 512;
 export const SOLID_UV = 0.5 / SIZE;
 let canopy: THREE.DataTexture | undefined;
 
@@ -18,29 +18,31 @@ export function foliageMap(): THREE.DataTexture {
 
   // Light comes through the gaps between sprays. Each spray has a common
   // direction, alternating ranks of leaves and a brighter outer edge.
-  for (let b = 0; b < 165; b++) {
+  for (let b = 0; b < 300; b++) {
     const x = n * random(), y = n * random();
     const angle = random() * Math.PI * 2;
     const ax = Math.cos(angle), ay = Math.sin(angle);
     const light = 0.39 + random() * 0.61;
-    const spread = 12 + random() * 15;
+    const spread = 19 + random() * 26;
     for (let j = 0; j < 32; j++) {
       const t = j / 32;
       const along = (t - 0.5) * spread;
-      const across = (j % 2 ? 1 : -1) * (1 - t * t) * (1 + random() * 9);
+      const across = (j % 2 ? 1 : -1) * (1 - t * t) * (2 + random() * 14);
       const u = Math.round(x + ax * along - ay * across);
       const v = Math.round(y + ay * along + ax * across);
-      const r = 2.5 + random() * 2.5;
+      const r = 4 + random() * 3.5;
       const tilt = angle + Math.sign(across) * (0.4 + random() * 0.8);
       const c = Math.cos(tilt), s = Math.sin(tilt);
       const shade = Math.min(1, light * (0.54 + 0.34 * t + random() * 0.48));
-      for (let i = -5; i <= 5; i++) {
-        for (let k = -5; k <= 5; k++) {
+      for (let i = -8; i <= 8; i++) {
+        for (let k = -8; k <= 8; k++) {
           const h = i * c - k * s;
           const l = i * s + k * c;
           if (l * l + 3.2 * h * h > r * r) continue;
           const at = (((v + i) & (n - 1)) * n + ((u + k) & (n - 1))) * 4;
-          const value = shade * (h < 0 ? 0.85 : 1);
+          // Tapered midrib and two planes catch slightly different light.
+          const rib = Math.abs(h) < 0.52 && l < r * 0.7;
+          const value = Math.min(1, shade * (rib ? 1.18 : h < 0 ? 0.76 : 1.03));
           data[at] = 255 * value;
           data[at + 1] = 232 * value;
           data[at + 2] = 51 + 149 * value;
