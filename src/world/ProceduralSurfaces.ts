@@ -319,11 +319,19 @@ rough -= 0.26 * track;
 
 // Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
 // inner lane line of a tapered carriageway, u > 1, there is no verge)
-float verge = smoothstep(0.045, 0.0, min(abs(u), abs(1.0 - u))) * step(u, 1.0) * (0.35 + 0.65 * pNoise(w * 1.7)) * wear;
+float roadside = min(abs(u), abs(1.0 - u)) * roadW;
+float dust = pNoise(w * 1.7);
+float unmarked = 1.0 - pFlag(flags, 1.0);
+float verge = (1.0 - smoothstep(0.0, 0.28 + unmarked * (0.14 + 0.37 * dust), roadside))
+  * step(u, 1.0) * (0.35 + 0.65 * dust) * wear;
 col = mix(col, ${C('#796b57')} * (1.0 + grit), verge * 0.68);
 // Road dust settles outside the wheel paths, fading through junctions.
 float shoulder = 1.0 - smoothstep(0.015, 0.14, min(abs(u), abs(1.0 - u)));
 col *= 1.0 - 0.31 * shoulder * wear * step(u, 1.0) * (0.64 + mid);
+// Loose ochre grit at the outer edge of narrow, unmarked village lanes.
+float gravel = (1.0 - smoothstep(0.035, 0.32, roadside + 0.16 * aggregate - 0.12 * dust))
+  * unmarked * wear * step(u, 1.0);
+col = mix(col, ${C('#ad9773')} * (0.72 + 0.46 * mid + grit + aggregate * 0.5), 0.82 * gravel);
 
 // Repair patches: a re-laid stretch of one wheel path, 1.2-2.6 m by 2-6 m, cut roughly along
 // the lane (edges wander with the noise, corners are not square), a shade darker and smoother
@@ -540,7 +548,12 @@ vec3 col;
   rough = 0.95 + 0.25 * pat;
 #else
   vec2 ts = vec2(TILE_W, TILE_L);
-  float fT = pFade(fp, TILE_W);
+  // Looking up from the road foreshortens courses much more than columns.
+  // Filter each direction independently so the resolved ridges survive.
+  vec2 foot = max(fwidth(m), vec2(0.00001));
+  float fAcross = pFade(foot.x, TILE_W);
+  float fCourse = pFade(foot.y, TILE_L);
+  float fT = min(fAcross, fCourse);
   vec2 q = m / ts;
   #if KIND == 1
     q.x += 0.5 * mod(floor(q.y), 2.0);
@@ -549,15 +562,15 @@ vec3 col;
   vec2 f = fract(q);
   float rnd = mix(0.5, pHash(id + seed * 91.0), fT);
 
-  col = mix(COL_A, COL_B, 0.3 + 0.4 * rnd);
-  col = mix(col, COL_C, step(0.9, rnd) * 0.6 * fT);
+  col = mix(COL_A, COL_B, 0.18 + 0.68 * rnd);
+  col = mix(col, COL_C, smoothstep(0.81, 0.96, rnd) * 0.65 * fT);
 
   #if KIND == 0
     // S-profile clay pantile: a rounded roll and a shaded trough
     float prof = 0.5 + 0.5 * cos(6.2832 * (f.x - 0.3));
     prof = prof * prof * (3.0 - 2.0 * prof);
-    col *= mix(1.0, 0.5 + 0.68 * prof, fT);
-    h += prof * 0.045 * fT;
+    col *= mix(0.94, 0.58 + 0.72 * prof, fAcross);
+    h += prof * 0.045 * fAcross;
   #else
     // Flat interlocking tile with a tight side joint
     float sj = min(f.x, 1.0 - f.x) * ts.x;
@@ -565,14 +578,16 @@ vec3 col;
     h += smoothstep(0.0, 0.01, sj) * 0.004 * fT;
   #endif
 
-  // Each course overlaps the one below: shadow under the butt edge, tile thickest at its foot
-  float lap = smoothstep(0.0, 0.14, f.y);
-  col *= mix(1.0, 0.5 + 0.5 * lap, fT);
-  h += lap * (1.0 - smoothstep(0.9, 1.0, f.y)) * 0.012 * fT;
+  // Sunlit bevel immediately above the recessed joint. A shallow ramp
+  // over the tile keeps the overlapping courses readable from the street.
+  float lap = smoothstep(0.0, 0.18, f.y);
+  float lip = smoothstep(0.73, 0.93, f.y);
+  col *= mix(1.0, (0.82 + 0.32 * f.y + 0.29 * lip) * (0.54 + 0.46 * lap), fCourse);
+  h += lap * (0.004 + 0.014 * f.y) * (1.0 - smoothstep(0.94, 1.0, f.y)) * fCourse;
 
   // Weathering: run-off streaks down the slope and lichen blooms
   float streak = pNoise(vec2(along * 2.6 + seed * 60.0, down * 0.22));
-  col *= 0.84 + 0.26 * streak;
+  col *= 0.82 + 0.34 * streak;
   float lichen = smoothstep(0.6, 0.78, pFbm(m * 1.4 + seed * 70.0));
   col = mix(col, LICHEN, lichen * LICHEN_AMT);
   col *= 0.92 + 0.16 * seed;
@@ -584,7 +599,7 @@ vec3 col;
     float cap = pFill(rd - 0.17, fp);
     float along2 = vProcL.x / 0.42;
     float capJoint = 1.0 - smoothstep(0.01, 0.02 + fp, (0.5 - abs(fract(along2) - 0.5)) * 0.42);
-    vec3 capCol = mix(COL_A, COL_B, 0.5) * (0.72 + 0.4 * smoothstep(0.17, 0.0, rd)) * (1.0 - 0.45 * capJoint * fT);
+    vec3 capCol = mix(COL_A, COL_B, 0.62) * (1.33 - 0.6 * smoothstep(0.0, 0.17, rd)) * (1.0 - 0.45 * capJoint * fT);
     col = mix(col, capCol, cap);
     h = mix(h, sqrt(max(0.0, 1.0 - (rd / 0.17) * (rd / 0.17))) * 0.05, cap);
   #endif
@@ -622,7 +637,7 @@ const ROOF_PALETTES: Record<RoofKind, Record<string, string | number>> = {
   },
   graphite: {
     KIND: 1, TILE_W: '0.33', TILE_L: '0.40',
-    COL_A: C('#2b2f36'), COL_B: C('#40454e'), COL_C: C('#4c5058'),
+    COL_A: C('#282d33'), COL_B: C('#50545a'), COL_C: C('#61656b'),
     LICHEN: C('#5a6455'), LICHEN_AMT: '0.3',
   },
   copper: { KIND: 2 },
@@ -684,7 +699,7 @@ void pWindow(
   vec3 glass = mix(${C('#141d28')}, ${C('#31475f')}, gy);
   // Sky caught in the pane: a soft diagonal sheen that differs per pane
   float pane = floor((p.x + gb.x) / paneW);
-  float sheen = smoothstep(0.25, 0.0, abs(fract((p.x * 0.9 + p.y * 0.6) * 0.9 + pane * 0.37 + rnd) - 0.5));
+  float sheen = 1.0 - smoothstep(0.0, 0.25, abs(fract((p.x * 0.9 + p.y * 0.6) * 0.9 + pane * 0.37 + rnd) - 0.5));
   glass += ${C('#9fc4e4')} * sheen * 0.16;
 
   // Net curtains gathered at the sides, sometimes a blind pulled part-way down
@@ -766,7 +781,8 @@ vec3 emis = vec3(0.0);
   // Rendered masonry: per-house shade, trowel blotches, fine stucco grain
   col = uWall * (0.9 + 0.2 * bSeed);
   col = mix(col, col * vec3(1.05, 1.0, 0.9), bSeed2 * 0.6);
-  col *= 0.93 + 0.14 * pFbm(uv2 * 0.6 + seed * 30.0 + faceId * 7.0);
+  float renderMottle = pFbm(uv2 * 0.6 + seed * 30.0 + faceId * 7.0);
+  col *= 0.87 + 0.26 * renderMottle;
   col *= 1.0 + (pNoise(uv2 * 170.0) - 0.5) * 0.14 * pFade(fp, 0.012);
   h += (pNoise(uv2 * 90.0) - 0.5) * 0.0015 * pFade(fp, 0.02);
   #if ARCH == 0
@@ -822,14 +838,16 @@ bool hasWin = !inMargin && !isDoor && !sideBlank && wb.x > 0.25 && wb.y > 0.28;
 
 #if ARCH != 2
   // Weathering: soot under the eaves, splash-back above the plinth, run-off below each sill
-  col *= 1.0 - 0.16 * smoothstep(0.45, 0.0, H - topBand - v);
-  col *= 1.0 - 0.2 * smoothstep(0.6, 0.0, v - plinthH) * (0.6 + 0.4 * pNoise(vec2(u * 3.0, 1.0)));
+  col *= 0.84 + 0.16 * smoothstep(0.0, 0.45, H - topBand - v);
+  float splash = (1.0 - smoothstep(0.0, 0.34 + 0.58 * renderMottle, v - plinthH)) * (0.45 + 0.55 * pNoise(vec2(u * 3.0, 1.0)));
+  col *= 1.0 - vec3(0.21, 0.26, 0.32) * splash;
   float runoff = smoothstep(0.5, 0.9, pFbm(vec2(u * 3.1 + seed * 50.0, v * 0.3)));
   col *= 1.0 - 0.07 * runoff * smoothstep(plinthH, H, v);
   if (hasWin) {
     float below = -wb.y - 0.07 - wp.y;
     float under = pBand(wp.x, -wb.x - 0.06, wb.x + 0.06, 0.05) * step(0.0, below);
-    col *= 1.0 - under * 0.16 * exp(-below / 0.55) * (0.5 + 0.5 * pNoise(vec2(u * 30.0, 2.0)));
+    float drips = pFill(abs(abs(wp.x) - wb.x) - 0.065, aa + 0.045);
+    col *= 1.0 - under * (0.13 + 0.26 * drips) * exp(-max(0.0, below) / 0.62) * (0.5 + 0.5 * runoff);
   }
   // Soft contact shade in the wall corners
   col *= 0.9 + 0.1 * smoothstep(0.0, 0.3, min(u, W - u));
@@ -867,8 +885,11 @@ bool hasWin = !inMargin && !isDoor && !sideBlank && wb.x > 0.25 && wb.y > 0.28;
 if (hasWin) {
   #if ARCH == 1
     // Painted render surround
-    float surround = pFill(pBox(wp, wb + 0.09), aa);
-    col = mix(col, uTrim, surround * 0.92);
+    float casing = pBox(wp, wb + 0.12);
+    float surround = pFill(casing, aa);
+    col *= 1.0 - 0.30 * pFill(casing - 0.055, aa + 0.035);
+    col = mix(col, uTrim * (0.76 + 0.24 * smoothstep(-wb.y, wb.y, wp.y)), surround);
+    h += 0.019 * surround * pFade(fp, 0.42);
   #endif
   #if SHUTTERS == 1
     float sw = min(0.315, wb.x * 0.46);
@@ -881,9 +902,10 @@ if (hasWin) {
       h += 0.02 * sm * pFade(fp, 0.38);
       float slat = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(wp.y / 0.065) - 0.5));
       slat = mix(0.86, slat, pFade(fp, 0.065));
-      float rail = pFill(pBox(sp, vec2(sw - 0.035, wb.y - 0.035)), aa);
+      float rail = pFill(pBox(sp, vec2(sw - 0.054, wb.y - 0.06)), aa)
+        * (1.0 - pFill(abs(sp.y) - 0.036, aa));
       float hinge = pBand(abs(sp.y), wb.y - 0.17, wb.y - 0.12, aa) * pFill(sp.x + sw - 0.27, aa);
-      vec3 shutter = uAccent * mix(1.25, slat, rail);
+      vec3 shutter = uAccent * mix(1.62, slat, rail);
       col = mix(col, mix(shutter, ${C('#252622')}, hinge), sm);
       rough = mix(rough, 0.7, sm);
     }
@@ -980,19 +1002,22 @@ if (hasWin) {
 float inPlinth = pFill(v - plinthH, aa);
 if (inPlinth > 0.0) {
   // Coursed stone: random-length blocks, every other course offset
-  float ch = PLINTH_COURSE;
+  // Fit full courses between the ground line and the cap.
+  float ch = plinthH / max(1.0, floor(plinthH / PLINTH_COURSE + 0.5));
   float course = floor(v / ch);
   float fPl = pFade(fp, ch);
   float sx = u / (ch * 2.3) + 0.5 * mod(course, 2.0) + pHash(vec2(course, seed * 9.0));
   vec2 sid = vec2(floor(sx), course);
   float sr = mix(0.5, pHash(sid + seed * 57.0), fPl);
   vec3 stone = mix(PLINTH_A, PLINTH_B, sr);
-  stone *= 0.85 + 0.3 * pNoise(uv2 * 26.0 + sr * 40.0);
+  stone *= 1.0 + (pNoise(uv2 * 26.0 + sr * 40.0) - 0.5) * 0.36 * pFade(fp, 0.054);
+  float bevel = fract(v / ch);
+  stone *= mix(1.0, 0.77 + 0.36 * smoothstep(0.06, 0.27, bevel) + 0.19 * smoothstep(0.7, 0.96, bevel), fPl);
   float jd = min((0.5 - abs(fract(sx) - 0.5)) * ch * 2.3, (0.5 - abs(fract(v / ch) - 0.5)) * ch);
   float mortar = 1.0 - smoothstep(0.006, 0.012 + fp, jd);
   stone = mix(stone, ${C('#45433f')}, mix(0.18, mortar * 0.85, fPl));
   // Rising damp and moss low down
-  stone = mix(stone, ${C('#3f4a33')}, smoothstep(0.25, 0.0, v) * 0.4 * pNoise(vec2(u * 2.0, 5.0)));
+  stone = mix(stone, ${C('#3f4a33')}, (1.0 - smoothstep(0.0, 0.25, v)) * 0.4 * pNoise(vec2(u * 2.0, 5.0)));
   // Door steps
   if (isDoor) {
     float stepM = pBand(ub, -0.75, 0.75, aa);
@@ -1103,15 +1128,24 @@ vec2 uv2 = vec2(u, v);
 float fp = pFoot(uv2);
 float aa = fp * 0.7;
 
-float bwd = 0.14;
+// Board-and-batten gables. Narrow boards form a pair under each cover strip.
+float bwd = 0.18;
 float board = floor(u / bwd);
-float fBd = pFade(fp, bwd);
+float across = max(fwidth(u), 0.00001);
+float fBd = pFade(across, bwd);
 float br = mix(0.5, pHash(vec2(board, seed * 63.0 + side)), fBd);
-vec3 col = uWall * (0.8 + 0.4 * br) * (0.9 + 0.2 * pHash(vec2(seed * 517.0, 3.3)));
-col *= 1.0 + (pNoise(vec2(u * 150.0, v * 2.4 + br * 20.0)) - 0.5) * 0.3 * pFade(fp, 0.012);
+vec3 col = uWall * (0.78 + 0.62 * br) * (0.88 + 0.32 * pHash(vec2(seed * 517.0, 3.3)));
+float grain = pNoise(vec2(u * 29.0, v * 1.8 + br * 20.0));
+col *= 1.0 + (grain - 0.5) * 0.36 * pFade(across, 0.065);
 float seam = (0.5 - abs(fract(u / bwd) - 0.5)) * bwd;
 col *= 1.0 - 0.5 * (1.0 - smoothstep(0.004, 0.01 + fp, seam)) * fBd;
 float h = smoothstep(0.0, 0.012, seam) * 0.006 * fBd;
+float battenX = (fract(u / (2.0 * bwd) + 0.5) - 0.5) * (2.0 * bwd);
+float battenFade = pFade(across, 2.0 * bwd);
+float coverStrip = pLine(abs(battenX), 0.032, across) * battenFade;
+float shade = pLine(abs(battenX - 0.046), 0.022, across) * battenFade;
+col = mix(col * (1.0 - 0.46 * shade), uWall * (1.26 + 0.16 * br), coverStrip);
+h += 0.021 * coverStrip;
 float rough = 1.0;
 vec3 emis = vec3(0.0);
 
@@ -1119,7 +1153,10 @@ vec3 emis = vec3(0.0);
 float halfBase = S.z * 0.5;
 float dEdge = (halfBase * (1.0 - v / H) - abs(u)) * H / length(vec2(H, halfBase));
 col *= 0.58 + 0.42 * smoothstep(0.1, 0.7, dEdge);
-col = mix(col, uTrim * 0.5, pFill(dEdge - 0.13, aa));
+col = mix(col, uTrim * 0.62, pFill(dEdge - 0.15, aa));
+// Horizontal sill beam and the shadow below the attic window.
+col = mix(col, uWall * 0.56, pFill(v - 0.15, aa));
+col *= 1.0 + 0.28 * pBand(v, 0.15, 0.19, aa);
 
 // Attic window
 vec2 wb = vec2(0.42, 0.5);
@@ -1127,7 +1164,11 @@ float wy = 1.0;
 if (halfBase * (1.0 - (wy + wb.y) / H) > wb.x + 0.5) {
   vec2 wp = vec2(u, v - wy);
   float wr = pHash(vec2(seed * 311.0, side * 3.0 + 5.0));
-  col = mix(col, uTrim, pFill(pBox(wp, wb + 0.07), aa));
+  float frame = pBox(wp, wb + 0.09);
+  col *= 1.0 - 0.46 * pFill(pBox(wp + vec2(0.0, 0.08), wb + 0.13), aa + 0.04);
+  float casing = pFill(frame, aa);
+  col = mix(col, uTrim, casing);
+  h = mix(h, 0.034 * pFade(fp, 0.5), casing);
   pWindow(wp, wb, 2.0, aa, wr, pHash(vec2(wr, 9.1)), ${C('#f2f2ef')}, col, rough, emis);
 }
 
@@ -1205,8 +1246,10 @@ float fPl = pFade(fp, ch);
 float sx = u / (ch * 2.3) + 0.5 * mod(course, 2.0) + pHash(vec2(course, seed * 9.0));
 vec2 sid = vec2(floor(sx), course);
 float sr = mix(0.5, pHash(sid + seed * 57.0), fPl);
-vec3 stone = mix(${C('#56524c')}, ${C('#827a6f')}, sr);
-stone *= 0.85 + 0.3 * pNoise(uv2 * 26.0 + sr * 40.0);
+vec3 stone = mix(${C('#524f4a')}, ${C('#948978')}, sr);
+stone *= 1.0 + (pNoise(uv2 * 26.0 + sr * 40.0) - 0.5) * 0.36 * pFade(fp, 0.054);
+float bevel = 1.0 - fract(vTop / ch);
+stone *= mix(1.0, 0.77 + 0.36 * smoothstep(0.06, 0.27, bevel) + 0.19 * smoothstep(0.7, 0.96, bevel), fPl);
 float jd = min((0.5 - abs(fract(sx) - 0.5)) * ch * 2.3, (0.5 - abs(fract(vTop / ch) - 0.5)) * ch);
 float mortar = 1.0 - smoothstep(0.006, 0.012 + fp, jd);
 stone = mix(stone, ${C('#45433f')}, mix(0.18, mortar * 0.85, fPl));
@@ -1355,7 +1398,19 @@ pCol = mix(ground, powder, cover * (0.9 + 0.1 * n3));
 vec2 localUV = (w - uContactWindow.xy) * uContactWindow.z;
 float edgeDist = max(abs(localUV.x), abs(localUV.y));
 if (uContactWindow.z > 0.0 && edgeDist < 0.5) {
-  float shade = texture2D(uContact, localUV + 0.5).r * (1.0 - smoothstep(0.31, 0.5, edgeDist));
+  vec4 yard = texture2D(uContact, localUV + 0.5) * (1.0 - smoothstep(0.31, 0.5, edgeDist));
+  float shade = yard.r;
+  // Cut turf around homes, a dark soil border and the worn strip to the
+  // road. Snow buries the wear, lakebed and sand retain their own materials.
+  float turf = (1.0 - cover) * (1.0 - vColor.g) * (1.0 - vColor.r);
+  vec3 lawn = mix(${C('#45672f')}, ${C('#85a555')}, 0.52 * n2 + 0.48 * n3);
+  lawn *= 1.0 + 0.55 * tuft + 0.08 * cos(3.2 * rows) * fMid;
+  vec3 soil = mix(${C('#503c29')}, ${C('#93754d')}, n3);
+  vec3 track = mix(${C('#967751')}, ${C('#d0b183')}, 0.5 * n2 + 0.5 * n3);
+  track *= 1.0 + 0.4 * (clod - 0.5) * pFade(fp, 0.2);
+  pCol = mix(pCol, lawn, 0.75 * yard.b * turf);
+  pCol = mix(pCol, soil, smoothstep(0.23, 0.75, yard.a + 0.36 * edge) * turf);
+  pCol = mix(pCol, track, smoothstep(0.05, 0.82, yard.g * (1.0 + 0.36 * edge)) * turf);
   pCol *= 1.0 - vec3(1.0, 0.96, 0.86) * shade * (1.0 - vColor.g);
 }
 

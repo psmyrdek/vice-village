@@ -1,0 +1,5 @@
+[
+  {"name":"door","pos":[118,113,180],"vehicle":"roadbike","time":10,"weather":"clear","ui":false,"eval":"({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"},
+  {"name":"yard","pos":[-45,125,0],"vehicle":"roadbike","time":15,"weather":"clear","ui":false,"eval":"({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"},
+  {"name":"corner","pos":[19,128,80],"vehicle":"roadbike","time":15,"weather":"clear","ui":false,"eval":"({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"}
+]

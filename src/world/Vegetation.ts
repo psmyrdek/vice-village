@@ -1,3 +1,4 @@
+import { shadeUniforms } from './GroundShade';
 import { dustWithSnow, snowCover } from './SnowCover';
 import { LOD_DISTANCES, applyDistanceFade } from './DistanceLod';
 import { foliageMap, softenCrown } from './Foliage';
@@ -66,7 +67,7 @@ const LATTICE = 5;
 const GRASS_WIN = 400;
 const GRASS_PPM = QUALITY.name === 'mobile' ? 0.5 : 1;
 const WIN_SNAP = 20;
-const GRASS_REACH = QUALITY.name === 'mobile' ? 90 : 95;
+const GRASS_REACH = QUALITY.name === 'mobile' ? 54 : 95;
 const WIN_RECENTRE = GRASS_WIN / 2 - GRASS_REACH - 25;
 /** Bushes and reeds: built per VEG_CELL cell within VEG_RADIUS of the camera, dropped VEG_DROP beyond. */
 const VEG_CELL = 300;
@@ -476,15 +477,14 @@ interface GrassLayer {
 // Desktop: ~32 000 tufts of 18 triangles plus ~22 600 plant sets of 10 (was ~35 700 tufts of
 // 43, everything in every ring: 4.6 M vertices a frame, now ~1.6 M unique vertices). The mobile tier does not
 // spend tufts behind the camera: its rings are smaller and centred GRASS_AHEAD of their
-// radius in front of it, so grass reaches as far ahead as on desktop. Which tuft grows where
+// radius in front of it. Two rings keep mobile blade instances below 4,000. Which tuft grows where
 // is hashed from the world cell, so turning the camera moves the ring over the meadow, never
 // the tufts.
 const GRASS_AHEAD = QUALITY.name === 'mobile' ? 0.4 : 0;
 const GRASS_LAYERS: Array<GrassLayer & { plants: boolean }> = QUALITY.name === 'mobile'
   ? [
-      { cell: 0.52, radius: 15, fadeStart: 9.5, salt: 17.0, plants: true },
-      { cell: 0.98, radius: 34, fadeStart: 23, salt: 113.0, plants: false },
-      { cell: 1.9, radius: 62, fadeStart: 44, salt: 271.0, plants: false },
+      { cell: 0.72, radius: 13, fadeStart: 8, salt: 17.0, plants: true },
+      { cell: 1.52, radius: 34, fadeStart: 22, salt: 113.0, plants: false },
     ]
   : [
       { cell: 0.48, radius: 22, fadeStart: 14, salt: 17.0, plants: true },
@@ -493,7 +493,7 @@ const GRASS_LAYERS: Array<GrassLayer & { plants: boolean }> = QUALITY.name === '
     ];
 interface TuftParts { blades: number; stalks: number; flowers: number }
 /** Blades of one grass tuft, and the seed stalks and flowers of one plant set. */
-const TUFT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 4, stalks: 0, flowers: 0 } : { blades: 6, stalks: 0, flowers: 0 };
+const TUFT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 3, stalks: 0, flowers: 0 } : { blades: 6, stalks: 0, flowers: 0 };
 const PLANT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 0, stalks: 1, flowers: 1 } : { blades: 0, stalks: 1, flowers: 2 };
 /** Reed clumps (bushes and reeds are built per cell, not drawn per frame: unchanged). */
 const REED_BLADES = QUALITY.name === 'mobile' ? 6 : 9;
@@ -629,6 +629,8 @@ uniform vec2 uCam;
 uniform vec2 uGrassAhead; // view direction on the ground * share of the ring radius
 uniform sampler2D uHeight;
 uniform sampler2D uMask;
+uniform sampler2D uContact;
+uniform vec3 uContactWindow;
 uniform vec3 uWin;
 uniform vec3 uMeadowBase;
 uniform vec3 uMeadowTipA;
@@ -711,7 +713,15 @@ vGrassColor = vec3(0.0);
   density = mix(density, 0.9, isField);
   float keep = step(0.5, m.r) * step(h.z, density) * inside * step(0.02, fade);
 
-  if (keep > 0.5) {
+  // Keep the decorative tufts off worn paths, short on lawns. Same
+  // world-space sample and window falloff as the terrain fragment shader.
+  vec2 yardUV = (wp - uContactWindow.xy) * uContactWindow.z;
+  float edge = max(abs(yardUV.x), abs(yardUV.y));
+  if (keep > 0.5 && uContactWindow.z > 0.0 && edge < 0.5) {
+    vec4 yard = textureLod(uContact, yardUV + 0.5, 0.0) * (1.0 - smoothstep(0.31, 0.5, edge));
+    fade *= (1.0 - smoothstep(0.04, 0.4, max(yard.g, yard.a))) * (1.0 - 0.64 * yard.b);
+  }
+  if (keep > 0.5 && fade > 0.02) {
     // World-space organic meadow patches (tall lush tussocks vs shorter turf vs dry golden patches)
     float macro = vvNoise2(wp * 0.045);
     float clump = vvNoise2(wp * 0.22 + 19.3);
@@ -782,7 +792,7 @@ function createGrass(win: { uHeight: { value: THREE.Texture }; uMask: { value: T
     metalness: 0,
     side: THREE.DoubleSide,
   });
-  const shaderUniforms = { ...uniforms, ...win, uSnow: snowCover };
+  const shaderUniforms = { ...uniforms, ...win, ...shadeUniforms, uSnow: snowCover };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shaderUniforms);
     shader.vertexShader = shader.vertexShader
@@ -1000,7 +1010,7 @@ function* buildBushCell(
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
-  mesh.castShadow = true;
+  mesh.castShadow = QUALITY.name === 'desktop';
   mesh.receiveShadow = true;
   mesh.name = `vegetation-bushes-${cx}_${cz}`;
   out.mesh = mesh;

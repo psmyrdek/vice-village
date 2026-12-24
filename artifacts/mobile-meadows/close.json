@@ -1,0 +1,57 @@
+[
+  {
+    "name": "garden",
+    "pos": [
+      113,
+      110,
+      162
+    ],
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "church",
+    "pos": [
+      -62,
+      123,
+      -85
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "snow",
+    "pos": [
+      113,
+      110,
+      162
+    ],
+    "vehicle": "roadbike",
+    "time": 12,
+    "weather": "snow",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "pass",
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "vehicle": "roadbike",
+    "time": 16,
+    "weather": "cloudy",
+    "snap": true,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  }
+]

@@ -5,6 +5,9 @@ import {
   OsmBuilding,
   RoadSegment,
   getTerrainHeight,
+  getTerrainNormal,
+  isOnHalnyPier,
+  isPointInFootballPitch,
   getRaisedSurfaceLift,
   getTrailSurface,
   isPointInLake,
@@ -13,7 +16,7 @@ import {
   VENUES,
 } from './mapData';
 import { ArchetypeFacadeKind, createArchetypeFacade } from './ArchetypeFacades';
-import { foundationShapes } from './GroundShade';
+import { foundationShapes, houseDoorX } from './GroundShade';
 import { applyDistanceFade, LOD_DISTANCES } from './DistanceLod';
 import { foliageMap, softenCrown } from './Foliage';
 import { dustWithSnow } from './SnowCover';
@@ -239,12 +242,13 @@ function addRotatedCollider(
   d: number,
   rot: number,
   label?: string,
-  topY?: number
+  topY?: number,
+  doorX?: number
 ): void {
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
   const first = colliders.length;
-  const shape = { x: cx, z: cz, w, d, rot };
+  const shape = { x: cx, z: cz, w, d, rot, doorX };
   // For axis-aligned or small footprints, a single AABB is already tight.
   // For larger rotated buildings (e.g. T-REX, OSP Zarzecze), a single AABB creates huge
   // invisible corner triangles in adjacent parking lots/driveways; decompose into a tight
@@ -1274,6 +1278,10 @@ interface HouseKit {
 
 let houseKit: HouseKit | null = null;
 
+// Short flower clumps occupy only a few pixels before the taller meadow
+// shrubs fade. Both CPU cells and the material use the same end distance.
+const gardenFade = { start: LOD_DISTANCES.bush.start * 0.76, end: LOD_DISTANCES.bush.end * 0.76 };
+
 function getHouseKit(): HouseKit {
   if (houseKit) return houseKit;
   const windowMaterials: THREE.MeshStandardMaterial[] = [];
@@ -1335,8 +1343,7 @@ function getHouseKit(): HouseKit {
   spireGeo.rotateY(Math.PI / 4);
   spireGeo.translate(0, 0.5, 0);
 
-  // Low garden shrubs, one shared mesh and material even on phones where
-  // the meadow grass system is absent. Their roots stay at local y = 0.
+  // One shared mesh and material for garden shrubs on all tiers. Roots stay at local y = 0.
   const gardenGeo = new THREE.IcosahedronGeometry(1, 0);
   gardenGeo.scale(0.78, 0.67, 0.63);
   gardenGeo.translate(0, 0.49, 0);
@@ -1352,7 +1359,7 @@ function getHouseKit(): HouseKit {
   const gardenMat = new THREE.MeshStandardMaterial({
     vertexColors: true, map: foliageMap(), alphaTest: 0.48, roughness: 0.95,
   });
-  applyDistanceFade(gardenMat, { ...LOD_DISTANCES.bush, key: 'house-garden' });
+  applyDistanceFade(gardenMat, { ...gardenFade, key: 'house-garden' });
   dustWithSnow(gardenMat);
 
   houseKit = {
@@ -1568,7 +1575,7 @@ function* placeHouseSteps(
 
   // 3. Filter & classify the real OSM footprints
   const placed: PlacedBuilding[] = [];
-  const gardens: PlacedBuilding[] = [];
+  const gardens: { b: PlacedBuilding; doorX?: number }[] = [];
 
   // Pause even when a footprint is rejected. Keep one ordered list so material
   // batches and their instance indices are identical across frame boundaries.
@@ -1756,6 +1763,17 @@ function* placeHouseSteps(
     if (flat) roofH = kind === 'garage' ? 0.25 : 0.45;
     BUILDING_KIND_COUNTS[kind] = (BUILDING_KIND_COUNTS[kind] ?? 0) + 1;
 
+    const doorX = kind === 'house' && !BARN_BT.test(b.bt ?? '') ? houseDoorX(w, archetype) : undefined;
+    // A footprint records an axis, not which face is the street entrance.
+    // Turning it half a turn preserves the measured roof ridge and footprint.
+    if (doorX !== undefined) {
+      const fx = Math.sin(rot) * d / 2, fz = Math.cos(rot) * d / 2;
+      const back = clearanceAt(b.x - fx, b.z - fz, 28);
+      if (back.seg?.kind === 'road' && back.gap < 28) {
+        const front = clearanceAt(b.x + fx, b.z + fz, 28);
+        if (front.seg?.kind !== 'road' || back.gap + 1 < front.gap) rot += Math.PI;
+      }
+    }
     const terrain = sampleFootprintTerrain(b.x, b.z, w, d, rot);
     const y = Math.max(terrain.centerY, terrain.maxY - 0.25);
     const foundationBottomY = terrain.minY - 0.8;
@@ -1786,10 +1804,8 @@ function* placeHouseSteps(
       chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
-    if (kind === 'house' && !BARN_BT.test(b.bt ?? '') && w >= 7 && d >= 5 && r4 < 0.78) {
-      gardens.push(placed[placed.length - 1]);
-    }
-    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop));
+    if (doorX !== undefined || kind === 'blok') gardens.push({ b: placed[placed.length - 1], doorX });
+    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop), doorX);
   }
 
   yield;
@@ -1898,36 +1914,67 @@ function* placeHouseSteps(
     kindByVar[k].forEach((list, v) => buildInstanced(list, boxGeo, kindMats[k][v], placeWall))
   );
 
-  // Alternate a short border under the back windows with a group at a
-  // side wall. Keep +Z (the entrance) clear. Soft foliage, like meadow bushes.
-  // Cull whole cells before submitting their vertices. The material still
-  // fades each shrub independently near the draw limit.
-  const cellSize = 320;
+  // Soft planting in one existing draw per cell. At most six clumps at the
+  // entrance and five in the hedge, regardless of the size of the property.
+  const cellSize = 240;
   const cells = new Map<string, { matrix: THREE.Matrix4; tint: THREE.Color }[]>();
-  const leaves = [0x65923e, 0x467849, 0x8caa48, 0x516f30, 0x964747];
+  const leaves = [0x65923e, 0x467849, 0x8caa48, 0x516f30, 0x426848];
+  const blossoms = [0xff4961, 0xffc337, 0xf6edd1, 0xb37adf, 0xeb427c];
   for (let i = 0; i < gardens.length; i++) {
-    if (i % 12 === 0) yield;
-    const b = gardens[i];
+    if (i % 5 === 0) yield;
+    const { b, doorX } = gardens[i];
     const rand = createRng(hashCoords(b.x, b.z, 67) * 0xffffffff);
     const c = Math.cos(b.rot), s = Math.sin(b.rot);
-    const side = rand() < 0.5 ? -1 : 1;
-    const tone = new THREE.Color(leaves[Math.floor(rand() * leaves.length)]);
-    for (let k = 0; k < 5; k++) {
-      const along = k < 3 ? b.w * 0.32 - k * 0.88 : b.w / 2 + 0.83;
-      const across = k < 3 ? -b.d / 2 - 0.86 : -b.d * 0.31 + (k - 3) * 0.85;
-      const x = b.x + side * along * c + across * s;
-      const z = b.z - side * along * s + across * c;
+    const green = new THREE.Color(leaves[Math.floor(rand() * leaves.length)]);
+    const bloom = new THREE.Color(blossoms[Math.floor(rand() * blossoms.length)]).multiplyScalar(1.7);
+    const plant = (lx: number, lz: number, scale: number, height: number, tone: THREE.Color): void => {
+      const x = b.x + lx * c + lz * s;
+      const z = b.z - lx * s + lz * c;
+      // Use the full road/rail/river index even before adjacent chunks load.
+      if (clearanceAt(x, z, 4).gap < 3.2 || isPointInLake(x, z) || isOnHalnyPier(x, z)) return;
+      if (isInSchoolGround(x, z, 1) || isPointInFootballPitch(x, z, 1)) return;
+      if (getTrailSurface(x, z) || getRaisedSurfaceLift(x, z) > 0) return;
       const h = getTerrainHeight(x, z);
-      if (Math.abs(h - b.y) > 1.25 || isPointInLake(x, z) || clearanceAt(x, z).gap < 3.2) continue;
-      if (isInSchoolGround(x, z, 1) || getTrailSurface(x, z) || getRaisedSurfaceLift(x, z) > 0) continue;
+      if (Math.abs(h - b.y) > 1.25 || getTerrainNormal(x, z).ny < 0.96) return;
       const key = Math.floor(x / cellSize) + ',' + Math.floor(z / cellSize);
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = []);
       dummy.position.set(x, h, z);
-      dummy.rotation.set(0, b.rot + rand() * 1.5, 0);
-      dummy.scale.set(0.78 + rand() * 0.32, 0.67 + rand() * 0.58, 0.86 + rand() * 0.24);
+      dummy.rotation.set(0, b.rot + rand() * Math.PI, 0);
+      dummy.scale.set(scale, height, scale);
       dummy.updateMatrix();
       cell.push({ matrix: dummy.matrix.clone(), tint: tone.clone().multiplyScalar(0.82 + rand() * 0.35) });
+    };
+
+    // The front door can be a whole half bay off centre. Keep the entrance
+    // path open and use the strips under the windows on either side of it.
+    // A block has multiple entrances so its garden goes behind it instead.
+    if (doorX !== undefined) {
+      for (const side of [-1, 1]) {
+        const space = b.w / 2 - side * doorX;
+        if (space < 2.45) continue;
+        const start = doorX + side * 1.95;
+        plant(start, b.d / 2 + 0.83, 0.94, 0.75 + rand() * 0.26, green);
+        const count = space >= 3.9 ? 2 : 1;
+        for (let j = 0; j < count; j++) {
+          const offset = Math.min(space - 2.25, 0.35 + j * 0.71);
+          plant(start + side * offset, b.d / 2 + 1.39 + rand() * 0.11, 0.54 + rand() * 0.17, 0.36 + rand() * 0.23, bloom);
+        }
+      }
+    }
+
+    // Broken runs of shrubs wrap a rear corner. On narrower plots a short
+    // side hedge leaves the back windows clear. Follow the actual slope.
+    const side = rand() < 0.5 ? -1 : 1;
+    const back = doorX === undefined || rand() < 0.62;
+    const n = Math.min(5, Math.floor(back ? b.w : b.d) - 1);
+    const tall = 0.91 + rand() * 0.48;
+    for (let k = 0; k < n; k++) {
+      const along = 0.68 + k * 1.05 + rand() * 0.16;
+      const out = 0.94 + rand() * 0.23;
+      const lx = side * (b.w / 2 + (back ? -along : out));
+      const lz = -b.d / 2 + (back ? -out : along);
+      plant(lx, lz, 1.05 + rand() * 0.27, tall * (0.8 + rand() * 0.32), green);
     }
   }
   for (const cell of cells.values()) {
@@ -1944,7 +1991,7 @@ function* placeHouseSteps(
     lod.position.copy(bounds.center);
     shrubs.position.copy(bounds.center).negate();
     lod.addLevel(shrubs, 0);
-    lod.addLevel(new THREE.Group(), LOD_DISTANCES.bush.end + bounds.radius);
+    lod.addLevel(new THREE.Group(), gardenFade.end + bounds.radius);
     group.add(lod);
   }
 
