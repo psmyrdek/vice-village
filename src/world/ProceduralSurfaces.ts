@@ -1263,8 +1263,8 @@ vec3 grass = mix(${C('#354e28')}, ${C('#708944')}, smoothstep(0.27, 0.73, 0.48 *
 grass = mix(grass, ${C('#ac9a50')}, smoothstep(0.49, 0.78, pFbm(w / 23.0 + 40.0)) * 0.56);   // drier sward
 grass = mix(grass, ${C('#2f5c33')}, smoothstep(0.58, 0.8, pFbm(w / 3.0 + 90.0)) * 0.35 * fMid);  // clover
 // Tussocks: soft clumps a hand-span across
-grass *= 1.0 + (pFbm(w * 3.8 + 7.0) - 0.5) * 0.95 * fMid;
-// Blades: fine streaks that swirl with the lie of the grass
+float tuft = (pFbm(w * 3.8 + 7.0) - 0.5) * fMid;
+grass *= 1.0 + tuft * 1.12;
 // Blades: short streaks lying three ways, so the sward has no grain direction
 float blades = max(
   pNoise(vec2(w.x * 150.0, w.y * 26.0)),
@@ -1343,7 +1343,23 @@ ground = mix(ground, vec3(0.045, 0.11, 0.13), vColor.g);
 float cover = uSnow * (1.0 - vColor.g) * smoothstep(0.28, 0.85, vProcWN.y);
 vec3 powder = vec3(0.76, 0.84, 0.93) * (0.78 + 0.30 * n3 - 0.18 * forestM - 0.16 * vColor.b);
 pCol = mix(ground, powder, cover * (0.9 + 0.1 * n3));
-pH = furH * fieldM * (1.0 - forestM) * (1.0 - vColor.r);
+// Ambient occlusion at the base of walls and trunks. Ease the window out
+// before its centre moves, including when a camera looks across its corners.
+vec2 localUV = (w - uContactWindow.xy) * uContactWindow.z;
+float edgeDist = max(abs(localUV.x), abs(localUV.y));
+if (uContactWindow.z > 0.0 && edgeDist < 0.5) {
+  float shade = texture2D(uContact, localUV + 0.5).r * (1.0 - smoothstep(0.31, 0.5, edgeDist));
+  pCol *= 1.0 - vec3(1.0, 0.96, 0.86) * shade * (1.0 - vColor.g);
+}
+
+// Heights in metres. Only the lighting normal changes. Fade fine features
+// before they shimmer and let snow fill furrows and cover the leaf litter.
+float hummock = (n3 - 0.5) * fMid;
+float meadowH = 0.044 * tuft + 0.055 * hummock + 0.003 * (blades - 0.72) * fFine;
+float litterH = 0.055 * hummock + 0.009 * (litter.z - 0.5) * fLit;
+float landH = mix(mix(meadowH, furH, fieldM), litterH, forestM);
+landH = mix(landH, 0.004 * ripple * pFade(fp, 0.22), vColor.r);
+pH = mix(landH, 0.024 * hummock, cover) * (1.0 - vColor.g);
 `;
 
 // ---------------------------------------------------------------------------

@@ -184,6 +184,7 @@ export class WorldStreamer {
   private readonly grids = new Map<Lod, THREE.PlaneGeometry>();
   private readonly terrainTiles = new Map<string, TerrainTile>();
   private readonly tileJobs = new Map<string, TileJobInfo>();
+  public colliderRevision = 0;
   private readonly loadedChunks = new Map<string, LoadedChunk>();
   /** Chunk files being downloaded for a chunk that is wanted. */
   private readonly pendingChunks = new Set<string>();
@@ -794,6 +795,7 @@ export class WorldStreamer {
     chunk.disposeSigns?.();
     releaseFurniture(chunk.furniture);
     unregisterStreamedRoads(key);
+    this.colliderRevision++;
     this.loadedChunks.delete(key);
     const i = this.appearing.findIndex((a) => a.obj === chunk.group);
     if (i >= 0) this.appearing.splice(i, 1);
@@ -860,6 +862,7 @@ export class WorldStreamer {
     if (!this.instantAppear && d < APPEAR_SEEN && d > APPEAR_MIN_DIST) this.appear(chunk.group);
     else freezeStatic(chunk.group);
     this.contentGroup.add(chunk.group);
+    this.colliderRevision++;
     this.loadedChunks.set(key, chunk);
     // Roads, junction asphalt and colliders go live in the same step as the meshes
     registerStreamedRoads(key, chunk.roads);

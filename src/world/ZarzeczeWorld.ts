@@ -54,6 +54,7 @@ import { type SchoolGround, buildSchoolGround } from './SchoolGroundBuilder';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
 import { StreamScheduler } from './StreamScheduler';
+import { GroundShade } from './GroundShade';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, pickTreeSpecies } from './TreeBuilder';
 import { TreeLodSet, buildTreeLodSet, updateTreeLodVisibility } from './TreeLod';
@@ -148,6 +149,7 @@ export class ZarzeczeWorld {
   public readonly viewPos = new THREE.Vector3(Number.NaN, 0, 0);
   private streamer!: WorldStreamer;
   /** Every lazy build of the world (tiles, chunks, the trails' scenery) runs through this. */
+  private readonly groundShade = new GroundShade();
   public readonly scheduler = new StreamScheduler();
   /** MTB trails from Przełęcz Przegibek: ribbons, forest, trailhead (MtbTrailsBuilder.ts). */
   public trails!: MtbTrailsScenery;
@@ -860,6 +862,9 @@ export class ZarzeczeWorld {
       updateTreeLodVisibility(this.coreTrees, view.x, view.z);
     }
     this.rail?.update(carPos.x, carPos.z);
+    const revision = this.streamer.colliderRevision + this.forest.colliderRevision;
+    this.groundShade.update(carPos.x, carPos.z, revision, this.scheduler,
+      () => this.getActiveColliders(carPos.x, carPos.z));
     this.riversAndBridges.update(elapsedTime);
 
     // 1. Animate Jezioro Żywieckie ripples (vertex shader; game clock so it stays in

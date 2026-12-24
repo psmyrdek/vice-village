@@ -34,6 +34,7 @@ export const FEATURE_DEFS = [
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },
   { name: 'skyline', what: 'distant relief beyond the far plane (DistantRelief)' },
   // Lighting and post
+  { name: 'groundShade', what: 'soft contact shade around tree trunks and foundations' },
   { name: 'shadows', what: 'every shadow map (renderer.shadowMap.enabled)' },
   { name: 'shadowNear', what: 'near sun shadow cascade (92 m around the mover)' },
   { name: 'shadowFar', what: 'far sun shadow cascade (370 m)' },

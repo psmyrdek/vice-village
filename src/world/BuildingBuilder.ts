@@ -13,6 +13,7 @@ import {
   VENUES,
 } from './mapData';
 import { ArchetypeFacadeKind, createArchetypeFacade } from './ArchetypeFacades';
+import { foundationShapes } from './GroundShade';
 import { applyDistanceFade, LOD_DISTANCES } from './DistanceLod';
 import { foliageMap, softenCrown } from './Foliage';
 import { dustWithSnow } from './SnowCover';
@@ -242,6 +243,8 @@ function addRotatedCollider(
 ): void {
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
+  const first = colliders.length;
+  const shape = { x: cx, z: cz, w, d, rot };
   // For axis-aligned or small footprints, a single AABB is already tight.
   // For larger rotated buildings (e.g. T-REX, OSP Zarzecze), a single AABB creates huge
   // invisible corner triangles in adjacent parking lots/driveways; decompose into a tight
@@ -257,6 +260,7 @@ function addRotatedCollider(
       label,
       topY,
     });
+    foundationShapes.set(colliders[first], shape);
     return;
   }
 
@@ -292,6 +296,7 @@ function addRotatedCollider(
 
   // Emit center cell first, then all remaining cells
   pushCell(midX, midZ);
+  foundationShapes.set(colliders[first], shape);
   for (let ix = 0; ix < nx; ix++) {
     for (let iz = 0; iz < nz; iz++) {
       if (ix === midX && iz === midZ) continue;

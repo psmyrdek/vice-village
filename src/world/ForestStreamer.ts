@@ -247,6 +247,7 @@ function stampFootprint(grid: Uint8Array, n: number, res: number, x0: number, z0
 
 export class ForestStreamer {
   public readonly group = new THREE.Group();
+  public colliderRevision = 0;
   private readonly tiles = new Map<string, ForestTile>();
   private readonly jobs = new Set<string>();
   private lidar: BasinTreesFile | null = null;
@@ -374,6 +375,7 @@ export class ForestStreamer {
       t.lod.group.traverse((o) => {
         if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
       });
+      this.colliderRevision++;
       this.tiles.delete(key);
     }
     for (const id of [...this.jobs]) {
@@ -582,6 +584,7 @@ export class ForestStreamer {
       freezeStatic(tile.lod.group);
     }
     this.group.add(tile.lod.group);
+    this.colliderRevision++;
     this.tiles.set(key, tile);
     if (Number.isFinite(this.lastCamX)) this.showCells(tile, this.lastCamX, this.lastCamZ);
   }
