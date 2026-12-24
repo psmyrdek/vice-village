@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gearMesh } from './gear';
 import { BoatPhysics } from './BoatPhysics';
 import { WaterFx } from './WaterFx';
 
@@ -55,9 +56,7 @@ export class Motorboat {
     this.hull.add(hullMesh);
 
     const deckMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.8 });
-    const teak = new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.75 });
-    const vinyl = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.6 });
-    const vinylAccent = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 });
+    const teak = new THREE.MeshStandardMaterial({ color: 0x503322, roughness: 0.75 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.3 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.85 });
     const glass = new THREE.MeshStandardMaterial({
@@ -78,7 +77,7 @@ export class Motorboat {
     };
 
     // Cockpit sole (teak) and foredeck
-    add(new THREE.BoxGeometry(1.6, 0.05, 3.3), teak, 0, 0.14, 0.85);
+    add(new THREE.BoxGeometry(1.6, 0.04, 3.3), teak, 0, 0.134, 0.85);
     const fore = new THREE.Shape();
     const g3 = STATIONS[3];
     const g4 = STATIONS[4];
@@ -118,17 +117,21 @@ export class Motorboat {
     add(new THREE.BoxGeometry(1.94, 0.04, 0.05), chrome, 0, 1.11, -1.23);
 
     // Starboard helm console with wheel, gauge and throttle
-    add(new THREE.BoxGeometry(0.62, 0.62, 0.55), deckMat, 0.45, 0.47, -0.85);
+    this.hull.add(gearMesh('seats'));
     const dash = add(new THREE.BoxGeometry(0.6, 0.06, 0.4), dark, 0.45, 0.8, -0.82);
     dash.rotation.x = -0.35;
-    this.wheel.position.set(0.45, 0.92, -0.62);
-    this.wheel.rotation.x = -1.0;
+    // Put the rim under the seated driver's palms. The shaft runs down
+    // the wheel's local -Z axis into the sloped dashboard.
+    const radius = 0.217;
+    this.wheel.position.set(0.45, 0.98, -0.36);
+    this.wheel.rotation.x = -0.62;
     this.hull.add(this.wheel);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 18), dark);
-    this.wheel.add(rim);
+    const shaft = add(new THREE.CylinderGeometry(0.042, 0.065, 0.36, 12), dark, 0, 0, -0.16, this.wheel);
+    shaft.rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(radius, 0.018, 8, 28), dark, 0, 0, 0, this.wheel);
     for (let k = 0; k < 3; k++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.17, 0.015), chrome);
-      spoke.position.y = 0.085;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.019, radius, 0.015), chrome);
+      spoke.position.y = radius / 2;
       const holder = new THREE.Group();
       holder.rotation.z = (k / 3) * Math.PI * 2;
       holder.add(spoke);
@@ -138,35 +141,13 @@ export class Motorboat {
     throttle.rotation.x = 0.4;
     add(new THREE.SphereGeometry(0.035, 8, 6), dark, 0.76, 0.98, -0.71);
 
-    // Helm seat and rear bench
-    add(new THREE.BoxGeometry(0.5, 0.36, 0.48), vinyl, 0.45, 0.33, 0.25);
-    add(new THREE.BoxGeometry(0.5, 0.42, 0.1), vinylAccent, 0.45, 0.72, 0.5);
-    add(new THREE.BoxGeometry(0.5, 0.36, 0.48), vinyl, -0.45, 0.33, 0.25);
-    add(new THREE.BoxGeometry(0.5, 0.42, 0.1), vinylAccent, -0.45, 0.72, 0.5);
-    add(new THREE.BoxGeometry(1.8, 0.36, 0.6), vinyl, 0, 0.33, 2.15);
-    add(new THREE.BoxGeometry(1.8, 0.3, 0.12), vinylAccent, 0, 0.66, 2.42);
     this.seatAnchor.position.set(0.45, 0.52, 0.22);
     this.hull.add(this.seatAnchor);
 
     // Outboard on the transom: cowling, leg, cavitation plate, propeller. Pivots to steer.
     this.outboard.position.set(0, 0.55, 2.72);
     this.hull.add(this.outboard);
-    const cowlMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.2 });
-    const cowl = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 4, 10), cowlMat);
-    cowl.scale.set(1, 1, 1.25);
-    cowl.position.set(0, 0.42, 0.22);
-    cowl.castShadow = true;
-    this.outboard.add(cowl);
-    const decal = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.4), vinylAccent);
-    decal.position.set(0, 0.45, 0.22);
-    this.outboard.add(decal);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 0.22), cowlMat);
-    leg.position.set(0, -0.2, 0.2);
-    leg.castShadow = true;
-    this.outboard.add(leg);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.4), cowlMat);
-    plate.position.set(0, -0.48, 0.2);
-    this.outboard.add(plate);
+    this.outboard.add(gearMesh('motor'));
     this.prop.position.set(0, -0.62, 0.36);
     this.outboard.add(this.prop);
     for (let k = 0; k < 3; k++) {

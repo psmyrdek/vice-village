@@ -1,0 +1,5 @@
+[
+  {"name":"stern","vehicle":"boat","pos":[2000,-600,0],"time":15,"weather":"clear","cam":[2002.6,2.4,-594.6],"look":[2000,0.65,-598.7],"fov":41,"ui":false,"eval":"({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"},
+  {"name":"helm","vehicle":"boat","pos":[900,200,0],"time":10,"weather":"clear","cam":[898.3,2.9,197.9],"look":[900,0.5,200.8],"fov":48,"ui":false},
+  {"name":"chase","vehicle":"boat","pos":[2000,-600,0],"time":17,"weather":"clear","cam":null,"ui":true}
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "name": "foot",
+    "vehicle": "foot",
+    "pos": [
+      -418,
+      700,
+      0
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async()=>{const [x,y,z]=__vv.state().pos;await __vv.apply({cam:[x+0.84,y+1.63,z+2.25],look:[x,y+1,z],fov:48});return {drift:__vv.frozen().drift,nan:__vv.nanCheck()}})()"
+  },
+  {
+    "name": "roadbike",
+    "vehicle": "roadbike",
+    "pos": [
+      -418,
+      700,
+      0
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async()=>{const [x,y,z]=__vv.state().pos;await __vv.apply({cam:[x+2.6,y+1.63,z+1.05],look:[x,y+1,z],fov:48});return {drift:__vv.frozen().drift,nan:__vv.nanCheck()}})()"
+  },
+  {
+    "name": "mtb",
+    "vehicle": "mtb",
+    "pos": [
+      -3276.7,
+      -8216.5,
+      0
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": false,
+    "eval": "(async()=>{const [x,y,z]=__vv.state().pos;await __vv.apply({cam:[x+1.3,y+1.63,z+2.15],look:[x,y+1,z],fov:48});return {drift:__vv.frozen().drift,nan:__vv.nanCheck()}})()"
+  },
+  {
+    "name": "trail",
+    "vehicle": "mtb",
+    "pos": [
+      -3276.7,
+      -8216.5,
+      0
+    ],
+    "time": 15,
+    "weather": "clear",
+    "ui": true,
+    "eval": "__vv.state().vehicle",
+    "cam": null
+  }
+]

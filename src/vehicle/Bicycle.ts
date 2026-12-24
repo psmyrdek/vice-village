@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gearMesh } from './gear';
 import { buildHead, limbSegment, loft, type LoftSection } from './CharacterParts';
 import { BikeType } from './BikePhysics';
 import { BikeComputer } from './BikeComputer';
@@ -557,6 +558,31 @@ export class Bicycle {
     return wheel;
   }
 
+  /** Orient a bidon along its mounting tube, with the cap towards the top.
+   * In the frame triangle, the seat and down tubes face opposite ways. */
+  private addBottle(
+    tubeEnd: THREE.Vector3, along: number, offset: number, length: number,
+    body: THREE.Material, cap: THREE.Material
+  ): void {
+    const axis = tubeEnd.clone().sub(this.bbPos).normalize();
+    const bottle = new THREE.Group();
+    bottle.rotation.x = Math.atan2(axis.z, axis.y);
+    bottle.position.copy(this.bbPos).addScaledVector(axis, along);
+    bottle.position.y -= axis.z * offset;
+    bottle.position.z += axis.y * offset;
+    const h = length / 2;
+    bottle.add(new THREE.Mesh(loft([
+      { y: -h, rx: 0.026 }, { y: -h + 0.006, rx: 0.034 },
+      { y: h - 0.052, rx: 0.034 }, { y: h - 0.041, rx: 0.028 },
+      { y: h - 0.024, rx: 0.028 }, { y: h - 0.017, rx: 0.034 }, { y: h, rx: 0.033 },
+    ], 12), body));
+    bottle.add(new THREE.Mesh(loft([
+      { y: h - 0.002, rx: 0.034 }, { y: h + 0.009, rx: 0.034 },
+      { y: h + 0.017, rx: 0.01 }, { y: h + 0.029, rx: 0.009 },
+    ], 12), cap));
+    this.bodyGroup.add(bottle);
+  }
+
   /** Builds a sculpted ergonomic cycling saddle with rails. */
   private buildSaddle(
     pos: THREE.Vector3,
@@ -983,21 +1009,8 @@ export class Bicycle {
     }
 
     // Twin aero bidons (water bottles) inside main triangle
-    const bottleGeo = new THREE.CylinderGeometry(0.031, 0.03, 0.175, 12);
-    const capGeo = new THREE.CylinderGeometry(0.018, 0.028, 0.026, 10);
-    const b1 = new THREE.Group();
-    b1.add(new THREE.Mesh(bottleGeo, mats.accentMat));
-    const c1 = new THREE.Mesh(capGeo, mats.matteBlackMat);
-    c1.position.y = 0.098;
-    b1.add(c1);
-    b1.position.set(0, 0.49, -0.11);
-    b1.rotation.x = 0.84;
-    this.bodyGroup.add(b1);
-
-    const b2 = b1.clone();
-    b2.position.set(0, 0.48, 0.115);
-    b2.rotation.x = -0.32;
-    this.bodyGroup.add(b2);
+    this.addBottle(headBottom, 0.31, 0.061, 0.175, mats.accentMat, mats.matteBlackMat);
+    this.addBottle(seatCluster, 0.213, -0.055, 0.175, mats.accentMat, mats.matteBlackMat);
 
     // Aero D-shaped carbon seatpost + sculpted race saddle
     const seatTop = new THREE.Vector3(0, 0.96, 0.295);
@@ -1151,10 +1164,7 @@ export class Bicycle {
     this.bodyGroup.add(this.createTube(headBottom, headTop, 0.029, mats.darkMetalMat, 14, 0.026));
 
     // Compact Fidlock-style trail water bottle on down tube
-    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.031, 0.145, 12), mats.matteBlackMat);
-    bottle.position.set(0, 0.61, -0.18);
-    bottle.rotation.x = 0.78;
-    this.bodyGroup.add(bottle);
+    this.addBottle(headBottom, 0.385, 0.068, 0.145, mats.matteBlackMat, mats.accentMat);
 
     // Dropper seatpost (black outer collar + Kashima gold telescoping dropper stanchion!)
     const dropperCollar = new THREE.Vector3(0, 0.78, 0.275);
@@ -1598,21 +1608,19 @@ export class Bicycle {
       this.cyclistTorsoPivot.add(band);
 
       for (const px of [-0.07, 0, 0.07]) {
-        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.025), jerseyMat);
-        pocket.position.set(px, 0.11, 0.092);
+        const pocket = new THREE.Mesh(loft([
+          { y: -0.052, rx: 0.026, rz: 0.011 },
+          { y: -0.044, rx: 0.034, rz: 0.019 },
+          { y: 0.048, rx: 0.034, rz: 0.023 },
+          { y: 0.054, rx: 0.033, rz: 0.019 },
+        ], 10, 3), jerseyMat);
+        pocket.position.set(px, 0.122, px ? 0.084 : 0.098);
+        pocket.rotation.y = px * 5;
         this.cyclistTorsoPivot.add(pocket);
       }
     } else {
       // MTB cyclist: contoured hydration pack + shoulder straps
-      const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.18, 8, 12), backpackMat);
-      pack.scale.set(1.25, 1, 0.56);
-      pack.position.set(0, 0.26, 0.135);
-      pack.castShadow = true;
-      this.cyclistTorsoPivot.add(pack);
-
-      const packAccent = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.02), mats.accentMat);
-      packAccent.position.set(0, 0.31, 0.19);
-      this.cyclistTorsoPivot.add(packAccent);
+      this.cyclistTorsoPivot.add(gearMesh('pack'));
 
       for (const side of [-1, 1]) {
         const strap = this.createTube(

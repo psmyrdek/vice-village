@@ -1,6 +1,46 @@
 import * as THREE from 'three';
 import { buildHand, buildHead, limbSegment, loft } from './CharacterParts';
 
+// Project the same mountain print onto the two panels of the windbreaker.
+// The front is divided by the zip. Both panels flex with the existing torso.
+function windbreaker(geo: THREE.BufferGeometry): THREE.Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#109f9b';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#ffb547';
+  ctx.beginPath();
+  ctx.arc(158, 95, 29, 0, Math.PI * 2);
+  ctx.fill();
+  const ridge = (color: string, heights: number[]) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 256);
+    heights.forEach((y, i) => ctx.lineTo(i * 256 / (heights.length - 1), y));
+    ctx.lineTo(256, 256);
+    ctx.fill();
+  };
+  ridge('#cef5df', [123, 108, 116, 96, 78, 99, 112, 95, 104, 98, 118]);
+  ridge('#176479', [133, 119, 124, 109, 82, 110, 117, 101, 109, 102, 127]);
+  ridge('#102f49', [114, 132, 123, 135, 125, 118, 130, 123, 114, 124, 112]);
+  ctx.fillStyle = '#3cc3b6';
+  ctx.fillRect(0, 143, 256, 5);
+  ctx.fillStyle = '#ffb547';
+  ctx.fillRect(0, 152, 256, 2);
+  for (const [x, y, w] of [[144, 144, 28], [150, 149, 18], [155, 157, 8]]) ctx.fillRect(x, y, w, 2);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const p = geo.attributes.position;
+  const uv = [];
+  for (let i = 0; i < p.count; i++) uv.push(0.5 + p.getX(i) / 0.4, (p.getY(i) + 0.08) / 0.58);
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const torso = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.68 }));
+  torso.castShadow = true;
+  return torso;
+}
+
 export type PedestrianPose = 'walk' | 'wade' | 'swim' | 'sit';
 
 export interface PedestrianAnimInput {
@@ -94,7 +134,7 @@ export class Pedestrian {
     this.spine.position.set(0, 0.08, 0);
     this.pelvis.add(this.spine);
     this.spine.add(
-      mesh(
+      windbreaker(
         loft(
           [
             { y: -0.075, rx: 0.178, rz: 0.124, z: 0.006 },
@@ -109,8 +149,7 @@ export class Pedestrian {
           ],
           22,
           2.3
-        ),
-        jacket
+        )
       )
     );
     // Elasticated hem, zip & stand collar
