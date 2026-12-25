@@ -544,7 +544,39 @@ float h = 0.0;
 float rough = 1.0;
 vec3 col;
 
-#if KIND == 2
+#if KIND == 1
+  // Coil-coated steel. Long panels run uninterrupted from ridge to gutter.
+  // Across-panel derivatives stay small even when viewed nearly edge-on.
+  float pitch = 0.575;
+  float strip = along / pitch + seed;
+  float x = (fract(strip) - 0.5) * pitch;
+  float joint = 0.5 * pitch - abs(x);
+  float pixel = max(fwidth(along), 1e-5);
+  float resolved = pFade(pixel, pitch);
+  float panel = (pHash(vec2(floor(strip), seed * 31.0)) - 0.5) * resolved;
+
+  // A folded edge catches the sun, with an occluded crease on each side.
+  // Broaden the apparent fold by the pixel width, preserving its area.
+  float width = 0.026 + 0.5 * pixel;
+  float fold = (1.0 - smoothstep(0.0, width, joint)) * (0.026 / width) * resolved;
+  float crease = (1.0 - smoothstep(0.0, 0.086 + 0.4 * pixel, joint)) * resolved;
+  float bow = 1.0 - x * x * (4.0 / (pitch * pitch));
+  float runoff = pNoise(m * vec2(3.1, 0.31) + seed * 47.0);
+  float patina = pNoise(m * 0.68 + seed * 32.0);
+  col = mix(COL_A, COL_B, 0.56 + 0.34 * panel + 0.22 * (runoff - 0.5));
+  col *= 0.96 + 0.12 * patina - 0.56 * crease + 1.26 * fold;
+  h = 0.032 * fold + 0.005 * bow * resolved;
+  rough = 0.68 + 0.11 * panel + 0.16 * patina - 0.22 * fold;
+
+  #ifdef RIDGE
+    // Folded ridge flashing with a dark return, spanning both slopes.
+    float rd = (vProcI.y - vProcL.y) / sl;
+    float cap = pFill(rd - 0.23, fp);
+    float edge = pLine(abs(rd - 0.23), 0.031, fp);
+    col = mix(col, mix(COL_A, COL_B, 0.71), cap) * (1.0 - 0.65 * edge);
+    h = mix(h, 0.044, cap);
+  #endif
+#elif KIND == 2
   // Standing-seam copper sheet with verdigris
   float pw = 0.52;
   float fS = pFade(fp, 0.12);
@@ -569,9 +601,6 @@ vec3 col;
   float fCourse = pFade(foot.y, TILE_L);
   float fT = min(fAcross, fCourse);
   vec2 q = m / ts;
-  #if KIND == 1
-    q.x += 0.5 * mod(floor(q.y), 2.0);
-  #endif
   vec2 id = floor(q);
   vec2 f = fract(q);
   float rnd = mix(0.5, pHash(id + seed * 91.0), fT);
@@ -579,18 +608,11 @@ vec3 col;
   col = mix(COL_A, COL_B, 0.18 + 0.68 * rnd);
   col = mix(col, COL_C, smoothstep(0.81, 0.96, rnd) * 0.65 * fT);
 
-  #if KIND == 0
-    // S-profile clay pantile: a rounded roll and a shaded trough
-    float prof = 0.5 + 0.5 * cos(6.2832 * (f.x - 0.3));
-    prof = prof * prof * (3.0 - 2.0 * prof);
-    col *= mix(0.94, 0.58 + 0.72 * prof, fAcross);
-    h += prof * 0.045 * fAcross;
-  #else
-    // Flat interlocking tile with a tight side joint
-    float sj = min(f.x, 1.0 - f.x) * ts.x;
-    col *= 1.0 - 0.4 * (1.0 - smoothstep(0.004, 0.008 + fp, sj)) * fT;
-    h += smoothstep(0.0, 0.01, sj) * 0.004 * fT;
-  #endif
+  // S-profile clay pantile. The exposed roll is smoother than the trough.
+  float prof = 0.5 + 0.5 * cos(6.2832 * (f.x - 0.3));
+  prof = prof * prof * (3.0 - 2.0 * prof);
+  col *= mix(0.94, 0.53 + 0.82 * prof, fAcross);
+  h += prof * 0.045 * fAcross;
 
   // Sunlit bevel immediately above the recessed joint. A shallow ramp
   // over the tile keeps the overlapping courses readable from the street.
@@ -605,7 +627,7 @@ vec3 col;
   float lichen = smoothstep(0.6, 0.78, pFbm(m * 1.4 + seed * 70.0));
   col = mix(col, LICHEN, lichen * LICHEN_AMT);
   col *= 0.92 + 0.16 * seed;
-  rough = 1.0 + 0.15 * lichen - 0.1 * rnd;
+  rough = 0.92 + 0.18 * lichen - 0.1 * rnd - 0.28 * (prof - 0.5) * fAcross;
 
   #ifdef RIDGE
     // Half-round ridge tiles capping the apex
@@ -634,8 +656,10 @@ if (vProcUv.y > 1.5) {
 }
 
 pCol = col;
-pRough = rough;
-pH = h;
+// Snow fills the troughs first and dulls the finish of upward-facing metal.
+float cover = uSnow * vCatch;
+pRough = mix(rough, 1.5, cover);
+pH = h * (1.0 - 0.78 * cover);
 `;
 
 const ROOF_PALETTES: Record<RoofKind, Record<string, string | number>> = {
@@ -650,9 +674,7 @@ const ROOF_PALETTES: Record<RoofKind, Record<string, string | number>> = {
     LICHEN: C('#5f6a44'), LICHEN_AMT: '0.45',
   },
   graphite: {
-    KIND: 1, TILE_W: '0.33', TILE_L: '0.40',
-    COL_A: C('#282d33'), COL_B: C('#50545a'), COL_C: C('#61656b'),
-    LICHEN: C('#5a6455'), LICHEN_AMT: '0.3',
+    KIND: 1, COL_A: C('#282d33'), COL_B: C('#50545a'),
   },
   copper: { KIND: 2 },
 };
@@ -691,6 +713,9 @@ uniform vec3 uAccent;
 /** Glazing, frame, mullions and curtains for an opening of half-size b centred on p. */
 void pWindow(
   vec2 p, vec2 b, float panes, float aa, float rnd, float rnd2, vec3 frameCol,
+  #ifdef ARCH
+    vec2 sight,
+  #endif
   inout vec3 col, inout float rough, inout vec3 emis
 ) {
   float dOuter = pBox(p, b);
@@ -709,16 +734,40 @@ void pWindow(
   bars *= step(0.03, gb.x - abs(p.x));
   float glassM = inGlass * (1.0 - bars);
 
-  float gy = p.y / gb.y * 0.5 + 0.5;
+  float gy = clamp(p.y / max(0.01, gb.y) * 0.5 + 0.5, 0.0, 1.0);
+  vec2 drape = p;
+  float roomLight = 1.0;
+  #ifdef ARCH
+    // Project the same sight line as the masonry reveal onto the curtain
+    // rail and back wall. A ray beyond that wall's bounds sees a return
+    // or the ceiling. All panes share one room, even as the rider passes.
+    float detail = pFade(aa, 0.48);
+    drape -= 0.16 * sight * detail;
+    vec2 rear = p - sight * (2.65 + rnd * 1.2);
+    vec2 edge = abs(rear - vec2(0.0, 0.18)) - vec2(1.7 + 0.6 * rnd2, 1.38);
+    float back = pFill(max(edge.x, edge.y), 0.06 + aa);
+    float ceiling = smoothstep(1.46, 1.66, rear.y) * smoothstep(-0.15, 0.15, edge.y - edge.x);
+    // Dark hallway behind the opening, occluded by both the side walls
+    // and near curtains. Suppress the cutout on the small door light.
+    vec2 hall = rear - vec2(mix(-1.03, 1.03, rnd2), -0.22);
+    float opening = pFill(pBox(hall, vec2(0.44, 1.03)), 0.04 + aa) * step(0.4, b.y);
+    roomLight = mix(1.0, 0.60 + 0.76 * ceiling + back * (0.54 - 0.95 * opening), detail);
+    // Sky and ground shift across the pane with the eye elevation.
+    float horizon = smoothstep(-0.08, 0.16, -sight.y + (rnd - 0.5) * 0.035);
+    float glancing = smoothstep(0.24, 4.2, dot(sight, sight));
+    vec3 glass = mix(${C('#111d22')}, ${C('#344960')}, horizon) * roomLight;
+    glass += ${C('#88b1d6')} * glancing * (0.10 + 0.23 * horizon);
+  #else
   vec3 glass = mix(${C('#141d28')}, ${C('#31475f')}, gy);
   // Sky caught in the pane: a soft diagonal sheen that differs per pane
   float pane = floor((p.x + gb.x) / paneW);
   float sheen = 1.0 - smoothstep(0.0, 0.25, abs(fract((p.x * 0.9 + p.y * 0.6) * 0.9 + pane * 0.37 + rnd) - 0.5));
   glass += ${C('#9fc4e4')} * sheen * 0.16;
+  #endif
 
   // Net curtains gathered at the sides, sometimes a blind pulled part-way down
-  float fold = 0.82 + 0.18 * sin(p.x * 95.0 + rnd * 20.0);
-  float curtain = smoothstep(0.5, 0.78, abs(p.x) / gb.x) * step(0.3, rnd2);
+  float fold = 0.82 + 0.18 * sin(drape.x * 95.0 + rnd * 20.0) * pFade(aa, 0.055);
+  float curtain = smoothstep(0.5, 0.78, abs(drape.x) / gb.x) * step(0.3, rnd2);
   curtain = max(curtain, step(0.82, rnd2) * 0.85);
   float blind = step(rnd2, 0.22) * pFill(gb.y * (1.0 - 1.2 * rnd) - p.y, aa);
   vec3 inside = mix(glass, ${C('#d9d6cc')} * fold, curtain * 0.5);
@@ -734,7 +783,7 @@ void pWindow(
   // At night roughly two windows in three are lit, each a slightly different warm white
   float lit = step(0.36, fract(rnd * 7.31 + rnd2 * 3.17));
   vec3 warm = mix(vec3(1.0, 0.78, 0.5), vec3(1.0, 0.95, 0.82), fract(rnd * 13.7));
-  float glow = (0.55 + 0.45 * curtain) * (1.0 - 0.6 * blind) * (0.75 + 0.25 * gy);
+  float glow = mix(0.55 * roomLight, 1.0, curtain) * (1.0 - 0.6 * blind) * (0.75 + 0.25 * gy);
   emis += warm * glow * glassM * inFrame * lit * (0.55 + 0.45 * rnd2);
 }
 `;
@@ -938,7 +987,7 @@ if (hasWin) {
   vec3 pane = lining;
   float paneRough = rough;
   vec3 lamp = vec3(0.0);
-  pWindow(inset, wb, PANES, aa, wr, wr2, WIN_FRAME, pane, paneRough, lamp);
+  pWindow(inset, wb, PANES, aa, wr, wr2, WIN_FRAME, slope, pane, paneRough, lamp);
   float opening = pBox(wp, wb);
   col *= 0.55 + 0.45 * smoothstep(0.0, 0.075 + aa, abs(opening));
   col = mix(col, pane, reveal);
@@ -989,7 +1038,7 @@ if (hasWin) {
   rough = mix(rough, 0.62, dm);
   // Glazed upper light
   vec2 gp = vec2(dp.x, dp.y - dhs.y * 0.5);
-  pWindow(gp, vec2(dhs.x - 0.15, dhs.y * 0.32), 2.0, aa, wr, 0.5, DOOR_COL * 0.7, col, rough, emis);
+  pWindow(gp, vec2(dhs.x - 0.15, dhs.y * 0.32), 2.0, aa, wr, 0.5, DOOR_COL * 0.7, vec2(0.0), col, rough, emis);
   // Brass lever handle
   float handle = pFill(pBox(dp - vec2(dhs.x - 0.1, -0.05), vec2(0.045, 0.014)), aa);
   col = mix(col, ${C('#c8a13a')}, handle);
@@ -1173,9 +1222,14 @@ col = mix(col, uWall * 0.56, pFill(v - 0.15, aa));
 col *= 1.0 + 0.28 * pBand(v, 0.15, 0.19, aa);
 
 // Attic window
-vec2 wb = vec2(0.42, 0.5);
-float wy = 1.0;
-if (halfBase * (1.0 - (wy + wb.y) / H) > wb.x + 0.5) {
+#ifdef USE_COLOR
+  bool balcony = vColor.r > 0.5;
+#else
+  bool balcony = false;
+#endif
+vec2 wb = balcony ? vec2(0.64, 0.98) : vec2(0.42, 0.5);
+float wy = balcony ? 1.035 : 1.0;
+if (balcony || halfBase * (1.0 - (wy + wb.y) / H) > wb.x + 0.5) {
   vec2 wp = vec2(u, v - wy);
   float wr = pHash(vec2(seed * 311.0, side * 3.0 + 5.0));
   float frame = pBox(wp, wb + 0.09);
@@ -1200,6 +1254,7 @@ export function createGableMaterial(wall: string, trim = '#f3f1ea'): THREE.MeshS
   });
   return proceduralize(mat, {
     key: 'gable',
+    vertexColorIsMask: true,
     pars: FACADE_PARS,
     body: GABLE_BODY,
     emissive: true,

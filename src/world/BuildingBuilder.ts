@@ -1,3 +1,4 @@
+import { AtticDetails } from './atticDetails';
 import { enableInstanceRanges } from './instanceRanges';
 import * as THREE from 'three';
 import {
@@ -76,6 +77,7 @@ interface PlacedBuilding {
   ridgeAcross: boolean;
   /** Per-instance multiplier on the roof palette, from the orthophoto (null: palette as is) */
   roofTint: THREE.Color | null;
+  balcony?: boolean;
   hasChimney: boolean;
   chimneyOffsetX: number;
   chimneyOffsetZ: number;
@@ -1575,6 +1577,7 @@ function* placeHouseSteps(
 
   // 3. Filter & classify the real OSM footprints
   const placed: PlacedBuilding[] = [];
+  const attic = new AtticDetails();
   const gardens: { b: PlacedBuilding; doorX?: number }[] = [];
 
   // Pause even when a footprint is rejected. Keep one ordered list so material
@@ -1804,6 +1807,19 @@ function* placeHouseSteps(
       chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
+    // Keep the hood clear of the eaves and any balcony on a crosswise gable.
+    if (doorX !== undefined && w > 4 && wallH - (flat ? 0 : roofH * 0.20) > 3.55) {
+      const base = archetype === 'kostka' ? 0.7 : archetype === 'beskidzki' ? 0.55 : 0.4;
+      attic.entrance(b.x, y + base + 2.46, b.z, rot, doorX, d / 2);
+    }
+    if (doorX !== undefined && !flat && roofForm === 'gable' && wallH >= 2.8) {
+      const house = placed[placed.length - 1];
+      const cx = house.hasChimney ? house.chimneyOffsetX : Infinity;
+      const cz = house.hasChimney ? house.chimneyOffsetZ : Infinity;
+      house.balcony = attic.add(b.x, y + wallH, b.z, rot + (ridgeAcross ? Math.PI / 2 : 0),
+        ridgeAcross ? d : w, ridgeAcross ? w : d, roofH, hashCoords(b.x, b.z, 67),
+        ridgeAcross ? -cz : cx, ridgeAcross ? cx : cz);
+    }
     if (doorX !== undefined || kind === 'blok') gardens.push({ b: placed[placed.length - 1], doorX });
     addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop), doorX);
   }
@@ -2091,12 +2107,17 @@ function* placeHouseSteps(
 
   // 4d. Closed gable end triangles (szczyty), gable roofs only: wood-trimmed on houses, plain
   // render on bloks, schools and garages, white on churches, the hall's own cladding on halls
-  buildInstanced(beskidzkiGables, gableEndsGeo, beskidGableMat, placeGable, false);
-  buildInstanced(cottageGables, gableEndsGeo, cottageGableMat, placeGable, false);
+  // The gable shader reads the instance colour as a door/window flag.
+  const windowOnly = new THREE.Color(0);
+  const glazing = (b: PlacedBuilding) => b.balcony ? WHITE : windowOnly;
+  buildInstanced(beskidzkiGables, gableEndsGeo, beskidGableMat, placeGable, false, glazing);
+  buildInstanced(cottageGables, gableEndsGeo, cottageGableMat, placeGable, false, glazing);
   buildInstanced(plainGables, gableEndsGeo, plainGableMat, placeGable, false);
   buildInstanced(churchGables, gableEndsGeo, churchGableMat, placeGable, false);
   hallGablesByVar.forEach((list, v) => buildInstanced(list, gableEndsGeo, kindMats.hall[v], placeGable, false));
   retailGablesByVar.forEach((list, v) => buildInstanced(list, gableEndsGeo, kindMats.retail[v], placeGable, false));
+
+  attic.build(group);
 
   // 4e. Chimneys across all house archetypes
   yield;
