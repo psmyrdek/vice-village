@@ -164,14 +164,14 @@ export class ResolutionGovernor {
   private readonly min: number;
   private sum = 0;
   private frames = 0;
-  private window = 0;
+  private at30 = 0;
   private goodWindows = 0;
   private badWindows = 0;
   private sinceRaise = 1000;
   private ceiling: number;
   /** Frame budget in ms. 60 Hz until the display proves to be capped at 30 (iOS Low Power Mode). */
   private budget = 1000 / 60;
-  private lastDropAvg = 0;
+  private beforeCapProbe = 0;
   private cooldown = 0;
   private pinned = false;
 
@@ -192,36 +192,39 @@ export class ResolutionGovernor {
    */
   public pin(ratio: number | true | null): number {
     this.pinned = ratio !== null;
-    this.sum = this.frames = this.window = this.goodWindows = this.badWindows = this.cooldown = 0;
+    this.sum = this.frames = this.at30 = this.goodWindows = this.badWindows = this.cooldown = this.beforeCapProbe = 0;
     if (ratio !== null) this.ratio = ratio === true ? this.max : Math.min(this.max, Math.max(0.25, ratio));
     return this.ratio;
   }
 
-  /** `frameMs`: time since the previous frame. `steady`: false while loading or streaming. */
+  /** `frameMs`: time since the previous frame. `steady`: visible, ordinary play. */
   public sample(frameMs: number, steady: boolean): number | null {
     if (this.pinned || this.min >= this.max) return null;
-    // A hitch (tab switch, chunk build, shader compile) says nothing about the steady cost
-    if (!steady || frameMs > 120) {
-      this.sum = this.frames = this.window = 0;
+    if (!steady) {
+      this.sum = this.frames = this.at30 = this.goodWindows = this.badWindows = this.beforeCapProbe = 0;
       return null;
     }
+    // Drop an isolated stall without throwing away the preceding normal frames.
+    if (frameMs > 120 || frameMs <= 0) return null;
     this.sum += frameMs;
     this.frames++;
-    this.window += frameMs;
-    if (this.window < 1000) return null;
+    if (Math.abs(frameMs - 1000 / 30) < 3) this.at30++;
+    if (this.sum < 1000) return null;
     const avg = this.sum / this.frames;
-    this.sum = this.frames = this.window = 0;
+    // Alternating 16 and 50 ms frames also average 30 fps. A refresh cap has a
+    // regular cadence on both sides of the probe, and can disappear mid-ride.
+    const capped = this.at30 >= 0.8 * this.frames && Math.abs(avg - 1000 / 30) < 2.5;
+    this.sum = this.frames = this.at30 = 0;
+    if (avg < 29) this.budget = 1000 / 60;
     if (this.cooldown > 0) {
       this.cooldown--;
-      // The window right after a drop tells whether the drop helped at all
-      if (this.lastDropAvg > 0) {
-        if (avg > this.lastDropAvg * 0.93 && Math.abs(avg - 1000 / 30) < 2.5) {
-          // Fewer pixels, same 33 ms: the display itself runs at 30 Hz. Give the pixels back.
-          this.budget = 1000 / 30;
-          this.lastDropAvg = 0;
-          return this.set(this.max);
-        }
-        this.lastDropAvg = 0;
+      const previous = this.beforeCapProbe;
+      this.beforeCapProbe = 0;
+      if (previous && capped) {
+        this.budget = 1000 / 30;
+        // Restore only the step that matched the cap. Higher resolutions may
+        // already have proved too expensive even at 30 Hz.
+        return this.set(previous);
       }
       return null;
     }
@@ -232,7 +235,7 @@ export class ResolutionGovernor {
       // One slow second can be anything (a chunk arriving, a train passing): wait for two
       if (++this.badWindows < 2 || this.ratio <= this.min) return null;
       this.badWindows = 0;
-      this.lastDropAvg = avg;
+      this.beforeCapProbe = capped ? this.ratio : 0;
       this.cooldown = 1;
       // A step up that had to be taken back was one too many: never go above here again.
       // Every change reallocates the canvas and the render targets, which is a visible

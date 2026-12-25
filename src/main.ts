@@ -388,7 +388,7 @@ class ViceVillageGame {
     const root = document.getElementById('game-root')!;
 
     // MSAA on the canvas framebuffer is pure waste here: the frame renders into the
-    // MoodFilter composer's own 4×-MSAA target and is only blitted to the canvas as a
+    // MoodFilter's own MSAA target and is only blitted to the canvas as a
     // textured quad, so the canvas' multisampling never influences a single pixel.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     // Three r174 calls gl.getShaderInfoLog(shader).trim() in onFirstUse when checkShaderErrors
@@ -3534,7 +3534,9 @@ class ViceVillageGame {
     const frameAt = performance.now();
     const nextRatio = this.governor.sample(
       frameAt - this.lastFrameAt,
-      this.started && !this.world.isStreaming && document.visibilityState === 'visible'
+      // Background downloads and fade-ins can span entire drives. Count real gameplay
+      // frames throughout them, excluding masked jumps and synthetic debug steps.
+      this.started && recordDebug && !this.relocation && document.visibilityState === 'visible'
     );
     this.lastFrameAt = frameAt;
     if (nextRatio !== null) this.resizePending = true;

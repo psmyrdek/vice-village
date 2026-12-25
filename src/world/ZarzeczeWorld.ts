@@ -93,7 +93,12 @@ export class ZarzeczeWorld {
   private static readonly SKY_DAY = new THREE.Color(0x91c3e6);
   private static readonly SKY_SUNSET = new THREE.Color(0xf28a52);
   private static readonly SKY_NIGHT = new THREE.Color(0x142946);
-  private static readonly SUN_DAY = new THREE.Color(0xffedcd);
+  private static readonly SUN_DAY = new THREE.Color(0xfff1de);
+  private static readonly SUN_LOW = new THREE.Color(0xffc48a);
+  private static readonly SKY_FILL = new THREE.Color(0xaccfff);
+  private static readonly BLUE_HOUR = new THREE.Color(0x799eea);
+  private static readonly GROUND_DAY = new THREE.Color(0x998365);
+  private static readonly GROUND_NIGHT = new THREE.Color(0x655343);
   private static readonly SUN_SUNSET = new THREE.Color(0xff9c59);
   private readonly skyColorScratch = new THREE.Color(0x91c3e6);
   public readonly group = new THREE.Group();
@@ -938,14 +943,22 @@ export class ZarzeczeWorld {
     // 5. Distant relief: Skrzyczne beacon, Góra Żar lights
     this.skyline.update(elapsedTime, dayFactor, skyColor, carPos);
 
-    const totalSunIntensity = 0.2 + dayFactor * 2.45;
-    this.sunLight.color.copy(ZarzeczeWorld.SUN_DAY).lerp(ZarzeczeWorld.SUN_SUNSET, sunsetFactor);
+    // Longer path through the atmosphere in late afternoon. Warm the direct
+    // beam gradually, keeping the open sky cool on shaded facades.
+    const lowSun = 1 - THREE.MathUtils.smoothstep(sunY, 0.12, 0.99);
+    const twilight = 1 - THREE.MathUtils.smoothstep(Math.abs(sunY), 0.02, 0.36);
+    const totalSunIntensity = 0.2 + dayFactor * (2.92 - 0.46 * lowSun);
+    this.sunLight.color.copy(ZarzeczeWorld.SUN_DAY)
+      .lerp(ZarzeczeWorld.SUN_LOW, lowSun * dayFactor)
+      .lerp(ZarzeczeWorld.SUN_SUNSET, sunsetFactor);
     this.sunLight.intensity = totalSunIntensity * 0.74;
     this.farShadowLight.color.copy(this.sunLight.color);
     this.farShadowLight.intensity = totalSunIntensity * 0.26;
 
-    this.hemiLight.intensity = 0.25 + dayFactor * 0.48;
-    this.ambientLight.intensity = 0.14 + dayFactor * 0.06;
+    this.hemiLight.color.copy(ZarzeczeWorld.SKY_FILL).lerp(ZarzeczeWorld.BLUE_HOUR, twilight);
+    this.hemiLight.groundColor.copy(ZarzeczeWorld.GROUND_NIGHT).lerp(ZarzeczeWorld.GROUND_DAY, dayFactor);
+    this.hemiLight.intensity = 0.25 + dayFactor * 0.66 + twilight * 0.35;
+    this.ambientLight.intensity = 0.14 - dayFactor * 0.04;
 
     // Night illumination for house windows & streetlamps (pushes above selective bloom threshold)
     const nightGlow = 1 - dayFactor;

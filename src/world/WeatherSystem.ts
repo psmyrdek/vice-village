@@ -201,7 +201,9 @@ void main() {
   float disc = 1.0 - smoothstep(0.0007 - rim, 0.0007 + rim, r2);
   float halo = 0.009 / (r2 + 0.004);
   vec3 sun = mix(vec3(1.0, 0.93, 0.75), vec3(1.0, 0.56, 0.21), uGold);
-  sky += sun * (disc * 5.0 + halo) * smoothstep(-0.04, 0.06, uSun.y) * uClear;
+  // Forward scattering fills a wider region along the low sun's path.
+  float aureole = glow * glow * (0.055 + 0.35 * uGold);
+  sky += sun * (disc * 5.0 + halo + aureole) * smoothstep(-0.04, 0.06, uSun.y) * uClear;
 
   // A fixed stereographic sky chart. Feather each point over its pixel footprint.
   if (uDay < 0.3 && uClear > 0.0) {
@@ -228,6 +230,13 @@ void main() {
   float thr = mix(0.606, 0.065, uCover);
   float density = n + 0.078 * fine - thr;
   float alpha = smoothstep(-0.02, 0.095, density);
+  // Clear sky needs no sunward noise probes. All derivatives above this
+  // branch are evaluated before neighbouring fragments can diverge.
+  if (alpha == 0.0) {
+    gl_FragColor = vec4(sky, 1.0);
+    #include <colorspace_fragment>
+    return;
+  }
   float thick = smoothstep(-0.02, 0.29, density);
   float light = 0.0;
   if (uClear * uDay > 0.001) {
@@ -238,6 +247,8 @@ void main() {
   }
   vec3 base = uDark * mix(vec3(0.54, 0.65, 0.85), vec3(1.0), uDarkness);
   vec3 col = mix(uLit, base, thick * (1.0 - 0.82 * light));
+  // Backlit cloud rims catch direct light even as the valley enters shade.
+  col += sun * (1.0 - thick) * glow * uGold * uClear * 1.4;
   col += sun * (0.46 * light + 0.21 * (1.0 - thick)) * uDay * uClear;
   // Translucent edges pick up low sunlight, while the thick bases stay in shade.
   col += sun * (1.0 - thick) * (glow + halo) * uClear * uDay;

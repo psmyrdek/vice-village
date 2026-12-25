@@ -40,7 +40,7 @@ export const FEATURE_DEFS = [
   { name: 'shadowFar', what: 'far sun shadow cascade (370 m)' },
   { name: 'lampLights', what: 'street-lamp point lights (the lamps still glow)' },
   { name: 'ibl', what: 'environment map updates (the current map stays)' },
-  { name: 'mood', what: 'post-processing (MoodFilter composer): off renders straight to the canvas' },
+  { name: 'mood', what: 'post-processing (MoodFilter): off renders straight to the canvas' },
   { name: 'mirrors', what: 'the car mirrors render passes' },
   // Effects
   { name: 'snow', what: 'snowflakes and settled snow (weather still sets grip)' },

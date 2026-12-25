@@ -1,7 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { QUALITY } from '../quality';
@@ -32,12 +29,12 @@ const LOOKS: Record<'day' | 'sunset' | 'night' | 'overcast' | 'rain' | 'storm' |
   day: {
     exposure: 1.0,
     saturation: 0.9,
-    contrast: 0.36,
+    contrast: 0.28,
     fade: 0.022,
-    vignette: 0.13,
+    vignette: 0.09,
     bloom: 0.16,
     shadowTint: [-0.008, 0.008, 0.02],
-    highlightTint: [1.035, 1.0, 0.97],
+    highlightTint: [1.012, 1.0, 0.99],
   },
   // Golden hour, classic teal-and-orange: amber light over deep teal shadows
   sunset: {
@@ -116,6 +113,7 @@ const GRADE_SHADER = {
     // How much the frost lifts a dark frame (0 by day, 1 at night: see MoodFilter.setVeil)
     uVeilLift: { value: 0 },
     uAspect: { value: 16 / 9 },
+    uBloom: { value: null as THREE.Texture | null },
     tDiffuse: { value: null as THREE.Texture | null },
     uExposure: { value: 1 },
     uSaturation: { value: 1 },
@@ -136,6 +134,7 @@ const GRADE_SHADER = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D uBloom;
     uniform float uExposure;
     uniform float uSaturation;
     uniform float uContrast;
@@ -157,24 +156,34 @@ const GRADE_SHADER = {
       return fract((q.x + q.y) * q.z);
     }
 
+    // Fuse UnrealBloom's SRC_ALPHA + ONE blend, OutputPass and the grade.
+    // Tone-map each frost tap separately so lamps cannot blow out a map jump.
+    vec3 displayAt(vec2 uv) {
+      vec4 glow = texture2D(uBloom, uv);
+      vec3 hdr = texture2D(tDiffuse, uv).rgb + glow.rgb * glow.a;
+      #ifdef TONE_MAPPING
+        hdr = toneMapping(hdr);
+      #endif
+      return linearToOutputTexel(vec4(hdr, 1.0)).rgb;
+    }
+
     void main() {
-      // Input is already tone mapped and sRGB encoded (runs after OutputPass)
       vec3 c;
       if (uVeil > 0.002) {
         // Frosted glass: a disc of taps on a golden-angle spiral, turned per pixel (the
         // noise reads as frost, never as banding), wider as the veil thickens
         float ang = hash(gl_FragCoord.xy * 0.73 + 11.0) * 6.2831853;
         vec2 rad = vec2(0.034 / uAspect, 0.034) * uVeil;
-        vec3 acc = texture2D(tDiffuse, vUv).rgb;
+        vec3 acc = displayAt(vUv);
         for (int i = 0; i < VEIL_TAPS; i++) {
           float fi = float(i) + 0.5;
           float a = ang + fi * 2.39996323;
           vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / float(VEIL_TAPS)) * rad;
-          acc += texture2D(tDiffuse, clamp(vUv + o, vec2(0.001), vec2(0.999))).rgb;
+          acc += displayAt(clamp(vUv + o, vec2(0.001), vec2(0.999)));
         }
         c = acc / float(VEIL_TAPS + 1);
       } else {
-        c = texture2D(tDiffuse, vUv).rgb;
+        c = displayAt(vUv);
       }
       c *= uExposure;
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -236,27 +245,23 @@ const VEIL_LIFT_FULL = 0.12;
  * The look is blended continuously from time of day and the weather parameters.
  */
 export class MoodFilter {
-  private composer: EffectComposer;
+  /** Linear HDR scene and the target used by shader warm-up. */
+  public readonly sceneTarget: THREE.WebGLRenderTarget;
+  private readonly horizontal = new THREE.Vector2(1, 0);
+  private readonly vertical = new THREE.Vector2(0, 1);
   private gradePass: ShaderPass;
   private bloomPass: UnrealBloomPass;
   private readonly current: Look = structuredClone(LOOKS.day);
   private readonly target: Look = structuredClone(LOOKS.day);
   private initialised = false;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, private readonly camera: THREE.Camera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    // Multisampled HDR target keeps the renderer's antialiasing through the composer
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, {
+    this.sceneTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
       type: THREE.HalfFloatType,
       samples: QUALITY.msaaSamples,
       resolveDepthBuffer: false, // only colour is sampled after the scene
     });
-    this.composer = new EffectComposer(renderer, target);
-    // RenderPass and bloom share the multisampled read buffer. OutputPass draws
-    // one fullscreen triangle into the other HDR target, then grade reads it.
-    this.composer.writeBuffer.samples = 0;
-    this.composer.writeBuffer.depthBuffer = false;
-    this.composer.addPass(new RenderPass(scene, camera));
     // Selective HDR bloom: high threshold keeps daylight walls/sky clean while emissive
     // headlights, Skyline tail-light rings, streetlamps & illuminated signs softly glow.
     // It runs at half internal resolution (a quarter on the mobile tier): bloom is a wide
@@ -279,11 +284,11 @@ export class MoodFilter {
       const n = uniforms.gaussianCoefficients.value.length;
       uniforms.gaussianCoefficients.value = Array.from({ length: n }, (_, i) => Math.exp((-0.5 * i * i) / (0.42 * n) ** 2));
     }
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
     this.gradePass = new ShaderPass(GRADE_SHADER);
     this.gradePass.uniforms.uAspect.value = size.x / Math.max(1, size.y);
-    this.composer.addPass(this.gradePass);
+    this.gradePass.uniforms.uBloom.value = renderTargetsHorizontal[0].texture;
+    this.gradePass.renderToScreen = true;
+    this.gradePass.material.depthTest = this.gradePass.material.depthWrite = false;
   }
 
   /**
@@ -320,10 +325,7 @@ export class MoodFilter {
 
   public setSize(width: number, height: number, pixelRatio: number): void {
     this.gradePass.uniforms.uAspect.value = width / Math.max(1, height);
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(width, height);
-    // composer.setSize just pushed the full effective size into every pass; keep the
-    // bloom chain at its own fraction of it (see constructor comment).
+    this.sceneTarget.setSize(Math.floor(width * pixelRatio), Math.floor(height * pixelRatio));
     this.bloomPass.setSize(
       Math.max(4, Math.round(width * pixelRatio * QUALITY.bloomScale)),
       Math.max(4, Math.round(height * pixelRatio * QUALITY.bloomScale))
@@ -403,23 +405,49 @@ export class MoodFilter {
     this.bloomPass.strength = c.bloom + weather.lightningFlash * 0.5;
   }
 
-  /**
-   * The target the scene is drawn into. Shaders must be prewarmed against it: three builds
-   * a different program for a linear HDR target than for the canvas (no tone mapping, no
-   * sRGB output), so a compile() with the canvas bound warms programs nobody uses.
-   */
-  public get sceneTarget(): THREE.WebGLRenderTarget {
-    return this.composer.readBuffer;
+  // Use three's bloom materials and mip chain, stopping before its full-resolution
+  // additive draw. Writing back to the MSAA scene would force another colour resolve.
+  private drawBloom(): void {
+    const b = this.bloomPass;
+    const quad = b.fsQuad;
+    quad.material = b.materialHighPassFilter;
+    b.materialHighPassFilter.uniforms.tDiffuse.value = this.sceneTarget.texture;
+    b.materialHighPassFilter.uniforms.luminosityThreshold.value = b.threshold;
+    this.renderer.setRenderTarget(b.renderTargetBright);
+    quad.render(this.renderer);
+
+    let input = b.renderTargetBright;
+    for (let i = 0; i < b.nMips; i++) {
+      const blur = b.separableBlurMaterials[i];
+      quad.material = blur;
+      blur.uniforms.colorTexture.value = input.texture;
+      blur.uniforms.direction.value = this.horizontal;
+      this.renderer.setRenderTarget(b.renderTargetsHorizontal[i]);
+      quad.render(this.renderer);
+      blur.uniforms.colorTexture.value = b.renderTargetsHorizontal[i].texture;
+      blur.uniforms.direction.value = this.vertical;
+      input = b.renderTargetsVertical[i];
+      this.renderer.setRenderTarget(input);
+      quad.render(this.renderer);
+    }
+    quad.material = b.compositeMaterial;
+    b.compositeMaterial.uniforms.bloomStrength.value = b.strength;
+    b.compositeMaterial.uniforms.bloomRadius.value = b.radius;
+    this.renderer.setRenderTarget(b.renderTargetsHorizontal[0]);
+    quad.render(this.renderer);
   }
 
   public render(): void {
-    const sceneTarget = this.composer.readBuffer;
+    const r = this.renderer;
+    const previous = r.getRenderTarget();
     try {
-      this.composer.render();
+      r.setRenderTarget(this.sceneTarget);
+      r.render(this.scene, this.camera);
+      this.drawBloom();
+      // The write buffer is unused when rendering directly to the screen.
+      this.gradePass.render(r, this.sceneTarget, this.sceneTarget, 0, false);
     } finally {
-      // OutputPass swaps buffers and grade swaps them back. A failed grade
-      // must still leave the depth-enabled scene target ready for the next frame.
-      if (this.composer.readBuffer !== sceneTarget) this.composer.swapBuffers();
+      r.setRenderTarget(previous);
     }
   }
 }

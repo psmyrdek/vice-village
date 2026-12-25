@@ -1,5 +1,12 @@
 [
   {
+    "version": "v135",
+    "items": [
+      "Gra dopasowuje rozdzielczość także podczas doczytywania mapy. Poświata i kolory wymagają mniej pracy karty graficznej.",
+      "Popołudniowe słońce stopniowo ociepla elewacje i krawędzie chmur. O zmierzchu w cieniu pojawiają się chłodniejsze odcienie nieba."
+    ]
+  },
+  {
     "version": "v134",
     "items": [
       "Na telefonach pojawiły się kępy traw, polne kwiaty, krzewy i trzciny.",
