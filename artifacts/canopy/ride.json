@@ -1,0 +1,17 @@
+[
+  {
+    "name": "pogodna",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": null
+  }
+]

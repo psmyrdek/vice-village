@@ -1,0 +1,87 @@
+[
+  {
+    "name": "oaks-day",
+    "pos": [
+      362,
+      -210,
+      250
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      362,
+      10.3,
+      -210
+    ],
+    "look": [
+      392,
+      14,
+      -228
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  },
+  {
+    "name": "trails-forest",
+    "pos": [
+      -3252,
+      -8228,
+      200
+    ],
+    "vehicle": "foot",
+    "cam": [
+      -3253,
+      325.9,
+      -8226
+    ],
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "look": [
+      -3236,
+      323.5,
+      -8246
+    ],
+    "fov": 60,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(-3252,-8228,220,1)})"
+  },
+  {
+    "name": "outer-basin",
+    "pos": [
+      1500,
+      1500
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "cam": null,
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(1500,1500,220,1)})"
+  },
+  {
+    "name": "apples-day",
+    "pos": [
+      505,
+      -462,
+      270
+    ],
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      505,
+      26.2,
+      -462
+    ],
+    "look": [
+      532,
+      27,
+      -470
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  }
+]

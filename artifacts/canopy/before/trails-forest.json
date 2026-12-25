@@ -1,0 +1,317 @@
+{
+  "scene": {
+    "pos": [
+      -3252,
+      -8228,
+      200
+    ],
+    "vehicle": "foot",
+    "cam": [
+      -3253,
+      325.9,
+      -8226
+    ],
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "look": [
+      -3236,
+      323.5,
+      -8246
+    ],
+    "fov": 60
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "foot",
+    "vehicles": {
+      "car": {
+        "x": 400,
+        "z": -300,
+        "off": 0
+      },
+      "roadbike": {
+        "x": -244.62309062360086,
+        "z": 245.5188213905928,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": "walk",
+    "pos": [
+      -3252,
+      309.96,
+      -8228
+    ],
+    "headingDeg": 200,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 309.96,
+    "location": "Przełęcz Przegibek",
+    "place": {
+      "kind": "summit",
+      "title": "Przełęcz Przegibek",
+      "detail": "663 m n.p.m."
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        -3253,
+        325.9,
+        -8226
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 19,
+      "waiting": [],
+      "ids": [
+        "laguna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "near",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 30,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1152,
+      720,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 5,
+      "desired": 5,
+      "ringRadius": 700,
+      "perKm": 2.46,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 5
+      }
+    },
+    "render": {
+      "fps": 20.9,
+      "jsMs": 6.6,
+      "jsMsMax": 12.3,
+      "frame": 187,
+      "calls": 592,
+      "triangles": 1765544,
+      "geometries": 814,
+      "textures": 117
+    }
+  },
+  "eval": {
+    "drift": [],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "trees": {
+      "trees": 789,
+      "all": {
+        "n": 789,
+        "floating": 0,
+        "shallow": 0,
+        "maxGap": -1.27,
+        "minReach": 0.41,
+        "maxOffset": 0.46,
+        "maxOffsetRel": 0.08,
+        "minTrunkToCrown": 0.12
+      },
+      "byKind": {
+        "mtb-forest:spruce": {
+          "n": 264,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.36,
+          "minReach": 0.41,
+          "maxOffset": 0.05,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.2
+        },
+        "mtb-forest:beech": {
+          "n": 149,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.92,
+          "minReach": 0.42,
+          "maxOffset": 0.05,
+          "maxOffsetRel": 0.01,
+          "minTrunkToCrown": 0.16
+        },
+        "oak": {
+          "n": 63,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.27,
+          "minReach": 0.44,
+          "maxOffset": 0.17,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.15
+        },
+        "spruce": {
+          "n": 125,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.59,
+          "minReach": 0.45,
+          "maxOffset": 0.12,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.13
+        },
+        "birch": {
+          "n": 27,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -3.51,
+          "minReach": 0.6,
+          "maxOffset": 0.19,
+          "maxOffsetRel": 0.06,
+          "minTrunkToCrown": 0.12
+        },
+        "pine": {
+          "n": 90,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.04,
+          "minReach": 0.6,
+          "maxOffset": 0.46,
+          "maxOffsetRel": 0.08,
+          "minTrunkToCrown": 0.14
+        },
+        "lime": {
+          "n": 62,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.48,
+          "minReach": 0.42,
+          "maxOffset": 0.22,
+          "maxOffsetRel": 0.03,
+          "minTrunkToCrown": 0.15
+        },
+        "poplar": {
+          "n": 9,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -6.75,
+          "minReach": 0.43,
+          "maxOffset": 0.12,
+          "maxOffsetRel": 0.03,
+          "minTrunkToCrown": 0.25
+        }
+      },
+      "worst": [
+        {
+          "kind": "oak",
+          "x": -3127.5,
+          "z": -8095.5,
+          "h": 5.49,
+          "gap": -1.27,
+          "reach": 0.44,
+          "offset": 0.02,
+          "offsetRel": 0.01,
+          "crownR": 1.46,
+          "trunkR": 0.24
+        }
+      ]
+    }
+  }
+}

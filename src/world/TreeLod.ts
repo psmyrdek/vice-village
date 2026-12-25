@@ -1,7 +1,7 @@
 import { enableInstanceRanges, orderInstances } from './instanceRanges';
 import * as THREE from 'three';
 import { DITHER_GLSL, LOD_DISTANCES } from './DistanceLod';
-import { foliageMap } from './Foliage';
+import { treeAtlas } from './treeAtlas';
 import { dustWithSnow } from './SnowCover';
 import type { JobStep } from './StreamScheduler';
 import {
@@ -82,13 +82,13 @@ function makeLodMaterial(mode: 'near' | 'far', key: string): THREE.MeshStandardM
       ? new THREE.MeshStandardMaterial({
           vertexColors: true,
           roughness: 0.96,
-          map: foliageMap(),
+          map: treeAtlas(),
           alphaTest: 0.48,
         })
       : new THREE.MeshStandardMaterial({
           vertexColors: true,
           roughness: 0.96,
-          // Match the mean linear tint of foliageMap() so near -> far never shifts brightness
+          // Match the mean linear tint of treeAtlas() so near -> far never shifts brightness
           color: new THREE.Color(0.49, 0.46, 0.475),
         });
 

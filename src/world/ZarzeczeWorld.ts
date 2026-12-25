@@ -54,7 +54,7 @@ import { type SchoolGround, buildSchoolGround } from './SchoolGroundBuilder';
 import { RiverBridgeResult, buildRiversAndCoreBridges } from './RiverAndBridgeBuilder';
 import { WorldStreamer } from './WorldStreamer';
 import { StreamScheduler } from './StreamScheduler';
-import { GroundShade } from './GroundShade';
+import { GroundShade, registerCrown } from './GroundShade';
 import { createTerrainMaterial } from './TerrainMaterial';
 import { TreeInstance, pickTreeSpecies } from './TreeBuilder';
 import { TreeLodSet, buildTreeLodSet, updateTreeLodVisibility } from './TreeLod';
@@ -781,6 +781,7 @@ export class ZarzeczeWorld {
           maxZ: z + half,
           label: 'Drzewo',
         };
+        registerCrown(box, crown, height);
         this.colliders.push(box);
         indexCollider(box);
       }

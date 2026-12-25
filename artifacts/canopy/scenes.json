@@ -1,0 +1,202 @@
+[
+  {
+    "name": "oaks-day",
+    "pos": [
+      362,
+      -210,
+      250
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      362,
+      10.3,
+      -210
+    ],
+    "look": [
+      392,
+      14,
+      -228
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  },
+  {
+    "name": "oaks-snow",
+    "pos": [
+      362,
+      -210,
+      250
+    ],
+    "time": 10,
+    "weather": "snow",
+    "cam": [
+      362,
+      10.3,
+      -210
+    ],
+    "look": [
+      392,
+      14,
+      -228
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(362,-210,220,1)})"
+  },
+  {
+    "name": "aerial-core",
+    "pos": [
+      400,
+      -300,
+      0
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      300,
+      70,
+      -120
+    ],
+    "look": [
+      420,
+      15,
+      -330
+    ],
+    "fov": 55,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(400,-300,220,1)})"
+  },
+  {
+    "name": "trails-forest",
+    "pos": [
+      -3252,
+      -8228,
+      200
+    ],
+    "vehicle": "foot",
+    "cam": [
+      -3253,
+      325.9,
+      -8226
+    ],
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "look": [
+      -3236,
+      323.5,
+      -8246
+    ],
+    "fov": 60,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(-3252,-8228,220,1)})"
+  },
+  {
+    "name": "outer-basin",
+    "pos": [
+      1500,
+      1500
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "cam": null,
+    "time": 13,
+    "weather": "clear",
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(1500,1500,220,1)})"
+  },
+  {
+    "name": "apples-day",
+    "pos": [
+      505,
+      -462,
+      270
+    ],
+    "vehicle": "foot",
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      505,
+      26.2,
+      -462
+    ],
+    "look": [
+      532,
+      27,
+      -470
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  },
+  {
+    "name": "limes-day",
+    "pos": [
+      222,
+      -318,
+      220
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      222,
+      20.4,
+      -318
+    ],
+    "look": [
+      250,
+      23,
+      -342
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  },
+  {
+    "name": "poplar-side",
+    "pos": [
+      195,
+      -250,
+      0
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      195,
+      22,
+      -240
+    ],
+    "look": [
+      180,
+      25,
+      -264
+    ],
+    "fov": 55,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  },
+  {
+    "name": "oaks-dusk",
+    "pos": [
+      362,
+      -210,
+      250
+    ],
+    "time": 18,
+    "weather": "clear",
+    "cam": [
+      362,
+      10.3,
+      -210
+    ],
+    "look": [
+      392,
+      14,
+      -228
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})"
+  }
+]

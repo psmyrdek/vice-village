@@ -1,0 +1,315 @@
+{
+  "scene": {
+    "pos": [
+      400,
+      -300,
+      0
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      300,
+      70,
+      -120
+    ],
+    "look": [
+      420,
+      15,
+      -330
+    ],
+    "fov": 55,
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "vehicles": {
+      "car": {
+        "x": 400,
+        "z": -300,
+        "off": 0
+      },
+      "roadbike": {
+        "x": -244.62309062360086,
+        "z": 245.5188213905928,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      400,
+      17.12,
+      -300
+    ],
+    "headingDeg": 0,
+    "speedKmh": 0,
+    "onRoad": false,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 17.1,
+    "location": "Zarzecze",
+    "place": {
+      "kind": "offroad",
+      "title": "Zarzecze",
+      "detail": "ul. Kościelna • 180 m"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "fixed",
+      "pos": [
+        300,
+        70,
+        -120
+      ],
+      "fov": 55
+    },
+    "discoveries": {
+      "found": 1,
+      "total": 19,
+      "waiting": [],
+      "ids": [
+        "laguna"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 21,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1152,
+      720,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 0,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 15,
+      "desired": 14.5,
+      "ringRadius": 700,
+      "perKm": 2.02,
+      "byArea": {
+        "core": 15,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 15,
+      "jsMs": 6.6,
+      "jsMsMax": 13.8,
+      "frame": 102,
+      "calls": 501,
+      "triangles": 1683786,
+      "geometries": 674,
+      "textures": 120
+    }
+  },
+  "eval": {
+    "drift": [],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "trees": {
+      "trees": 262,
+      "all": {
+        "n": 262,
+        "floating": 0,
+        "shallow": 0,
+        "maxGap": -1.05,
+        "minReach": 0.41,
+        "maxOffset": 0.47,
+        "maxOffsetRel": 0.11,
+        "minTrunkToCrown": 0.12
+      },
+      "byKind": {
+        "spruce": {
+          "n": 71,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.63,
+          "minReach": 0.45,
+          "maxOffset": 0.09,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.12
+        },
+        "lime": {
+          "n": 72,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.29,
+          "minReach": 0.42,
+          "maxOffset": 0.2,
+          "maxOffsetRel": 0.04,
+          "minTrunkToCrown": 0.15
+        },
+        "birch": {
+          "n": 28,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.03,
+          "minReach": 0.6,
+          "maxOffset": 0.17,
+          "maxOffsetRel": 0.05,
+          "minTrunkToCrown": 0.12
+        },
+        "oak": {
+          "n": 16,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.15,
+          "minReach": 0.44,
+          "maxOffset": 0.14,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.15
+        },
+        "pine": {
+          "n": 35,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.77,
+          "minReach": 0.6,
+          "maxOffset": 0.47,
+          "maxOffsetRel": 0.07,
+          "minTrunkToCrown": 0.14
+        },
+        "poplar": {
+          "n": 7,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.61,
+          "minReach": 0.43,
+          "maxOffset": 0.1,
+          "maxOffsetRel": 0.03,
+          "minTrunkToCrown": 0.25
+        },
+        "apple": {
+          "n": 15,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -1.05,
+          "minReach": 0.41,
+          "maxOffset": 0.38,
+          "maxOffsetRel": 0.11,
+          "minTrunkToCrown": 0.13
+        },
+        "willow": {
+          "n": 18,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -2.46,
+          "minReach": 0.61,
+          "maxOffset": 0.14,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.15
+        }
+      },
+      "worst": [
+        {
+          "kind": "apple",
+          "x": 458.5,
+          "z": -457.5,
+          "h": 5,
+          "gap": -1.05,
+          "reach": 0.41,
+          "offset": 0.25,
+          "offsetRel": 0.1,
+          "crownR": 2.51,
+          "trunkR": 0.34
+        }
+      ]
+    }
+  }
+}

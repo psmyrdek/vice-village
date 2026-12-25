@@ -1,0 +1,277 @@
+{
+  "scene": {
+    "pos": [
+      1500,
+      1500
+    ],
+    "snap": true,
+    "vehicle": "car",
+    "cam": null,
+    "time": 13,
+    "weather": "clear",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "vehicles": {
+      "car": {
+        "x": 1870,
+        "z": 1833,
+        "off": 0
+      },
+      "roadbike": {
+        "x": -244.62309062360086,
+        "z": 245.5188213905928,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      1870,
+      1.61,
+      1833
+    ],
+    "headingDeg": 6.2,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 1.51,
+    "location": "ul. Henryka Sienkiewicza",
+    "place": {
+      "kind": "street",
+      "title": "ul. Henryka Sienkiewicza",
+      "detail": "Bar Źródełko • Żywiec"
+    },
+    "time": 13,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        1870.88,
+        5.11,
+        1841.15
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 2,
+      "total": 19,
+      "waiting": [],
+      "ids": [
+        "laguna",
+        "przegibek"
+      ]
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 44,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1152,
+      720,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 8
+    },
+    "traffic": {
+      "count": 17,
+      "desired": 16.6,
+      "ringRadius": 700,
+      "perKm": 2.48,
+      "byArea": {
+        "core": 0,
+        "basin": 17,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 21.4,
+      "jsMs": 7.3,
+      "jsMsMax": 9.1,
+      "frame": 300,
+      "calls": 488,
+      "triangles": 1593918,
+      "geometries": 839,
+      "textures": 128
+    }
+  },
+  "eval": {
+    "drift": [],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "trees": {
+      "trees": 63,
+      "all": {
+        "n": 63,
+        "floating": 0,
+        "shallow": 0,
+        "maxGap": -3.16,
+        "minReach": 0.42,
+        "maxOffset": 0.22,
+        "maxOffsetRel": 0.07,
+        "minTrunkToCrown": 0.12
+      },
+      "byKind": {
+        "birch": {
+          "n": 8,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -4.61,
+          "minReach": 0.6,
+          "maxOffset": 0.18,
+          "maxOffsetRel": 0.05,
+          "minTrunkToCrown": 0.12
+        },
+        "spruce": {
+          "n": 11,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -6.89,
+          "minReach": 0.45,
+          "maxOffset": 0.05,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.13
+        },
+        "oak": {
+          "n": 31,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -3.16,
+          "minReach": 0.44,
+          "maxOffset": 0.11,
+          "maxOffsetRel": 0.02,
+          "minTrunkToCrown": 0.15
+        },
+        "lime": {
+          "n": 4,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -3.88,
+          "minReach": 0.42,
+          "maxOffset": 0.12,
+          "maxOffsetRel": 0.04,
+          "minTrunkToCrown": 0.15
+        },
+        "pine": {
+          "n": 9,
+          "floating": 0,
+          "shallow": 0,
+          "maxGap": -5.51,
+          "minReach": 0.76,
+          "maxOffset": 0.22,
+          "maxOffsetRel": 0.07,
+          "minTrunkToCrown": 0.14
+        }
+      },
+      "worst": [
+        {
+          "kind": "oak",
+          "x": 1479.67,
+          "z": 1698.58,
+          "h": 14.14,
+          "gap": -3.16,
+          "reach": 0.45,
+          "offset": 0.05,
+          "offsetRel": 0.01,
+          "crownR": 4.05,
+          "trunkR": 0.62
+        }
+      ]
+    }
+  }
+}

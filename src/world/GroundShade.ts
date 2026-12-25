@@ -10,6 +10,13 @@ import type { StreamScheduler } from './StreamScheduler';
 interface Footprint { x: number; z: number; w: number; d: number; rot: number; doorX?: number }
 export const foundationShapes = new WeakMap<ColliderBox, Footprint>();
 
+// Colliders approximate the stem, not the crown. Tie the shade dimensions to
+// the same lifetime as the collider, including streamed and regenerated woods.
+const crowns = new WeakMap<ColliderBox, { radius: number; height: number }>();
+export function registerCrown(box: ColliderBox, radius: number, height: number): void {
+  crowns.set(box, { radius, height });
+}
+
 /** Local X of the +Z entrance. Match the masonry piers and bays in FACADE_BODY. */
 export function houseDoorX(w: number, archetype: string): number {
   const pitch = archetype === 'kostka' ? 4.2 : archetype === 'beskidzki' ? 3.9 : 3.8;
@@ -29,6 +36,38 @@ texture.minFilter = texture.magFilter = THREE.LinearFilter;
 texture.needsUpdate = true;
 const windowXZ = new THREE.Vector3(0, 0, 0);
 export const shadeUniforms = { uContact: { value: texture }, uContactWindow: { value: windowXZ } };
+
+// Ambient sky occlusion only. Direct shadows still follow the sun. A low,
+// broad crown hides more sky than a high narrow one. Limit the footprint of
+// merged LiDAR crowns and keep the exposed soil close to the stem.
+function paintTree(data: Uint8Array, ox: number, oz: number, box: ColliderBox): void {
+  const x = (box.minX + box.maxX) * 0.5 - ox;
+  const z = (box.minZ + box.maxZ) * 0.5 - oz;
+  if (Math.abs(x - HALF) > HALF + 7 || Math.abs(z - HALF) > HALF + 7) return;
+  const crown = crowns.get(box);
+  if (!crown) return;
+  const { radius, height } = crown;
+  const reach = THREE.MathUtils.clamp(1.05 * radius + 0.1 * height, 2, 7);
+  const sky = 38 + 62 * THREE.MathUtils.smoothstep(radius / Math.max(1, height), 0.12, 0.52);
+  const root = 0.58 + 0.52 * (box.maxX - box.minX);
+  const invReach = 1 / (reach * reach), invRoot = 1 / (root * root);
+  const left = Math.max(0, Math.floor((x - reach) * SCALE));
+  const right = Math.min(SIZE, Math.ceil((x + reach) * SCALE));
+  const bottom = Math.min(SIZE, Math.ceil((z + reach) * SCALE));
+  for (let j = Math.max(0, Math.floor((z - reach) * SCALE)); j < bottom; j++) {
+    const dz2 = ((j + 0.5) / SCALE - z) ** 2;
+    for (let k = left; k < right; k++) {
+      const d2 = ((k + 0.5) / SCALE - x) ** 2 + dz2;
+      const canopy = 1 - d2 * invReach;
+      if (canopy <= 0) continue;
+      const at = (j * SIZE + k) * 4;
+      const contact = Math.max(0, 1 - d2 * invRoot);
+      data[at] = Math.max(data[at], sky * canopy * canopy + 118 * contact * contact);
+      // The shared terrain mask buries this in snow and tapers grass here.
+      if (contact > 0) data[at + 3] = Math.max(data[at + 3], 221 * contact);
+    }
+  }
+}
 
 // A worn strip in the grass, flush with the existing terrain. Only join a
 // nearby street in front of this door. Crossing another building or a tree,
@@ -119,18 +158,18 @@ export class GroundShade {
     for (let i = 0; i < boxes.length; i++) {
       if (i % 32 === 0) yield;
       const box = boxes[i];
-      const tree = box.label === 'Drzewo';
-      if (tree ? !FEATURES.trees : !FEATURES.buildings) continue;
-      const b = tree ? undefined : foundationShapes.get(box);
-      if (!tree && !b) continue;
-      const x = (b ? b.x : (box.minX + box.maxX) / 2) - ox;
-      const z = (b ? b.z : (box.minZ + box.maxZ) / 2) - oz;
-      const w = b ? b.w / 2 + 0.06 : 0, d = b ? b.d / 2 + 0.06 : 0;
-      const c = b ? Math.cos(b.rot) : 1, s = b ? Math.sin(b.rot) : 0;
-      // A narrow contact core and a wider partial occlusion from the canopy
-      // or wall. Both are anchored to the footprint, independent of the view.
-      const reach = b ? 4.8 : 2.6 + (box.maxX - box.minX) * 2.1;
-      const garden = b?.doorX !== undefined;
+      if (box.label === 'Drzewo') {
+        if (FEATURES.trees) paintTree(data, ox, oz, box);
+        continue;
+      }
+      if (!FEATURES.buildings) continue;
+      const b = foundationShapes.get(box);
+      if (!b) continue;
+      const x = b.x - ox, z = b.z - oz;
+      const w = b.w / 2 + 0.06, d = b.d / 2 + 0.06;
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      const reach = 4.8;
+      const garden = b.doorX !== undefined;
       const pad = garden ? 7 : reach;
       const rx = Math.abs(c) * w + Math.abs(s) * d + pad;
       const rz = Math.abs(s) * w + Math.abs(c) * d + pad;
@@ -143,7 +182,7 @@ export class GroundShade {
       const bottom = Math.min(SIZE, Math.ceil((z + rz) * SCALE));
       if (left >= right) continue;
       for (let j = Math.max(0, Math.floor((z - rz) * SCALE)); j < bottom; j++) {
-        if (b && j % 32 === 0) yield;
+        if (j % 32 === 0) yield;
         const dz = (j + 0.5) / SCALE - z;
         for (let k = left; k < right; k++) {
           const dx = (k + 0.5) / SCALE - x;
@@ -157,7 +196,7 @@ export class GroundShade {
             data[at + 3] = Math.max(data[at + 3], 255 * (1 - THREE.MathUtils.smoothstep(distance, 0.65, 1.25)));
           }
           const core = Math.max(0, 1 - distance / 1.2);
-          const shade = (tree ? 94 : 80) * falloff * falloff + 111 * core * core;
+          const shade = 80 * falloff * falloff + 111 * core * core;
           data[at] = Math.max(data[at], shade);
         }
       }

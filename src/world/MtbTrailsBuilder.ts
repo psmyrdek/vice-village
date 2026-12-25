@@ -1,6 +1,7 @@
 import { dustWithSnow } from './SnowCover';
 import { LOD_DISTANCES, applyDistanceFade } from './DistanceLod';
-import { foliageMap, softenCrown, tieredConifer } from './Foliage';
+import { mapTreePart, treeAtlas } from './treeAtlas';
+import { softenCrown, tieredConifer } from './Foliage';
 import * as THREE from 'three';
 import { freezeStatic } from './sceneGraph';
 import { type JobStep, type StreamJob, StreamScheduler } from './StreamScheduler';
@@ -382,9 +383,9 @@ export class MtbTrailsScenery {
   private readonly trunkGeo: THREE.CylinderGeometry;
   private readonly spruceGeo: THREE.BufferGeometry;
   private readonly beechGeo: THREE.IcosahedronGeometry;
-  private readonly trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b24, roughness: 0.92 });
-  private readonly spruceMat = new THREE.MeshStandardMaterial({ color: 0x2d683b, roughness: 0.94, map: foliageMap(), alphaTest: 0.48, side: THREE.DoubleSide });
-  private readonly beechMat = new THREE.MeshStandardMaterial({ color: 0x608338, roughness: 0.94, map: foliageMap(), alphaTest: 0.48 });
+  private readonly trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b24, roughness: 0.92, map: treeAtlas() });
+  private readonly spruceMat = new THREE.MeshStandardMaterial({ color: 0x2d683b, roughness: 0.94, map: treeAtlas(), alphaTest: 0.48, side: THREE.DoubleSide });
+  private readonly beechMat = new THREE.MeshStandardMaterial({ color: 0x608338, roughness: 0.94, map: treeAtlas(), alphaTest: 0.48 });
   /** Hidden stand-ins for every material the build will use (compile() walks hidden objects). */
   private readonly prewarm = new THREE.Group();
 
@@ -417,6 +418,9 @@ export class MtbTrailsScenery {
     this.beechGeo.scale(1, 1.15, 1);
     this.beechGeo.translate(0, 5.6, 0);
     softenCrown(this.beechGeo, 0, 5.6, 0);
+    mapTreePart(this.trunkGeo, 'trunk');
+    mapTreePart(this.spruceGeo, 'spruce');
+    mapTreePart(this.beechGeo, 'broad');
     // Stand-ins: the ribbon, a plain and an instanced mesh of each forest and timber material,
     // a textured plate. Hidden, never drawn; only there so the boot's compile() builds the
     // programs before the trails ever show (a phone stalls on a program built mid-ride).

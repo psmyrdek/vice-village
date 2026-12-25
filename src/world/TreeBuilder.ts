@@ -1,5 +1,6 @@
 import { dustWithSnow } from './SnowCover';
-import { foliageMap, softenCrown, SOLID_UV } from './Foliage';
+import { leafSprays, mapTreePart, treeAtlas } from './treeAtlas';
+import { softenCrown, SOLID_UV } from './Foliage';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -156,7 +157,7 @@ function trunk(rBottom: number, rTop: number, height: number, colorFn: ColorFn, 
     colorFn(out, x, y, z, face);
     const grain = hash(Math.round(Math.atan2(z, x - leanX(y, height, lean)) * 3), height);
     out.multiplyScalar((0.72 + grain * 0.65) * (y < 0 ? 0.56 : 1));
-  }, true);
+  });
 }
 
 /** A lumpy leaf mass: an icosphere with every vertex pushed in or out. */
@@ -187,7 +188,7 @@ function blob(
 
 /** One whorl of conifer boughs: a cone with a ragged, drooping skirt. */
 function bough(radius: number, height: number, y: number, seed: number, colorFn: ColorFn): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(radius, height, 10, 1);
+  const geo = new THREE.ConeGeometry(radius, height, 7, 1);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     if (pos.getY(i) > -height / 2 + 0.01) continue; // only the base ring
@@ -200,9 +201,6 @@ function bough(radius: number, height: number, y: number, seed: number, colorFn:
   }
   geo.translate(0, y, 0);
   const whorl = finish(geo, colorFn);
-  // More sprays around the skirt than from the skirt to the tip.
-  const uv = whorl.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2);
   return whorl;
 }
 
@@ -293,7 +291,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     build(seed) {
       const parts = [trunk(0.55, 0.3, 6.0, bark('#4b3827'))];
       const leaves = ramp('#2f6a2b', '#6aa443', 3.2, 8);
-      parts.push(blob(2.7, 2, [1.3, 0.85, 1.3], [0, 5.6, 0], seed, leaves, 0.2));
+      parts.push(blob(2.7, 1, [1.3, 0.85, 1.3], [0, 5.6, 0], seed, leaves, 0.2));
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2 + hash(seed, i) * 1.2;
         const d = 2.1 + hash(seed, i + 7) * 0.6;
@@ -311,7 +309,7 @@ const SPECIES: Record<TreeSpecies, SpeciesDef> = {
     build(seed) {
       const parts = [trunk(0.34, 0.17, 5.6, bark('#5a4230'))];
       const leaves = ramp('#3c7f33', '#84b950', 2.8, 7.8);
-      parts.push(blob(2.35, 2, [1, 1.15, 1], [0, 5.1, 0], seed, leaves, 0.2));
+      parts.push(blob(2.35, 1, [1, 1.15, 1], [0, 5.1, 0], seed, leaves, 0.2));
       parts.push(blob(1.3, 0, [1, 1, 1], [1.5, 4.1, 0.6], seed + 1, leaves, 0.25));
       parts.push(blob(1.2, 0, [1, 1, 1], [-1.2, 6.2, -0.8], seed + 2, leaves, 0.25));
       return parts;
@@ -615,11 +613,14 @@ export function treeVariantGeometry(species: TreeSpecies, variant: number): THRE
   let geometry = geoByKey.get(key);
   if (!geometry) {
     const parts = SPECIES[species].build(variant * 17 + 3);
-    const anatomy = treeAnatomy(species, parts[0], parts.slice(1));
+    const sprays = leafSprays(parts.slice(1, species === 'apple' ? 3 : undefined), species === 'spruce');
+    const anatomy = treeAnatomy(species, parts[0], [...parts.slice(1), sprays]);
     if (anatomy.crownBase === null || anatomy.crownBase > anatomy.trunkTop[1]) {
       console.warn(`[trees] ${key}: the trunk ends below its crown`, anatomy);
     }
     addForks(parts, anatomy, variant * 17 + 3);
+    parts.forEach((g, i) => mapTreePart(g, i === 0 ? 'trunk' : species === 'spruce' ? 'spruce' : 'broad'));
+    parts.push(sprays);
     geometry = mergeGeometries(parts)!;
     parts.forEach((p) => p.dispose());
     geometry.computeBoundingBox();
@@ -644,7 +645,7 @@ let sharedTreeMat: THREE.MeshStandardMaterial | null = null;
 /** The material every species tree is drawn with. */
 export function treeMaterial(): THREE.MeshStandardMaterial {
   if (!sharedTreeMat) {
-    sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: foliageMap(), alphaTest: 0.48 });
+    sharedTreeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: treeAtlas(), alphaTest: 0.48 });
     dustWithSnow(sharedTreeMat);
   }
   return sharedTreeMat;
