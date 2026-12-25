@@ -1,3 +1,4 @@
+import { orderInstances } from './instanceRanges';
 import { dustWithSnow } from './SnowCover';
 import { foliageMap } from './Foliage';
 import { assetUrl } from '../assetUrl';
@@ -352,7 +353,9 @@ export class WorldStreamer {
 
   private testBatches(batches: StaticBatch[], x: number, z: number): void {
     for (const {node, box} of batches) {
-      if (!node.visible || this.view.intersectsBox(box)) continue;
+      if (!node.visible) continue;
+      if (node instanceof THREE.InstancedMesh) orderInstances(node, x, z);
+      if (this.view.intersectsBox(box)) continue;
       // The larger light box extends 300 m down its axis from its
       // target, 185 m on each side. Its corners fit in a 400 m ball.
       const dx = Math.max(box.min.x - x, 0, x - box.max.x);

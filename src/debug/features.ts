@@ -30,6 +30,7 @@ export const FEATURE_DEFS = [
   { name: 'furniture', what: 'street furniture meshes, core and chunks: pavements, lamps, signs, stops, guardrails (drawing only: all stays solid)' },
   { name: 'summits', what: 'scenery of Góra Żar and Przełęcz Kocierska: reservoir, hotel and funicular (including boarding and car collisions)' },
   { name: 'chunks', what: 'streamed outer-basin content: roads, houses, trees, bridges, signs and their colliders' },
+  { name: 'instanceCull', what: 'trim static tree and house instances for each view and sun cascade' },
   { name: 'chunkCull', what: 'skip scenery batches beyond the view and shadow cameras' },
   { name: 'farTerrain', what: 'far terrain tiles (3 to 5 tiles out): not built, not drawn' },
   { name: 'skyline', what: 'distant relief beyond the far plane (DistantRelief)' },

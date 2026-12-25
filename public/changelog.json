@@ -1,5 +1,11 @@
 [
   {
+    "version": "v136",
+    "items": [
+      "Podczas jazdy przez las i między domami gra pomija więcej niewidocznych drzew i części budynków, także przy rysowaniu cieni."
+    ]
+  },
+  {
     "version": "v135",
     "items": [
       "Gra dopasowuje rozdzielczość także podczas doczytywania mapy. Poświata i kolory wymagają mniej pracy karty graficznej.",

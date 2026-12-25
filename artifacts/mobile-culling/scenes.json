@@ -1,0 +1,88 @@
+[
+  {
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=0",
+    "name": "before-pogodna",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[135.4,102.4,79],\"snap\":false}).then(()=>true)"
+  },
+  {
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=1",
+    "name": "after-pogodna",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[135.4,102.4,79],\"snap\":false}).then(()=>true)"
+  },
+  {
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=0",
+    "name": "before-basin",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[2347,872],\"snap\":true}).then(()=>true)"
+  },
+  {
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=1",
+    "name": "after-basin",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[2347,872],\"snap\":true}).then(()=>true)"
+  },
+  {
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "vehicle": "roadbike",
+    "time": 16,
+    "weather": "cloudy",
+    "snap": true,
+    "ui": false,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=0",
+    "name": "before-pass",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[-2495,-8538],\"snap\":true}).then(()=>true)"
+  },
+  {
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "vehicle": "roadbike",
+    "time": 16,
+    "weather": "cloudy",
+    "snap": true,
+    "ui": false,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=1",
+    "name": "after-pass",
+    "eval": "__vv.brakeHold(true); __vv.apply({\"pos\":[-2495,-8538],\"snap\":true}).then(()=>true)"
+  }
+]

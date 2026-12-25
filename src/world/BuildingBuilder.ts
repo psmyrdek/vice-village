@@ -1,3 +1,4 @@
+import { enableInstanceRanges } from './instanceRanges';
 import * as THREE from 'three';
 import {
   ColliderBox,
@@ -1836,6 +1837,7 @@ function* placeHouseSteps(
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    enableInstanceRanges(mesh);
     group.add(mesh);
   };
   const roofTintOf = (b: PlacedBuilding) => b.roofTint;

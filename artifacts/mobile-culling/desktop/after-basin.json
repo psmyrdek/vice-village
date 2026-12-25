@@ -1,0 +1,372 @@
+{
+  "scene": {
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "features": "traffic=0,villagers=0,skyTraffic=0,train=0,lakeLife=0,instanceCull=1"
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "roadbike",
+    "vehicles": {
+      "car": {
+        "x": -808.0621991302309,
+        "z": 678.1751456610007,
+        "off": 0
+      },
+      "roadbike": {
+        "x": 2331.892491502725,
+        "z": 856.1075084972746,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      2331.89,
+      29.31,
+      856.11
+    ],
+    "headingDeg": 135,
+    "speedKmh": 8,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": true,
+    "terrainY": 29.21,
+    "location": "ul. Nad Witem",
+    "place": {
+      "kind": "street",
+      "title": "ul. Nad Witem",
+      "detail": "Żywiec"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2335.2,
+        31.51,
+        852.8
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 19,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "traffic=0,skyTraffic=0,lakeLife=0,villagers=0,train=0",
+    "hitches": 3,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1280,
+      720,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 39,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 21,
+      "desired": 21.4,
+      "ringRadius": 700,
+      "perKm": 2.11,
+      "byArea": {
+        "core": 17,
+        "basin": 3,
+        "corridor": 1,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 11.5,
+      "jsMs": 8.5,
+      "jsMsMax": 11.1,
+      "frame": 358,
+      "calls": 675,
+      "triangles": 1953148,
+      "geometries": 750,
+      "textures": 118
+    }
+  },
+  "eval": {
+    "rows": [
+      [
+        675,
+        1953148,
+        7.5
+      ],
+      [
+        675,
+        1953148,
+        7.5
+      ],
+      [
+        675,
+        1953148,
+        7.5
+      ],
+      [
+        675,
+        1953148,
+        7.5
+      ],
+      [
+        675,
+        1953148,
+        9.2
+      ],
+      [
+        674,
+        1952980,
+        9.2
+      ],
+      [
+        674,
+        1952980,
+        9.2
+      ],
+      [
+        674,
+        1952980,
+        9.2
+      ],
+      [
+        674,
+        1952992,
+        9.2
+      ],
+      [
+        674,
+        1952992,
+        9.2
+      ],
+      [
+        674,
+        1952992,
+        8.9
+      ],
+      [
+        674,
+        1952992,
+        8.9
+      ],
+      [
+        674,
+        1952992,
+        8.9
+      ],
+      [
+        674,
+        1952992,
+        8.9
+      ],
+      [
+        674,
+        1952992,
+        8.9
+      ],
+      [
+        674,
+        1952992,
+        6.4
+      ],
+      [
+        674,
+        1952992,
+        6.4
+      ],
+      [
+        674,
+        1952992,
+        6.4
+      ],
+      [
+        673,
+        1951932,
+        6.4
+      ],
+      [
+        675,
+        1960668,
+        6.4
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        9
+      ],
+      [
+        675,
+        1960668,
+        8.5
+      ],
+      [
+        675,
+        1960668,
+        8.5
+      ],
+      [
+        675,
+        1960668,
+        8.5
+      ],
+      [
+        675,
+        1960668,
+        8.5
+      ],
+      [
+        675,
+        1960668,
+        8.5
+      ],
+      [
+        675,
+        1960668,
+        10.3
+      ]
+    ],
+    "pose": [
+      2329.86,
+      29.25,
+      858.14
+    ],
+    "drift": [],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "trees": {
+      "n": 5610,
+      "floating": 0,
+      "shallow": 0,
+      "maxGap": -0.88,
+      "minReach": 0.41,
+      "maxOffset": 0.47,
+      "maxOffsetRel": 0.11,
+      "minTrunkToCrown": 0.11
+    }
+  }
+}
