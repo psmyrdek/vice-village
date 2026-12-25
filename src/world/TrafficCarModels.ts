@@ -1,11 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * NPC traffic cars, built in code in the same low-poly style as the trees and houses: flat
- * facets, plain colours, no textures and no model files. A car is three meshes (painted
- * body, trim with vertex colours, lamps) of a few hundred triangles in all, so the whole
- * fleet costs less memory than one texture of a scanned model did.
- *
+ * Lightweight distance models and shared dimensions for the baked close-ups.
+ * Both use the same axle positions, paint palette and three material slots.
  * Convention: car centred on X and Z, nose towards -Z, tyres standing on Y = 0, metres.
  */
 export interface TrafficCarSpec {

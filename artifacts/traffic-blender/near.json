@@ -1,0 +1,158 @@
+[
+  {
+    "name": "sedan",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      133.73123378813898,
+      5.779999999999999,
+      102.07562470785987
+    ],
+    "look": [
+      128.03779612414252,
+      5.18,
+      100.96893253467591
+    ],
+    "fov": 36,
+    "eval": "__vv.trafficPreview('sedan',143,7.5,true)"
+  },
+  {
+    "name": "kombi",
+    "pos": [
+      2331.36,
+      856.64,
+      135
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      2330.157918471983,
+      30.64,
+      857.8420815280172
+    ],
+    "look": [
+      2326.056699141101,
+      30.04,
+      861.9433008588991
+    ],
+    "fov": 36,
+    "eval": "__vv.trafficPreview('kombi',32,7.5,true)"
+  },
+  {
+    "name": "city",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      133.73123378813898,
+      5.779999999999999,
+      102.07562470785987
+    ],
+    "look": [
+      128.03779612414252,
+      5.18,
+      100.96893253467591
+    ],
+    "fov": 36,
+    "eval": "__vv.trafficPreview('city',104,7.5,true)"
+  },
+  {
+    "name": "suv",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      133.73123378813898,
+      5.779999999999999,
+      102.07562470785987
+    ],
+    "look": [
+      128.03779612414252,
+      5.18,
+      100.96893253467591
+    ],
+    "fov": 36,
+    "eval": "__vv.trafficPreview('suv',151,7.5,true)"
+  },
+  {
+    "name": "van",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      133.73123378813898,
+      5.779999999999999,
+      102.07562470785987
+    ],
+    "look": [
+      128.03779612414252,
+      5.18,
+      100.96893253467591
+    ],
+    "fov": 42,
+    "eval": "__vv.trafficPreview('van',30,7.5,true)"
+  },
+  {
+    "name": "hatchback",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "features": "traffic=0,villagers=0",
+    "cam": [
+      133.73123378813898,
+      5.779999999999999,
+      102.07562470785987
+    ],
+    "look": [
+      128.03779612414252,
+      5.18,
+      100.96893253467591
+    ],
+    "fov": 36,
+    "eval": "__vv.trafficPreview('hatchback',51,7.5,true)"
+  }
+]

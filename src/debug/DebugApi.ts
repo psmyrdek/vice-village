@@ -86,9 +86,10 @@ export interface DebugHost {
   isStreaming(): boolean;
   getQuality(): { tier: string; pixelRatio: number };
   /** NPC cars; `way`: where each will be 30, 45 and 60 m on (x, z, heading in degrees); `wheelGap`: worst tyre-to-ground gap in m (+ floating, - sunk) against getWheelSurfaceY, what the player's car stands on. */
-  getTraffic(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number; way: Array<[number, number, number]> }>;
+  getTraffic(): Array<{ model: string; detailed: boolean; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number; way: Array<[number, number, number]> }>;
   /** NPC traffic (src/world/TrafficSystem.ts): count, desired, fleet cap, ring radius, cars per km, cars by area, junction waits. */
   getTrafficStats(): import('../world/TrafficSystem').TrafficStats;
+  trafficPreview(id: string | null, x: number, z: number, heading: number, detailed: boolean): void | Promise<void>;
   /** Lake life places beyond the Halny club (LakeLife.ts): position, boats, buoys, pedalos, shown now, on the lower lake. */
   getLakeLife(): Array<{ x: number; z: number; boats: number; buoys: number; pedalos: number; near: boolean; lower: boolean }>;
   /** Villagers (src/world/Villagers.ts): how many exist, how many the hour and weather call for, those within `r` m of (x, z). */
@@ -1044,6 +1045,18 @@ export function installDebugApi(host: DebugHost) {
     locate: (x: number, z: number) => host.locate(x, z),
     /** Every NPC traffic car: body type, position, heading, speed, road, waiting at a junction. */
     traffic: () => host.getTraffic(),
+    /** Stage one stationary NPC for captures, metres ahead of the player and yawed relative to it.
+     * Pass false for the distant mesh, or null as the id to remove the preview. */
+    async trafficPreview(id: string | null, yawDegrees = 145, distance = 5, detailed = true) {
+      const { position, heading } = host.getState();
+      const d = num(distance, 'distance');
+      const x = position.x - Math.sin(heading) * d;
+      const z = position.z - Math.cos(heading) * d;
+      const yaw = heading + (num(yawDegrees, 'yawDegrees') * Math.PI) / 180;
+      await host.trafficPreview(id, x, z, yaw, detailed);
+      if (!host.overrides.paused) await frames(2);
+      return id === null ? null : { id, x, z, headingDeg: radToDeg(yaw), detailed };
+    },
     /**
      * NPC traffic summary: `{ count, desired, cap, ringRadius, perKm, liveKm, byArea: { core, basin,
      * corridor, belowDam }, waiting, spawned, recycled, forcedAdmits, maxWait, graph }`.

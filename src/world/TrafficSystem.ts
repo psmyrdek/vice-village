@@ -1,3 +1,4 @@
+import { loadTrafficDetail } from './trafficDetail';
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
 import { TRAFFIC_CAR_SPECS, TrafficCarSpec, TrafficCarTemplate, buildTrafficCarTemplate } from './TrafficCarModels';
@@ -133,6 +134,7 @@ interface TrafficCar {
   shadowCasters: THREE.Mesh[];
   /** 0 drawn with its shadow, 2 drawn without, 3 not drawn; -1 = not decided yet. */
   lodLevel: number;
+  detail?: { paint: THREE.Mesh; trim: THREE.Mesh; lamps: THREE.Mesh; shadowPlane: THREE.Mesh; near: boolean };
   /** The junction it has been let into (until its tail is out the far side). */
   admitted: JunctionPass | null;
   /** Next junction ahead and the distance from the nose to its stop line (this frame). */
@@ -389,10 +391,6 @@ function wrapAngle(a: number): number {
   return res;
 }
 
-/**
- * Simulates dense right-hand-lane village traffic across Zarzecze's road network
- * using 10 real-life 3D GLB car models.
- */
 /** Driving around the player's parked vehicles. */
 const PARKED_HALF_WIDTH = 1.0;
 const PARKED_HALF_LENGTH = 2.1;
@@ -477,9 +475,15 @@ export class TrafficSystem {
   private desiredRiders = 0;
   /** Seconds until the next cyclist may turn up. */
   private riderWait = 0;
+  private closeups = new Map<string, TrafficCarTemplate>();
+  private readonly loading = loadTrafficDetail().then(
+    (fleet) => { this.closeups = fleet; },
+    (error) => console.warn('Using distance models for traffic', error),
+  );
   private readonly templates = new Map<string, TrafficCarTemplate>();
   private readonly paintMats = new Map<number, THREE.MeshStandardMaterial>();
   private readonly trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
+  private readonly carTrim = this.createCarTrim();
   private readonly lampMat = this.createLampMaterial();
   private lampsLit = false;
   private readonly shadowTex: THREE.CanvasTexture;
@@ -606,6 +610,24 @@ export class TrafficSystem {
     return new THREE.CanvasTexture(canvas);
   }
 
+  private createCarTrim(): THREE.MeshStandardMaterial {
+    const mat = this.trimMat.clone();
+    // Only the blue-tinted glass in the trim palette reflects the sharp sky.
+    // Keep rubber matte, with no separate pass for the windows.
+    mat.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         float glazing = step(vColor.r * 1.8 + 0.015, vColor.b);
+         roughnessFactor = mix(roughnessFactor, 0.105, glazing);`
+      ).replace(
+        '#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.42, glazing);'
+      );
+    };
+    return mat;
+  }
+
   private createCarContainer(id: string, spec: TrafficCarSpec, paintColor: number, cruiseSpeed: number): TrafficCar {
     const root = new THREE.Group();
     skipMatricesWhileHidden(root); // culled by distance in updateDetail(), hidden while pooled
@@ -617,11 +639,11 @@ export class TrafficSystem {
     const template = this.templates.get(spec.id)!;
     let paintMat = this.paintMats.get(paintColor);
     if (!paintMat) {
-      paintMat = new THREE.MeshStandardMaterial({ color: paintColor, roughness: 0.42, metalness: 0.22 });
+      paintMat = new THREE.MeshStandardMaterial({ color: paintColor, roughness: 0.29, metalness: 0.3 });
       this.paintMats.set(paintColor, paintMat);
     }
     const paint = new THREE.Mesh(template.paint, paintMat);
-    const trim = new THREE.Mesh(template.trim, this.trimMat);
+    const trim = new THREE.Mesh(template.trim, this.carTrim);
     const lamps = new THREE.Mesh(template.lamps, this.lampMat);
     for (const mesh of [paint, trim]) {
       mesh.castShadow = true;
@@ -713,6 +735,7 @@ export class TrafficSystem {
       flashLeft: 0,
       sideOffset: 0,
       sideVel: 0,
+      detail: { paint, trim, lamps, shadowPlane, near: false },
       shadowCasters: [paint, trim],
       lodLevel: -1,
       hornPitch: 0.86 + Math.random() * 0.3,
@@ -769,7 +792,7 @@ export class TrafficSystem {
   }
 
   /** Debug API: where every traffic car is and which body type it has. */
-  public debugCars(): Array<{ model: string; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number; way: Array<[number, number, number]> }> {
+  public debugCars(): Array<{ model: string; detailed: boolean; pos: [number, number, number]; headingDeg: number; speedKmh: number; road: string; waiting: boolean; drawn: boolean; wheelGap: number; way: Array<[number, number, number]> }> {
     return this.cars.map((car) => {
       // A hidden car's body is not placed (nothing draws it): measure the pose it would get
       const y = car.root.visible ? car.root.position.y : this.computePose(car, this.poseQuat, this.poseNormal);
@@ -777,6 +800,7 @@ export class TrafficSystem {
       return {
         model: car.spec.id,
         pos: [car.x, y, car.z] as [number, number, number],
+        detailed: !!car.detail?.near,
         headingDeg: (((car.heading * 180) / Math.PI) % 360 + 360) % 360,
         speedKmh: car.currentSpeed * 3.6,
         road: car.path.edge?.name ?? '',
@@ -867,9 +891,50 @@ export class TrafficSystem {
     this.lastMoverX = NaN;
   }
 
+  private switchBody(car: TrafficCar, near: boolean): void {
+    const parts = car.detail;
+    if (!parts || parts.near === near) return;
+    const template = (near ? this.closeups : this.templates).get(car.spec.id);
+    if (!template) return;
+    parts.paint.geometry = template.paint;
+    parts.trim.geometry = template.trim;
+    parts.lamps.geometry = template.lamps;
+    parts.near = near;
+  }
+
+  private preview?: THREE.Group;
+
+  public async debugPreview(id: string | null, x: number, z: number, heading: number, detailed: boolean): Promise<void> {
+    await this.loading;
+    this.preview?.removeFromParent();
+    this.preview = undefined;
+    if (!id) return;
+    const source = [...this.pool, ...this.cars].find(car => car.spec.id === id);
+    const template = (detailed ? this.closeups : this.templates).get(id);
+    if (!source || !template) throw new Error(`Unavailable traffic model: ${id}`);
+    const root = new THREE.Group();
+    for (const part of ['paint', 'trim', 'lamps'] as const) {
+      const mesh = source.detail![part].clone();
+      mesh.geometry = template[part];
+      if (part === 'paint') mesh.material = this.paintMats.get(source.spec.paintColors[0])!;
+      mesh.castShadow = part !== 'lamps';
+      root.add(mesh);
+    }
+    root.add(source.detail!.shadowPlane.clone());
+    const y = this.computePose({ ...source, x, z, heading }, root.quaternion, this.poseNormal);
+    root.position.set(x, y, z);
+    this.group.parent?.add(root);
+    this.preview = root;
+  }
+
   private updateDetail(car: TrafficCar, viewPos: THREE.Vector3, cullDistance: number): void {
     const dist = Math.hypot(car.x - viewPos.x, car.z - viewPos.z);
     car.rider?.model.setDistance(dist);
+    // Re-evaluate even while the shadow LOD stays fixed (including late downloads).
+    if (car.detail) {
+      const range = QUALITY.name === 'mobile' ? 45 : 75;
+      this.switchBody(car, FEATURES.trafficDetail && dist < range + (car.detail.near ? 4 : 0));
+    }
     const slack = (level: number): number => (car.lodLevel >= level ? -3 : 3);
     const level = dist > cullDistance + slack(3) ? 3 : dist > QUALITY.trafficShadowDistance + slack(2) ? 2 : 0;
     if (level === car.lodLevel) return;

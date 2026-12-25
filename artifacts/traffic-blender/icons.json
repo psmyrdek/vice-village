@@ -1,0 +1,43 @@
+[
+  {
+    "name": "pogodna",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({buttons:[...document.querySelectorAll('.mobile-pedal')].map(b=>[b.ariaLabel,...[...b.querySelectorAll('svg')].filter(s=>s.getBoundingClientRect().width>0).map(s=>s.getAttribute('class'))]),nan:__vv.nanCheck(),drift:__vv.frozen().drift})"
+  },
+  {
+    "name": "basin",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "mtb",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "eval": "({buttons:[...document.querySelectorAll('.mobile-pedal')].map(b=>[b.ariaLabel,...[...b.querySelectorAll('svg')].filter(s=>s.getBoundingClientRect().width>0).map(s=>s.getAttribute('class'))]),nan:__vv.nanCheck(),drift:__vv.frozen().drift})"
+  },
+  {
+    "name": "car",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "car",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({buttons:[...document.querySelectorAll('.mobile-pedal')].map(b=>[b.ariaLabel,...[...b.querySelectorAll('svg')].filter(s=>s.getBoundingClientRect().width>0).map(s=>s.getAttribute('class'))]),nan:__vv.nanCheck(),drift:__vv.frozen().drift})"
+  }
+]

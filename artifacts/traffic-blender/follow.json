@@ -1,0 +1,205 @@
+{
+  "scene": {
+    "pos": [
+      -60,
+      -20
+    ],
+    "snap": true,
+    "time": 21.8,
+    "weather": "lightRain",
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "vehicles": {
+      "car": {
+        "x": -60.98933352408592,
+        "z": -15.703975147662941,
+        "off": 0
+      },
+      "roadbike": {
+        "x": -244.62309062360086,
+        "z": 245.5188213905928,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      -60.99,
+      19.3,
+      -15.7
+    ],
+    "headingDeg": 257,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 19.2,
+    "location": "ul. Jana Pawła II",
+    "place": {
+      "kind": "street",
+      "title": "ul. Jana Pawła II",
+      "detail": "Zarzecze"
+    },
+    "time": 21.8,
+    "timePinned": true,
+    "dark": true,
+    "weather": {
+      "state": "lightRain",
+      "rain": 0.4,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0.25,
+      "wetness": 0.45,
+      "grip": 0.89
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -68.98,
+        22.8,
+        -17.54
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 19,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 0,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": false,
+      "interact": null
+    },
+    "viewport": [
+      1440,
+      810,
+      1
+    ],
+    "quality": {
+      "tier": "desktop",
+      "pixelRatio": 1
+    },
+    "villagers": {
+      "count": 6,
+      "desired": 5
+    },
+    "traffic": {
+      "count": 8,
+      "desired": 8.1,
+      "ringRadius": 700,
+      "perKm": 0.62,
+      "byArea": {
+        "core": 8,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.3,
+      "jsMs": 4.3,
+      "jsMsMax": 5.2,
+      "frame": 60,
+      "calls": 830,
+      "triangles": 1790861,
+      "geometries": 765,
+      "textures": 124
+    }
+  },
+  "eval": {
+    "far": [
+      "suv",
+      33.34259084634477,
+      false,
+      0.003
+    ],
+    "near": [
+      "suv",
+      33.35097380843418,
+      true,
+      0.003
+    ],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "drift": []
+  }
+}

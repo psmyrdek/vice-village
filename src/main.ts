@@ -1181,6 +1181,7 @@ class ViceVillageGame {
       getQuality: () => ({ tier: QUALITY.name, pixelRatio: this.renderer.getPixelRatio() }),
       getTraffic: () => this.traffic.debugCars(),
       getTrafficStats: () => this.traffic.debugStats(),
+      trafficPreview: (id, x, z, heading, detailed) => this.traffic.debugPreview(id, x, z, heading, detailed),
       getLakeLife: () => this.lakeLife.debugAnchors(),
       getVillagers: (x: number, z: number, r: number) => ({
         count: this.villagers.count,
@@ -2017,7 +2018,7 @@ class ViceVillageGame {
     this.setMode(bike);
     this.hud.showToast(
       this.mobile.isEnabled
-        ? 'Prawy pedał: pedałuj. Błyskawica: sprint. Strzałki góra / dół: balans ciała.'
+        ? 'Przytrzymaj korbę, żeby pedałować. Klamka hamuje, błyskawica włącza sprint. Balansuj strzałkami ↑ ↓.'
         : bike === 'mtb'
           ? 'Na MTB! Shift: sprint, Spacja: skok, ↓/↑: wheelie i stoppie, F: zsiądź'
           : 'Na rowerze! Shift: sprint, ↓/↑: wheelie i stoppie, F: zsiądź',

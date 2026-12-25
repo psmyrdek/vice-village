@@ -71,6 +71,9 @@
 #mobile-throttle::before { content: ''; position: absolute; inset: auto 0 0; height: var(--pedal-fill, 0%); background: #a0ef5d2b; }
 #mobile-throttle.pressed { border-color: #c9ff8d; box-shadow: 0 0 25px #a4ff541c; }
 #mobile-throttle svg { width: 24px; height: 32px; }
+.mobile-pedal .icon-bike { display: none; }
+.touch-ui:is([data-vehicle='roadbike'], [data-vehicle='mtb']) .mobile-pedal .icon-pedal { display: none; }
+.touch-ui:is([data-vehicle='roadbike'], [data-vehicle='mtb']) #mobile-controls .icon-bike { display: block; width: 32px; height: 32px; }
 /* Icon only, matching the rounded-rectangle language of the steering & pedal controls. */
 #mobile-aux { position: absolute; left: calc(50% - 27px); bottom: calc(var(--touch-bottom) + 28px); width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; color: #ffe9a8; border-color: #ffd97a50; }
 #mobile-aux svg { display: none; width: 24px; height: 24px; }

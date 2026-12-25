@@ -303,8 +303,25 @@
           </div>
           <button id="mobile-aux" class="touch-button" data-hold="aux" data-icon="handbrake" type="button" aria-label="Hamulec ręczny"><svg class="icon-handbrake" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M10.4 15.2V8.8h2.1a1.9 1.9 0 0 1 0 3.8h-2.1 M4.2 6.2a9.6 9.6 0 0 0 0 11.6 M19.8 6.2a9.6 9.6 0 0 1 0 11.6"/></svg><svg class="icon-boost" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 5 13.5h6l-1.5 8L18.5 10h-6l1-7.5Z"/></svg></button>
           <div class="mobile-pedals">
-            <button id="mobile-brake" class="touch-button mobile-pedal" data-hold="brake" type="button" aria-label="Hamulec i wsteczny"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="2" width="26" height="18" rx="4"/><path d="M8 6v10 M15 6v10 M22 6v10"/></svg></button>
-            <button id="mobile-throttle" class="touch-button mobile-pedal" data-hold="throttle" type="button" aria-label="Gaz"><svg viewBox="0 0 24 38" aria-hidden="true"><rect x="4" y="2" width="16" height="34" rx="5"/><path d="M8 10h8 M8 16h8 M8 22h8 M8 28h8"/></svg></button>
+            <button id="mobile-brake" class="touch-button mobile-pedal" data-hold="brake" type="button" aria-label="Hamulec i wsteczny">
+              <svg class="icon-pedal" viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="2" width="26" height="18" rx="4"/><path d="M8 6v10 M15 6v10 M22 6v10"/></svg>
+              <svg class="icon-bike" viewBox="0 0 32 32" aria-hidden="true">
+                <rect x="11" y="5" width="19" height="6" rx="2"/>
+                <path d="M15 5v6M2 8h9M7 8v5"/>
+                <circle cx="7" cy="16" r="3"/>
+                <path d="M9 18.5c5 6 11 8 19 7" stroke-width="3"/>
+                <path d="M22 21v-6m-3 3 3-3 3 3"/>
+              </svg>
+            </button>
+            <button id="mobile-throttle" class="touch-button mobile-pedal" data-hold="throttle" type="button" aria-label="Gaz">
+              <svg class="icon-pedal" viewBox="0 0 24 38" aria-hidden="true"><rect x="4" y="2" width="16" height="34" rx="5"/><path d="M8 10h8 M8 16h8 M8 22h8 M8 28h8"/></svg>
+              <svg class="icon-bike" viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="8.5"/>
+                <circle cx="16" cy="16" r="2.4"/>
+                <path d="M6 4l8.4 10.2m3.2 3.6L26 28M2.5 4h7M22.5 28h7" stroke-width="2.5"/>
+                <path d="M15 2.5A13.5 13.5 0 0 1 29.5 16m-4-3 4 3 1.5-4.5"/>
+              </svg>
+            </button>
           </div>
         </div>
         <button id="mobile-interact" class="touch-button mobile-interact" data-mobile-action="KeyF" type="button">Wysiądź</button>
