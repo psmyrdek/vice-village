@@ -1,0 +1,204 @@
+{
+  "scene": {
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "mtb",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "mtb",
+    "vehicles": {
+      "car": {
+        "x": -808.0621991302309,
+        "z": 678.1751456610007,
+        "off": 0
+      },
+      "roadbike": {
+        "x": 135.4,
+        "z": 102.4,
+        "off": 0
+      },
+      "mtb": {
+        "x": 2330.6550807995122,
+        "z": 857.3449192004883,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      2330.66,
+      29.27,
+      857.34
+    ],
+    "headingDeg": 315,
+    "speedKmh": 1,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 29.17,
+    "location": "ul. Nad Witem",
+    "place": {
+      "kind": "street",
+      "title": "ul. Nad Witem",
+      "detail": "Żywiec"
+    },
+    "time": 15,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "clear",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        2327.39,
+        31.47,
+        860.61
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 19,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": true,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Zsiądź"
+    },
+    "viewport": [
+      844,
+      390,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 26,
+      "desired": 39
+    },
+    "traffic": {
+      "count": 10,
+      "desired": 9.5,
+      "ringRadius": 700,
+      "perKm": 2.25,
+      "byArea": {
+        "core": 0,
+        "basin": 10,
+        "corridor": 0,
+        "belowDam": 0
+      }
+    },
+    "render": {
+      "fps": 13.1,
+      "jsMs": 7.1,
+      "jsMsMax": 10,
+      "frame": 200,
+      "calls": 694,
+      "triangles": 738277,
+      "geometries": 857,
+      "textures": 123
+    }
+  },
+  "eval": {
+    "buttons": [
+      [
+        "Hamulec i wsteczny",
+        "icon-bike"
+      ],
+      [
+        "Pedałuj",
+        "icon-bike"
+      ]
+    ],
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "drift": []
+  }
+}
