@@ -86,6 +86,7 @@ import { TrainerHud } from './hud/TrainerHud';
 import { ChangelogHud } from './hud/ChangelogHud';
 import { findRideSpot } from './world/rideNetwork';
 import { invalidateTextureUploads, setTextureUploader, warmScene } from './world/textureWarm';
+import { installValleyLight } from './world/valleyLight';
 import { installIdleLights } from './world/idleLights';
 import { installShadowCascades } from './world/shadowCascades';
 import { addShaderProxies, settlePrograms } from './world/shaderWarm';
@@ -399,6 +400,7 @@ class ViceVillageGame {
     installHeightFog();
     installShadowCascades();
     installIdleLights();
+    installValleyLight();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.shadowMap.enabled = true;

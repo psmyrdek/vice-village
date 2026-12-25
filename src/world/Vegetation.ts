@@ -469,17 +469,9 @@ interface GrassLayer {
   salt: number;
 }
 
-// Every vertex of every tuft goes through the vertex shader each frame (hashes, four noise
-// lookups, texture reads), whether it ends up on screen or not, so the vertex count is
-// the cost. Grass is drawn as two instanced meshes over the same rings: blade tufts in every
-// ring, and the meadow plants (seed stalks and wildflowers) only in the inner rings
-// (`plants`), where they can be told apart; farther out a flower is a dot of a few pixels.
-// Desktop: ~32 000 tufts of 18 triangles plus ~22 600 plant sets of 10 (was ~35 700 tufts of
-// 43, everything in every ring: 4.6 M vertices a frame, now ~1.6 M unique vertices). The mobile tier does not
-// spend tufts behind the camera: its rings are smaller and centred GRASS_AHEAD of their
-// radius in front of it. Two rings keep mobile blade instances below 4,000. Which tuft grows where
-// is hashed from the world cell, so turning the camera moves the ring over the meadow, never
-// the tufts.
+// Two draws share the terrain mask. Crossed cutouts carry dense fine
+// blades, with true geometry for seed heads and flowering stems nearby.
+// The mobile rings lead the camera to avoid spending vertices behind it.
 const GRASS_AHEAD = QUALITY.name === 'mobile' ? 0.4 : 0;
 const GRASS_LAYERS: Array<GrassLayer & { plants: boolean }> = QUALITY.name === 'mobile'
   ? [
@@ -493,63 +485,60 @@ const GRASS_LAYERS: Array<GrassLayer & { plants: boolean }> = QUALITY.name === '
     ];
 interface TuftParts { blades: number; stalks: number; flowers: number }
 /** Blades of one grass tuft, and the seed stalks and flowers of one plant set. */
-const TUFT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 3, stalks: 0, flowers: 0 } : { blades: 6, stalks: 0, flowers: 0 };
+const TUFT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 3, stalks: 0, flowers: 0 } : { blades: 4, stalks: 0, flowers: 0 };
 const PLANT_PARTS: TuftParts = QUALITY.name === 'mobile' ? { blades: 0, stalks: 1, flowers: 1 } : { blades: 0, stalks: 1, flowers: 2 };
 /** Reed clumps (bushes and reeds are built per cell, not drawn per frame: unchanged). */
 const REED_BLADES = QUALITY.name === 'mobile' ? 6 : 9;
 
-/**
- * One instance of the meadow, built from `parts`:
- *  - curved 2-segment blades arching outward at varied heights & widths (aKind = 0)
- *  - tall slender seed-head stalks for tall meadow tussocks (aKind = 2)
- *  - staggered 3D cupped wildflower rosettes on stems (aKind = 1 petals, stems 0)
- * The blade tuft and the plant set are separate geometries (see GRASS_LAYERS).
- */
+// One mipmapped mask per meadow. The grey channel shades blades within
+// the clump. A second channel is unnecessary because the tips are cut out.
+function grassSpray(): THREE.CanvasTexture {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 256;
+  const ctx = tile.getContext('2d')!;
+  const random = mulberry32(8473);
+  for (let i = 0; i < 49; i++) {
+    const x = 15 + random() * 226;
+    const spread = (x - 128) / 110;
+    const tip = THREE.MathUtils.clamp(x + 27 * spread + 47 * (random() - 0.5), 2, 254);
+    const y = 13 + random() * 168 + 69 * spread * spread;
+    const w = 0.9 + random() * 2.0;
+    const curve = x + (random() - 0.5) * 29;
+    const light = 178 + Math.floor(random() * 77);
+    ctx.fillStyle = `rgb(${light},${light},${light})`;
+    ctx.beginPath();
+    ctx.moveTo(x-w, 256);
+    ctx.quadraticCurveTo(curve-w, y + 34, tip, y);
+    ctx.quadraticCurveTo(curve+w, y + 28, x+w, 256);
+    ctx.fill();
+  }
+  const map = new THREE.CanvasTexture(tile);
+  map.name = 'meadow-spray';
+  return map;
+}
+
 function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
   const pos: number[] = [];
   const kind: number[] = [];
+  const uv: number[] = [];
   const rnd = mulberry32(4242);
-
   const indices: number[] = [];
-  // A blade shares its upward normal, kind and colour inputs at the two seams.
-  // Keep the triangle winding and reuse those vertices in the post-transform cache.
-  const blades = parts.blades;
-  // Fewer blades than the tier's tuft once had (9 desktop, 6 mobile): each a little wider,
-  // so the meadow stays as full
-  const widen = Math.sqrt((QUALITY.name === 'mobile' ? 6 : 9) / Math.max(blades, 1));
-  for (let i = 0; i < blades; i++) {
-    const a = (i / blades) * Math.PI * 2 + (rnd() - 0.5) * 0.55;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const px = -sa;
-    const pz = ca;
-    const root = 0.02 + rnd() * 0.075;
-    const leanMid = 0.036 + rnd() * 0.08;
-    const leanTip = leanMid + 0.095 + rnd() * 0.14;
-    const h = 0.55 + rnd() * 0.5;
-    const hMid = h * 0.52;
-    const hw0 = (0.026 + rnd() * 0.018) * widen;
-    const hw1 = hw0 * 0.52;
-    const twist = (rnd() - 0.5) * 0.03;
-
-    const x0 = ca * root;
-    const z0 = sa * root;
-    const x1 = ca * (root + leanMid) + px * twist;
-    const z1 = sa * (root + leanMid) + pz * twist;
-    const x2 = ca * (root + leanTip) + px * twist * 1.8;
-    const z2 = sa * (root + leanTip) + pz * twist * 1.8;
-
-    // Lower quad (2 triangles)
-    const bL = [x0 - px * hw0, 0, z0 - pz * hw0];
-    const bR = [x0 + px * hw0, 0, z0 + pz * hw0];
-    const mL = [x1 - px * hw1, hMid, z1 - pz * hw1];
-    const mR = [x1 + px * hw1, hMid, z1 + pz * hw1];
-    const tip = [x2, h, z2];
-
+  for (let i = 0; i < parts.blades; i++) {
+    const a = i * Math.PI / parts.blades + rnd() * 0.2;
+    const x = Math.cos(a), z = Math.sin(a);
     const v = kind.length;
-    pos.push(...bL, ...bR, ...mR, ...mL, ...tip);
-    kind.push(0, 0, 0, 0, 0);
-    indices.push(v, v+1, v+2, v, v+2, v+3, v+3, v+2, v+4);
+    const width = 0.36 + rnd() * 0.18;
+    const height = 0.55 + rnd() * 0.54;
+    const bend = (i % 2 ? -1 : 1) * (0.09 + 0.09 * rnd());
+    for (const t of [0, 1]) {
+      for (const side of [-1, 1]) {
+        const d = side * width * (0.72 + 0.28 * t);
+        pos.push(x*d - z*bend*t, height*t, z*d + x*bend*t);
+        uv.push((side+1)/2, t);
+        kind.push(0);
+      }
+    }
+    indices.push(v,v+1,v+2, v+1,v+3,v+2);
   }
   const firstPlant = kind.length;
 
@@ -617,6 +606,7 @@ function buildTuftGeometry(parts: TuftParts): THREE.InstancedBufferGeometry {
   const normals = new Float32Array(pos.length);
   for (let i = 0; i < normals.length; i += 3) normals[i + 1] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  if (uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 1));
   return geo;
 }
@@ -626,6 +616,8 @@ attribute vec4 aGrid;   // base x, base z, cell size, wrap period
 attribute vec3 aLayer;  // fade start, radius, salt
 attribute float aKind;  // 0 blade, 1 flower blossom, 2 seed stalk
 uniform vec2 uCam;
+uniform vec2 uWind;
+uniform float uTime;
 uniform vec2 uGrassAhead; // view direction on the ground * share of the ring radius
 uniform sampler2D uHeight;
 uniform sampler2D uMask;
@@ -729,10 +721,10 @@ vGrassColor = vec3(0.0);
     float flowerSpecies = vvNoise2(wp * 0.065 + 107.1);
     float heightK = mix(mix(1.0, 0.65, built), 0.82, wood);
     heightK = mix(heightK, 0.78, isField);
-    float patchH = 0.62 + 0.78 * clump + 0.22 * macro;
+    float patchH = 0.36 + 1.05 * clump + 0.31 * macro;
     float scale = (0.72 + 0.55 * h.w) * fade;
-    float H = (1.0 - 0.64 * uSnow) * 0.50 * heightK * patchH * scale;
-    float W = (0.95 + 0.55 * h2.y) * scale * mix(1.0, 0.72, isField);
+    float H = (1.0 - 0.78 * uSnow) * 0.47 * heightK * patchH * scale;
+    float W = (0.79 + 0.32 * h2.y) * scale * mix(1.0, 0.72, isField);
 
     float ang = h2.z * 6.2831853;
     float ca = cos(ang);
@@ -757,6 +749,9 @@ vGrassColor = vec3(0.0);
     float y = lp.y * H;
     float hf = clamp(lp.y, 0.0, 1.2);
 
+    // A coherent gust travels with the wind, leaving every root fixed.
+    float gust = 0.72 + 0.28 * sin(dot(wp, uWind) * 0.31 - uTime * 2.45 + h.y);
+    xz += uWind * (0.018 * gust * hf * hf * scale * (1.0 - uSnow));
     float ground = vvTerrainHeight(wp);
     transformed = vec3(wp.x + xz.x, ground - 0.04 + y, wp.y + xz.y);
 
@@ -830,7 +825,24 @@ function createGrass(win: { uHeight: { value: THREE.Texture }; uMask: { value: T
     geo.setAttribute('aGrid', new THREE.InstancedBufferAttribute(new Float32Array(grid), 4));
     geo.setAttribute('aLayer', new THREE.InstancedBufferAttribute(new Float32Array(layer), 3));
     geo.instanceCount = grid.length / 4;
-    const mesh = new THREE.Mesh(geo, mat);
+    // Separate material so stems and petals stay fully opaque.
+    const material = tuft.blades ? mat.clone() : mat;
+    if (tuft.blades) {
+      material.map = grassSpray();
+      material.alphaTest = 0.39;
+      material.onBeforeCompile = (shader, renderer) => {
+        mat.onBeforeCompile(shader, renderer);
+        // Keep the coverage in alpha. Sampling black transparent texels at
+        // coarse mip levels would otherwise turn blades into dark stubble.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+          vec4 spray = texture2D(map, vMapUv);
+          diffuseColor.a *= spray.a;
+          diffuseColor.rgb *= mix(1.0, spray.r, spray.a * spray.a);
+        `);
+      };
+      material.customProgramCacheKey = () => 'vv-meadow-spray';
+    }
+    const mesh = new THREE.Mesh(geo, material);
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = true;

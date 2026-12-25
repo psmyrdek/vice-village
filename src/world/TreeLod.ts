@@ -94,6 +94,20 @@ function makeLodMaterial(mode: 'near' | 'far', key: string): THREE.MeshStandardM
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lodUniforms);
+    // Light transmitted through thin foliage when looking toward the sun.
+    // Share shadow and cloud visibility with the front-lit material.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `
+      #include <lights_fragment_end>
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 2
+        vec3 sunDir = directionalLights[0].direction;
+        float back = max(0.0, dot(-geometryViewDir, sunDir));
+        float leaf = smoothstep(0.005, 0.05, diffuseColor.g - diffuseColor.r * 0.85);
+        float wrap = max(0.0, 0.45 - dot(normal, sunDir));
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.48,1.05,0.42)
+          * directionalLights[0].color * vvSunShadow * vvTransmission * leaf
+          * (0.085 + 0.65 * back * back * back) * wrap;
+      #endif
+    `);
     if (mode === 'near') {
       shader.vertexShader = shader.vertexShader
         .replace(

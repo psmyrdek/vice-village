@@ -28,13 +28,13 @@ const LOOKS: Record<'day' | 'sunset' | 'night' | 'overcast' | 'rain' | 'storm' |
   // Sun-bleached film stock: restrained colour, warm highlights, soft teal shadows
   day: {
     exposure: 1.0,
-    saturation: 0.9,
-    contrast: 0.28,
+    saturation: 0.99,
+    contrast: 0.37,
     fade: 0.022,
     vignette: 0.09,
     bloom: 0.16,
-    shadowTint: [-0.008, 0.008, 0.02],
-    highlightTint: [1.012, 1.0, 0.99],
+    shadowTint: [-0.018, 0.014, 0.036],
+    highlightTint: [1.035, 1.005, 0.963],
   },
   // Golden hour, classic teal-and-orange: amber light over deep teal shadows
   sunset: {

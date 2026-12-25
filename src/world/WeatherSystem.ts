@@ -1,5 +1,6 @@
 import { FEATURES } from '../debug/features';
 import { snowCover } from './SnowCover';
+import { cloudField, cloudPars, updateValleyLight } from './valleyLight';
 import { sunSouth } from './SunPath';
 import * as THREE from 'three';
 import { asphaltWetness } from './ProceduralSurfaces';
@@ -139,11 +140,11 @@ const CLOUD_FRAG = /* glsl */ `
 uniform vec3 uLit;
 uniform vec3 uDark;
 uniform vec3 uHorizon;
-uniform float uCover;
+
 uniform float uDarkness;
 uniform float uOpacity;
 uniform float uFlash;
-uniform vec2 uOffset;
+${cloudPars}
 uniform vec3 uSun;
 uniform float uDay;
 uniform float uGold;
@@ -158,42 +159,19 @@ float hash(vec2 i) {
   return fract((q.x + q.y) * q.x);
 }
 
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 4; i++) {
-    v += a * vnoise(p);
-    p = r * p;
-    a *= 0.5;
-  }
-  return v;
-}
-
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   // The horizon meets the fog exactly. Cooler high air stays blue above the amber belt.
-  float up = smoothstep(0.0, 0.36, h);
+  float up = 1.0 - exp(-5.4 * max(0.0, h));
   float nearSun = max(0.0, dot(d, uSun));
   float glow = nearSun * nearSun;
   glow *= glow;
-  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.014, 0.145, 0.49), uDay);
-  zenith = mix(zenith, vec3(0.046, 0.075, 0.235), uGold);
+  vec3 zenith = mix(vec3(0.001, 0.003, 0.014), vec3(0.006, 0.108, 0.39), uDay);
+  zenith = mix(zenith, vec3(0.052, 0.125, 0.29), uGold);
   vec3 sky = mix(uHorizon, zenith, up * uClear);
   float belt = smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.12, 0.41, h));
-  sky += vec3(0.68, 0.13, 0.045) * uGold * uClear * belt * (0.32 + glow);
+  sky += vec3(0.98, 0.32, 0.075) * uGold * uClear * belt * (0.32 + glow);
 
   // The sun follows the directional lights. Its halo and disc feed the existing bloom.
   float r2 = max(0.0, 2.0 - 2.0 * nearSun);
@@ -202,7 +180,7 @@ void main() {
   float halo = 0.009 / (r2 + 0.004);
   vec3 sun = mix(vec3(1.0, 0.93, 0.75), vec3(1.0, 0.56, 0.21), uGold);
   // Forward scattering fills a wider region along the low sun's path.
-  float aureole = glow * glow * (0.055 + 0.35 * uGold);
+  float aureole = glow * glow * (0.16 + 0.65 * uGold);
   sky += sun * (disc * 5.0 + halo + aureole) * smoothstep(-0.04, 0.06, uSun.y) * uClear;
 
   // A fixed stereographic sky chart. Feather each point over its pixel footprint.
@@ -221,41 +199,41 @@ void main() {
     #include <colorspace_fragment>
     return;
   }
-  // Perspective cloud deck. Break the soft noise contours into turbulent
-  // edges, then estimate light penetration toward the current sun.
-  vec2 uv = d.xz / (h + 0.12) * 1.55 + uOffset;
-  float fine = vnoise(uv * 15.0 + 29.0) - 0.5;
-  uv += 0.14 * vec2(fine, vnoise(uv * 8.0) - 0.5);
-  float n = fbm(uv);
-  float thr = mix(0.606, 0.065, uCover);
-  float density = n + 0.078 * fine - thr;
-  float alpha = smoothstep(-0.02, 0.095, density);
-  // Clear sky needs no sunward noise probes. All derivatives above this
-  // branch are evaluated before neighbouring fragments can diverge.
-  if (alpha == 0.0) {
-    gl_FragColor = vec4(sky, 1.0);
-    #include <colorspace_fragment>
-    return;
+  // Integrate an optical column through the deck. Low rays take the
+  // longer path through its sides. The large lobes share one footprint,
+  // the smaller erosion field changes with height. No history or depth tap.
+  vec2 slope = d.xz / max(0.055, h);
+  vec2 uv = (cameraPosition.xz + slope * (cloudBase - cameraPosition.y)) * cloudScale + deck.drift;
+  vec2 stepUV = slope * (120.0 * cloudScale / 5.0);
+  vec2 lightUV = uSun.xz * (96.0 * cloudScale);
+  float path = 3.6 / (0.32 + h);
+  float trans = 1.0;
+  vec3 scatter = vec3(0.0);
+  vec3 floorLight = uDark * mix(vec3(0.13, 0.24, 0.54), vec3(0.89), uDarkness);
+  float phase = 0.17 + 0.72 * glow + 0.62 * halo;
+  vec3 beam = sun * uDay * uClear * phase;
+  for (int i = 0; i < 5; i++) {
+    float z = float(i) * 0.25;
+    vec2 p = uv + (float(i) - 2.0) * stepUV;
+    vec3 n = texture2D(deck.map, p).rgb;
+    float erosion = texture2D(deck.map, p * 3.72 + vec2(0.03,0.015) * z).g;
+    float rho = n.r + 0.12 * (erosion - 0.52) + 0.068 * (n.b - 0.5)
+      - deck.threshold - 0.22 * (z - 0.32) * (z - 0.32);
+    float mass = max(0.0, rho + 0.034);
+    float absorbed = 1.0 - exp(-mass * path);
+    float shelter = max(0.0, texture2D(deck.map, p + lightUV).r - deck.threshold + 0.025);
+    float light = exp(-shelter * (18.0 - 12.0 * z));
+    vec3 ambient = mix(floorLight, uLit, 0.12 + 0.55 * z);
+    vec3 source = ambient + light * (uLit * 0.52 + beam) + uFlash * vec3(0.75,0.8,0.95);
+    scatter += trans * absorbed * source;
+    trans *= 1.0 - absorbed;
   }
-  float thick = smoothstep(-0.02, 0.29, density);
-  float light = 0.0;
-  if (uClear * uDay > 0.001) {
-    vec2 sunward = uSun.xz - d.xz * uSun.y;
-    vec2 probe = uv + 0.22 * sunward;
-    float shelter = 0.5 * vnoise(probe) + 0.25 * vnoise(mat2(1.6, 1.2, -1.2, 1.6) * probe);
-    light = smoothstep(-0.065, 0.13, n - 0.094 - shelter) * uClear * uDay;
-  }
-  vec3 base = uDark * mix(vec3(0.54, 0.65, 0.85), vec3(1.0), uDarkness);
-  vec3 col = mix(uLit, base, thick * (1.0 - 0.82 * light));
-  // Backlit cloud rims catch direct light even as the valley enters shade.
-  col += sun * (1.0 - thick) * glow * uGold * uClear * 1.4;
-  col += sun * (0.46 * light + 0.21 * (1.0 - thick)) * uDay * uClear;
-  // Translucent edges pick up low sunlight, while the thick bases stay in shade.
-  col += sun * (1.0 - thick) * (glow + halo) * uClear * uDay;
-  col = mix(uHorizon, col, smoothstep(0.02, 0.26, h));
-  col += uFlash * vec3(0.75, 0.8, 0.95) * (0.35 + 0.65 * thick);
-  alpha *= smoothstep(0.025, 0.13, h) * uOpacity;
-  gl_FragColor = vec4(mix(sky, col, alpha), 1.0);
+  // High, wind-sheared ice wisps remain visible through breaks in cumulus.
+  vec2 streak = vec2(uv.x + 0.46 * uv.y, uv.y) * vec2(0.78, 1.85) - deck.drift * 0.34;
+  float veil = smoothstep(0.55,0.81,texture2D(deck.map, streak).g) * uClear * uDay * 0.08;
+  sky += veil * (uLit + beam);
+  float edge = smoothstep(0.025,0.19,h) * uOpacity;
+  gl_FragColor = vec4(mix(sky, sky * trans + scatter, edge), 1.0);
   #include <colorspace_fragment>
 }
 `;
@@ -326,7 +304,7 @@ export class WeatherSystem {
   // Clouds
   private cloudMesh: THREE.Mesh;
   private cloudMat: THREE.ShaderMaterial;
-  private readonly cloudOffset = new THREE.Vector2();
+  private readonly cloudOffset = cloudField.drift;
 
   // Scratch colours (no per-frame allocation)
   private readonly cGrey = new THREE.Color();
@@ -425,12 +403,11 @@ export class WeatherSystem {
         uLit: { value: new THREE.Color() },
         uDark: { value: new THREE.Color() },
         uHorizon: { value: new THREE.Color() },
-        uCover: { value: this.cloudCover },
+        deck: { value: cloudField },
         uDarkness: { value: 0 },
         uOpacity: { value: 0.95 },
         uFlash: { value: 0 },
-        uOffset: { value: this.cloudOffset },
-        uSun: { value: new THREE.Vector3() },
+        uSun: { value: cloudField.sun },
         uDay: { value: 1 },
         uGold: { value: 0 },
         uClear: { value: 1 },
@@ -520,6 +497,7 @@ export class WeatherSystem {
     this.applySkyAndFog(dayFactor, fogEff);
     this.applyLights();
     this.applyClouds(dt, dayFactor, sunsetFactor, fogEff, timeOfDayHours);
+    updateValleyLight(this.cloudCover, this.cloudMat.uniforms.uClear.value);
     this.applyPrecipitation(dt, dayFactor);
     this.applyWetSurfaces();
   }
@@ -702,11 +680,9 @@ export class WeatherSystem {
   }
 
   private applyClouds(dt: number, dayFactor: number, sunsetFactor: number, fogEff: number, hour: number): void {
-    // Drift with the wind (UV units per metre of wind travel)
-    this.cloudOffset.x += this.wind.x * dt * 0.0035;
-    this.cloudOffset.y += this.wind.y * dt * 0.0035;
-    if (Math.abs(this.cloudOffset.x) > 200) this.cloudOffset.x = 0;
-    if (Math.abs(this.cloudOffset.y) > 200) this.cloudOffset.y = 0;
+    // Wind moves the density in world space. Keep the coordinates
+    // continuous for the higher-frequency samples over long drives.
+    this.cloudOffset.addScaledVector(this.wind, -dt / 5200);
 
     const u = this.cloudMat.uniforms;
     const lit = u.uLit.value as THREE.Color;
@@ -725,10 +701,11 @@ export class WeatherSystem {
     const sunY = Math.sin(angle);
     (u.uSun.value as THREE.Vector3).set(Math.cos(angle), sunY, sunSouth(sunY)).normalize();
     u.uDay.value = dayFactor;
-    u.uGold.value = sunsetFactor;
+    // The sky warms well before the last few minutes above the ridge.
+    u.uGold.value = Math.max(sunsetFactor, 0.64 * (1 - THREE.MathUtils.smoothstep(sunY, 0.19, 0.72)) * dayFactor);
     u.uClear.value = (1 - THREE.MathUtils.smoothstep(this.cloudCover, 0.45, 0.93)) *
       (1 - THREE.MathUtils.smoothstep(fogEff, 0.05, 0.65));
-    u.uCover.value = this.cloudCover;
+
     u.uDarkness.value = clamp01(this.cloudCover * 0.5 + this.rainIntensity * 0.6);
     u.uOpacity.value = 0.95 * (1 - 0.7 * fogEff);
     u.uFlash.value = this.lightningFlash;

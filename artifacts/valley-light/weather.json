@@ -1,0 +1,85 @@
+[
+  {
+    "name": "into-sun",
+    "pos": [
+      135.4,
+      102.4,
+      122
+    ],
+    "vehicle": "roadbike",
+    "time": 16.55,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "pass",
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "vehicle": "car",
+    "time": 16,
+    "weather": "cloudy",
+    "snap": true,
+    "ui": false,
+    "eval": "({trees:__vv.treeCheck(0,0,1700).all,nan:__vv.nanCheck(),drift:__vv.frozen().drift})"
+  },
+  {
+    "name": "snow",
+    "pos": [
+      113,
+      110,
+      162
+    ],
+    "vehicle": "mtb",
+    "time": 12,
+    "weather": "snow",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "fog",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "foot",
+    "time": 9,
+    "weather": "fog",
+    "snap": true,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "storm",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 16,
+    "weather": "storm",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "overcast",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 11,
+    "weather": "overcast",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "features": "shadows=0,clouds=0"
+  }
+]

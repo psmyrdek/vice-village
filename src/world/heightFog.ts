@@ -24,7 +24,7 @@ import * as THREE from 'three';
  * chunk, so the real terrain and the far relief behind it haze the same way.
  */
 const FOG_RISE_H = 18;
-const AIR_REACH = 30;
+const AIR_REACH = 15;
 
 export function installHeightFog(): void {
   const C = THREE.ShaderChunk;
@@ -66,7 +66,22 @@ export function installHeightFog(): void {
 		float vvAir = 1.0 - exp( - vFogDepth / ( fogFar * ${AIR_REACH.toFixed(1)} ) );
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - vvAir );
 	#endif
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+    // The local aerosol layer scatters more light along the sun direction.
+    // Keep near objects clear and fade back to the common horizon colour
+    // before terrain hands over to distant relief. Lamps do not feed the sun.
+    #if defined(STANDARD) && NUM_DIR_LIGHTS > 0 && !defined(FOG_EXP2)
+      float depth = max(0.0, vFogDepth - 5.0);
+      float mu = clamp(dot(-geometryViewDir, directionalLights[0].direction), -1.0, 1.0);
+      float phaseBase = max(0.09, 1.49 - 1.4 * mu);
+      float mie = 0.51 * inversesqrt(phaseBase) / phaseBase;
+      float sunHeight = smoothstep(-0.02, 0.18, deck.sun.y);
+      float localHaze = depth / (depth + 235.0) * (1.0 - fogFactor) * vvClear * sunHeight;
+      vec3 sunAir = directionalLights[0].color * (0.017 + 0.022 * mie);
+      vec3 skyAir = vec3(0.032, 0.076, 0.14);
+      gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - 0.32 * localHaze)
+        + localHaze * (skyAir + sunAir);
+    #endif
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif
 `;
 }

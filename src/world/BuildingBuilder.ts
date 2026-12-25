@@ -19,7 +19,8 @@ import {
 import { ArchetypeFacadeKind, createArchetypeFacade } from './ArchetypeFacades';
 import { foundationShapes, houseDoorX } from './GroundShade';
 import { applyDistanceFade, LOD_DISTANCES } from './DistanceLod';
-import { foliageMap, softenCrown } from './Foliage';
+import { softenCrown } from './Foliage';
+import { gardenMaterial } from './gardenFlowers';
 import { dustWithSnow } from './SnowCover';
 import { isInSchoolGround } from './schoolGround';
 import { clearanceAt, forEachClearSegment } from './roadClearance';
@@ -1357,9 +1358,7 @@ function getHouseKit(): HouseKit {
     colors.push(0.16 + 1.1 * t, 0.23 + 0.94 * t, 0.38 + 0.45 * t);
   }
   gardenGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const gardenMat = new THREE.MeshStandardMaterial({
-    vertexColors: true, map: foliageMap(), alphaTest: 0.48, roughness: 0.95,
-  });
+  const gardenMat = gardenMaterial();
   applyDistanceFade(gardenMat, { ...gardenFade, key: 'house-garden' });
   dustWithSnow(gardenMat);
 
@@ -1916,12 +1915,30 @@ function* placeHouseSteps(
     kindByVar[k].forEach((list, v) => buildInstanced(list, boxGeo, kindMats[k][v], placeWall))
   );
 
-  // Soft planting in one existing draw per cell. At most six clumps at the
-  // entrance and five in the hedge, regardless of the size of the property.
-  const cellSize = 240;
+  // Keep the taller garden borders in the existing soft planting draw.
+  // Smaller cells cull more of the extra plants before the vertex shader.
+  const cellSize = 180;
   const cells = new Map<string, { matrix: THREE.Matrix4; tint: THREE.Color }[]>();
   const leaves = [0x65923e, 0x467849, 0x8caa48, 0x516f30, 0x426848];
-  const blossoms = [0xff4961, 0xffc337, 0xf6edd1, 0xb37adf, 0xeb427c];
+  const blossoms = [0xff3054, 0xffb439, 0xfff0cf, 0xc579fc, 0xff418a];
+
+  // Front borders extend further from the walls than window beds. Reserve
+  // nearby footprints and their entrances before laying out any garden.
+  const lots = new Map<number, PlacedBuilding[]>();
+  const lotKey = (x: number, z: number) => x * 65536 + z;
+  for (let i = 0; i < placed.length; i++) {
+    if (i % 80 === 0) yield;
+    const b = placed[i];
+    const radius = Math.hypot(b.w, b.d) / 2 + 3;
+    for (let x = Math.floor((b.x - radius) / 24); x <= Math.floor((b.x + radius) / 24); x++) {
+      for (let z = Math.floor((b.z - radius) / 24); z <= Math.floor((b.z + radius) / 24); z++) {
+        const key = lotKey(x, z);
+        let list = lots.get(key);
+        if (!list) lots.set(key, list = []);
+        list.push(b);
+      }
+    }
+  }
   for (let i = 0; i < gardens.length; i++) {
     if (i % 5 === 0) yield;
     const { b, doorX } = gardens[i];
@@ -1929,9 +1946,25 @@ function* placeHouseSteps(
     const c = Math.cos(b.rot), s = Math.sin(b.rot);
     const green = new THREE.Color(leaves[Math.floor(rand() * leaves.length)]);
     const bloom = new THREE.Color(blossoms[Math.floor(rand() * blossoms.length)]).multiplyScalar(1.7);
+    // Keep an opening along the same dogleg as the worn path from the door.
+    const door = doorX ?? 0;
+    const px = b.x + door * c + (b.d / 2 + 2) * s;
+    const pz = b.z - door * s + (b.d / 2 + 2) * c;
+    const { seg, gap } = clearanceAt(px, pz, 32);
+    const street = seg?.kind === 'road' ? nearestPointOnSegment(px, pz, seg.x1, seg.z1, seg.x2, seg.z2) : null;
     const plant = (lx: number, lz: number, scale: number, height: number, tone: THREE.Color): void => {
       const x = b.x + lx * c + lz * s;
       const z = b.z - lx * s + lz * c;
+      if (doorX !== undefined && street && lz > b.d / 2 &&
+          pointToSegmentDistance(x, z, px, pz, street.x, street.z) < 0.85 + scale * 0.78) return;
+      const neighbours = lots.get(lotKey(Math.floor(x / 24), Math.floor(z / 24)));
+      if (neighbours) for (const other of neighbours) {
+        if (b === other) continue;
+        const dx = x - other.x, dz = z - other.z;
+        const co = Math.cos(other.rot), so = Math.sin(other.rot);
+        const across = dx * co - dz * so, along = dx * so + dz * co;
+        if (Math.abs(across) < other.w / 2 + 1.3 && along > -other.d / 2 - 1.3 && along < other.d / 2 + 3) return;
+      }
       // Use the full road/rail/river index even before adjacent chunks load.
       if (clearanceAt(x, z, 4).gap < 3.2 || isPointInLake(x, z) || isOnHalnyPier(x, z)) return;
       if (isInSchoolGround(x, z, 1) || isPointInFootballPitch(x, z, 1)) return;
@@ -1956,11 +1989,32 @@ function* placeHouseSteps(
         const space = b.w / 2 - side * doorX;
         if (space < 2.45) continue;
         const start = doorX + side * 1.95;
-        plant(start, b.d / 2 + 0.83, 0.94, 0.75 + rand() * 0.26, green);
+        plant(start, b.d / 2 + 0.98, 1.17, 0.9 + rand() * 0.41, green);
         const count = space >= 3.9 ? 2 : 1;
         for (let j = 0; j < count; j++) {
-          const offset = Math.min(space - 2.25, 0.35 + j * 0.71);
-          plant(start + side * offset, b.d / 2 + 1.39 + rand() * 0.11, 0.54 + rand() * 0.17, 0.36 + rand() * 0.23, bloom);
+          const offset = Math.min(space - 2.25, 0.36 + j * 1.06);
+          plant(start + side * offset, b.d / 2 + 1.75 + rand() * 0.35, 0.88 + rand() * 0.28, 0.61 + rand() * 0.44, bloom);
+        }
+      }
+    }
+
+    // A broken border set out in front of the house. Leave both the
+    // door axis and the turn towards the street clear. On a tight site
+    // the clearance checks remove clumps individually, following bends.
+    if (doorX !== undefined && street && gap > 4 && gap < 27) {
+      const depth = Math.min(8.5, gap - 1.7);
+      const tallSide = rand() < 0.5 ? 1 : -1;
+      for (const flank of [-1, 1]) {
+        const extent = b.w / 2 - flank * doorX;
+        const n = Math.min(4, Math.floor(extent / 1.4));
+        for (let j = 0; j < n; j++) {
+          const distance = extent - 0.24 - 1.46 * j;
+          if (distance < 2.05) break;
+          const tall = flank === tallSide && j === 0;
+          const lx = doorX + flank * distance;
+          const lz = b.d / 2 + depth - j * 0.19 + rand() * 0.28;
+          plant(lx, lz, 1.32 + rand() * 0.33, tall ? 1.92 : 1.06 + rand() * 0.5, j % 2 ? bloom : green);
+          if (tall) plant(lx - flank * 0.48, lz + 0.83, 1.1, 0.77, bloom);
         }
       }
     }
@@ -1970,13 +2024,13 @@ function* placeHouseSteps(
     const side = rand() < 0.5 ? -1 : 1;
     const back = doorX === undefined || rand() < 0.62;
     const n = Math.min(5, Math.floor(back ? b.w : b.d) - 1);
-    const tall = 0.91 + rand() * 0.48;
+    const tall = 1.15 + rand() * 0.64;
     for (let k = 0; k < n; k++) {
       const along = 0.68 + k * 1.05 + rand() * 0.16;
-      const out = 0.94 + rand() * 0.23;
+      const out = 1.26 + rand() * 0.33;
       const lx = side * (b.w / 2 + (back ? -along : out));
       const lz = -b.d / 2 + (back ? -out : along);
-      plant(lx, lz, 1.05 + rand() * 0.27, tall * (0.8 + rand() * 0.32), green);
+      plant(lx, lz, 1.21 + rand() * 0.32, tall * (0.72 + rand() * 0.49), k === 1 && doorX !== undefined ? bloom : green);
     }
   }
   for (const cell of cells.values()) {

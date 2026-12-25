@@ -276,21 +276,26 @@ float fp = pFoot(w);
 
 float big = pFbm(w * 0.045);
 float mid = pFbm(w * 0.55 + 31.0);
-// Weathered mid-grey: dark enough to read as tarmac, light enough for shadows to show on it
-vec3 col = ${C('#535251')} * (0.67 + 0.52 * big + 0.24 * mid);
-float rough = 1.0;
-float h = 0.0;
+// Oxidised stretches expose pale crushed rock. Fresh binder is darker and
+// cooler. The mask lives in world space so it crosses junctions and tiles.
+float grit = (pNoise(w * 19.0) - 0.5) * pFade(fp, 0.086);
+float aggregate = (pNoise(w * 6.7) - 0.5) * pFade(fp, 0.29);
+float age = pNoise(w * 0.06 + 5.0);
+float fretting = smoothstep(0.35, 0.69, mid + 0.22 * aggregate + 0.12 * grit);
+float exposed = smoothstep(0.26, 0.76, 0.54 * big + 0.21 * age + 0.34 * fretting);
+vec3 col = mix(${C('#414248')}, ${C('#686660')}, exposed);
+float rough = 0.84 + 0.2 * fretting;
+float h = 0.0028 * aggregate + 0.0016 * grit - 0.003 * fretting;
 
-// Aggregate: individual stones in the binder
+// Coarse, angular aggregate in a matrix of smaller chips. The unresolvable
+// pebbles hand their contrast over to the broader mineral flecks.
 float fAgg = pFade(fp, 0.04);
 vec3 agg = fAgg > 0.0 ? pVoronoi(w * 36.0) : vec3(0.0);
-float stone = smoothstep(0.55, 0.2, agg.x) * fAgg;
-col *= 1.0 + stone * (agg.z - 0.45) * 0.9;
-col = mix(col, ${C('#7f858c')}, stone * smoothstep(0.86, 0.96, agg.z) * 0.3);
-// Small patches of exposed aggregate still read from the chase camera.
-float grit = (pNoise(w * 19.0) - 0.5) * pFade(fp, 0.086);
-col *= 1.0 + grit * 0.32;
-h += stone * 0.0016;
+float stone = (1.0 - smoothstep(0.24, 0.6, agg.x)) * smoothstep(0.0, 0.11, agg.y) * fAgg;
+float quartz = smoothstep(0.78, 0.96, agg.z) * stone;
+col *= max(0.18, 1.0 + stone * (agg.z - 0.53) + 0.37 * grit + 0.35 * aggregate);
+col = mix(col, ${C('#acaba2')}, quartz * (0.18 + 0.23 * exposed));
+h += stone * (0.001 + 0.0012 * fretting);
 
 float roadW = vRoadMark.x;
 float flags = floor(vRoadMark.y + 0.5);
@@ -304,64 +309,73 @@ float wear = isLane * mix(1.0, smoothstep(0.5, 12.0, dS), jS) * mix(1.0, smooths
 
 float u = vProcUv.x;
 float v = vProcUv.y * 22.0;
-float fu = fwidth(u) * 0.75;
 
-// Wheel paths polished lighter and smoother by traffic
-vec4 tc = (vec4(u) - vec4(0.2, 0.36, 0.64, 0.8)) / 0.07;
-tc = exp(-tc * tc);
-float track = (tc.x + tc.y + tc.z + tc.w) * (0.55 + 0.45 * pNoise(vec2(u * 2.0, v * 0.12))) * wear;
-// Coarse binder and fine longitudinal wear stay legible in the chase view.
-float aggregate = (pNoise(w * 6.7) - 0.5) * pFade(fp, 0.29);
+// Wheel spacing in metres. On narrow unmarked lanes and one-way ramps a single
+// pair straddles the middle. Broader streets carry traffic on both sides.
+float unmarked = 1.0 - pFlag(flags, 1.0);
+float single = max(pFlag(flags, 64.0), unmarked * (1.0 - smoothstep(4.4, 5.7, roadW)));
+float wander = pNoise(vec2(u * 2.0, v * 0.12)) - 0.5;
+float side = (u - 0.5) * roadW + 0.23 * wander;
+float axle = abs(side) - 0.25 * roadW;
+float rut = mix(abs(abs(axle) - 0.76), abs(abs(side) - min(0.76, 0.22 * roadW)), single);
 float streak = (pNoise(vec2(u * 98.0, v * 0.37)) - 0.5) * pFade(max(fwidth(u) * 98.0, fwidth(v) * 0.37), 1.0);
-col *= 1.0 + 0.28 * aggregate + (0.48 + 0.42 * streak) * track;
-h += 0.0025 * aggregate;
-rough -= 0.26 * track;
+float track = (1.0 - smoothstep(0.045, 0.55 + 0.2 * wander, rut + 0.05 * aggregate))
+  * wear * (0.84 + 0.32 * wander);
+col *= 1.0 + (0.32 + 0.32 * streak - 0.14 * fretting) * track;
+h += 0.001 * streak * track - 0.004 * track;
+rough -= 0.19 * track;
 
-// Crumbling, dusty edge where the surfacing meets the verge (the lane's own edges: beyond the
-// inner lane line of a tapered carriageway, u > 1, there is no verge)
+// Broken asphalt lip, ochre grit and scattered larger gravel. Do not extend
+// onto the inner triangle of a tapered carriageway or over a painted edge.
 float roadside = min(abs(u), abs(1.0 - u)) * roadW;
 float dust = pNoise(w * 1.7);
-float unmarked = 1.0 - pFlag(flags, 1.0);
-float verge = (1.0 - smoothstep(0.0, 0.28 + unmarked * (0.14 + 0.37 * dust), roadside))
-  * step(u, 1.0) * (0.35 + 0.65 * dust) * wear;
-col = mix(col, ${C('#796b57')} * (1.0 + grit), verge * 0.68);
-// Road dust settles outside the wheel paths, fading through junctions.
-float shoulder = 1.0 - smoothstep(0.015, 0.14, min(abs(u), abs(1.0 - u)));
-col *= 1.0 - 0.31 * shoulder * wear * step(u, 1.0) * (0.64 + mid);
-// Loose ochre grit at the outer edge of narrow, unmarked village lanes.
-float gravel = (1.0 - smoothstep(0.035, 0.32, roadside + 0.16 * aggregate - 0.12 * dust))
-  * unmarked * wear * step(u, 1.0);
-col = mix(col, ${C('#ad9773')} * (0.72 + 0.46 * mid + grit + aggregate * 0.5), 0.82 * gravel);
+float shoulder = wear * step(u, 1.0);
+float eroded = roadside + (0.16 * aggregate + 0.09 * grit - 0.14 * dust) * unmarked;
+float verge = (1.0 - smoothstep(0.0, 0.34 + unmarked * (0.19 + 0.43 * dust), eroded)) * shoulder;
+float gravel = (1.0 - smoothstep(0.03, 0.17 + 0.18 * fretting, eroded)) * unmarked * shoulder;
+float lip = pBand(eroded, 0.12, 0.2, 0.05 + fp) * unmarked * shoulder;
+col *= 1.0 - 0.27 * verge - 0.32 * lip;
+col = mix(col, ${C('#937955')} * (0.74 + 0.4 * mid + grit + 0.4 * aggregate), verge * (0.18 + 0.32 * unmarked));
+col = mix(col, mix(${C('#685741')}, ${C('#c8b692')}, clamp(0.43 + grit + aggregate + 0.35 * stone, 0.0, 1.0)), gravel);
+h += (0.005 * grit + 0.009 * aggregate + 0.004 * stone) * gravel - 0.003 * lip;
+rough = mix(rough, 1.0, gravel);
 
-// Repair patches: a re-laid stretch of one wheel path, 1.2-2.6 m by 2-6 m, cut roughly along
-// the lane (edges wander with the noise, corners are not square), a shade darker and smoother
-// than the worn surface round it. Never cut by the end of a piece, none in the last 18 m
-// before a junction, and only inside the lane (not on a hatched approach).
+// Saw-cut repairs with a hand-sealed perimeter. Fit the full patch inside
+// its half of the carriageway, even on a narrow ribbon.
 vec2 pg = vec2(floor(v / 14.0), floor(u * 2.0));
 vec2 pr = pHash2(pg + 3.1);
-vec2 pc = vec2((pg.y + 0.3 + 0.4 * pr.x) * 0.5, (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
-vec2 pq = vec2((u - pc.x) * max(roadW, 1.0), v - pc.y);
-float pd = pBox(pq, vec2(0.6 + pr.y * 0.7, 1.0 + pr.x * 2.0)) - 0.25;
-pd += (pNoise(w * 0.9 + pr * 40.0) - 0.5) * 0.35 + (pNoise(w * 3.1) - 0.5) * 0.08;
-float roomS = dS - (v - pc.y) - mix(6.0, 18.0, jS);
-float roomE = dE + (v - pc.y) - mix(6.0, 18.0, jE);
-float hasPatch = step(0.72, pHash(pg + 9.4)) * isLane * step(0.0, min(roomS, roomE)) * step(pg.y, 1.5) * step(-0.5, pg.y);
-float pAA = fp * 0.8 + 0.01;
+float laneHalf = 0.25 * roadW;
+float patchHalf = min(0.51 + 0.58 * pr.y, 0.58 * laneHalf);
+vec2 pq = vec2((u - 0.5 * pg.y - 0.25) * roadW - (pr.x - 0.5) * 0.32 * laneHalf,
+               v - (pg.x + 0.3 + 0.4 * pr.y) * 14.0);
+float pd = pBox(pq, vec2(patchHalf, 1.0 + pr.x * 2.0)) - 0.075;
+pd += (dust - 0.5) * 0.11 + 0.053 * aggregate + 0.024 * grit;
+float roomS = dS - pq.y - mix(4.0, 10.0, jS);
+float roomE = dE + pq.y - mix(4.0, 10.0, jE);
+float hasPatch = step(0.66, pHash(pg + 9.4)) * step(2.4, roadW) * step(0.0, min(roomS, roomE))
+  * step(pg.y, 1.5) * step(-0.5, pg.y);
+float pAA = min(fp * 0.8 + 0.01, 0.15);
+hasPatch *= pFade(fp, 2.4);
 float pIn = pFill(pd, pAA) * hasPatch;
-col = mix(col, col * (0.71 + 0.12 * pr.y), pIn);
-rough = mix(rough, rough - 0.08, pIn);
-float patchSeam = pBand(pd, -0.025, 0.025, pAA) * hasPatch * (0.5 + 0.5 * pNoise(w * 2.3));
+vec3 repair = ${C('#34363a')} * (0.78 + 0.52 * pr.y + 0.38 * grit + 0.22 * aggregate);
+col = mix(col, repair + 0.18 * col, pIn);
+rough = mix(rough, 0.83 - 0.12 * track, pIn);
+float patchSeam = pBand(pd, -0.035, 0.035, pAA) * hasPatch * (0.7 + 0.3 * dust);
+h += 0.004 * pIn;
 
-// Tar-sealed cracks, clustered in the worn stretches
-vec2 cw = w + 0.7 * (vec2(pNoise(w * 0.8), pNoise(w * 0.8 + 50.0)) - 0.5);
-vec3 cv = pVoronoi(cw * 0.3);
-float worn = smoothstep(0.58, 0.7, pNoise(w * 0.06 + 5.0));
-// Each crack wanders in and out rather than closing a neat polygon
-worn *= smoothstep(0.35, 0.6, pNoise(w * 0.45 + 17.0));
-float crack = pLine(cv.y / 0.3, 0.013, fp) * worn;
-float tar = max(crack, patchSeam);
-col = mix(col, ${C('#15171a')}, tar * 0.8);
-rough = mix(rough, 0.5, tar);
+// Both old sealed joints and fine, branching fissures. Stretches with fresh
+// binder have fewer cracks. Neither survives a recent resurfacing patch.
+vec2 cw = w + 0.66 * (vec2(pNoise(w * 0.8), pNoise(w * 0.8 + 50.0)) - 0.5);
+cw += vec2(0.09, -0.14) * aggregate + vec2(0.041, 0.025) * grit;
+vec3 cv = pVoronoi(cw * 0.39);
+float worn = smoothstep(0.16, 0.6, 0.55 * age + 0.45 * fretting);
+float split = pNoise(w * 0.45 + 17.0);
+float crack = pLine(cv.y / 0.39, 0.015, fp) * smoothstep(0.22, 0.56, split);
+float hairline = pLine(abs(split - 0.49), 0.003, fp * 0.58) * (1.0 - smoothstep(0.02, 0.16, cv.y));
+float tar = max(patchSeam, max(crack, hairline) * (0.28 + 0.72 * worn) * (1.0 - pIn));
+col = mix(col, ${C('#16181b')}, tar * 0.92);
+rough = mix(rough, 0.54, tar);
+h += 0.0018 * tar;
 
 // Painted lines (marked two-lane roads only): analytic edges, razor sharp at any distance.
 // Across a T-junction the through road's lines carry on along its straight side (uv.x is then
@@ -398,7 +412,7 @@ float tooth = pFill(abs(gk) - gHalf, fp * 0.7 + 0.004) * pBand(gd, 0.3, 0.9, fp 
 paint = max(paint, tooth);
 
 // Worn through where tyres and frost have chipped it
-float chips = smoothstep(0.3, 0.6, pFbm(w * 6.0 + 3.0));
+float chips = smoothstep(-0.28, 0.16, aggregate + 0.56 * grit + 0.15 * stone);
 paint *= 0.9 * mix(1.0, 0.45 + 0.55 * chips, pFade(fp, 0.25)) * (1.0 - 0.8 * tar);
 col = mix(col, ${C('#e9edf0')}, paint);
 rough = mix(rough, 0.74, paint);
@@ -406,7 +420,7 @@ h += paint * 0.0015;
 
 // Water collects unevenly in the worn binder. Reuse its world-space noise
 // so the sheen continues across ribbon, junction and streaming boundaries.
-float film = uWetness * smoothstep(0.24, 0.68, big * 0.6 + mid * 0.4 + 0.06 * track);
+float film = uWetness * smoothstep(0.37, 0.67, big * 0.53 + mid * 0.47 + 0.085 * track - 0.17 * pIn - 0.23 * gravel);
 pCol = col * (1.0 - (0.34 * uWetness + 0.24 * film) * (1.0 - 0.68 * paint));
 pRough = rough * (1.0 - 0.38 * uWetness - 0.39 * film);
 pH = h * (1.0 - 0.7 * film);

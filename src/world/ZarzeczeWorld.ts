@@ -93,11 +93,11 @@ export class ZarzeczeWorld {
   private static readonly SKY_DAY = new THREE.Color(0x91c3e6);
   private static readonly SKY_SUNSET = new THREE.Color(0xf28a52);
   private static readonly SKY_NIGHT = new THREE.Color(0x142946);
-  private static readonly SUN_DAY = new THREE.Color(0xfff1de);
-  private static readonly SUN_LOW = new THREE.Color(0xffc48a);
-  private static readonly SKY_FILL = new THREE.Color(0xaccfff);
+  private static readonly SUN_DAY = new THREE.Color(0xffedce);
+  private static readonly SUN_LOW = new THREE.Color(0xffaa61);
+  private static readonly SKY_FILL = new THREE.Color(0x8cbeff);
   private static readonly BLUE_HOUR = new THREE.Color(0x799eea);
-  private static readonly GROUND_DAY = new THREE.Color(0x998365);
+  private static readonly GROUND_DAY = new THREE.Color(0xb48858);
   private static readonly GROUND_NIGHT = new THREE.Color(0x655343);
   private static readonly SUN_SUNSET = new THREE.Color(0xff9c59);
   private readonly skyColorScratch = new THREE.Color(0x91c3e6);
@@ -945,9 +945,9 @@ export class ZarzeczeWorld {
 
     // Longer path through the atmosphere in late afternoon. Warm the direct
     // beam gradually, keeping the open sky cool on shaded facades.
-    const lowSun = 1 - THREE.MathUtils.smoothstep(sunY, 0.12, 0.99);
+    const lowSun = 1 - THREE.MathUtils.smoothstep(sunY, 0.22, 1.08);
     const twilight = 1 - THREE.MathUtils.smoothstep(Math.abs(sunY), 0.02, 0.36);
-    const totalSunIntensity = 0.2 + dayFactor * (2.92 - 0.46 * lowSun);
+    const totalSunIntensity = 0.2 + dayFactor * (3.85 - 0.58 * lowSun);
     this.sunLight.color.copy(ZarzeczeWorld.SUN_DAY)
       .lerp(ZarzeczeWorld.SUN_LOW, lowSun * dayFactor)
       .lerp(ZarzeczeWorld.SUN_SUNSET, sunsetFactor);

@@ -46,6 +46,7 @@ export const FEATURE_DEFS = [
   // Effects
   { name: 'snow', what: 'snowflakes and settled snow (weather still sets grip)' },
   { name: 'rain', what: 'rain particles (the weather still sets grip, wetness and sound)' },
+  { name: 'cloudLight', what: 'project cloud cover onto sunlit surfaces' },
   { name: 'clouds', what: 'sky dome, sun, stars and clouds' },
   { name: 'tyreSmoke', what: 'tyre smoke particles' },
   { name: 'mud', what: 'mud clods thrown by tyres' },

@@ -127,7 +127,9 @@ export class GroundShade {
       const z = (b ? b.z : (box.minZ + box.maxZ) / 2) - oz;
       const w = b ? b.w / 2 + 0.06 : 0, d = b ? b.d / 2 + 0.06 : 0;
       const c = b ? Math.cos(b.rot) : 1, s = b ? Math.sin(b.rot) : 0;
-      const reach = b ? 2.2 : 1.4 + (box.maxX - box.minX) * 1.55;
+      // A narrow contact core and a wider partial occlusion from the canopy
+      // or wall. Both are anchored to the footprint, independent of the view.
+      const reach = b ? 4.8 : 2.6 + (box.maxX - box.minX) * 2.1;
       const garden = b?.doorX !== undefined;
       const pad = garden ? 7 : reach;
       const rx = Math.abs(c) * w + Math.abs(s) * d + pad;
@@ -154,7 +156,9 @@ export class GroundShade {
             data[at + 2] = Math.max(data[at + 2], 255 * (1 - THREE.MathUtils.smoothstep(distance, 4, 7)));
             data[at + 3] = Math.max(data[at + 3], 255 * (1 - THREE.MathUtils.smoothstep(distance, 0.65, 1.25)));
           }
-          data[at] = Math.max(data[at], (tree ? 134 : 168) * falloff * falloff);
+          const core = Math.max(0, 1 - distance / 1.2);
+          const shade = (tree ? 94 : 80) * falloff * falloff + 111 * core * core;
+          data[at] = Math.max(data[at], shade);
         }
       }
     }

@@ -1,0 +1,70 @@
+[
+  {
+    "name": "pogodna",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "basin",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "gold",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 16.8,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "garden",
+    "pos": [
+      113,
+      110,
+      162
+    ],
+    "vehicle": "roadbike",
+    "time": 14,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  },
+  {
+    "name": "night",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 22,
+    "weather": "lightRain",
+    "snap": true,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})"
+  }
+]
