@@ -21,6 +21,8 @@ function geometry(part: 'balcony' | 'dormer' | 'hood'): THREE.BufferGeometry {
     }
   }
   if (part === 'hood') {
+    // White is reserved for the frosted lens, 60 cm out from the door.
+    box(0, -0.035, 0.6, 0.32, 0.12, 0.26, 0xffffff);
     box(0, 0.1, 0.5, 2.45, 0.1, 1.08, 0x374150, 0.22);
     box(0, -0.1, 0.98, 2.38, 0.12, 0.11, wood);
     for (const x of [-0.88, 0.88]) {
@@ -63,6 +65,14 @@ const balconyGeo = geometry('balcony'), dormerGeo = geometry('dormer'), hoodGeo 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 });
 applyDistanceFade(mat, { ...LOD_DISTANCES.bush, key: 'attic' });
 dustWithSnow(mat);
+const prepare = mat.onBeforeCompile;
+mat.onBeforeCompile = function (shader, renderer) {
+  prepare.call(this, shader, renderer);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+    #include <emissivemap_fragment>
+    if (vColor.b > 0.96) totalEmissiveRadiance += vec3(4.0, 2.15, 0.82) * deck.porch;
+  `);
+};
 
 export class AtticDetails {
   private balconies: THREE.Matrix4[] = [];

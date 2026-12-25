@@ -1,0 +1,204 @@
+{
+  "scene": {
+    "pos": [
+      -2495,
+      -8538
+    ],
+    "vehicle": "car",
+    "time": 16,
+    "weather": "cloudy",
+    "snap": true,
+    "ui": false
+  },
+  "state": {
+    "ready": true,
+    "intro": false,
+    "vehicle": "car",
+    "vehicles": {
+      "car": {
+        "x": -2495.003703498518,
+        "z": -8538.70366471843,
+        "off": 0
+      },
+      "roadbike": {
+        "x": 135.4,
+        "z": 102.4,
+        "off": 0
+      },
+      "mtb": {
+        "x": -245.35895955705405,
+        "z": 246.0369882679388,
+        "off": 0
+      },
+      "boat": {
+        "x": 454.2762425554647,
+        "z": -118.3786116631432,
+        "off": 0
+      }
+    },
+    "pose": null,
+    "pos": [
+      -2495,
+      182.55,
+      -8538.7
+    ],
+    "headingDeg": 270.3,
+    "speedKmh": 0,
+    "onRoad": true,
+    "inWater": false,
+    "inLake": false,
+    "drifting": false,
+    "reversing": false,
+    "terrainY": 182.45,
+    "location": "ul. Bielska",
+    "place": {
+      "kind": "street",
+      "title": "ul. Bielska",
+      "detail": "Międzybrodzie Bialskie"
+    },
+    "time": 16,
+    "timePinned": true,
+    "dark": false,
+    "weather": {
+      "state": "cloudy",
+      "rain": 0,
+      "snow": 0,
+      "snowCover": 0,
+      "fog": 0,
+      "wetness": 0,
+      "grip": 1
+    },
+    "camera": {
+      "mode": "chase",
+      "pos": [
+        -2503.2,
+        186.05,
+        -8538.66
+      ],
+      "fov": 60
+    },
+    "discoveries": {
+      "found": 0,
+      "total": 19,
+      "waiting": [],
+      "ids": []
+    },
+    "runs": {
+      "loop": null,
+      "phase": "idle",
+      "id": null,
+      "time": 0,
+      "hold": 0,
+      "progress": 0,
+      "split": "",
+      "nextCp": 0,
+      "offRoute": 0,
+      "best": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "medals": {
+        "zywiec": null,
+        "przegibek": null,
+        "maslo": null,
+        "pomost": null,
+        "zapora": null,
+        "szus": null,
+        "agrafki": null,
+        "listonosz": null,
+        "zwarcie": null,
+        "wolty": null,
+        "turbina": null,
+        "iskra": null,
+        "maszt": null,
+        "zakosy": null,
+        "malinowa": null
+      },
+      "points": 0,
+      "earned": 0,
+      "dropped": [],
+      "paint": "bayside",
+      "panel": "hidden",
+      "finishShown": false,
+      "guideShown": false,
+      "routeOnMap": null
+    },
+    "streaming": false,
+    "features": "",
+    "hitches": 1,
+    "ui": false,
+    "touch": {
+      "jumping": false,
+      "drive": true,
+      "interact": "Wysiądź"
+    },
+    "viewport": [
+      844,
+      390,
+      2
+    ],
+    "quality": {
+      "tier": "mobile",
+      "pixelRatio": 1.5
+    },
+    "villagers": {
+      "count": 1,
+      "desired": 1
+    },
+    "traffic": {
+      "count": 11,
+      "desired": 11.3,
+      "ringRadius": 700,
+      "perKm": 3.54,
+      "byArea": {
+        "core": 0,
+        "basin": 0,
+        "corridor": 0,
+        "belowDam": 11
+      }
+    },
+    "render": {
+      "fps": 9.5,
+      "jsMs": 3.2,
+      "jsMsMax": 3.5,
+      "frame": 274,
+      "calls": 357,
+      "triangles": 836071,
+      "geometries": 858,
+      "textures": 119
+    }
+  },
+  "eval": {
+    "trees": {
+      "n": 5610,
+      "floating": 0,
+      "shallow": 0,
+      "maxGap": -0.7,
+      "minReach": 0.41,
+      "maxOffset": 0.67,
+      "maxOffsetRel": 0.1,
+      "minTrunkToCrown": 0.11
+    },
+    "nan": {
+      "pixels": 0,
+      "box": null,
+      "hits": [],
+      "badNormals": 0,
+      "meshes": []
+    },
+    "drift": []
+  }
+}

@@ -247,12 +247,13 @@ function addRotatedCollider(
   rot: number,
   label?: string,
   topY?: number,
-  doorX?: number
+  doorX?: number,
+  porchY?: number
 ): void {
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
   const first = colliders.length;
-  const shape = { x: cx, z: cz, w, d, rot, doorX };
+  const shape = { x: cx, z: cz, w, d, rot, doorX, porchY };
   // For axis-aligned or small footprints, a single AABB is already tight.
   // For larger rotated buildings (e.g. T-REX, OSP Zarzecze), a single AABB creates huge
   // invisible corner triangles in adjacent parking lots/driveways; decompose into a tight
@@ -1807,10 +1808,12 @@ function* placeHouseSteps(
       chimneyOffsetZ: ridgeAcross ? (r3 - 0.5) * d * 0.45 : (r4 - 0.5) * d * 0.25,
     });
 
+    let porchY: number | undefined;
     // Keep the hood clear of the eaves and any balcony on a crosswise gable.
     if (doorX !== undefined && w > 4 && wallH - (flat ? 0 : roofH * 0.20) > 3.55) {
       const base = archetype === 'kostka' ? 0.7 : archetype === 'beskidzki' ? 0.55 : 0.4;
-      attic.entrance(b.x, y + base + 2.46, b.z, rot, doorX, d / 2);
+      porchY = y + base + 2.46;
+      attic.entrance(b.x, porchY, b.z, rot, doorX, d / 2);
     }
     if (doorX !== undefined && !flat && roofForm === 'gable' && wallH >= 2.8) {
       const house = placed[placed.length - 1];
@@ -1821,7 +1824,7 @@ function* placeHouseSteps(
         ridgeAcross ? -cz : cx, ridgeAcross ? cx : cz);
     }
     if (doorX !== undefined || kind === 'blok') gardens.push({ b: placed[placed.length - 1], doorX });
-    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop), doorX);
+    addRotatedCollider(colliders, b.x, b.z, w, d, rot, undefined, y + Math.max(wallH + roofH, towerTop), doorX, porchY);
   }
 
   yield;

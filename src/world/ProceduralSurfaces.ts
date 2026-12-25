@@ -168,6 +168,8 @@ export interface SurfaceSpec {
   body: string;
   /** Extra GLSL declarations (uniforms, helper functions). */
   pars?: string;
+  /** Optional adjustment once the light probes and the sky have been evaluated. */
+  indirect?: string;
   /** Extra GLSL declarations for the vertex shader (in addition to the standard varyings). */
   vertexPars?: string;
   defines?: Record<string, number | string>;
@@ -228,6 +230,9 @@ export function proceduralize<T extends THREE.MeshStandardMaterial>(mat: T, spec
     }
     if (spec.vertexColorIsMask) {
       fs = fs.replace('#include <color_fragment>', '');
+    }
+    if (spec.indirect) {
+      fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${spec.indirect}`);
     }
     shader.fragmentShader = fs;
   };
@@ -1125,6 +1130,39 @@ pH = h * (1.0 - isCap);
 pEmis = emis * (1.0 - isCap);
 `;
 
+// A vertical receiver sees a strip of sky hidden by the overhang and a
+// strip of nearby ground below it. The cosine-weighted fraction for a strip
+// of depth d at separation h is proportional to 1 - h / hypot(h, d).
+// Apply this only to the diffuse fill. Keep the existing narrow contact
+// bands, direct lights, specular highlights and window emission separate.
+const FACADE_INDIRECT = /* glsl */ `
+if (deck.bounce > 0.0 && abs(vProcN.y) < 0.5) {
+  float height = vProcI.y;
+  float above = max(0.0, vProcL.y + height * 0.5);
+  float below = max(0.0, height - above);
+  #if ARCH == 0
+    float lip = 0.14; // flat parapet
+  #else
+    float span = abs(vProcN.x) > 0.5 ? vProcI.x : vProcI.z;
+    float lip = clamp(0.065 * span, 0.33, 1.1);
+  #endif
+  float shelter = 1.0 - below * inversesqrt(below * below + lip * lip);
+  vec3 openFill = reflectedLight.indirectDiffuse;
+  reflectedLight.indirectDiffuse *= 1.0 - deck.bounce * shelter * vec3(0.56, 0.64, 0.72);
+
+  #if NUM_DIR_LIGHTS > 0
+    float strip = 1.0 - above * inversesqrt(above * above + 12.25);
+    float litYard = smoothstep(-0.35, 0.2, dot(vProcWN, deck.sun));
+    float sun = max(0.0, deck.sun.y) * vvTransmission * litYard;
+    vec3 incoming = openFill * smoothstep(0.0, 0.35, deck.sun.y) * 0.47
+      + BRDF_Lambert(material.diffuseColor) * directionalLights[0].color * sun;
+    vec3 ground = mix(vec3(0.145, 0.157, 0.055), vec3(0.44, 0.49, 0.55), deck.snow);
+    float weight = strip * smoothstep(0.05, 0.75, above) * smoothstep(0.18, 0.55, roughnessFactor);
+    reflectedLight.indirectDiffuse += incoming * ground * weight * deck.bounce;
+  #endif
+}
+`;
+
 export interface FacadeOptions {
   arch: FacadeArch;
   wall: string;
@@ -1165,6 +1203,7 @@ export function createFacadeMaterial(opts: FacadeOptions): THREE.MeshStandardMat
     key: `facade-${arch}-${shutters}-${openings}`,
     pars: FACADE_PARS,
     body: FACADE_BODY,
+    indirect: FACADE_INDIRECT,
     defines,
     emissive: true,
     dims: opts.dims,

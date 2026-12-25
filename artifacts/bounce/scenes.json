@@ -1,0 +1,184 @@
+[
+  {
+    "name": "pogodna",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": null
+  },
+  {
+    "name": "basin",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": true,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": null
+  },
+  {
+    "name": "eaves",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      129,
+      8,
+      122
+    ],
+    "look": [
+      118,
+      8,
+      138
+    ],
+    "fov": 42
+  },
+  {
+    "name": "gable",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      97,
+      8,
+      98
+    ],
+    "look": [
+      83,
+      8,
+      80
+    ],
+    "fov": 42
+  },
+  {
+    "name": "gold",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 16.8,
+    "weather": "clear",
+    "snap": false,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": null
+  },
+  {
+    "name": "oaks-day",
+    "pos": [
+      362,
+      -210,
+      250
+    ],
+    "time": 13,
+    "weather": "clear",
+    "cam": [
+      362,
+      10.3,
+      -210
+    ],
+    "look": [
+      392,
+      14,
+      -228
+    ],
+    "fov": 60,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck(),trees:__vv.treeCheck(0,0,1700,1)})",
+    "snap": false
+  },
+  {
+    "name": "winter",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 15,
+    "weather": "snow",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      129,
+      8,
+      122
+    ],
+    "look": [
+      118,
+      8,
+      138
+    ],
+    "fov": 42
+  },
+  {
+    "name": "evening",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 21,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      129,
+      8,
+      122
+    ],
+    "look": [
+      118,
+      8,
+      138
+    ],
+    "fov": 42
+  },
+  {
+    "name": "night",
+    "pos": [
+      2347,
+      872
+    ],
+    "vehicle": "roadbike",
+    "time": 22,
+    "weather": "lightRain",
+    "snap": true,
+    "ui": true,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": null
+  }
+]

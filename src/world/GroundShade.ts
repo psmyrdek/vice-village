@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LocalIrradiance, LIGHT_SPAN, lightOrigin } from './localIrradiance';
 import { FEATURES } from '../debug/features';
 import { type ColliderBox, getBridgeDeckHeight, getTerrainHeight, getTrailSurface, isPointInLake, isPointInFootballPitch } from './mapData';
 import { clearanceAt, isOnExpressway } from './roadClearance';
@@ -7,14 +8,14 @@ import type { StreamScheduler } from './StreamScheduler';
 
 // One footprint per building, even when its collision grid has dozens of cells.
 // The centre cell owns the entry, so unloading its chunk releases it too.
-interface Footprint { x: number; z: number; w: number; d: number; rot: number; doorX?: number }
+interface Footprint { x: number; z: number; w: number; d: number; rot: number; doorX?: number; porchY?: number }
 export const foundationShapes = new WeakMap<ColliderBox, Footprint>();
 
 // Colliders approximate the stem, not the crown. Tie the shade dimensions to
 // the same lifetime as the collider, including streamed and regenerated woods.
-const crowns = new WeakMap<ColliderBox, { radius: number; height: number }>();
-export function registerCrown(box: ColliderBox, radius: number, height: number): void {
-  crowns.set(box, { radius, height });
+const crowns = new WeakMap<ColliderBox, { radius: number; height: number; base: number }>();
+export function registerCrown(box: ColliderBox, radius: number, height: number, base: number): void {
+  crowns.set(box, { radius, height, base });
 }
 
 /** Local X of the +Z entrance. Match the masonry piers and bays in FACADE_BODY. */
@@ -27,7 +28,7 @@ export function houseDoorX(w: number, archetype: string): number {
 
 // Shared 128 m window. R is shade, G worn grass, B mown lawn, A planting soil.
 // Keep the same texture through relocations and only publish a completed window.
-const HALF = 64;
+const HALF = LIGHT_SPAN / 2;
 const SCALE = 3;
 const SIZE = HALF * 2 * SCALE;
 const pixels = new Uint8Array(SIZE * SIZE * 4);
@@ -125,6 +126,7 @@ function paintWalk(data: Uint8Array, ox: number, oz: number, b: Footprint, boxes
 }
 
 export class GroundShade {
+  private light = new LocalIrradiance();
   private scratch = new Uint8Array(pixels.length);
   private x = Infinity;
   private z = Infinity;
@@ -132,15 +134,19 @@ export class GroundShade {
   private flags = -1;
 
   update(x: number, z: number, revision: number, scheduler: StreamScheduler, collect: () => ColliderBox[]): void {
-    const flags = FEATURES.groundShade ? Number(FEATURES.trees) + 2 * Number(FEATURES.buildings) : 0;
+    const flags = Number(FEATURES.trees) + 2 * Number(FEATURES.buildings)
+      + 4 * Number(FEATURES.groundShade) + 8 * Number(FEATURES.bounce);
     const moved = Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) >= 12;
     if (!moved && this.revision === revision && this.flags === flags) return;
-    if (flags !== this.flags || Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) > HALF) windowXZ.z = 0;
+    if (flags !== this.flags || Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) > HALF) {
+      windowXZ.z = 0;
+      lightOrigin.z = 0;
+    }
     this.flags = flags;
     this.revision = revision;
     this.x = Math.round(x);
     this.z = Math.round(z);
-    if (!flags) {
+    if (!(flags & 3) || !(flags & 12)) {
       scheduler.cancel('ground-shade');
       return;
     }
@@ -153,13 +159,21 @@ export class GroundShade {
 
   private *paint(boxes: ColliderBox[]): Generator<void> {
     const data = this.scratch;
-    data.fill(0);
+    if (FEATURES.groundShade) data.fill(0);
+    if (FEATURES.bounce) this.light.begin();
     const ox = this.x - HALF, oz = this.z - HALF;
     for (let i = 0; i < boxes.length; i++) {
       if (i % 32 === 0) yield;
       const box = boxes[i];
       if (box.label === 'Drzewo') {
-        if (FEATURES.trees) paintTree(data, ox, oz, box);
+        if (!FEATURES.trees) continue;
+        if (FEATURES.groundShade) paintTree(data, ox, oz, box);
+        const t = crowns.get(box);
+        if (FEATURES.bounce && t) {
+          const x = (box.minX + box.maxX) * 0.5 - ox, z = (box.minZ + box.maxZ) * 0.5 - oz;
+          if (Math.abs(x - HALF) < HALF + 11 && Math.abs(z - HALF) < HALF + 11)
+            this.light.crown(x, z, t.radius, t.height, t.base);
+        }
         continue;
       }
       if (!FEATURES.buildings) continue;
@@ -168,6 +182,16 @@ export class GroundShade {
       const x = b.x - ox, z = b.z - oz;
       const w = b.w / 2 + 0.06, d = b.d / 2 + 0.06;
       const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      if (FEATURES.bounce && box.topY !== undefined &&
+          Math.max(Math.abs(x - HALF), Math.abs(z - HALF)) < HALF + w + d + 16) {
+        const base = getTerrainHeight(b.x, b.z);
+        const height = THREE.MathUtils.clamp(box.topY - base, 1, 25);
+        this.light.wall(x, z, w, d, c, s, base + height, height);
+        if (b.doorX !== undefined && b.porchY !== undefined) {
+          this.light.porch(x + b.doorX * c + b.d * 0.5 * s, z - b.doorX * s + b.d * 0.5 * c, b.porchY, b.rot);
+        }
+      }
+      if (!FEATURES.groundShade) continue;
       const reach = 4.8;
       const garden = b.doorX !== undefined;
       const pad = garden ? 7 : reach;
@@ -201,6 +225,8 @@ export class GroundShade {
         }
       }
     }
+    if (FEATURES.bounce) this.light.publish(this.x, this.z);
+    if (!FEATURES.groundShade) return;
     pixels.set(data);
     windowXZ.set(this.x, this.z, 1 / (2 * HALF));
     texture.needsUpdate = true;

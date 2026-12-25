@@ -1,0 +1,80 @@
+[
+  {
+    "name": "light-only",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 20,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      122,
+      6.45,
+      123
+    ],
+    "look": [
+      119,
+      6.8,
+      133
+    ],
+    "fov": 48,
+    "features": "groundShade=0,bounce=1"
+  },
+  {
+    "name": "off",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 20,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      122,
+      6.45,
+      123
+    ],
+    "look": [
+      119,
+      6.8,
+      133
+    ],
+    "fov": 48,
+    "features": "groundShade=1,bounce=0"
+  },
+  {
+    "name": "restored",
+    "pos": [
+      135.4,
+      102.4,
+      79
+    ],
+    "vehicle": "roadbike",
+    "time": 20,
+    "weather": "clear",
+    "snap": false,
+    "ui": false,
+    "eval": "({drift:__vv.frozen().drift,nan:__vv.nanCheck()})",
+    "cam": [
+      122,
+      6.45,
+      123
+    ],
+    "look": [
+      119,
+      6.8,
+      133
+    ],
+    "fov": 48,
+    "features": "groundShade=1,bounce=1"
+  }
+]

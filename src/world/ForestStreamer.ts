@@ -570,7 +570,7 @@ export class ForestStreamer {
       if (!play[pr * pn + pc]) continue;
       const half = t.species === 'oak' || t.species === 'willow' ? 0.7 : t.species === 'birch' || t.species === 'apple' ? 0.35 : 0.5;
       const box: ColliderBox = { minX: t.x - half, maxX: t.x + half, minZ: t.z - half, maxZ: t.z + half, label: 'Drzewo' };
-      if (t.crown !== undefined && t.h !== undefined) registerCrown(box, t.crown, t.h);
+      if (t.crown !== undefined && t.h !== undefined) registerCrown(box, t.crown, t.h, t.y);
       const ck = Math.floor(t.x / COLLIDER_CELL) * 100003 + Math.floor(t.z / COLLIDER_CELL);
       (tile.colliders.get(ck) ?? tile.colliders.set(ck, []).get(ck)!).push(box);
     }

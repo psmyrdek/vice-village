@@ -764,7 +764,8 @@ export class ZarzeczeWorld {
         nearBuilding: gardenCells.has(`${Math.floor(x / GARDEN_CELL)},${Math.floor(z / GARDEN_CELL)}`),
         height,
       });
-      trees.push({ x, y: getTerrainHeight(x, z), z, species, h: height, crown });
+      const base = getTerrainHeight(x, z);
+      trees.push({ x, y: base, z, species, h: height, crown });
 
       // Only trees the car can reach need a collider
       if (
@@ -781,7 +782,7 @@ export class ZarzeczeWorld {
           maxZ: z + half,
           label: 'Drzewo',
         };
-        registerCrown(box, crown, height);
+        registerCrown(box, crown, height, base);
         this.colliders.push(box);
         indexCollider(box);
       }
