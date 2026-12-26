@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { threeFork } from './vendor/three/plugin';
 
 /**
  * Dev server only: `POST /__vv/hitches` stores the hitch telemetry of a debug session
@@ -57,7 +58,7 @@ function deploymentVersion(): string {
 export default defineConfig(({ command }) => {
   const version = command === 'build' ? deploymentVersion() : 'dev';
   return {
-    plugins: [hitchLog(), {
+    plugins: [threeFork(), hitchLog(), {
       name: 'vv-version',
       transformIndexHtml(html) {
         return html.replaceAll('__VV_VERSION__', version);

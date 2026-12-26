@@ -1,0 +1,93 @@
+--- a/build/three.module.js
++++ b/build/three.module.js
+@@ -4298,5 +4298,22 @@
+ 
+ 	};
++
++}
++
++// World-space batches already contain the model transform in their vertices.
++const vvIdentity = new Matrix4();
++
++function vvModelView( object, camera ) {
++
++	if ( object.matrixWorld.equals( vvIdentity ) ) {
++
++		object.modelViewMatrix.copy( camera.matrixWorldInverse );
++
++	} else {
++
++		object.modelViewMatrix.multiplyMatrices( camera.matrixWorldInverse, object.matrixWorld );
+ 
++	}
++
+ }
+ 
+@@ -4377,4 +4394,15 @@
+ 
+ 		attributes.remove( instancedMesh.instanceMatrix );
++
++		if ( instancedMesh.vvInstances ) {
++
++			for ( const stream of instancedMesh.vvInstances.streams ) {
++
++				attributes.remove( stream.instanceMatrix );
++				if ( stream.instanceColor ) attributes.remove( stream.instanceColor );
++
++			}
++
++		}
+ 
+ 		if ( instancedMesh.instanceColor !== null ) attributes.remove( instancedMesh.instanceColor );
+@@ -8701,5 +8729,5 @@
+ 			if ( ( object.castShadow || ( object.receiveShadow && type === VSMShadowMap ) ) && ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) ) {
+ 
+-				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );
++				vvModelView( object, shadowCamera );
+ 
+ 				const geometry = objects.update( object );
+@@ -15107,8 +15135,13 @@
+ 
+ 		this.renderBufferDirect = function ( camera, scene, geometry, material, object, group ) {
++
++			// Select after render callbacks, before program, state and VAO work.
++			// r174 supplies a null scene for the shadow pass.
++			const batch = object.vvInstances ? object.vvInstances.select( camera, scene !== null ) : object;
++			if ( batch.isInstancedMesh && batch.count === 0 ) return;
+ 
+ 			if ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)
+ 
+-			const frontFaceCW = ( object.isMesh && object.matrixWorld.determinant() < 0 );
++			const frontFaceCW = ( object.isMesh && ! object.matrixWorld.equals( vvIdentity ) && object.matrixWorld.determinant() < 0 );
+ 
+ 			const program = setProgram( camera, scene, geometry, material, object );
+@@ -15164,5 +15197,14 @@
+ 			//
+ 
+-			bindingStates.setup( object, material, program, geometry, index );
++			// The ordinary object upload runs once per frame. Each pass can
++			// instead bind its own compact matrix and colour buffers here.
++			if ( batch !== object ) {
++
++				attributes.update( batch.instanceMatrix, _gl.ARRAY_BUFFER );
++				if ( batch.instanceColor ) attributes.update( batch.instanceColor, _gl.ARRAY_BUFFER );
++
++			}
++
++			bindingStates.setup( batch, material, program, geometry, index );
+ 
+ 			let attribute;
+@@ -15259,5 +15301,5 @@
+ 			} else if ( object.isInstancedMesh ) {
+ 
+-				renderer.renderInstances( drawStart, drawCount, object.count );
++				renderer.renderInstances( drawStart, drawCount, batch.count );
+ 
+ 			} else if ( geometry.isInstancedBufferGeometry ) {
+@@ -15971,5 +16013,5 @@
+ 			object.onBeforeRender( _this, scene, camera, geometry, material, group );
+ 
+-			object.modelViewMatrix.multiplyMatrices( camera.matrixWorldInverse, object.matrixWorld );
++			vvModelView( object, camera );
+ 			object.normalMatrix.getNormalMatrix( object.modelViewMatrix );
+ 

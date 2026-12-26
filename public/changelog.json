@@ -1,5 +1,11 @@
 [
   {
+    "version": "v148",
+    "items": [
+      "Gra pomija więcej drzew i budynków poza kadrem, ale nadal uwzględnia ich cienie na drodze."
+    ]
+  },
+  {
     "version": "v142",
     "items": [
       "Na telefonach obraz jest ostrzejszy. Po przejechaniu przez wymagający fragment trasy gra szybciej wraca do wyższej rozdzielczości."

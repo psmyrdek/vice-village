@@ -1,4 +1,4 @@
-import { enableInstanceRanges, orderInstances } from './instanceRanges';
+import { enableInstanceRanges } from './instanceRanges';
 import * as THREE from 'three';
 import { DITHER_GLSL, LOD_DISTANCES } from './DistanceLod';
 import { treeAtlas } from './treeAtlas';
@@ -426,6 +426,7 @@ export function buildTreeLodSet(
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    enableInstanceRanges(mesh, TREE_FAR_R + 1, 1.26);
     getOrCreateCell(set.farCells, set.group, originX, originZ, TREE_FAR_CELL, cellKey).add(mesh);
   }
   return set;
@@ -477,6 +478,7 @@ export function* buildTreeLodSetSliced(
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    enableInstanceRanges(mesh, TREE_FAR_R + 1, 1.26);
     getOrCreateCell(set.farCells, set.group, originX, originZ, TREE_FAR_CELL, cellKey).add(mesh);
   }
   out.set = set;
@@ -493,9 +495,6 @@ export function updateTreeLodVisibility(set: TreeLodSet, camX: number, camZ: num
   for (const c of set.nearCells) {
     const d = Math.hypot(Math.max(c.cx - camX, 0, camX - (c.cx + c.size)), Math.max(c.cz - camZ, 0, camZ - (c.cz + c.size)));
     c.group.visible = d < nearLimit;
-    if (c.group.visible) {
-      for (const mesh of c.group.children) orderInstances(mesh as THREE.InstancedMesh, camX, camZ);
-    }
   }
   for (const c of set.farCells) {
     const d = Math.hypot(Math.max(c.cx - camX, 0, camX - (c.cx + c.size)), Math.max(c.cz - camZ, 0, camZ - (c.cz + c.size)));

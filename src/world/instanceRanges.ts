@@ -1,104 +1,105 @@
 import * as THREE from 'three';
 import { FEATURES } from '../debug/features';
 
-// Only for opaque, static batches with world-space instance transforms (their
-// parent may rise vertically). Instance IDs carry no meaning in these shaders.
-const ranges = new WeakMap<THREE.InstancedMesh, InstanceRange>();
 const clip = new THREE.Matrix4();
 const view = new THREE.Frustum();
 const transform = new THREE.Matrix4();
 const sphere = new THREE.Sphere();
-const bands = [90, 200, 400];
 
-function swap(a: THREE.TypedArray, n: number, i: number, j: number): void {
-  for (let k = 0; k < n; k++) {
-    const tmp = a[i * n + k];
-    a[i * n + k] = a[j * n + k];
-    a[j * n + k] = tmp;
+// One binding per camera, reused until the mesh leaves the streamer. Only
+// static, opaque batches with no shader dependence on gl_InstanceID opt in.
+class Stream {
+  readonly isInstancedMesh = true;
+  readonly instanceMatrix: THREE.InstancedBufferAttribute;
+  readonly instanceColor: THREE.InstancedBufferAttribute | null;
+  readonly indices: Uint32Array;
+  count = 0;
+
+  constructor(mesh: THREE.InstancedMesh, public cameraId: number) {
+    this.indices = new Uint32Array(mesh.count);
+    this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 16), 16);
+    this.instanceColor = mesh.instanceColor ? new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3), 3) : null;
+    this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.instanceColor?.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  pack(target: THREE.InstancedBufferAttribute, source: THREE.InstancedBufferAttribute): void {
+    const size = target.itemSize;
+    for (let i = 0; i < this.count; i++) {
+      const offset = this.indices[i] * size;
+      for (let k = 0; k < size; k++) target.array[i * size + k] = source.array[offset + k];
+    }
+    target.needsUpdate = true;
   }
 }
 
 class InstanceRange {
-  private x = Infinity;
-  private z = Infinity;
-  private readonly total: number;
+  readonly streams: Stream[] = [];
   private readonly bounds: Float32Array;
+  private readonly hits: Uint32Array;
 
-  constructor(private readonly mesh: THREE.InstancedMesh, private readonly fadeEnd: number) {
-    this.total = mesh.count;
+  constructor(private readonly mesh: THREE.InstancedMesh, private readonly fadeEnd: number, widen: number) {
+    this.hits = new Uint32Array(mesh.count);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-    // Cache local spheres once. Keep the hot loop free of matrix products
-    // per instance, particularly when an entire street misses a cascade.
-    this.bounds = new Float32Array(4 * this.total);
-    for (let i = 0; i < this.total; i++) {
+    this.bounds = new Float32Array(4 * mesh.count);
+    for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, transform);
-      sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(transform);
+      sphere.copy(mesh.geometry.boundingSphere!);
+      // Far crowns widen around the local origin in the vertex shader.
+      sphere.radius += (widen - 1) * (sphere.radius + Math.hypot(sphere.center.x, sphere.center.z));
+      sphere.applyMatrix4(transform);
       sphere.center.toArray(this.bounds, i * 4);
-      this.bounds[i * 4 + 3] = sphere.radius + 0.02; // float rounding at map scale
+      this.bounds[i * 4 + 3] = sphere.radius + 0.02;
     }
-    mesh.onBeforeShadow = (_, __, ___, camera) => this.trim(camera, false);
-    mesh.onBeforeRender = (_, __, camera) => this.trim(camera, true);
-    mesh.onAfterShadow = mesh.onAfterRender = () => { mesh.count = this.total; };
   }
 
-  // Put nearby instances first, once per stretch of road. Three uploads one
-  // matrix/colour stream shared by every camera and both shadow maps. Nothing
-  // is removed here. Stale ordering after a turn can only cost extra vertices.
-  order(x: number, z: number): void {
-    if (!FEATURES.instanceCull || (this.x - x) ** 2 + (this.z - z) ** 2 < 32 ** 2) return;
-    this.x = x;
-    this.z = z;
-    const { instanceMatrix, instanceColor } = this.mesh;
-    const m = instanceMatrix.array;
-    let first = 0;
-    let changed = false;
-    for (const radius of bands) {
-      for (let i = first; i < this.total; i++) {
-        const dx = m[i * 16 + 12] - x;
-        const dz = m[i * 16 + 14] - z;
-        if (dx * dx + dz * dz > radius * radius) continue;
-        if (first !== i) {
-          swap(m, 16, first, i);
-          swap(this.bounds, 4, first, i);
-          if (instanceColor) swap(instanceColor.array, 3, first, i);
-          changed = true;
-        }
-        first++;
-      }
-    }
-    if (!changed) return;
-    instanceMatrix.needsUpdate = true;
-    if (instanceColor) instanceColor.needsUpdate = true;
-  }
-
-  // Draw only through the last possible hit for this exact camera. Camera LOD
-  // never excludes an offscreen shadow caster. Bounds follow rising chunks.
-  private trim(camera: THREE.Camera, colour: boolean): void {
-    if (!FEATURES.instanceCull) return;
+  select(camera: THREE.Camera, colour: boolean): Stream | THREE.InstancedMesh | typeof empty {
     const mesh = this.mesh;
+    if (!FEATURES.instanceCull) return mesh;
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     view.setFromProjectionMatrix(clip.multiply(mesh.matrixWorld));
     const m = mesh.instanceMatrix.array;
     const eye = camera.matrixWorld.elements;
-    let n = this.total;
-    while (n > 0) {
-      const i = n - 1;
-      if (!colour || this.fadeEnd === Infinity ||
-          (m[16 * i + 12] - eye[12]) ** 2 + (m[16 * i + 14] - eye[14]) ** 2 <= this.fadeEnd ** 2) {
-        sphere.center.fromArray(this.bounds, i * 4);
-        sphere.radius = this.bounds[i * 4 + 3];
-        if (view.intersectsSphere(sphere)) break;
-      }
-      n--;
+    let n = 0;
+    for (let i = 0; i < mesh.count; i++) {
+      // Parents only move vertically. Never apply camera LOD to a sun cascade.
+      if (colour && this.fadeEnd !== Infinity &&
+          (m[16 * i + 12] - eye[12]) ** 2 + (m[16 * i + 14] - eye[14]) ** 2 > this.fadeEnd ** 2) continue;
+      sphere.center.fromArray(this.bounds, i * 4);
+      sphere.radius = this.bounds[i * 4 + 3];
+      if (view.intersectsSphere(sphere)) this.hits[n++] = i;
     }
-    mesh.count = n;
+    if (n === mesh.count) return mesh;
+    if (!n) return empty;
+
+    // Bound storage even if auxiliary cameras are created and discarded.
+    let stream: Stream | undefined;
+    for (const s of this.streams) if (s.cameraId === camera.id) stream = s;
+    if (!stream) {
+      if (this.streams.length < 3) {
+        stream = new Stream(mesh, camera.id);
+        this.streams.push(stream);
+      } else {
+        stream = this.streams[0];
+        stream.cameraId = camera.id;
+      }
+    }
+    let changed = stream.count !== n;
+    for (let i = 0; i < n; i++) {
+      if (stream.indices[i] !== this.hits[i]) changed = true;
+      stream.indices[i] = this.hits[i];
+    }
+    if (changed) {
+      stream.count = n;
+      stream.pack(stream.instanceMatrix, mesh.instanceMatrix);
+      if (stream.instanceColor) stream.pack(stream.instanceColor, mesh.instanceColor!);
+    }
+    return stream;
   }
 }
 
-export function enableInstanceRanges(mesh: THREE.InstancedMesh, fadeEnd = Infinity): void {
-  if (mesh.count >= 8) ranges.set(mesh, new InstanceRange(mesh, fadeEnd));
-}
+const empty = { isInstancedMesh: true, count: 0 } as const;
 
-export function orderInstances(mesh: THREE.InstancedMesh, x: number, z: number): void {
-  ranges.get(mesh)?.order(x, z);
+export function enableInstanceRanges(mesh: THREE.InstancedMesh, fadeEnd = Infinity, widen = 1): void {
+  if (mesh.count >= 8) Object.assign(mesh, { vvInstances: new InstanceRange(mesh, fadeEnd, widen) });
 }
