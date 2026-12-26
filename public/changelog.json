@@ -1,5 +1,11 @@
 [
   {
+    "version": "v149",
+    "items": [
+      "Przy dużej prędkości auto łagodniej wchodzi w poślizg na ręcznym. Łatwiej utrzymać drift i wyprostować auto po puszczeniu hamulca."
+    ]
+  },
+  {
     "version": "v148",
     "items": [
       "Gra pomija więcej drzew i budynków poza kadrem, ale nadal uwzględnia ich cienie na drodze."

@@ -144,6 +144,24 @@ const angle = (p) => (p.v < 4.2 ? 0 : 1) * Math.abs(Math.atan2(p.lat, Math.abs(p
 const spun = (log) => log.some((p) => p.fwd < -1);
 
 for (const hz of [30, 60, 120]) {
+  // A road-speed pull should set up a drift, even with full steering, without
+  // rotating broadside or carrying on into a U-turn once the keys are released.
+  for (const [kmh, grip, steer] of [[120, 1, 1], [160, 0.75, -1], [200, 1, -1]]) {
+    const slide = test('car', { kmh, hz, grip }, (s, t) => ({
+      steer: t < 0.9 ? steer : 0, handbrake: t >= 0.25 && t < 0.9,
+    }), 3);
+    const peak = most(slide, angle);
+    const turn = most(slide, p => p.h * steer * 57.3);
+    check(peak > 15 && peak < 40 && turn > 30 && turn < 100 && !spun(slide) && angle(slide.at(-1)) < 3,
+      `${hz} Hz: handbrake at ${kmh} km/h, grip ${grip}: ${n1(peak)}° slide, ${n1(turn)}° turn and recovery`);
+  }
+  // Hold a full second, then catch the slide on the gas with opposite lock.
+  const catchSlide = test('car', { kmh: 120, hz }, (s, t) => ({
+    steer: t < 1.25 ? 1 : t < 1.85 ? -1 : 0, handbrake: t >= 0.25 && t < 1.25, throttle: 1,
+  }), 3);
+  const exit = catchSlide.find(p => p.t >= 1.85);
+  check(!spun(catchSlide) && most(catchSlide, angle) < 40 && angle(exit) < 12,
+    `${hz} Hz: countersteer after a long handbrake pull brings the slide down to ${n1(angle(exit))}°`);
   // A flick of the handbrake at 70: the tail comes out, and letting go of everything catches it
   const flick = test('car', { kmh: 70, hz }, (s, t) => (t > 4 ? null : { steer: t < 0.9 ? 1 : 0, handbrake: t > 0.25 && t < 0.9 }));
   check(most(flick, angle) > 20 && !spun(flick) && angle(flick.at(-1)) < 3 && flick.some((p) => p.drift), `${hz} Hz: handbrake flick swings the tail out ${n1(most(flick, angle))}° and it comes back by itself`);

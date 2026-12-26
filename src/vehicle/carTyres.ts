@@ -172,6 +172,15 @@ export class CarTyres {
     // The handbrake swings the tail at a pace that can still be caught
     const swing = handbrake ? 5 * Math.sign(this.yaw) * Math.max(0, Math.abs(this.yaw) - 1.25) : 0;
     let spinUp = (TO_FRONT * (fForce * cos + fLong * sin) - TO_REAR * rForce) / YAW_INERTIA - esp * (this.yaw - across / Math.max(4, speed)) - swing;
+    if (handbrake && this.forward > 0 && speed > 8) {
+      // At road speed catch the tail as it approaches the powered drift angle.
+      // The road itself can bend, so damp yaw relative to the path of travel.
+      const path = across / speed;
+      const targetYaw = path + 2.6 * (0.5 * steer + drift);
+      const authority = TO_FRONT * front * SIDE_BITE / YAW_INERTIA;
+      const assist = clamp(8 * (targetYaw - this.yaw) - spinUp, -authority, authority);
+      spinUp += smooth(speed, 8, 14) * assist;
+    }
 
     // Turn-in: the yaw the bend needs, asked for at once. Fades as the tail goes, where the slide has its own rules
     if (this.forward > 0 && !handbrake) {
