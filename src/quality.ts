@@ -71,6 +71,15 @@ const MOBILE: QualityTier = {
   veilTaps: 12,
 };
 
+// Limit the extra HDR + MSAA allocation to phone-sized displays. The screen
+// area is stable across Safari toolbar changes and rotating the phone.
+const PHONE: QualityTier = { ...MOBILE, maxPixelRatio: 2, minPixelRatio: 1.35 };
+
+export function mobileBuffers(width: number, height: number, lean: boolean): QualityTier {
+  if (lean) return LEAN;
+  return width > 0 && height > 0 && width * height <= 450_000 ? PHONE : MOBILE;
+}
+
 /**
  * A phone with little memory to spare: one whose system has just taken the game's graphics away
  * (noteGraphicsLost()), or a browser inside another app (Messenger, Instagram...), which gets much
@@ -78,11 +87,12 @@ const MOBILE: QualityTier = {
  */
 const LEAN: QualityTier = { ...MOBILE, maxPixelRatio: 1.1, minPixelRatio: 0.75, nearShadowMapSize: 1024, farShadowMapSize: 512, mirrorSize: [256, 64] };
 const LEAN_KEY = 'vv-lean';
+const LEAN_DURATION = 24 * 60 * 60 * 1000;
 
 /** The system took the graphics away: from the next start this phone gets the lighter buffers. */
 export function noteGraphicsLost(): void {
   try {
-    window.localStorage.setItem(LEAN_KEY, '1');
+    window.localStorage.setItem(LEAN_KEY, String(Date.now()));
   } catch {
     // no storage: the next start is as the last one
   }
@@ -92,7 +102,9 @@ function isShortOfMemory(): boolean {
   if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
   if (/FBAN|FBAV|FB_IAB|Messenger|Instagram|TikTok|musical_ly|Snapchat|LinkedInApp/i.test(navigator.userAgent)) return true;
   try {
-    return window.localStorage.getItem(LEAN_KEY) === '1';
+    const lost = Number(window.localStorage.getItem(LEAN_KEY));
+    // Older builds stored '1' permanently, even after a single context loss.
+    return lost > 0 && Date.now() - lost < LEAN_DURATION;
   } catch {
     return false;
   }
@@ -114,10 +126,12 @@ function forcedTier(): QualityTier | null {
   const q = new URLSearchParams(location.search);
   const debug = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || q.has('debug');
   const tier = debug ? q.get('tier') : null;
-  return tier === 'mobile' ? MOBILE : tier === 'desktop' ? DESKTOP : null;
+  return tier === 'mobile' ? mobileBuffers(window.screen.width, window.screen.height, false) : tier === 'desktop' ? DESKTOP : null;
 }
 
-export const QUALITY: QualityTier = forcedTier() ?? (isHandheld() ? (isShortOfMemory() ? LEAN : MOBILE) : DESKTOP);
+export const QUALITY: QualityTier = forcedTier() ?? (isHandheld()
+  ? mobileBuffers(window.screen.width, window.screen.height, isShortOfMemory())
+  : DESKTOP);
 /** The lighter phone buffers are in use (reported with a lost context, to see whether they are enough). */
 export const QUALITY_LEAN = QUALITY === LEAN;
 
@@ -160,6 +174,7 @@ export function installMobileShadowFilter(): void {
  */
 export class ResolutionGovernor {
   private ratio: number;
+  private readonly phone: boolean;
   private readonly max: number;
   private readonly min: number;
   private sum = 0;
@@ -176,6 +191,7 @@ export class ResolutionGovernor {
   private pinned = false;
 
   constructor(tier: QualityTier, devicePixelRatio: number) {
+    this.phone = tier === PHONE;
     this.max = Math.min(devicePixelRatio, tier.maxPixelRatio);
     this.min = Math.min(this.max, tier.minPixelRatio);
     this.ratio = this.max;
@@ -237,17 +253,21 @@ export class ResolutionGovernor {
       this.badWindows = 0;
       this.beforeCapProbe = capped ? this.ratio : 0;
       this.cooldown = 1;
-      // A step up that had to be taken back was one too many: never go above here again.
+      // Back off after a failed increase to avoid repeatedly resizing render targets.
       // Every change reallocates the canvas and the render targets, which is a visible
       // hitch on a phone, so the governor must settle, not hunt.
-      const next = this.ratio * 0.8;
-      if (this.sinceRaise < 15) this.ceiling = Math.max(this.min, next);
-      return this.set(next);
+      const next = this.set(this.ratio * 0.8);
+      // The ceiling must match the rounded step or a no-op raise resets recovery.
+      if (this.sinceRaise < 15) this.ceiling = this.ratio;
+      return next;
     }
     this.badWindows = 0;
     if (avg < this.budget * 1.06) {
-      // Raise only after a long clean stretch, and never past a level that failed before
-      if (++this.goodWindows >= 20 && this.ratio < this.ceiling) {
+      // Restore phone detail promptly after leaving a demanding scene. Retry a
+      // previously failed level only after a full minute of smooth rendering.
+      this.goodWindows++;
+      if (this.phone && this.goodWindows >= 60) this.ceiling = this.max;
+      if (this.goodWindows >= (this.phone ? 8 : 20) && this.ratio < this.ceiling) {
         this.goodWindows = 0;
         this.cooldown = 1;
         this.sinceRaise = 0;
