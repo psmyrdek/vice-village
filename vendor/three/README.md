@@ -1,7 +1,8 @@
 # Vice Village WebGL renderer
 
 This is a local patch fork of Three.js r174 (MIT). The npm lockfile supplies
-the exact upstream tree. Vite applies `renderer.patch` in memory to the ESM
+the exact upstream tree. The Vite plugin in `plugin.ts` checks
+for revision 174 and applies `renderer.patch` in memory to the ESM
 renderer before serving or bundling it. All Three.js examples use that same
 module. Plain Node imports in offline data builders use the stock package.
 There is no install hook or modification of node_modules.
