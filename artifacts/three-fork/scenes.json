@@ -1,0 +1,4 @@
+[
+  {"name":"village","pos":[-418,700],"snap":true,"time":15.3,"weather":"clear","eval":"[__vv.frozen(),__vv.nanCheck(),__vv.treeCheck(0,0,1700)]"},
+  {"name":"outside","pos":[2468,-2984,90],"snap":true,"time":21,"weather":"lightRain","eval":"[__vv.frozen(),__vv.nanCheck()]"}
+]

@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { applyPatch } from 'diff';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -45,6 +46,23 @@ function hitchLog(): Plugin {
   };
 }
 
+// Keep the fork as a reviewable delta against the pinned MIT distribution.
+// Load at the original path so examples, the game and postprocessing share one core.
+function threeFork(): Plugin {
+  const patch = fileURLToPath(new URL('./vendor/three/renderer.patch', import.meta.url));
+  return {
+    name: 'vv-three-fork',
+    enforce: 'pre',
+    transform(source, id) {
+      if (!id.split('?')[0].endsWith('/three/build/three.module.js')) return;
+      this.addWatchFile(patch);
+      const code = applyPatch(source, readFileSync(patch, 'utf8'));
+      if (code === false) this.error('Rebase vendor/three/renderer.patch against the installed Three.js');
+      return code;
+    },
+  };
+}
+
 // A re-run deploys a fresh set of URLs even when the commit hasn't changed.
 function deploymentVersion(): string {
   const { GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT, GITHUB_SHA } = process.env;
@@ -57,7 +75,8 @@ function deploymentVersion(): string {
 export default defineConfig(({ command }) => {
   const version = command === 'build' ? deploymentVersion() : 'dev';
   return {
-    plugins: [hitchLog(), {
+    optimizeDeps: { exclude: ['three'] },
+    plugins: [threeFork(), hitchLog(), {
       name: 'vv-version',
       transformIndexHtml(html) {
         return html.replaceAll('__VV_VERSION__', version);
