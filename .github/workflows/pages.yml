@@ -38,6 +38,29 @@ jobs:
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: npm run build -- --base "${PAGES_BASE_PATH}/"
+      - name: Keep the previous release available to open tabs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          release=$(gh release view --json name,tagName,assets)
+          previous=$(jq -r '.name | ltrimstr("v")' <<< "$release")
+          [[ "$previous" =~ ^[0-9]+\.[0-9]+-[0-9a-f]{7}$ ]]
+          if jq -e 'any(.assets[]; .name == "assets.tar.gz")' <<< "$release" >/dev/null; then
+            gh release download "$(jq -r .tagName <<< "$release")" -p assets.tar.gz -D "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/assets.tar.gz" -C dist "assets/$previous"
+          else
+            # v149 predates release archives. Verify the live files against its Pages build.
+            manifest="$PWD/.github/assets-$previous.sha256"
+            mkdir -p "dist/assets/$previous"
+            (
+              cd "dist/assets/$previous"
+              while read -r _ file; do
+                curl -fsS --retry 3 --max-time 30 -o "$file" "https://vicevillage.pl/assets/$previous/$file"
+              done < "$manifest"
+              sha256sum -c "$manifest"
+            )
+          fi
+          ls "dist/assets/$previous"/main-*.js
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -48,6 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
       pages: write
       id-token: write
@@ -55,6 +79,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Package only this build's assets for the next deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n github-pages
+          version=$(tar -xOf artifact.tar ./version.json | jq -r .version)
+          tar -xf artifact.tar "./assets/$version"
+          tar -czf assets.tar.gz "assets/$version"
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -66,7 +98,7 @@ jobs:
           SHORT_SHA="${GITHUB_SHA:0:7}"
           VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${SHORT_SHA}"
           TAG="v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          gh release create "$TAG" \
+          gh release create "$TAG" assets.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "v${VERSION}" \
