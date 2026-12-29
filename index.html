@@ -89,6 +89,7 @@
     </script>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/hud/mobile.css" />
+    <link rel="stylesheet" href="/src/analytics/analytics.css" />
     <!-- Ground data read before the first frame (src/world/terrainData.ts): downloads alongside the bundle -->
     <link rel="preload" href="terrain/reliefElevation.json?v=__VV_VERSION__" as="fetch" crossorigin />
     <link rel="preload" href="terrain/coreNmt.json?v=__VV_VERSION__" as="fetch" crossorigin />
@@ -132,6 +133,7 @@
           <p id="download-size" class="loading-detail">0.0 / 0.0 MB</p>
         </div>
       </div>
+      <button class="help-btn analytics-loading-settings" type="button" data-analytics-settings hidden>Ustawienia prywatności</button>
       <span class="loading-version">Wersja __VV_VERSION__</span>
     </div>
 
@@ -199,6 +201,7 @@
       <!-- Top Right: Controls mini hint -->
       <div class="hud-top-right">
         <button id="help-btn" class="help-btn" type="button" title="Sterowanie">⌨ Klawisze</button>
+        <button class="help-btn analytics-desktop-settings" type="button" data-analytics-settings hidden>Ustawienia prywatności</button>
       </div>
 
       <!-- Bottom Left: street-map minimap; on touch screens it becomes a map-open button -->
@@ -334,6 +337,7 @@
               <button class="touch-button" data-mobile-action="Backspace" type="button">Wróć na start</button>
               <button class="touch-button" data-mobile-action="Help" type="button">Jak grać</button>
               <button class="touch-button" data-mobile-action="Trainer" type="button">Trening</button>
+              <button class="touch-button" type="button" data-analytics-settings hidden>Ustawienia prywatności</button>
             </div>
             <p>STACJE RADIOWE</p>
             <div class="mobile-presets" aria-label="Stacje radiowe"><button class="touch-button" data-mobile-action="Digit1" type="button" aria-label="Radio Bielsko">1</button><button class="touch-button" data-mobile-action="Digit2" type="button" aria-label="RMF FM">2</button><button class="touch-button" data-mobile-action="Digit3" type="button" aria-label="Radio ZET">3</button><button class="touch-button" data-mobile-action="Digit4" type="button" aria-label="Radio Eska">4</button><button class="touch-button" data-mobile-action="Digit5" type="button" aria-label="Czwórka">5</button><button class="touch-button" data-mobile-action="Digit6" type="button" aria-label="Radio eM">6</button></div>
@@ -355,6 +359,17 @@
       <div class="cinema-bar bottom"></div>
     </div>
 
+    <aside id="analytics-consent" aria-labelledby="analytics-title" hidden>
+      <h2 id="analytics-title" tabindex="-1">Prywatność i analityka</h2>
+      <p>Za Twoją zgodą mierzymy odwiedziny w Google Analytics. Google otrzymuje podstawowe dane o przeglądarce i urządzeniu oraz zapisuje identyfikator w ciasteczkach analitycznych. Nie używamy ich do reklam ani nie przesyłamy danych z rozgrywki i treningów. Możesz odmówić i grać dalej, a wybór zmienisz w ustawieniach prywatności.</p>
+      <p id="analytics-status" role="status">Analityka jest wyłączona do czasu Twojej zgody.</p>
+      <a href="https://policies.google.com/technologies/partner-sites?hl=pl" target="_blank" rel="noopener noreferrer">Jak Google wykorzystuje dane</a>
+      <div class="analytics-actions">
+        <button id="analytics-refuse" type="button">Nie zezwalaj</button>
+        <button id="analytics-accept" type="button">Zezwól na analitykę</button>
+      </div>
+      <button id="analytics-close" type="button" hidden>Zamknij bez zmian</button>
+    </aside>
     <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

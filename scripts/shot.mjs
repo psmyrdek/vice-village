@@ -294,6 +294,7 @@ export async function openShot(opts = {}) {
     pageUrl.searchParams.set('debug', '1'); // a production build exposes __vv only when asked
     if (opts.fresh) pageUrl.searchParams.set('intro', '0'); // Ignore saved sessions on worker reloads.
     if (opts.tier) pageUrl.searchParams.set('tier', opts.tier);
+    await opts.beforeNavigate?.(page); // Test fixtures may intercept requests before the first navigation.
     await page.goto(pageUrl.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (opts.loading) {
       const path = resolve(opts.loading);

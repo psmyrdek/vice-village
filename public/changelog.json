@@ -1,5 +1,11 @@
 [
   {
+    "version": "v151",
+    "items": [
+      "Możesz zdecydować, czy chcesz zezwolić na opcjonalną analitykę odwiedzin, i zmienić wybór w ustawieniach prywatności."
+    ]
+  },
+  {
     "version": "v149",
     "items": [
       "Przy dużej prędkości auto łagodniej wchodzi w poślizg na ręcznym. Łatwiej utrzymać drift i wyprostować auto po puszczeniu hamulca."

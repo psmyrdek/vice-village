@@ -1,0 +1,57 @@
+/* Independent of gameplay HUD, with no expensive backdrop blur over WebGL. */
+#analytics-consent[hidden], [data-analytics-settings][hidden], #analytics-close[hidden] { display: none !important; }
+#analytics-consent {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(516px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  touch-action: pan-y;
+  padding: 18px 20px;
+  background: #101f30;
+  color: #f4f8ff;
+  border: 1px solid #53677c;
+  border-radius: 18px;
+  box-shadow: 0 12px 45px #0008;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#analytics-consent h2 { font-size: 17px; margin-bottom: 8px; }
+#analytics-consent p { margin: 0 0 10px; }
+#analytics-status { color: #c6d6e5; font-size: 12px; }
+#analytics-consent a { color: #a9d8fa; text-decoration: underline; }
+.analytics-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+#analytics-consent button {
+  min-height: 44px;
+  border: 1px solid #73869b;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #26394d;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#analytics-consent button:hover { background: #354e64; }
+#analytics-consent :is(a, button, h2):focus-visible { outline: 2px solid #b7dafa; outline-offset: 3px; }
+#analytics-close { margin-top: 8px; width: 100%; }
+.analytics-loading-settings { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+#loading-screen.done .analytics-loading-settings { display: none; }
+.touch-ui .analytics-desktop-settings { display: none; }
+@media (pointer: coarse), (max-width: 650px) {
+  #analytics-consent {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+    width: min(480px, calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right))));
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    padding: 14px;
+    border-radius: 15px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #analytics-consent { width: min(440px, 70vw); top: max(8px, env(safe-area-inset-top)); max-height: calc(100dvh - 16px); }
+}
