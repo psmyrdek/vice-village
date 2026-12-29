@@ -25,7 +25,9 @@
     "test:roads": "node scripts/check-road-smoothness.mjs",
     "test:sky": "node scripts/check-sky-traffic.mjs",
     "test:preload": "node scripts/check-preload.mjs",
-    "test:graphics": "node scripts/check-graphics.mjs"
+    "test:graphics": "node scripts/check-graphics.mjs",
+    "test:analytics": "node scripts/check-analytics-unit.mjs",
+    "test:analytics:browser": "node scripts/check-analytics.mjs"
   },
   "dependencies": {
     "@sentry/browser": "11.27.0",

@@ -41,6 +41,21 @@ npm ci
 npm run dev
 ```
 
+## Privacy and analytics
+
+On the hosted game, the optional Google Analytics 4 tag loads only after the visitor
+chooses to allow analytics. Refusal leaves the game playable and persists locally;
+privacy settings (desktop HUD or the mobile menu) let visitors change their choice.
+Withdrawing consent disables measurement and removes this integration's analytics
+cookies. The game sends a canonical page-view event without position, URL query or
+hash, raw referrer, gameplay, training data or player IDs; advertising features are
+not enabled. Existing crash/error reporting is separate from optional analytics.
+
+The GA4 web stream should have Enhanced Measurement and Google Signals disabled,
+with no advertising destinations linked. The measurement ID is public, not a secret;
+`VITE_GA_MEASUREMENT_ID` can override it at build time (an empty value disables the
+integration). Development and preview hosts never load the tag.
+
 ## Contributing
 
 Issues and pull requests are welcome. Start with [AGENTS.md](AGENTS.md) for how the
